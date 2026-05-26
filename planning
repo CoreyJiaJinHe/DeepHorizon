@@ -1,0 +1,229 @@
+Game Planning. The Game is going to be based off Kantai Collection, a popular Japanese gacha game.
+
+
+
+World
+    World One
+        which will contain 4 or 5 'operations'
+        With the last one being a 'Special' Operation that gives special resources once cleared for the month.
+    General Details:
+        LinkedList Nodes
+            Enemy Nodes, Boss Nodes, Resource Nodes, Empty Nodes
+        Enemy Sets
+        Pathing Conditions (If Statements)
+
+
+Enemy
+    Copy of Ships but Unique.
+
+Combat
+    Targeting Order, this is based on the range of the ship. General rule is Aircraft Carriers first, Battleships second, the rest after (based on tonnage)
+    Damage Order,
+    Two Queues, player and enemy, and go back and forth between them (Should probably just have it be one queue merged).
+    If an enemy ship is sunk, remove them from the queue
+    Player ships can only take up to 50-80% of their current health per combat. This includes night battles.
+    Battle Phases:
+        Initial Jet strike (If player or enemy has jets)
+            If both have jets, the jets fight.
+        Initial Airstrike
+        Initial Anti-Submarine Warfare (if enemy Submarines are present and player fleet meets the conditions: ASW stat)
+        Long-Range Shelling (if Battleships are present)
+        Open Torpedo Strikes (if conditions are met)
+        Normal Shelling/Airstrikes
+        Closing Torpedo Strikes
+    Choice to continue to Night Battle
+    Night Battles:
+        An unique battle phase.
+        Aircraft Carriers are incapable of attacking unless certain conditions are met (is modern, is equipped with night equipment)
+        Damage calculations used both gun and torpedo Stats
+        All ships only attack once.
+    End of battle, calculate exp for ships.
+        Exp is based off base exp for given node, and the victory conditions (How much health you lost vs the enemy fleet lost. If the enemy fleet was completely sunk, then S rank which is a 1.5x exp multiplier.)
+        MVP gets a 3x exp multiplier applied on top of the rank multiplier.
+
+
+Visuals
+    Jet dogfight in the center of the screen. Visualize a 3D sphere with various points flying around chasing after each other.
+    Shelling - Parabolic arc
+    Aircraft - Flatter parabolic arc
+    Damage
+    Sinking
+
+
+
+Ships
+    Class
+        Ironclad, Corvette, Coastal Defense Ship, Destroyer Escort, Destroyer, Light Cruiser, Heavy Cruiser, Light Aircraft Carrier, Escort Carrier, Aircraft Carrier, Battlecruiser, Battleship
+        Sub-Class
+            Converted
+            Escort
+        Support Ship (for routing purposes, they are all bunched into one.)
+            Sub-Classes
+    Limit Break
+        0-5 Times. Requires Level 99 Ship, and resets the Level.
+        Maximum Stats increases by 10%, up to 50%.
+        Raises Maximum Level by 10(?)
+    Stats
+        Firepower
+        Torpedo
+        AA
+        Armor
+        HP
+        Evasion
+        Airplane Count
+        ASW (Anti-Submarine warfare)
+        Speed (Fastest/Fast/Slow/Slowest)
+        LOS (Line of Sight)
+        Range (Short/Medium/Long/Very Long)
+        Luck
+    Stat Growth
+        LOS/ASW/Evasion, these three 'grow' as the ship level rises.
+        Their growth is based off the maximum of the stat. So when ship is level 1, the stat is at its minimum, and when ship is level 100, the stat is at its maximum.
+    Equipment
+        Slots
+            1-3, Coastal. 2-4, Destroyers. 3-5 Light Cruisers. 4-6 Heavy Cruisers, Aircraft Carriers, Battleships
+        Types
+            Main Gun
+            Secondary Gun
+            Torpedo
+            AA Gun
+            Radar
+            Sonar
+            Depth Charge
+            ASW Weapon
+            Fighter
+            Bomber
+            Recon Plane
+            Land-Based Plane
+            Special Equipment
+        Improvable Stats
+            Improvement requires 'Screws'
+            Each level increases base stats by x. X is variable dependent on the maximum stat increase
+            Ten levels. Maximum stat increase is 3x for low stat equipment, and 1.5x for high stat equipment.
+    Current Stat/Equipment Data
+        Current HP, Max HP
+        Current Fuel/Ammo, Max Fuel/Ammo (This plays a part in resource consumption and determining combat effectiveness)
+
+User Account
+    User-Level
+    Ranking
+    UserName/Password
+
+    Roster
+        ShipID (Generate +1)
+
+
+Resources
+    Four Basic
+        Fuel
+        Steel
+        Bauxite
+        Ammo
+    Three Advanced
+        Screws
+        Bucket
+        Flamethrower
+    Special Materials
+        Prototype Mats for each type. Gun, Plane, Engine, Rocket, Armament
+    One Cash(?)
+        Rare Metals(?)
+        Abyssalite
+
+Fleets
+    There can be 10 Fleets total, starting with 1.
+    Fleet slots are unlocked through Quests and map clearance
+    Each fleet consists of 1-6 ships.
+
+PvP/Exercises
+    This is mainly for leveling, though I suppose a proper rank can be created.
+    Player can participate 10 times per day for PvP
+    They can choose between challenging a higher rank player, similar rank player, or lower rank player.
+    5 randomly selected players based off their choice will be presented, the player can then preview the fleets (which is the active fleet in slot 1) and choose who to fight with their active fleet (slot 1)
+
+Expedition
+    Expeditions are the main resource income beside passive regenerate.
+    Expeditions have fleet composition, level, and stat requirements.
+    These requirements for most expeditions are easily fulfilled.
+    Advanced expeditions are locked behind map clearance and lower-level expedition clearance.
+    Away-timer. Unlocked once a certain map is cleared. This timer should check what time the expedition started, how much time has elapsed, and calculate how many times it could have run during that time. Formula: In minutes, round down (Elapsed time / Expedition Timer + 60x) where, x is the number of times it could have theoretically run if there was no delay. 10x is a delay. You do not get perfect returns.
+    Close to perfect returns only occur if the game is open. 60x is 10x instead.
+
+Base Building(?)
+    Spend Resources to raise Resource Cap Limit
+        Sort of worth it.
+    Spend Resources to increase Passive Resource Regen (This is for casual players)
+        Extremely costly and not worth it unless the player does not play very often.
+    Spend Resources to increase Shipgirl Max Cap and Equipment Cap.
+        Presumably this takes premium resources
+
+The Whole Game should preferably be inside a single page. I know this is horrible but I want it compact.
+UI
+    Multiple Overlays
+        Resources in top right/left
+        Left Navigation Bar
+            Fleet Editor
+                Two Columns, Three Rows
+                Occupied slots show 'Info' to quickly pull up an info overlay containing the stats and equipment of the Ship along with 'Art', and a 'Swap' button to swap the current shipgirl with another
+                Unoccupied Slots show 'select' to choose a shipgirl.
+
+                Select and Swap bring up another overlay for shipgirl selection consisting of a List of owned Shipgirls.
+                    There are 'tabs' at the top in a row to show by ship class. A button on the end, to sort by level, newness, damage
+                    Then underneath are the interactive items in the list
+                        Ship Class - Name - Level - HP - FP - TP - AA - SPD, a Health Bar, and a 'Lock Button' to prevent the girl from accidentally being deleted or consumed.
+                        Clicking on them, brings up a smaller version of the info overlay, minus the art, and a few stats.
+
+            Ship Refit, Remodel and Enhancement
+
+            Resupply
+            Docks
+            Build Ships
+            Base Management
+            Equipment Creation and Improvement
+                List of Gear that can be created since I fucking hate the gacha system.
+                However, the list only appears after you have discovered the equipment. 
+                Discovery can either happen through the gacha system, or through drops/ship crafts.
+                Once you discover the recipe, it becomes a part of the list.
+                Craftable gear is dependent on who is your 'Secretary Ship', aka who is occupying the first slot of the first fleet.
+                Unknown, craftable gear is shown as a question mark.
+                
+        Top Bar underneath Resources
+            Item Shop
+            Information
+            Player Information
+    
+
+        Data Book(?), needs renaming
+            Contains Ship Girl Information
+                I want to sort of do this 'dynamically', like you have no idea what the girl's maximum stats are until you reach said stat.
+            Equipment Information
+                The same for the equipment, you do not know it exists until you craft it.
+            World Information
+                The same for world routing requirements, you do not know what the specifics are until you have run the exact composition.
+                    This will be very hard to implement. Say the routing requires a Battleship, and you send three, along with three Destroyers
+                    It would tell you that 'battleship required', and 'maybe three Destroyers.' Then when you switch your composition, these details become more concrete.
+        Bottom Right Circular Button. Once pressed, the lower three buttons (rectangular) show up and fan out.
+            Sortie
+                World Selection -> Operation Selection -> Fleet Selection -> Sortie
+                Navigation Overlay
+                    Sortie shows the Operation map, and does routing. Upon arriving at a new node, things occur. This can be combat, nothing, resource gathering.
+
+            Exercise
+                Mentioned under PvP/Exercises
+                This brings up an interface with three buttons at the top and an empty table for five slots to appear below. Clicking any of the three buttons causes the table below to switch. The selection does not refresh with each button. They only refresh once every day.
+                The five slots will have cards belonging to other players. These cards consist of Avatar, Name, Level, comment from player, and rank. They are interactable.
+                The card once clicked, will bring up a 'challenge' overlay showing the currently active fleet, aka the fleet that the player is about to challenge.
+                The player can choose not to challenge and back out from that challenge overlay to choose another.
+                Once the challenge is made, a combat overlay appears.
+            Expedition
+                Expeditions Overlay consists of Header, Table underneath, and button row at the bottom to choose the 'world'.
+                Button row is basically page navigation but for the table.
+
+        Combat Overlay
+            Six slots on the left (player)
+            Six slots on the right (enemy)
+            Additional six slots in front of left column and right column for combined fleet mechanics
+            And if this is a boss node with map clearance requirements (red healthbar) on the top right above the enemy fleet.
+            After the Battle Phases, either Battle-Over Overlay or Continuation Overlay
+                Battle-Over Overlay: Fancy Animations to celebrate victory or show defeat, show letter grade, and MVP, then Exp Calculation/Gain. Then go back to Navigation overlay if navigation is not over. If over, go back to main screen.
+                Continuation: appears to ask if the player wants to withdraw (stop here), or go into a night battle, then Battle-Over Overlay
+

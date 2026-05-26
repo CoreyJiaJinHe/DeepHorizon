@@ -1,0 +1,19 @@
+node_modules/
+
+# Build and cache
+dist/
+build/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*

@@ -1,0 +1,31 @@
+{
+  "name": "kancolle-game",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "pnpm -r --parallel --if-present dev",
+    "build": "pnpm -r --if-present build",
+    "test": "pnpm -r --if-present test",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "db:generate": "pnpm --filter @kancolle/server exec drizzle-kit generate",
+    "db:migrate": "pnpm --filter @kancolle/server exec drizzle-kit migrate",
+    "db:studio": "pnpm --filter @kancolle/server exec drizzle-kit studio",
+    "db:check": "pnpm db:generate && pnpm db:migrate"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.10",
+    "eslint": "^10.3.0",
+    "prettier": "^3.8.3"
+  }
+}
