@@ -23,6 +23,7 @@ Combat
     If an enemy ship is sunk, remove them from the queue
     Player ships can only take up to 50-80% of their current health per combat. This includes night battles.
     Battle Phases:
+        Initial Land Base Strike (If enabled and player has node targeted)
         Initial Jet strike (If player or enemy has jets)
             If both have jets, the jets fight.
         Initial Airstrike
@@ -103,6 +104,8 @@ Ships
     Current Stat/Equipment Data
         Current HP, Max HP
         Current Fuel/Ammo, Max Fuel/Ammo (This plays a part in resource consumption and determining combat effectiveness)
+        Current Morale
+
 
 User Account
     User-Level

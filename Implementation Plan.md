@@ -248,6 +248,358 @@ Phase 1 is complete only when all conditions below are true:
 6. CI succeeds for lint, typecheck, and tests.
 7. Environment templates are present and documented.
 
+### 3.3) Phase 2 Execution Plan (Data Model and Persistence)
+Phase 2 objective:
+
+1. Move from bootstrap schema to a production-shaped data model for account state, fleet state, progression state, and timer state.
+2. Preserve strict server authority by keeping all mutable gameplay state in PostgreSQL.
+
+Planned sequence:
+
+1. Milestone 2.1: Schema layering and naming standards
+- Define table naming and key conventions before adding new entities.
+- Lock shared columns for mutable state tables:
+	- `created_at`
+	- `updated_at`
+	- optional `deleted_at` where soft delete is needed.
+- Deliverable:
+	- schema convention notes committed in docs.
+
+2. Milestone 2.2: Identity and session persistence
+- Add session persistence model to support cookie session lifecycle.
+- Add account lockout and session invalidation support fields.
+- Deliverables:
+	- new session-related tables and indexes.
+	- migration SQL generated and applied.
+
+3. Milestone 2.3: Fleet and roster core
+- Add minimum persistent core for:
+	- player roster entries
+	- fleet definitions
+	- fleet membership ordering
+- Deliverables:
+	- normalized tables for roster and fleet composition.
+	- constraints preventing invalid duplicate membership.
+
+4. Milestone 2.4: Equipment ownership and assignment
+- Add equipment inventory table and assignment relation to roster slots.
+- Add uniqueness constraints to prevent one item being assigned to multiple slots simultaneously.
+- Deliverables:
+	- equipment ownership model.
+	- assignment integrity constraints.
+
+4.1. Milestone 2.4b: Preset systems (separate from active fleets)
+- Add separate preset tables for reusable saved compositions.
+- Presets are not active deploy fleets and must not reuse active fleet tables.
+- Required preset domains:
+	- fleet composition presets (save/load into one of ten active fleets)
+	- ship equipment presets (save/load equipment set per ship unit type)
+- Deliverables:
+	- dedicated preset tables and relations.
+	- loading logic can project preset data into active fleet/ship assignment tables.
+
+4.2. Milestone 2.4c: Base-building capacity limits for presets
+- Add persistence for player base-building progression variables that determine preset capacity.
+- Preset counts are constrained by these variables, not hardcoded constants.
+- Deliverables:
+	- base-building state model for capacity.
+	- service-layer limit enforcement using capacity variables.
+
+5. Milestone 2.5: Economy and progression baseline
+- Add persistent resources table keyed per account.
+- Add world/progression checkpoint table for operation/node unlock tracking.
+- Deliverables:
+	- resources model with non-negative constraints.
+	- progression state model.
+
+6. Milestone 2.6: Expedition/timer persistence
+- Add expedition run table to support worker-driven timer completion.
+- Include idempotency-friendly completion marker fields.
+- Deliverables:
+	- expedition runtime state model.
+	- indexes for active run polling.
+
+7. Milestone 2.7: Audit and consistency anchors
+- Add basic audit event table for economy-impacting actions.
+- Include source/action metadata and timestamp.
+- Deliverables:
+	- append-only audit table.
+	- initial indexes for action/date lookup.
+
+Phase 2 required commands per migration step:
+
+```bash
+pnpm db:generate
+pnpm db:migrate
+```
+
+Phase 2 verification checklist:
+
+1. `pnpm db:generate` reports expected migrations only.
+2. `pnpm db:migrate` applies cleanly on current local DB.
+3. Re-running `pnpm db:migrate` is a no-op.
+4. Drizzle Studio confirms expected tables, FKs, and indexes.
+5. No mutable gameplay state remains hardcoded in route handlers.
+
+### 3.4) Phase 2 Exit Criteria
+Phase 2 is complete only when all conditions below are true:
+
+1. Session, roster, fleet, equipment, resources, progression, and expedition persistence tables exist.
+2. Core integrity constraints and indexes are implemented for ownership/assignment/state consistency.
+3. Audit event table exists for economy-impacting events.
+4. All new schema changes are migration-managed with clean re-run behavior.
+5. Shared domain types are updated to match persisted models where applicable.
+
+### 3.4.1) Phase 2.1 Migration Ticket (Immediate Next Step)
+Ticket goal:
+
+1. Deliver the full Phase 2.1 core schema baseline so Phase 2 and Phase 3 features can be implemented without structural rework.
+2. Ensure all foundational table groups from the Phase 2 plan are present with correct ownership and references.
+
+Scope boundary:
+
+1. Include core schema groups required by the Phase 2 plan: users, sessions, rosters, ships, equipment, fleets, resources baseline, and world progression baseline.
+2. Include both immutable content templates and mutable player-state tables.
+3. Preset-specific rules remain governed by section 3.4.2.
+4. Defer expedition runtime and combat-log depth to later milestones after core schema is stable.
+
+Tables to add in this ticket:
+
+1. Identity and sessions
+- `users` (already present, validate compatibility with upcoming references)
+- `user_sessions`
+  - Purpose: session persistence for cookie auth lifecycle and invalidation.
+  - Minimum columns: `id`, `user_id`, `session_token_hash`, `created_at`, `expires_at`, `revoked_at`.
+  - Minimum indexes: unique token hash, user index, expires_at index.
+
+2. Ship content templates
+- `ship_class_slot_rules`
+  - Purpose: class-level slot min/max rules.
+- `ship_templates`
+  - Purpose: stable ship template identity and class metadata.
+- `ship_template_equipment_slots`
+  - Purpose: slot-indexed unlock model (`unlock_level`) per ship template.
+
+3. Equipment content templates
+- `equipment_templates`
+  - Purpose: stable equipment identity and baseline behavior.
+- `equipment_template_stats`
+  - Purpose: sparse stat storage by key.
+- `equipment_template_tags`
+  - Purpose: categorical filter tags.
+- `equipment_template_upgrade_stats`
+  - Purpose: stat deltas by upgrade level.
+
+4. Player-owned state
+- `roster_entries`
+  - Purpose: player-owned ship instances referencing ship templates.
+  - Minimum columns: `id`, `user_id`, `ship_template_id`, `level`, `locked`, `created_at`, `updated_at`.
+  - Minimum indexes/constraints: level check, user index, user+template index.
+- `player_equipment`
+  - Purpose: player-owned equipment instances referencing equipment templates.
+  - Minimum columns: `id`, `user_id`, `equipment_template_id`, `upgrade_level`, `is_locked`, `created_at`, `updated_at`.
+  - Minimum indexes/constraints: upgrade bounds, user index, template index.
+
+5. Active fleet state
+- `fleets`
+  - Purpose: active fleet metadata per user.
+  - Minimum columns: `id`, `user_id`, `name`, `sort_order`, `is_locked`, `created_at`, `updated_at`.
+  - Minimum indexes/constraints: unique (`user_id`, `sort_order`), user index.
+- `fleet_members`
+  - Purpose: active fleet composition and slot order.
+  - Minimum columns: `id`, `fleet_id`, `roster_entry_id`, `slot_index`, `created_at`.
+  - Minimum indexes/constraints: unique (`fleet_id`, `slot_index`), unique (`roster_entry_id`), slot bounds.
+
+6. Baseline resources and progression (minimal but present)
+- `player_resources`
+  - Purpose: current resource balances with non-negative checks.
+- `player_progression`
+  - Purpose: world/operation unlock checkpoint baseline.
+
+Dependency order for implementation:
+
+1. `users`
+2. ship and equipment template tables
+3. `user_sessions`
+4. `roster_entries` and `player_equipment`
+5. `fleets` and `fleet_members`
+6. `player_resources` and `player_progression`
+
+Implementation files to modify:
+
+1. `apps/server/src/db/schema.ts`
+2. `apps/server/src/db/schema/users.ts`
+3. `apps/server/src/db/schema/ships.ts`
+4. `apps/server/src/db/schema/equipment.ts`
+5. `apps/server/src/db/schema/player-equipment.ts`
+6. `apps/server/src/db/schema/fleets.ts`
+7. new schema modules for sessions, roster, resources, and progression
+8. generated migration under `apps/server/drizzle/`
+
+Execution steps:
+
+1. Finalize schema definitions and cross-table references.
+2. Get schema signoff.
+3. Run:
+
+```bash
+pnpm db:generate
+pnpm db:migrate
+```
+
+3. Validate in Drizzle Studio:
+- table list includes all Phase 2.1 groups listed above.
+- FK links are present and ownership chain is valid (`users` -> player-owned tables).
+- unique and check constraints are present for slots, levels, and upgrade bounds.
+
+Ticket acceptance criteria:
+
+1. Migration applies cleanly on current local DB.
+2. Re-running `pnpm db:migrate` is a no-op.
+3. Template tables support ship/equipment definitions and upgrade metadata.
+4. Player-owned ship/equipment tables are present and reference templates correctly.
+5. Fleet membership uniqueness prevents duplicate slot occupancy and duplicate ship assignment.
+6. Baseline resources/progression tables exist with required constraints.
+7. No existing Phase 1 table or route behavior regresses.
+
+Out-of-scope for this ticket:
+
+1. Expedition runtime settlement logic and timer orchestration.
+2. Combat event logs and replay-depth storage.
+3. Full endpoint implementation logic (schema only in this ticket).
+
+### 3.4.2) Preset and Capacity Data Model Rules (Locked)
+These rules are locked for implementation and must be preserved across migrations and API design.
+
+1. Active fleets and presets are separate domains
+- Active deploy/loadout fleets remain in active fleet tables (`fleets`, `fleet_members`).
+- Presets use separate tables and never share rows with active fleet tables.
+
+2. Fleet preset tables
+- `fleet_presets`
+	- one row per saved fleet preset owned by a player.
+	- includes `user_id`, `name`, and ordering metadata.
+- `fleet_preset_members`
+	- ordered preset membership rows linked to `fleet_presets`.
+	- stores template/instance references needed to reconstruct composition.
+
+3. Ship equipment preset tables
+- `ship_equipment_presets`
+	- one row per saved equipment preset owned by a player.
+	- can be keyed by ship template compatibility rules.
+- `ship_equipment_preset_items`
+	- slot-indexed equipment rows for each equipment preset.
+
+4. Base-building-driven capacity limits
+- Add a progression/capacity table (or capacity columns in base progression table) that tracks preset slot capacity.
+- Required variables:
+	- `fleet_preset_capacity`
+	- `ship_equipment_preset_capacity`
+- Preset creation must be blocked when count exceeds capacity.
+
+5. Ownership and integrity constraints
+- Every preset and preset item row must be owned by exactly one player (`user_id` ownership chain).
+- Preset item slot uniqueness is required:
+	- unique (`fleet_preset_id`, `slot_index`)
+	- unique (`ship_equipment_preset_id`, `slot_index`)
+- Presets remain reusable snapshots and must not auto-mutate active assignments unless player executes load action.
+
+6. Load behavior contract
+- Loading a fleet preset writes into active fleet tables only for selected target fleet.
+- Loading a ship equipment preset writes into active ship equipment assignment tables only for selected ship instance.
+- Load operations must run transactionally and fail atomically if any slot validation fails.
+
+### 3.5) Phase 3 Execution Plan (REST API Surface)
+Phase 3 objective:
+
+1. Replace placeholder endpoints with real persistence-backed REST endpoints.
+2. Enforce validation at API boundaries and keep OpenAPI contract in sync.
+
+Planned sequence:
+
+1. Milestone 3.1: API error and response baseline
+- Define standard error envelope and success envelope conventions.
+- Apply conventions to existing `/health` and fleet endpoints.
+- Deliverables:
+	- common response shape documented and implemented.
+
+2. Milestone 3.2: Auth/session endpoints
+- Implement registration/login/logout/me endpoints.
+- Bind endpoints to session persistence tables.
+- Deliverables:
+	- working auth flow with cookie session lifecycle.
+	- session invalidation endpoint behavior.
+
+3. Milestone 3.3: Fleet and roster endpoints (first real gameplay slice)
+- Replace fleet placeholder with real DB-backed endpoints.
+- Minimum endpoints:
+	- `GET /api/fleets`
+	- `POST /api/fleets`
+	- `PATCH /api/fleets/:fleetId`
+	- `PUT /api/fleets/:fleetId/members`
+- Deliverables:
+	- persistence-backed fleet CRUD and membership management.
+
+3.1. Milestone 3.3b: Fleet preset endpoints
+- Add preset CRUD and load endpoints separate from active fleet routes.
+- Minimum endpoints:
+	- `GET /api/fleet-presets`
+	- `POST /api/fleet-presets`
+	- `PATCH /api/fleet-presets/:presetId`
+	- `DELETE /api/fleet-presets/:presetId`
+	- `POST /api/fleet-presets/:presetId/load`
+- Deliverables:
+	- preset management routes with capacity enforcement from base-building variables.
+	- transactional load-to-active-fleet behavior.
+
+4. Milestone 3.4: Equipment assignment endpoints
+- Add endpoints for listing owned equipment and assigning/removing from roster slots.
+- Enforce assignment exclusivity constraints at service layer and DB layer.
+- Deliverables:
+	- assignment endpoints with conflict-safe behavior.
+
+4.1. Milestone 3.4b: Ship equipment preset endpoints
+- Add equipment preset CRUD and load endpoints separate from direct assignment routes.
+- Minimum endpoints:
+	- `GET /api/ship-equipment-presets`
+	- `POST /api/ship-equipment-presets`
+	- `PATCH /api/ship-equipment-presets/:presetId`
+	- `DELETE /api/ship-equipment-presets/:presetId`
+	- `POST /api/ship-equipment-presets/:presetId/load`
+- Deliverables:
+	- preset management routes with capacity enforcement from base-building variables.
+	- transactional load-to-ship-assignment behavior.
+
+5. Milestone 3.5: Expedition endpoints
+- Add endpoints to start expedition and claim completion.
+- Include idempotency-key handling for claim path.
+- Deliverables:
+	- expedition start/claim routes with deterministic settlement behavior.
+
+6. Milestone 3.6: OpenAPI contract hardening
+- Ensure all Phase 3 endpoints are documented in generated OpenAPI output.
+- Ensure request/response schemas map to Zod contracts and shared types.
+- Deliverables:
+	- complete Phase 3 API docs in `/docs`.
+
+Phase 3 verification checklist:
+
+1. Every new route validates request payloads with Zod.
+2. Every new route has OpenAPI schema and appears in `/docs`.
+3. Integration tests cover auth and fleet happy path plus one failure path each.
+4. No endpoint writes economy/progression state without audit event creation.
+5. Placeholder fleet route behavior is fully replaced by persistence-backed logic.
+
+### 3.6) Phase 3 Exit Criteria
+Phase 3 is complete only when all conditions below are true:
+
+1. Auth/session endpoints are functional and tested.
+2. Fleet/roster/equipment endpoints are persistence-backed and validated.
+3. Expedition start/claim endpoints exist with idempotency-aware settlement flow.
+4. OpenAPI docs reflect actual runtime request/response contracts.
+5. Integration tests pass for the first end-to-end gameplay slice.
+6. Fleet preset and ship equipment preset endpoints are implemented and tested with capacity-limit enforcement.
+
 ### 4) Readiness Checklist (Mismatch Prevention)
 All boxes must be complete before implementation starts in each phase:
 
