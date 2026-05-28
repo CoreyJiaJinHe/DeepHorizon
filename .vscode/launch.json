@@ -78,6 +78,17 @@
       "skipFiles": ["<node_internals>/**"]
     },
     {
+      "name": "DB: Sync (Generate + Migrate + Seed)",
+      "type": "pwa-node",
+      "request": "launch",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["db:sync"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
       "name": "DB: Drizzle Studio",
       "type": "pwa-node",
       "request": "launch",
@@ -107,6 +118,14 @@
     {
       "name": "DB: Studio + Browser",
       "configurations": ["DB: Drizzle Studio", "DB: Open Drizzle Browser"]
+    },
+    {
+      "name": "DB: Sync + Studio + Browser",
+      "configurations": [
+        "DB: Sync (Generate + Migrate + Seed)",
+        "DB: Drizzle Studio",
+        "DB: Open Drizzle Browser"
+      ]
     }
   ]
 }

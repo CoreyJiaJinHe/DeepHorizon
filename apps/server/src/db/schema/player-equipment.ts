@@ -7,9 +7,11 @@ import {
     pgTable,
     serial,
     timestamp,
+    uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 import { equipmentTemplates } from "./equipment";
+import { rosterEntries } from "./roster";
 import { users } from "./users";
 
 // Player-owned equipment instances copied from templates.
@@ -36,5 +38,29 @@ export const playerEquipment = pgTable(
             "player_equipment_upgrade_level_bounds_chk",
             sql`${t.upgradeLevel} between 0 and 10`
         ),
+    })
+);
+
+// Active assignment of owned equipment into roster slot positions.
+// A playerEquipment item can only be mounted once at a time.
+export const rosterEquipmentAssignments = pgTable(
+    "roster_equipment_assignments",
+    {
+        id: serial("id").primaryKey(),
+        rosterEntryId: integer("roster_entry_id")
+            .notNull()
+            .references(() => rosterEntries.id, { onDelete: "cascade" }),
+        slotIndex: integer("slot_index").notNull(),
+        playerEquipmentId: integer("player_equipment_id")
+            .notNull()
+            .references(() => playerEquipment.id, { onDelete: "cascade" }),
+        createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    },
+    (t) => ({
+        rosterSlotUnique: uniqueIndex("roster_equipment_assignments_roster_slot_unique_idx").on(t.rosterEntryId, t.slotIndex),
+        playerEquipmentUnique: uniqueIndex("roster_equipment_assignments_player_equipment_unique_idx").on(t.playerEquipmentId),
+        rosterEntryIdx: index("roster_equipment_assignments_roster_entry_idx").on(t.rosterEntryId),
+        slotIndexBounds: check("roster_equipment_assignments_slot_index_bounds_chk", sql`${t.slotIndex} between 0 and 5`),
     })
 );

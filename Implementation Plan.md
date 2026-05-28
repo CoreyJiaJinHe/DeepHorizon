@@ -51,17 +51,20 @@ This file contains the detailed, current implementation plan and replaces outdat
 - Create schema groups: users, sessions, rosters, ships, equipment, fleets, resources, world progress, expeditions, combat logs.
 - Separate immutable game data from mutable player state.
 - Enforce server-side timestamps for all timer-sensitive actions.
+- Include timer-state schema for repair dock lifecycle and settlement metadata.
 
 4. Phase 3: API surface (REST)
 - Auth/session endpoints.
 - Fleet/roster/equipment endpoints.
 - Expedition and settlement endpoints.
+- Repair dock start/claim endpoints.
 - Combat settlement endpoints.
 - PvP ticket/opponent snapshot endpoints.
 - Publish OpenAPI spec and error schema.
 
 5. Phase 4: Worker and timers
 - Implement dedicated worker for expedition ticks and daily reset jobs.
+- Implement repair completion ticks and offline catch-up evaluation.
 - Add retry/backoff strategy and dead-letter logging.
 - Ensure all reward writes are idempotent.
 
@@ -312,12 +315,54 @@ Planned sequence:
 	- resources model with non-negative constraints.
 	- progression state model.
 
-6. Milestone 2.6: Expedition/timer persistence
-- Add expedition run table to support worker-driven timer completion.
-- Include idempotency-friendly completion marker fields.
+5.1. Milestone 2.5b: Progression schema contract (schema-only)
+- Keep this milestone schema-only and migration-focused.
+- Include persistence fields required for stage-based progression:
+	- per-user per-stage progression row
+	- clear counter and cleared state
+	- unlock/clear timestamps
+	- stage template clear requirements (boss-health-bar style)
+- Do not implement unlock sequencing behavior in this milestone.
 - Deliverables:
+	- migration-managed schema for stage progression state.
+	- DB checks for non-negative clear counters and valid clear requirements.
+
+5.2. Milestone 2.5c: Base-building upgrade persistence and template seed
+- Keep this milestone persistence-focused (schema + migration + baseline seed data).
+- Include base-building schema needed for:
+	- resource cap upgrades
+	- passive resource regen upgrades
+	- shipgirl/equipment cap upgrades
+- Include template and cost persistence so progression can be data-driven.
+- Include baseline seed rows for level 1..N upgrade templates and costs (including premium-cost steps where applicable).
+- Do not implement API upgrade application logic in this milestone.
+- Deliverables:
+	- migration-managed base-building tables and constraints.
+	- baseline seeded upgrade templates and costs validated in DB.
+
+6. Milestone 2.6: Expedition/timer persistence
+- Add expedition template and runtime tables to support worker-driven timer completion.
+- Include composition, equipment, and stat requirement persistence.
+- Include expedition fuel/ammo cost snapshots and multi-resource reward persistence.
+- Include equipment-tag reward modifier persistence (for example auxiliary gear bonus).
+- Include idempotency-friendly completion/claim marker fields.
+- Deliverables:
+	- expedition template contract: templates, rewards, requirements, reward modifiers.
 	- expedition runtime state model.
 	- indexes for active run polling.
+
+6.1. Milestone 2.6b: Repair dock persistence
+- Add repair timer tables for damaged roster entries sent to dock.
+- Persist formula inputs and snapshots used for duration calculation:
+	- HP lost at repair start
+	- ship weight value snapshot
+	- ship level snapshot
+	- computed duration and end timestamp
+- Include lifecycle markers for running, completed, and claimed repair states.
+- Include idempotency-friendly claim/settlement marker fields.
+- Deliverables:
+	- repair runtime state model and indexes for active repair polling.
+	- constraints ensuring valid timing and non-negative repair inputs.
 
 7. Milestone 2.7: Audit and consistency anchors
 - Add basic audit event table for economy-impacting actions.
@@ -340,6 +385,9 @@ Phase 2 verification checklist:
 3. Re-running `pnpm db:migrate` is a no-op.
 4. Drizzle Studio confirms expected tables, FKs, and indexes.
 5. No mutable gameplay state remains hardcoded in route handlers.
+6. Base-building upgrade templates/costs are present and queryable after seed execution.
+7. Expedition template tables capture requirements/costs/rewards/modifiers as data, not code constants.
+8. Repair dock runtime tables exist with timer lifecycle and settlement markers.
 
 ### 3.4) Phase 2 Exit Criteria
 Phase 2 is complete only when all conditions below are true:
@@ -349,6 +397,8 @@ Phase 2 is complete only when all conditions below are true:
 3. Audit event table exists for economy-impacting events.
 4. All new schema changes are migration-managed with clean re-run behavior.
 5. Shared domain types are updated to match persisted models where applicable.
+6. Base-building persistence and baseline upgrade seed data exist for cap/regen systems.
+7. Expedition schema contract and repair dock persistence are migration-managed and validated.
 
 ### 3.4.1) Phase 2.1 Migration Ticket (Immediate Next Step)
 Ticket goal:
@@ -509,6 +559,50 @@ These rules are locked for implementation and must be preserved across migration
 - Loading a ship equipment preset writes into active ship equipment assignment tables only for selected ship instance.
 - Load operations must run transactionally and fail atomically if any slot validation fails.
 
+### 3.4.3) Ownership FK Hardening Ticket (Deferred)
+Ticket goal:
+
+1. Re-introduce DB-level ownership enforcement for cross-domain runtime rows after core schema and migrations are stable.
+2. Keep this as an isolated hardening migration so feature delivery is not blocked.
+
+Scope boundary:
+
+1. Include only ownership-chain hardening and related supporting constraints/indexes.
+2. Do not bundle unrelated table shape changes in this ticket.
+3. Service-layer ownership checks remain mandatory until this ticket is fully deployed.
+
+Target foreign keys to add:
+
+1. `player_expedition_runs (fleet_id, user_id)` -> `fleets (id, user_id)`
+2. `player_repair_runs (roster_entry_id, user_id)` -> `roster_entries (id, user_id)`
+
+Required supporting constraints:
+
+1. Add stable composite uniqueness needed by the target references:
+	- unique (`fleets.id`, `fleets.user_id`)
+	- unique (`roster_entries.id`, `roster_entries.user_id`)
+2. Ensure naming remains under PostgreSQL identifier limits to avoid migration drift.
+
+Execution order:
+
+1. Add supporting composite unique indexes.
+2. Generate migration and verify SQL ordering in the migration file.
+3. Add composite foreign keys.
+4. Apply on a clean DB and existing dev DB.
+
+Required validation:
+
+1. `pnpm db:generate` produces a deterministic migration.
+2. `pnpm db:migrate` succeeds on clean DB.
+3. `pnpm db:migrate` succeeds as a no-op on re-run.
+4. Invalid cross-user inserts are rejected at DB level for expedition runs and repair runs.
+
+Acceptance criteria:
+
+1. Composite ownership foreign keys are live for expedition and repair runtime tables.
+2. Existing valid seeded data migrates without manual row surgery.
+3. Service-layer ownership checks remain in place as defense-in-depth.
+
 ### 3.5) Phase 3 Execution Plan (REST API Surface)
 Phase 3 objective:
 
@@ -552,6 +646,17 @@ Planned sequence:
 	- preset management routes with capacity enforcement from base-building variables.
 	- transactional load-to-active-fleet behavior.
 
+3.2. Milestone 3.3c: Progression unlock and clear semantics
+- Implement stage progression behavior in API/service layer using persisted schema from Phase 2.
+- Required behavior:
+	- Stage 1 unlocks when a world/map becomes available.
+	- Stage N+1 unlocks only after Stage N is fully cleared.
+	- Fully cleared means `clear_count >= clears_required` for that stage.
+	- Special stages do not block next-world unlock unless explicitly configured to do so.
+- Deliverables:
+	- progression service implementation and route integration.
+	- tests for sequential unlocks, repeated-clear stages, and special-stage handling.
+
 4. Milestone 3.4: Equipment assignment endpoints
 - Add endpoints for listing owned equipment and assigning/removing from roster slots.
 - Enforce assignment exclusivity constraints at service layer and DB layer.
@@ -576,11 +681,66 @@ Planned sequence:
 - Deliverables:
 	- expedition start/claim routes with deterministic settlement behavior.
 
+5.1. Milestone 3.5b: Repair dock endpoints and duration contract
+- Add repair endpoints to send damaged ships to dock and claim completed repairs.
+- Minimum endpoints:
+	- `POST /api/repair-docks/start`
+	- `POST /api/repair-docks/:repairRunId/claim`
+	- `GET /api/repair-docks/active`
+- Required behavior:
+	- Start requests only allowed for damaged roster entries.
+	- Repair duration is computed from HP lost, ship weight, and ship level.
+	- Completion/claim behavior is idempotent and transaction-safe.
+	- Claim sets HP to full and writes audit events for economy-impacting acceleration/consumables if used.
+- Deliverables:
+	- persistence-backed repair start/claim routes with deterministic settlement behavior.
+	- integration tests for duration computation and duplicate claim protection.
+
+5.2. Milestone 3.5c: Repair duration formula contract (locked)
+- Lock one deterministic formula so API and worker compute the same duration.
+- Canonical formula:
+	- `hp_lost = max_hp - current_hp`
+	- `level_factor = clamp(0.50, 1.25, 1.10 - (ship_level * 0.005))`
+	- `raw_minutes = hp_lost * ship_weight * level_factor`
+	- `repair_duration_minutes = ceil(clamp(1, 4320, raw_minutes))`
+- Contract rules:
+	- `ship_weight` is read from immutable ship template data and snapshotted at repair start.
+	- `ship_level` is snapshotted at repair start.
+	- Duration snapshots are immutable for the running repair (no mid-run recalculation).
+	- Any formula constants are versioned and stored in config so future tuning is migration-safe.
+- Deliverables:
+	- shared formula utility used by repair start endpoint and worker settlement path.
+	- integration tests validating boundary cases (minimum clamp, maximum clamp, level scaling).
+
 6. Milestone 3.6: OpenAPI contract hardening
 - Ensure all Phase 3 endpoints are documented in generated OpenAPI output.
 - Ensure request/response schemas map to Zod contracts and shared types.
 - Deliverables:
 	- complete Phase 3 API docs in `/docs`.
+
+7. Milestone 3.7: Progression endpoints
+- Add progression endpoints required for world/stage UI flows.
+- Minimum endpoints:
+	- `GET /api/progression/worlds/:worldId/stages`
+	- `POST /api/progression/stages/:stageId/record-clear`
+- Deliverables:
+	- persistence-backed progression routes with Zod validation and OpenAPI docs.
+	- integration tests for clear recording and unlock transitions.
+
+8. Milestone 3.8: Base-building upgrade endpoints and settlement logic
+- Add persistence-backed endpoints for base-building upgrades.
+- Minimum endpoints:
+	- `GET /api/base/upgrades`
+	- `POST /api/base/upgrades/apply`
+- Required behavior:
+	- Resolve next upgrade template by player state and upgrade category/target.
+	- Validate cost affordability against `player_resources`.
+	- Deduct costs and apply upgrade effects atomically (single transaction).
+	- Enforce idempotency for settlement-style apply requests.
+	- Write audit event rows for economy-impacting upgrade actions.
+- Deliverables:
+	- server-authoritative base-building upgrade service and route integration.
+	- integration tests for success, insufficient resources, and duplicate/idempotent request paths.
 
 Phase 3 verification checklist:
 
@@ -589,6 +749,8 @@ Phase 3 verification checklist:
 3. Integration tests cover auth and fleet happy path plus one failure path each.
 4. No endpoint writes economy/progression state without audit event creation.
 5. Placeholder fleet route behavior is fully replaced by persistence-backed logic.
+6. Base-building upgrade routes settle costs/effects atomically and pass idempotency tests.
+7. Repair dock routes enforce start rules, deterministic duration, and idempotent claim behavior.
 
 ### 3.6) Phase 3 Exit Criteria
 Phase 3 is complete only when all conditions below are true:
@@ -599,6 +761,8 @@ Phase 3 is complete only when all conditions below are true:
 4. OpenAPI docs reflect actual runtime request/response contracts.
 5. Integration tests pass for the first end-to-end gameplay slice.
 6. Fleet preset and ship equipment preset endpoints are implemented and tested with capacity-limit enforcement.
+7. Base-building upgrade endpoints are implemented and tested for cap/regen progression.
+8. Repair dock endpoints are implemented and tested for timed HP restoration flow.
 
 ### 4) Readiness Checklist (Mismatch Prevention)
 All boxes must be complete before implementation starts in each phase:
@@ -631,9 +795,10 @@ All boxes must be complete before implementation starts in each phase:
 ### 5) Verification Strategy
 1. Deterministic combat tests for phase transitions and reward outputs.
 2. Expedition timing tests for active, offline, delayed-claim scenarios.
-3. Migration rollback tests on staging.
-4. Restart/recovery tests for API and worker to validate no duplicate settlement.
-5. End-to-end flow tests from fleet edits to rewards persistence.
+3. Repair dock timing tests for active, offline, delayed-claim, and duplicate-claim scenarios.
+4. Migration rollback tests on staging.
+5. Restart/recovery tests for API and worker to validate no duplicate settlement.
+6. End-to-end flow tests from fleet edits to rewards persistence.
 
 ### 6) Scope Boundaries
 1. Included now: web-first alpha implementation and operations plan.

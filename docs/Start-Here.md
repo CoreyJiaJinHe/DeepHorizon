@@ -58,12 +58,23 @@ From repository root:
 ```bash
 pnpm db:generate
 pnpm db:migrate
+pnpm db:seed
+# or one-shot sync:
+pnpm db:sync
 ```
 
 Expected behavior:
 
 - `db:generate` creates/updates migration SQL from schema changes.
 - `db:migrate` applies pending migrations to PostgreSQL.
+- `db:seed` inserts or upserts local test data.
+- `db:sync` runs generate + migrate + seed in one command.
+
+Reference docs for posterity:
+
+- Schema details: `docs/Schema-Reference.md`
+- Drizzle migration system: `docs/Drizzle-Migrations-Guide.md`
+- Seed validation checklist: `docs/Seed-Verification-Checklist.md`
 
 ## 5) Start Dev Services
 

@@ -10,6 +10,7 @@ import {
     uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { resourceTypes } from "./resources";
 
 // Categorical stats
 export const equipmentSpeedEnum = pgEnum("equipment_speed", [
@@ -56,6 +57,14 @@ export const equipmentTagEnum = pgEnum("equipment_tag", [
     "fighter",
     "bomber",
     "torpedo",
+    "main_gun",
+    "secondary_gun",
+    "aa_gun",
+    "landing_craft",
+    "auxiliary",
+    "drum",
+    "special_ammo",
+    "other",
 ]);
 //Rarity: 1-6, where 6 is the rarest. In words that is: common, uncommon, rare, elite, super rare, legendary
 //Code: a unique identifier for the item, e.g. "61cm_quad_torpedo". 
@@ -134,6 +143,29 @@ export const equipmentTemplateUpgradeStats = pgTable(
         upgradeLevelBounds: check(
             "equipment_template_upgrade_stats_level_bounds_chk",
             sql`${t.upgradeLevel} between 0 and 10`
+        ),
+    })
+);
+
+export const equipmentTemplateUpgradeCosts = pgTable(
+    "equipment_template_upgrade_costs",
+    {
+        equipmentTemplateId: integer("equipment_template_id")
+            .notNull()
+            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+        upgradeLevel: integer("upgrade_level").notNull(),
+        resourceType: resourceTypes("resource_type").notNull(),
+        amount: integer("amount").notNull(),
+    },
+    (t) => ({
+        pk: primaryKey({ columns: [t.equipmentTemplateId, t.upgradeLevel, t.resourceType] }),
+        upgradeLevelBounds: check(
+            "equipment_template_upgrade_costs_level_bounds_chk",
+            sql`${t.upgradeLevel} between 0 and 10`
+        ),
+        amountPositive: check(
+            "equipment_template_upgrade_costs_amount_positive_chk",
+            sql`${t.amount} > 0`
         ),
     })
 );

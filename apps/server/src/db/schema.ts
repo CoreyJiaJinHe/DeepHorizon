@@ -1,8 +1,14 @@
-import { pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
-
-export const users = pgTable("users", {
-  id: serial("id").primaryKey(),
-  username: text("username").notNull().unique(),
-  passwordHash: text("password_hash").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+export * from "./schema/audit";
+export * from "./schema/fleets";
+export * from "./schema/equipment";
+export * from "./schema/expedition";
+export * from "./schema/player-base";
+export * from "./schema/player-equipment";
+export * from "./schema/player-progression";
+export * from "./schema/presets";
+export * from "./schema/resources";
+export * from "./schema/repair";
+export * from "./schema/roster";
+export * from "./schema/ships";
+export * from "./schema/users";
+export * from "./schema/world";
