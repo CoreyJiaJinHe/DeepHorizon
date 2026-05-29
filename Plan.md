@@ -35,24 +35,44 @@ This file is the canonical high-level plan for implementation. It reflects all c
 	- Set up PostgreSQL migrations and local bootstrap.
 
 3. Phase 2 - Data contracts
-	- Model users, sessions, rosters, ships, equipment, fleets, resources, world progress, expeditions, combat logs.
+	- Model users, sessions, rosters, ships, equipment, fleets, resources, world progress, sorties, quests, expeditions, combat logs.
 	- Separate static game data from mutable player data.
 	- Enforce server timestamps and idempotent reward settlement keys.
+	- Model navigatable node route contracts (auto vs manual branch selection) and active sortie runtime state.
+	- Persist phase-transition checkpoints so frontend delay/animation sequencing remains synchronized with server-authoritative state.
+	- Define quest objective contracts as data: kill target count, map/stage enter, stage clear targets, and stage clear minimum-grade targets (`X+`) using grades `SS`, `S`, `A`, `B`, `C`, `D`, `F`.
+	- Define quest cadences: daily, weekly, monthly, yearly, and one-time.
+	- Define chain quest sequencing rules so chained quests unlock in strict order.
 
 4. Phase 3 - Core backend services
 	- Auth/session endpoints.
+	- Account creation and login/logout session lifecycle endpoints.
 	- Fleet/roster/equipment endpoints.
+	- Sortie runtime endpoints for start/advance/manual-node-choice/withdraw/finalize.
+	- Lock explicit sortie phase-context and formation request/response schema shapes in the detailed implementation plan before coding Milestone 3.10.
+	- Enforce pre-combat formation selection using locked set: line_ahead, eschelon, diamond, line_abreast, double_line.
+	- Enforce phase-token validation so client-side delays/animations do not mutate authoritative progression by themselves.
+	- Treat disconnect/stale-session during sortie as withdraw-after-battle finalization.
+	- Quest listing, progress projection, and claim endpoints with idempotent rewards.
+	- Progression clear-record endpoints with grade capture (`SS`, `S`, `A`, `B`, `C`, `D`, `F`) for grade-qualified quest objectives.
 	- Expedition settlement and reset processing via dedicated worker.
 	- Combat settlement and reward write pipeline.
 	- PvP ticket and opponent snapshot endpoints.
+	- Lock and publish a complete OpenAPI endpoint catalog by feature interface.
+	- Maintain an OpenAPI-first endpoint contract matrix (method/path/auth/idempotency/request/response) as the implementation source of truth.
 
 5. Phase 4 - SPA overlays
 	- Build overlay-driven single-page flow.
 	- Reconcile all reward-impacting state from server responses.
+	- Expose quest cadence tabs and chain-lock state from server responses only.
 
 6. Phase 5 - Progression systems
 	- Discovery/reveal mechanics for ship, equipment, routing intel.
-	- Quest integration and reward hooks.
+	- Mixed world progression flow where some nodes are auto-routed and some nodes are player-navigatable by explicit edge choice.
+	- Pre-combat formation choice is part of sortie phase flow and is validated server-side before combat resolution.
+	- Quest integration and reward hooks across kill, stage enter, stage clear, and grade-qualified clear events.
+	- Recurring cadence assignment/reset handling (daily/weekly/monthly/yearly) and one-time quest permanence.
+	- Chain quest unlock progression and gating behavior.
 	- Operation/world progression.
 
 7. Phase 6 - VPS hardening
@@ -67,9 +87,23 @@ This file is the canonical high-level plan for implementation. It reflects all c
 ### Readiness Gates Before Coding Each Phase
 1. Contract gate: OpenAPI endpoints and error schema agreed.
 2. Time gate: reset time, timezone, and DST behavior documented.
+	- Includes daily, weekly, monthly, and yearly quest reset boundary rules.
 3. Settlement gate: idempotency keys and retry/backoff policy documented.
+	- Includes idempotent quest claim semantics.
 4. Security gate: session TTL, invalidation, rate limits, and CSRF policy documented.
+   - Includes cookie-session settings (`HttpOnly`, `Secure` in production, `SameSite=Lax`) and account/session revocation endpoints.
 5. Deploy gate: rollback and backup-restore steps validated.
+6. Gameplay runtime gate: manual-node edge validation, sortie phase-token synchronization, and disconnect-as-withdraw finalization behavior validated.
+
+### Endpoint Rollout Lock
+1. P0: auth/bootstrap, core roster-fleet-equipment routes, world/sortie/progression loop.
+2. P1: session hardening, presets, quests, timer systems, base growth routes.
+3. P2: audit/history, PvP, and non-critical detail routes.
+
+### Gameplay Module Layout Lock
+1. Server: layered module structure for sortie routes, schemas, state-machine service, formation rules, deterministic resolver, settlement, repository, and idempotency handling.
+2. Client: feature module for sortie API hooks, phase controller, local presentation state, and formation selector UI.
+3. Worker: dedicated stale/disconnect sortie finalization job.
 
 ### Scope Boundaries
 1. Included now: web alpha architecture and execution plan.

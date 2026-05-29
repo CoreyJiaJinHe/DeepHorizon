@@ -16,7 +16,17 @@ World
 Enemy
     Copy of Ships but Unique.
 
+Before Combat
+    Choose Formation.
+    Line Ahead: Surface Fleet Combat Focus
+    Eschelon: Mixed
+    Diamond: Anti Air
+    Line Abreast: Anti Submarine
+    Double Line: Lower 'aggro' on the ships in the back (aka first three ships in the fleet)
+    
+
 Combat
+
     Targeting Order, this is based on the range of the ship. General rule is Aircraft Carriers first, Battleships second, the rest after (based on tonnage)
     Damage Order,
     Two Queues, player and enemy, and go back and forth between them (Should probably just have it be one queue merged).
@@ -61,9 +71,10 @@ Ships
         Support Ship (for routing purposes, they are all bunched into one.)
             Sub-Classes
     Limit Break
-        0-5 Times. Requires Level 99 Ship, and resets the Level.
+        0-5 Times. Requires Level 99 Ship, and a duplicate of said ship.
+        Resets the Level.
         Maximum Stats increases by 10%, up to 50%.
-        Raises Maximum Level by 10(?)
+        Raises Maximum Level by 10
     Stats
         Firepower
         Torpedo
@@ -80,6 +91,7 @@ Ships
     Stat Growth
         LOS/ASW/Evasion, these three 'grow' as the ship level rises.
         Their growth is based off the maximum of the stat. So when ship is level 1, the stat is at its minimum, and when ship is level 100, the stat is at its maximum.
+        Luck can only be raised by consuming duplicates. This is separate from Limit Break.
     Equipment
         Slots
             1-3, Coastal. 2-4, Destroyers. 3-5 Light Cruisers. 4-6 Heavy Cruisers, Aircraft Carriers, Battleships
@@ -151,6 +163,16 @@ Expedition
     Away-timer. Unlocked once a certain map is cleared. This timer should check what time the expedition started, how much time has elapsed, and calculate how many times it could have run during that time. Formula: In minutes, round down (Elapsed time / Expedition Timer + 60x) where, x is the number of times it could have theoretically run if there was no delay. 10x is a delay. You do not get perfect returns.
     Close to perfect returns only occur if the game is open. 60x is 10x instead.
 
+Quests
+    Quests are an obvious requirement of a game.
+    Completing quests gives resources, equipment and possibly even ships.
+    Quests will be: Kill X. Go to map and stage Y-Z. Clear Y-Z, A-B, A-C. Clear with letter grade B+
+    There will be Daily, Weekly, Monthly, Yearly Quests.
+    There will be Once-time Quests.
+    Some Quests will be in a 'chain', meaning quests must be completed in order to unlock the next quest.
+
+
+
 Base Building(?)
     Spend Resources to raise Resource Cap Limit
         Sort of worth it.
@@ -193,7 +215,7 @@ UI
             Item Shop
             Information
             Player Information
-    
+            Quests
 
         Data Book(?), needs renaming
             Contains Ship Girl Information
