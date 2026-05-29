@@ -49,10 +49,13 @@ This file is the canonical high-level plan for implementation. It reflects all c
 	- Account creation and login/logout session lifecycle endpoints.
 	- Fleet/roster/equipment endpoints.
 	- Sortie runtime endpoints for start/advance/manual-node-choice/withdraw/finalize.
+	- Add active-sortie bootstrap endpoint so client checks in-progress sortie before entering gameplay.
 	- Lock explicit sortie phase-context and formation request/response schema shapes in the detailed implementation plan before coding Milestone 3.10.
 	- Enforce pre-combat formation selection using locked set: line_ahead, eschelon, diamond, line_abreast, double_line.
 	- Enforce phase-token validation so client-side delays/animations do not mutate authoritative progression by themselves.
-	- Treat disconnect/stale-session during sortie as withdraw-after-battle finalization.
+	- Differentiate interruption causes:
+		- server interruption/outage keeps sortie resumable.
+		- player quit/close (abandon) finalizes as withdraw-after-last-battle.
 	- Quest listing, progress projection, and claim endpoints with idempotent rewards.
 	- Progression clear-record endpoints with grade capture (`SS`, `S`, `A`, `B`, `C`, `D`, `F`) for grade-qualified quest objectives.
 	- Expedition settlement and reset processing via dedicated worker.
@@ -93,7 +96,7 @@ This file is the canonical high-level plan for implementation. It reflects all c
 4. Security gate: session TTL, invalidation, rate limits, and CSRF policy documented.
    - Includes cookie-session settings (`HttpOnly`, `Secure` in production, `SameSite=Lax`) and account/session revocation endpoints.
 5. Deploy gate: rollback and backup-restore steps validated.
-6. Gameplay runtime gate: manual-node edge validation, sortie phase-token synchronization, and disconnect-as-withdraw finalization behavior validated.
+6. Gameplay runtime gate: manual-node edge validation, sortie phase-token synchronization, active-sortie bootstrap check, and differentiated interruption handling (resume vs abandon-finalize) validated.
 
 ### Endpoint Rollout Lock
 1. P0: auth/bootstrap, core roster-fleet-equipment routes, world/sortie/progression loop.
@@ -103,7 +106,7 @@ This file is the canonical high-level plan for implementation. It reflects all c
 ### Gameplay Module Layout Lock
 1. Server: layered module structure for sortie routes, schemas, state-machine service, formation rules, deterministic resolver, settlement, repository, and idempotency handling.
 2. Client: feature module for sortie API hooks, phase controller, local presentation state, and formation selector UI.
-3. Worker: dedicated stale/disconnect sortie finalization job.
+3. Worker: dedicated sortie lifecycle job for abandon-finalization and retention cleanup (without auto-finalizing server-outage interruptions).
 
 ### Scope Boundaries
 1. Included now: web alpha architecture and execution plan.

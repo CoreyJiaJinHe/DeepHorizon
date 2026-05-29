@@ -69,7 +69,10 @@ This file contains the detailed, current implementation plan and replaces outdat
 - Implement daily/weekly/monthly/yearly quest assignment and reset jobs.
 - Implement cadence-boundary expiry for unclaimed recurring quests and deterministic re-assignment for new cadence windows.
 - Implement repair completion ticks and offline catch-up evaluation.
-- Implement stale/inactive sortie finalization policy (disconnect-safe settlement as withdraw-after-battle).
+- Implement stale/inactive sortie policy with explicit cause separation:
+	- server interruption/outage preserves active sortie for resume.
+	- client abandon (quit/close) finalizes as withdraw-after-last-battle.
+- Implement finalized sortie retention cleanup (default 24h, configurable upper bound 7d).
 - Add retry/backoff strategy and dead-letter logging.
 - Ensure all reward writes are idempotent.
 
@@ -401,7 +404,7 @@ Planned sequence:
 	- pending manual-navigation choices
 	- battle resolution snapshots (victory/defeat, EXP/reward deltas)
 	- phase transition markers for client animation synchronization
-- Add disconnect-safe lifecycle markers so in-progress sorties can finalize as withdraw-after-battle when session drops.
+- Add lifecycle markers to differentiate server interruption (resumable) versus client abandon (withdraw-after-last-battle finalization).
 - Deliverables:
 	- migration-managed sortie runtime and node-route mode schema.
 	- indexes for active-sortie polling and pending-manual-choice retrieval.
@@ -437,7 +440,7 @@ Phase 2 verification checklist:
 13. Luck progression persistence is separate from Limit Break and only advances from duplicate-consumption flows.
 14. World routes support both auto-resolved and manual navigatable edges with deterministic server-state transitions.
 15. Sortie runtime tables capture traversal, battle outcomes, and phase transition checkpoints for delayed client animation flow.
-16. Disconnect handling finalizes active sorties with withdraw-after-battle semantics.
+16. Interruption/abandon semantics are differentiated: server interruption is resumable, client abandon finalizes as withdraw-after-last-battle.
 
 ### 3.4) Phase 2 Exit Criteria
 Phase 2 is complete only when all conditions below are true:
@@ -451,7 +454,7 @@ Phase 2 is complete only when all conditions below are true:
 7. Expedition schema contract and repair dock persistence are migration-managed and validated.
 8. Quest definition and per-player quest state tables exist with cadence and chain support.
 9. Ship growth persistence supports Limit Break (0..5) and duplicate-only Luck progression as separate mechanics.
-10. Sortie runtime persistence supports manual node navigation and disconnect-safe finalization behavior.
+10. Sortie runtime persistence supports manual node navigation plus differentiated interruption handling (resumable outage vs client-abandon finalization).
 
 ### 3.4.1) Phase 2.1 Migration Ticket (Immediate Next Step)
 Ticket goal:
@@ -1129,14 +1132,29 @@ These rules are locked for implementation and must be preserved across schema, A
 - Frontend animation delays do not advance server state by themselves.
 - State advances only by explicit API calls with valid sortie phase context.
 
-4. Disconnect handling
-- If client/session disconnect occurs during a sortie, unresolved runtime must be finalized as if player withdrew after the latest completed battle.
-- No further node progression occurs after disconnect finalization.
-- Finalization is idempotent and safe to retry.
+4. Interruption and abandonment handling
+- If the server process is interrupted or unavailable, active sortie runtime is preserved and resumable when service returns.
+- If the player abandons the sortie by quitting/closing, unresolved runtime is finalized as withdraw-after-latest-completed-battle.
+- On next client boot, frontend must call an active-sortie check endpoint before entering gameplay flow and prompt user to either:
+	- resume existing sortie, or
+	- abandon it (triggering withdraw settlement with rewards, damage, and EXP processing).
+- Finalization and resume actions are idempotent and safe to retry.
 
 5. Settlement and audit
 - Battle/withdraw/clear settlements write deterministic reward/EXP/resource deltas.
 - Economy-impacting sortie settlements write audit events.
+
+6. Active-runtime and retention policy
+- At most one active sortie runtime row is allowed per player.
+- Finalized sortie runtime rows are operational checkpoints, not permanent archives.
+- Retention target:
+	- default: keep finalized sortie rows for 24 hours.
+	- configurable upper bound: 7 days.
+- Worker cleanup deletes finalized rows older than configured retention.
+
+7. User-visible history policy
+- Sortie runtime history is not a full user-facing archive.
+- If exposed at all, return only a capped recent window (default: last 5 finalized sorties).
 
 ### 3.5) Phase 3 Execution Plan (REST API Surface)
 Phase 3 objective:
@@ -1300,20 +1318,24 @@ Planned sequence:
 - Add persistence-backed sortie endpoints for map-stage execution.
 - Minimum endpoints:
 	- `POST /api/sorties/start`
+	- `GET /api/sorties/active`
 	- `GET /api/sorties/:sortieId`
 	- `POST /api/sorties/:sortieId/advance`
 	- `POST /api/sorties/:sortieId/choose-edge`
 	- `POST /api/sorties/:sortieId/withdraw`
 	- `POST /api/sorties/:sortieId/finalize`
 - Required behavior:
+	- On client app boot, frontend calls `GET /api/sorties/active` before loading gameplay and blocks entry until resume/abandon decision is resolved.
+	- `GET /api/sorties/active` returns either no-active-sortie or the active sortie snapshot required to resume safely.
+	- Server interruption/outage must not auto-finalize active sorties; preserved runtime is resumable.
+	- Client abandon (quit/close) finalizes runtime as withdraw-after-last-battle according to locked rule 3.4.8.
 	- `choose-edge` is only valid when current node is manual-navigation mode.
 	- `advance` must enforce pre-combat formation selection when current phase requires formation.
 	- `advance` requires valid phase transition token/context and must be idempotent for repeated client submissions.
-	- Disconnect/stale-session runtime is finalized as withdraw-after-battle according to locked rule 3.4.8.
 	- Sortie node outcomes include combat/resource/manual-navigation event payloads for UI playback.
 - Deliverables:
 	- sortie runtime routes with Zod validation and OpenAPI docs.
-	- integration tests for manual edge selection, invalid choice rejection, phase token mismatch, formation-required combat phase validation, duplicate advance submission, and disconnect finalization.
+	- integration tests for active-sortie bootstrap check, resume flow, abandon-finalization flow, manual edge selection, invalid choice rejection, phase token mismatch, formation-required combat phase validation, and duplicate advance submission.
 
 ### 3.5.1) REST API Surface Contract (Endpoint Lock)
 This section locks the planned REST API surface for Phase 3 implementation.
@@ -2061,7 +2083,7 @@ Phase 3 verification checklist:
 10. Grade-qualified quest objectives (`X+`) evaluate correctly against recorded clear grades.
 11. Sortie endpoints enforce phase-token synchronization and deterministic server-state transitions.
 12. Manual-navigation nodes only accept valid outbound edge choices.
-13. Disconnect/stale-session sorties finalize with withdraw-after-battle behavior.
+13. Server interruption preserves resumable active sorties; client-abandon path finalizes as withdraw-after-last-battle behavior.
 14. Combat phases that require formation reject `advance` without a valid formation choice.
 
 ### 3.6) Phase 3 Exit Criteria
@@ -2122,7 +2144,7 @@ All boxes must be complete before implementation starts in each phase:
 8. Quest chain tests for strict unlock order and duplicate-claim idempotency.
 9. Quest reward tests for mixed reward bundles (resource + equipment + optional ship) with atomic settlement guarantees.
 10. Quest grade-threshold tests for `X+` completion semantics using grade set `SS`, `S`, `A`, `B`, `C`, `D`, `F`.
-11. Sortie runtime tests for manual edge choice validation, phase-token sync, and disconnect-as-withdraw finalization.
+11. Sortie runtime tests for active-sortie bootstrap check, resume flow after server interruption, and abandon-finalization as withdraw-after-last-battle.
 12. Sortie combat tests for locked formation set and required pre-combat formation selection behavior.
 
 ### 3.5.4) Gameplay Module Layout (Code Structure Lock)
