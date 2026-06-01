@@ -43,6 +43,10 @@ This file is the canonical high-level plan for implementation. It reflects all c
 	- Define quest objective contracts as data: kill target count, map/stage enter, stage clear targets, and stage clear minimum-grade targets (`X+`) using grades `SS`, `S`, `A`, `B`, `C`, `D`, `F`.
 	- Define quest cadences: daily, weekly, monthly, yearly, and one-time.
 	- Define chain quest sequencing rules so chained quests unlock in strict order.
+	- Persist ship growth inputs/contracts:
+		- mutable per-ship stats and consumables on roster rows,
+		- per-template stat caps,
+		- level EXP threshold curve.
 
 4. Phase 3 - Core backend services
 	- Auth/session endpoints.
@@ -60,6 +64,11 @@ This file is the canonical high-level plan for implementation. It reflects all c
 	- Progression clear-record endpoints with grade capture (`SS`, `S`, `A`, `B`, `C`, `D`, `F`) for grade-qualified quest objectives.
 	- Expedition settlement and reset processing via dedicated worker.
 	- Combat settlement and reward write pipeline.
+	- Ship growth services:
+		- duplicate-consumption growth for firepower/torpedo/aa/armor,
+		- random +1 level-up growth for firepower/torpedo/aa/armor,
+		- linear level-up mapping for evasion/asw/los to cap at level 100,
+		- cap-clamped stat writes based on per-template caps.
 	- PvP ticket and opponent snapshot endpoints.
 	- Lock and publish a complete OpenAPI endpoint catalog by feature interface.
 	- Maintain an OpenAPI-first endpoint contract matrix (method/path/auth/idempotency/request/response) as the implementation source of truth.

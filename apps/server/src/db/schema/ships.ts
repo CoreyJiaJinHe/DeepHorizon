@@ -1,4 +1,5 @@
 import {
+    bigint,
     check,
     index,
     integer,
@@ -50,11 +51,11 @@ export const shipClassSlotRules = pgTable(
         minSlots: integer("min_slots").notNull(),
         maxSlots: integer("max_slots").notNull(),
     },
-    (t) => ({
-        minBounds: check("ship_class_slot_rules_min_slots_bounds_chk", sql`${t.minSlots} between 1 and 6`),
-        maxBounds: check("ship_class_slot_rules_max_slots_bounds_chk", sql`${t.maxSlots} between 1 and 6`),
-        minLeMax: check("ship_class_slot_rules_min_le_max_chk", sql`${t.minSlots} <= ${t.maxSlots}`),
-    })
+    (t) => [
+        check("ship_class_slot_rules_min_slots_bounds_chk", sql`${t.minSlots} between 1 and 6`),
+        check("ship_class_slot_rules_max_slots_bounds_chk", sql`${t.maxSlots} between 1 and 6`),
+        check("ship_class_slot_rules_min_le_max_chk", sql`${t.minSlots} <= ${t.maxSlots}`),
+    ]
 );
 
 export const shipStatKeyEnum = pgEnum("ship_stat_key", [
@@ -91,27 +92,31 @@ export const shipTemplates = pgTable(
         los: integer("los").notNull(),
         range: shipRangeEnum("range").notNull(),
         luck: integer("luck").notNull(),
+        totalFuel: integer("total_fuel").notNull(),
+        totalAmmo: integer("total_ammo").notNull(),
         weight: integer("weight").notNull(),
         slotCount: integer("slot_count").notNull(),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
-    (t) => ({
-        codeUnique: uniqueIndex("ship_templates_code_idx").on(t.code),
-        classIdx: index("ship_templates_ship_class_idx").on(t.shipClass),
-        rarityBounds: check("ship_templates_rarity_bounds_chk", sql`${t.rarity} between 1 and 6`),
-        firepowerNonNegative: check("ship_templates_firepower_non_negative_chk", sql`${t.firepower} >= 0`),
-        torpedoNonNegative: check("ship_templates_torpedo_non_negative_chk", sql`${t.torpedo} >= 0`),
-        aaNonNegative: check("ship_templates_aa_non_negative_chk", sql`${t.aa} >= 0`),
-        armorNonNegative: check("ship_templates_armor_non_negative_chk", sql`${t.armor} >= 0`),
-        hpPositive: check("ship_templates_hp_positive_chk", sql`${t.hp} > 0`),
-        evasionNonNegative: check("ship_templates_evasion_non_negative_chk", sql`${t.evasion} >= 0`),
-        airplaneCountNonNegative: check("ship_templates_airplane_count_non_negative_chk", sql`${t.airplaneCount} >= 0`),
-        aswNonNegative: check("ship_templates_asw_non_negative_chk", sql`${t.asw} >= 0`),
-        losNonNegative: check("ship_templates_los_non_negative_chk", sql`${t.los} >= 0`),
-        luckNonNegative: check("ship_templates_luck_non_negative_chk", sql`${t.luck} >= 0`),
-        weightPositive: check("ship_templates_weight_positive_chk", sql`${t.weight} > 0`),
-        slotCountBounds: check("ship_templates_slot_count_bounds_chk", sql`${t.slotCount} between 1 and 6`),
-    })
+    (t) => [
+        uniqueIndex("ship_templates_code_idx").on(t.code),
+        index("ship_templates_ship_class_idx").on(t.shipClass),
+        check("ship_templates_rarity_bounds_chk", sql`${t.rarity} between 1 and 6`),
+        check("ship_templates_firepower_non_negative_chk", sql`${t.firepower} >= 0`),
+        check("ship_templates_torpedo_non_negative_chk", sql`${t.torpedo} >= 0`),
+        check("ship_templates_aa_non_negative_chk", sql`${t.aa} >= 0`),
+        check("ship_templates_armor_non_negative_chk", sql`${t.armor} >= 0`),
+        check("ship_templates_hp_positive_chk", sql`${t.hp} > 0`),
+        check("ship_templates_evasion_non_negative_chk", sql`${t.evasion} >= 0`),
+        check("ship_templates_airplane_count_non_negative_chk", sql`${t.airplaneCount} >= 0`),
+        check("ship_templates_asw_non_negative_chk", sql`${t.asw} >= 0`),
+        check("ship_templates_los_non_negative_chk", sql`${t.los} >= 0`),
+        check("ship_templates_luck_non_negative_chk", sql`${t.luck} >= 0`),
+        check("ship_templates_total_fuel_non_negative_chk", sql`${t.totalFuel} >= 0`),
+        check("ship_templates_total_ammo_non_negative_chk", sql`${t.totalAmmo} >= 0`),
+        check("ship_templates_weight_positive_chk", sql`${t.weight} > 0`),
+        check("ship_templates_slot_count_bounds_chk", sql`${t.slotCount} between 1 and 6`),
+    ]
 );
 
 // One row per slot on a ship template.
@@ -127,15 +132,53 @@ export const shipTemplateEquipmentSlots = pgTable(
         slotIndex: integer("slot_index").notNull(),
         unlockLevel: integer("unlock_level").notNull().default(1),
     },
-    (t) => ({
-        pk: primaryKey({ columns: [t.shipTemplateId, t.slotIndex] }),
-        slotIndexBounds: check(
+    (t) => [
+        primaryKey({ columns: [t.shipTemplateId, t.slotIndex] }),
+        check(
             "ship_template_equipment_slots_slot_index_bounds_chk",
             sql`${t.slotIndex} between 0 and 5`
         ),
-        unlockLevelBounds: check(
+        check(
             "ship_template_equipment_slots_unlock_level_bounds_chk",
             sql`${t.unlockLevel} >= 1`
         ),
-    })
+    ]
+);
+
+// Base stat caps per ship template and stat key.
+// Runtime effective cap scales with limit break count.
+export const shipTemplateStatCaps = pgTable(
+    "ship_template_stat_caps",
+    {
+        shipTemplateId: integer("ship_template_id")
+            .notNull()
+            .references(() => shipTemplates.id, { onDelete: "cascade" }),
+        statKey: shipStatKeyEnum("stat_key").notNull(),
+        baseCap: integer("base_cap").notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    },
+    (t) => [
+        primaryKey({ columns: [t.shipTemplateId, t.statKey] }),
+        check("ship_template_stat_caps_base_cap_non_negative_chk", sql`${t.baseCap} >= 0`),
+    ]
+);
+
+// Level thresholds for EXP progression from 1..150.
+export const shipLevelExpThresholds = pgTable(
+    "ship_level_exp_thresholds",
+    {
+        level: integer("level").primaryKey(),
+        requiredExpToNext: bigint("required_exp_to_next", { mode: "bigint" }).notNull().default(sql`0`),
+        totalExpToReach: bigint("total_exp_to_reach", { mode: "bigint" }).notNull().default(sql`0`),
+        createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    },
+    (t) => [
+        check("ship_level_exp_thresholds_level_bounds_chk", sql`${t.level} between 1 and 150`),
+        check("ship_level_exp_thresholds_required_exp_non_negative_chk", sql`${t.requiredExpToNext} >= 0`),
+        check("ship_level_exp_thresholds_total_exp_non_negative_chk", sql`${t.totalExpToReach} >= 0`),
+        check(
+            "ship_level_exp_thresholds_level_150_terminal_chk",
+            sql`${t.level} <> 150 or ${t.requiredExpToNext} = 0`
+        ),
+    ]
 );

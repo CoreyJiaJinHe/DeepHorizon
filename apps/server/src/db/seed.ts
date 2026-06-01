@@ -3,30 +3,80 @@ import "dotenv/config";
 import { and, eq } from "drizzle-orm";
 
 import {
+  auditEvents,
   baseUpgradeCategoryEnum,
   baseUpgradeTemplateCosts,
   baseUpgradeTemplates,
+  clearGradeEnum,
+  equipmentTemplateStats,
+  equipmentTemplateTags,
+  equipmentTemplateUpgradeStats,
   equipmentTemplateUpgradeCosts,
   equipmentTemplates,
+  expeditionEquipmentRequirements,
+  expeditionRewardModifiers,
   expeditionRewards,
+  expeditionRunStatusEnum,
+  expeditionShipClassRequirements,
+  expeditionStatRequirements,
   expeditionTemplates,
   fleets,
+  fleetMembers,
+  fleetPresetMembers,
+  fleetPresets,
+  playerEquipment,
+  playerExpeditionRunRewards,
+  playerExpeditionRuns,
+  questCadenceTypeEnum,
+  questCadenceWindows,
+  questDefinitions,
+  questGradeRanks,
+  questObjectiveTypeEnum,
+  questObjectives,
+  questRewardTypeEnum,
+  questRewards,
   playerAccountCaps,
   playerBase,
+  playerPassiveRegen,
+  playerQuestObjectiveProgress,
+  playerQuests,
+  playerQuestStatusEnum,
+  playerRepairRuns,
+  playerResourceCaps,
+  shipLevelExpThresholds,
+  shipEquipmentPresetItems,
+  shipEquipmentPresets,
+  shipTemplateEquipmentSlots,
+  shipTemplateStatCaps,
   playerWorldProgression,
   playerResources,
   repairRunStatusEnum,
   resourceTypes,
+  rosterEquipmentAssignments,
   rosterEntries,
+  shipLimitBreakEvents,
+  shipLuckGrowthEvents,
   shipClassSlotRules,
   shipClassEnum,
   shipRangeEnum,
   shipSpeedEnum,
   shipTemplates,
+  sortieBattleResultEnum,
+  sortieFinalizationReasonEnum,
+  sortieFormationEnum,
+  sortieRequiredActionEnum,
+  sortieStateEnum,
+  playerSortieBattleSnapshots,
+  playerSortieManualChoices,
+  playerSortieNodeVisits,
+  playerSortiePhaseTransitions,
+  playerSorties,
+  userSessions,
   users,
   worldStageNodes,
   worldStageRouteConditions,
   worldStageRoutes,
+  worldRouteModeType,
   worldStages,
   worldTemplates,
 } from "./schema";
@@ -81,6 +131,8 @@ async function main() {
       los: 7,
       range: "short",
       luck: 10,
+      totalFuel: 15,
+      totalAmmo: 15,
       weight: 8,
       slotCount: 3,
     },
@@ -102,6 +154,8 @@ async function main() {
       los: 42,
       range: "long",
       luck: 12,
+      totalFuel: 60,
+      totalAmmo: 60,
       weight: 36,
       slotCount: 4,
     },
@@ -158,8 +212,56 @@ async function main() {
     { equipmentTemplateId: twinGun.id, upgradeLevel: 2, resourceType: "improvement_material", amount: 2 },
   ]).onConflictDoNothing();
 
+  const fubukiTemplateForSlots = await db.query.shipTemplates.findFirst({ where: eq(shipTemplates.code, "fubuki_base") });
+  const akagiTemplateForSlots = await db.query.shipTemplates.findFirst({ where: eq(shipTemplates.code, "akagi_base") });
+
+  if (!fubukiTemplateForSlots || !akagiTemplateForSlots) {
+    throw new Error("Seed ship templates missing for slot seed baseline");
+  }
+
+  await db.insert(shipTemplateEquipmentSlots).values([
+    { shipTemplateId: fubukiTemplateForSlots.id, slotIndex: 0, unlockLevel: 1 },
+    { shipTemplateId: fubukiTemplateForSlots.id, slotIndex: 1, unlockLevel: 1 },
+    { shipTemplateId: fubukiTemplateForSlots.id, slotIndex: 2, unlockLevel: 5 },
+    { shipTemplateId: akagiTemplateForSlots.id, slotIndex: 0, unlockLevel: 1 },
+    { shipTemplateId: akagiTemplateForSlots.id, slotIndex: 1, unlockLevel: 1 },
+    { shipTemplateId: akagiTemplateForSlots.id, slotIndex: 2, unlockLevel: 10 },
+    { shipTemplateId: akagiTemplateForSlots.id, slotIndex: 3, unlockLevel: 15 },
+  ]).onConflictDoNothing();
+
+  await db.insert(equipmentTemplateStats).values([
+    { equipmentTemplateId: twinGun.id, statKey: "firepower", statValue: 2 },
+    { equipmentTemplateId: twinGun.id, statKey: "aa", statValue: 1 },
+  ]).onConflictDoNothing();
+
+  await db.insert(equipmentTemplateTags).values([
+    { equipmentTemplateId: twinGun.id, tag: "main_gun" },
+    { equipmentTemplateId: twinGun.id, tag: "other" },
+  ]).onConflictDoNothing();
+
+  await db.insert(equipmentTemplateUpgradeStats).values([
+    { equipmentTemplateId: twinGun.id, upgradeLevel: 1, statKey: "firepower", statDelta: 1 },
+    { equipmentTemplateId: twinGun.id, upgradeLevel: 2, statKey: "firepower", statDelta: 1 },
+  ]).onConflictDoNothing();
+
   // 4) Seed one player and baseline account state.
   const seededUser = await ensureUser("test_admiral", "dev_only_hash_change_me");
+
+  const existingSession = await db.query.userSessions.findFirst({
+    where: eq(userSessions.userId, seededUser.id),
+  });
+
+  if (!existingSession) {
+    const nowTs = new Date();
+    const expiresAt = new Date(nowTs);
+    expiresAt.setUTCDate(expiresAt.getUTCDate() + 7);
+
+    await db.insert(userSessions).values({
+      userId: seededUser.id,
+      sessionTokenHash: `seed_session_${seededUser.id}`,
+      expiresAt,
+    });
+  }
 
   await db.insert(playerBase).values({
     userId: seededUser.id,
@@ -173,6 +275,8 @@ async function main() {
     shipgirlCapAmount: 50,
     equipmentCapLevel: 1,
     equipmentCapAmount: 200,
+    fleetPresetCapacity: 10,
+    shipEquipmentPresetCapacity: 20,
   }).onConflictDoNothing();
 
   // 5) Seed baseline resources.
@@ -184,6 +288,20 @@ async function main() {
     { userId: seededUser.id, resourceType: "instant_repair", amount: 5 },
     { userId: seededUser.id, resourceType: "instant_construction", amount: 2 },
     { userId: seededUser.id, resourceType: "premium_material", amount: 20 },
+  ]).onConflictDoNothing();
+
+  await db.insert(playerResourceCaps).values([
+    { userId: seededUser.id, resourceType: "fuel", level: 1, capAmount: 3000 },
+    { userId: seededUser.id, resourceType: "ammo", level: 1, capAmount: 3000 },
+    { userId: seededUser.id, resourceType: "steel", level: 1, capAmount: 3000 },
+    { userId: seededUser.id, resourceType: "bauxite", level: 1, capAmount: 3000 },
+  ]).onConflictDoNothing();
+
+  await db.insert(playerPassiveRegen).values([
+    { userId: seededUser.id, resourceType: "fuel", level: 1, regenPerHour: 10 },
+    { userId: seededUser.id, resourceType: "ammo", level: 1, regenPerHour: 10 },
+    { userId: seededUser.id, resourceType: "steel", level: 1, regenPerHour: 8 },
+    { userId: seededUser.id, resourceType: "bauxite", level: 1, regenPerHour: 6 },
   ]).onConflictDoNothing();
 
   // 6) Seed one roster row if player has none.
@@ -199,11 +317,91 @@ async function main() {
       userId: seededUser.id,
       shipTemplateId: fubuki.id,
       level: 1,
+      currentFirepower: fubuki.firepower,
+      currentTorpedo: fubuki.torpedo,
+      currentAa: fubuki.aa,
+      currentArmor: fubuki.armor,
+      currentEvasion: fubuki.evasion,
+      currentAsw: fubuki.asw,
+      currentLos: fubuki.los,
+      currentLuck: fubuki.luck,
       maxHp: fubuki.hp,
       currentHp: fubuki.hp,
+      currentFuel: fubuki.totalFuel,
+      currentAmmo: fubuki.totalAmmo,
+      currentAirplaneCount: fubuki.airplaneCount,
       isLocked: false,
     });
   }
+
+  const seededRoster = await db.query.rosterEntries.findFirst({
+    where: eq(rosterEntries.userId, seededUser.id),
+  });
+
+  if (!seededRoster) {
+    throw new Error("Seed roster entry missing after roster baseline insert");
+  }
+
+  const existingLimitBreakEvent = await db.query.shipLimitBreakEvents.findFirst({
+    where: eq(shipLimitBreakEvents.rosterEntryId, seededRoster.id),
+  });
+
+  if (!existingLimitBreakEvent) {
+    await db.insert(shipLimitBreakEvents).values({
+      userId: seededUser.id,
+      rosterEntryId: seededRoster.id,
+      consumedShipTemplateId: fubukiTemplateForSlots.id,
+      consumedRosterEntryId: null,
+      previousLimitBreakCount: 0,
+      newLimitBreakCount: 1,
+      previousMaxLevel: 100,
+      newMaxLevel: 110,
+      idempotencyKey: `seed_limit_break_${seededUser.id}`,
+    });
+  }
+
+  const existingLuckGrowthEvent = await db.query.shipLuckGrowthEvents.findFirst({
+    where: eq(shipLuckGrowthEvents.rosterEntryId, seededRoster.id),
+  });
+
+  if (!existingLuckGrowthEvent) {
+    await db.insert(shipLuckGrowthEvents).values({
+      userId: seededUser.id,
+      rosterEntryId: seededRoster.id,
+      consumedShipTemplateId: fubukiTemplateForSlots.id,
+      consumedRosterEntryId: null,
+      previousLuckBonus: 0,
+      newLuckBonus: 1,
+      idempotencyKey: `seed_luck_growth_${seededUser.id}`,
+    });
+  }
+
+  const existingPlayerEquipment = await db.query.playerEquipment.findFirst({
+    where: eq(playerEquipment.userId, seededUser.id),
+  });
+
+  if (!existingPlayerEquipment) {
+    await db.insert(playerEquipment).values({
+      userId: seededUser.id,
+      equipmentTemplateId: twinGun.id,
+      upgradeLevel: 1,
+      isLocked: false,
+    });
+  }
+
+  const seededPlayerEquipment = await db.query.playerEquipment.findFirst({
+    where: eq(playerEquipment.userId, seededUser.id),
+  });
+
+  if (!seededPlayerEquipment) {
+    throw new Error("Seed player equipment missing after insert");
+  }
+
+  await db.insert(rosterEquipmentAssignments).values({
+    rosterEntryId: seededRoster.id,
+    slotIndex: 0,
+    playerEquipmentId: seededPlayerEquipment.id,
+  }).onConflictDoNothing();
 
   // 7) Seed one fleet if player has none.
   const existingFleet = await db.query.fleets.findFirst({
@@ -217,6 +415,20 @@ async function main() {
       isLocked: false,
     });
   }
+
+  const seededFleet = await db.query.fleets.findFirst({
+    where: eq(fleets.userId, seededUser.id),
+  });
+
+  if (!seededFleet) {
+    throw new Error("Seed fleet missing after fleet baseline insert");
+  }
+
+  await db.insert(fleetMembers).values({
+    fleetId: seededFleet.id,
+    rosterEntryId: seededRoster.id,
+    slotIndex: 0,
+  }).onConflictDoNothing();
 
   // 8) Seed one expedition template and rewards.
   await db.insert(expeditionTemplates).values({
@@ -244,6 +456,81 @@ async function main() {
     { expeditionTemplateId: expedition.id, resourceType: "ammo", baseAmount: 40 },
     { expeditionTemplateId: expedition.id, resourceType: "steel", baseAmount: 30 },
     { expeditionTemplateId: expedition.id, resourceType: "instant_repair", baseAmount: 1 },
+  ]).onConflictDoNothing();
+
+  await db.insert(expeditionShipClassRequirements).values([
+    { expeditionTemplateId: expedition.id, shipClass: "destroyer", minimumCount: 1 },
+  ]).onConflictDoNothing();
+
+  await db.insert(expeditionStatRequirements).values([
+    { expeditionTemplateId: expedition.id, statKey: "los", minimumValue: 5 },
+  ]).onConflictDoNothing();
+
+  await db.insert(expeditionEquipmentRequirements).values([
+    { expeditionTemplateId: expedition.id, equipmentTag: "drum", minimumCount: 1 },
+  ]).onConflictDoNothing();
+
+  await db.insert(expeditionRewardModifiers).values([
+    {
+      expeditionTemplateId: expedition.id,
+      triggerEquipmentTag: "drum",
+      minimumTagCount: 1,
+      resourceType: "fuel",
+      bonusPercentBps: 500,
+      maxBonusPercentBps: 1500,
+    },
+  ]).onConflictDoNothing();
+
+  const existingExpeditionRun = await db.query.playerExpeditionRuns.findFirst({
+    where: eq(playerExpeditionRuns.userId, seededUser.id),
+  });
+
+  if (!existingExpeditionRun) {
+    const nowTs = new Date();
+    const startedAt = new Date(nowTs.getTime() - 45 * 60 * 1000);
+    const endsAt = new Date(startedAt.getTime() + expedition.durationMinutes * 60 * 1000);
+    const completedAt = new Date(endsAt.getTime() + 60 * 1000);
+    const claimedAt = new Date(completedAt.getTime() + 60 * 1000);
+
+    await db.insert(playerExpeditionRuns).values({
+      userId: seededUser.id,
+      fleetId: seededFleet.id,
+      expeditionTemplateId: expedition.id,
+      status: "claimed",
+      fuelCostSnapshot: expedition.fuelCost,
+      ammoCostSnapshot: expedition.ammoCost,
+      rewardBonusSnapshotBps: 500,
+      startedAt,
+      endsAt,
+      completedAt,
+      claimedAt,
+      claimIdempotencyKey: `seed_expedition_claim_${seededUser.id}`,
+    });
+  }
+
+  const seededExpeditionRun = await db.query.playerExpeditionRuns.findFirst({
+    where: eq(playerExpeditionRuns.userId, seededUser.id),
+  });
+
+  if (!seededExpeditionRun) {
+    throw new Error("Seed expedition run missing after runtime seed insert");
+  }
+
+  await db.insert(playerExpeditionRunRewards).values([
+    {
+      playerExpeditionRunId: seededExpeditionRun.id,
+      resourceType: "fuel",
+      baseAmount: 60,
+      bonusAmount: 3,
+      totalAmount: 63,
+    },
+    {
+      playerExpeditionRunId: seededExpeditionRun.id,
+      resourceType: "ammo",
+      baseAmount: 40,
+      bonusAmount: 2,
+      totalAmount: 42,
+    },
   ]).onConflictDoNothing();
 
   // 8.5) Seed world/stage graph content used by routing and progression.
@@ -303,6 +590,7 @@ async function main() {
   await db.insert(worldStageRoutes).values({
     worldStageId: stage11.id,
     fromNodeId: nodeA.id,
+    routeMode: "manual",
     successNodeId: nodeC.id,
     failureNodeId: nodeB.id,
   }).onConflictDoNothing();
@@ -386,6 +674,544 @@ async function main() {
     { baseUpgradeTemplateId: passiveRegenFuelLv1.id, resourceType: "ammo", amount: 150 },
     { baseUpgradeTemplateId: accountCapShipgirlLv1.id, resourceType: "premium_material", amount: 2 },
   ]).onConflictDoNothing();
+
+  // 10) Seed growth-cap domain tables.
+  const fubukiTemplate = await db.query.shipTemplates.findFirst({ where: eq(shipTemplates.code, "fubuki_base") });
+  const akagiTemplate = await db.query.shipTemplates.findFirst({ where: eq(shipTemplates.code, "akagi_base") });
+
+  if (!fubukiTemplate || !akagiTemplate) {
+    throw new Error("Seed ship templates missing for growth-cap baseline");
+  }
+
+  await db.insert(shipTemplateStatCaps).values([
+    { shipTemplateId: fubukiTemplate.id, statKey: "firepower", baseCap: 69 },
+    { shipTemplateId: fubukiTemplate.id, statKey: "torpedo", baseCap: 89 },
+    { shipTemplateId: fubukiTemplate.id, statKey: "aa", baseCap: 59 },
+    { shipTemplateId: fubukiTemplate.id, statKey: "armor", baseCap: 49 },
+    { shipTemplateId: fubukiTemplate.id, statKey: "evasion", baseCap: 89 },
+    { shipTemplateId: fubukiTemplate.id, statKey: "asw", baseCap: 79 },
+    { shipTemplateId: fubukiTemplate.id, statKey: "los", baseCap: 49 },
+    { shipTemplateId: fubukiTemplate.id, statKey: "luck", baseCap: 49 },
+
+    { shipTemplateId: akagiTemplate.id, statKey: "firepower", baseCap: 59 },
+    { shipTemplateId: akagiTemplate.id, statKey: "torpedo", baseCap: 0 },
+    { shipTemplateId: akagiTemplate.id, statKey: "aa", baseCap: 119 },
+    { shipTemplateId: akagiTemplate.id, statKey: "armor", baseCap: 89 },
+    { shipTemplateId: akagiTemplate.id, statKey: "evasion", baseCap: 79 },
+    { shipTemplateId: akagiTemplate.id, statKey: "asw", baseCap: 0 },
+    { shipTemplateId: akagiTemplate.id, statKey: "los", baseCap: 99 },
+    { shipTemplateId: akagiTemplate.id, statKey: "luck", baseCap: 69 },
+  ]).onConflictDoNothing();
+
+  const expRows: Array<{ level: number; requiredExpToNext: bigint; totalExpToReach: bigint }> = [];
+  let cumulativeExp = 0n;
+  for (let level = 1; level <= 150; level += 1) {
+    const required = level === 150 ? 0n : BigInt(100 + (level * 20));
+    expRows.push({ level, requiredExpToNext: required, totalExpToReach: cumulativeExp });
+    cumulativeExp += required;
+  }
+
+  await db.insert(shipLevelExpThresholds).values(expRows).onConflictDoNothing();
+
+  // 11) Seed quest cadence windows and baseline quest set.
+  const resetHourUtc = Number.parseInt(process.env.DAILY_RESET_HOUR_UTC ?? "0", 10);
+  const normalizedResetHourUtc = Number.isFinite(resetHourUtc) ? Math.min(23, Math.max(0, resetHourUtc)) : 0;
+  const now = new Date();
+  const currentUtcYear = now.getUTCFullYear();
+  const currentUtcMonth = now.getUTCMonth();
+  const currentUtcDate = now.getUTCDate();
+
+  const dailyStart = new Date(Date.UTC(currentUtcYear, currentUtcMonth, currentUtcDate, normalizedResetHourUtc, 0, 0, 0));
+  if (now < dailyStart) {
+    dailyStart.setUTCDate(dailyStart.getUTCDate() - 1);
+  }
+  const dailyEnd = new Date(dailyStart);
+  dailyEnd.setUTCDate(dailyEnd.getUTCDate() + 1);
+
+  const weeklyStart = new Date(dailyStart);
+  const dayOfWeek = weeklyStart.getUTCDay();
+  const mondayOffset = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  weeklyStart.setUTCDate(weeklyStart.getUTCDate() - mondayOffset);
+  const weeklyEnd = new Date(weeklyStart);
+  weeklyEnd.setUTCDate(weeklyEnd.getUTCDate() + 7);
+
+  const monthlyStart = new Date(Date.UTC(dailyStart.getUTCFullYear(), dailyStart.getUTCMonth(), 1, normalizedResetHourUtc, 0, 0, 0));
+  const monthlyEnd = new Date(Date.UTC(dailyStart.getUTCFullYear(), dailyStart.getUTCMonth() + 1, 1, normalizedResetHourUtc, 0, 0, 0));
+
+  const yearlyStart = new Date(Date.UTC(dailyStart.getUTCFullYear(), 0, 1, normalizedResetHourUtc, 0, 0, 0));
+  const yearlyEnd = new Date(Date.UTC(dailyStart.getUTCFullYear() + 1, 0, 1, normalizedResetHourUtc, 0, 0, 0));
+
+  const weekOneAnchor = new Date(Date.UTC(weeklyStart.getUTCFullYear(), 0, 4));
+  const weekOneDay = weekOneAnchor.getUTCDay() || 7;
+  weekOneAnchor.setUTCDate(weekOneAnchor.getUTCDate() - (weekOneDay - 1));
+  const isoWeek = Math.floor((weeklyStart.getTime() - weekOneAnchor.getTime()) / (7 * 24 * 60 * 60 * 1000)) + 1;
+
+  await db.insert(questCadenceWindows).values([
+    {
+      cadenceType: "daily",
+      periodKey: dailyStart.toISOString().slice(0, 10),
+      windowStartAt: dailyStart,
+      windowEndAt: dailyEnd,
+    },
+    {
+      cadenceType: "weekly",
+      periodKey: `${weeklyStart.getUTCFullYear()}-W${String(isoWeek).padStart(2, "0")}`,
+      windowStartAt: weeklyStart,
+      windowEndAt: weeklyEnd,
+    },
+    {
+      cadenceType: "monthly",
+      periodKey: `${monthlyStart.getUTCFullYear()}-${String(monthlyStart.getUTCMonth() + 1).padStart(2, "0")}`,
+      windowStartAt: monthlyStart,
+      windowEndAt: monthlyEnd,
+    },
+    {
+      cadenceType: "yearly",
+      periodKey: `${yearlyStart.getUTCFullYear()}`,
+      windowStartAt: yearlyStart,
+      windowEndAt: yearlyEnd,
+    },
+  ]).onConflictDoNothing();
+
+  await db.insert(questGradeRanks).values([
+    { grade: "SS", rankValue: 7 },
+    { grade: "S", rankValue: 6 },
+    { grade: "A", rankValue: 5 },
+    { grade: "B", rankValue: 4 },
+    { grade: "C", rankValue: 3 },
+    { grade: "D", rankValue: 2 },
+    { grade: "F", rankValue: 1 },
+  ]).onConflictDoNothing();
+
+  await db.insert(questDefinitions).values([
+    {
+      code: "daily_sortie_clear_1",
+      name: "Daily Sortie Drill",
+      description: "Clear one stage today",
+      cadenceType: "daily",
+      isActive: true,
+    },
+    {
+      code: "weekly_boss_clear_3",
+      name: "Weekly Boss Pressure",
+      description: "Clear three boss encounters this week",
+      cadenceType: "weekly",
+      isActive: true,
+    },
+    {
+      code: "monthly_clear_a_plus",
+      name: "Monthly Elite Sweep",
+      description: "Clear a stage with A rank or better",
+      cadenceType: "monthly",
+      isActive: true,
+    },
+    {
+      code: "yearly_stage_enter_11",
+      name: "Yearly Patrol Entry",
+      description: "Enter stage 1-1",
+      cadenceType: "yearly",
+      isActive: true,
+    },
+    {
+      code: "one_time_first_clear",
+      name: "First Victory",
+      description: "Clear your first stage",
+      cadenceType: "one_time",
+      isActive: true,
+    },
+    {
+      code: "chain_starter_1",
+      name: "Starter Chain I",
+      description: "Defeat 2 enemies",
+      cadenceType: "one_time",
+      isActive: true,
+      chainId: "starter_chain",
+      chainStep: 1,
+      requiresClaimToUnlockNext: true,
+    },
+    {
+      code: "chain_starter_2",
+      name: "Starter Chain II",
+      description: "Enter stage 1-1",
+      cadenceType: "one_time",
+      isActive: true,
+      chainId: "starter_chain",
+      chainStep: 2,
+      requiresClaimToUnlockNext: true,
+    },
+    {
+      code: "chain_starter_3",
+      name: "Starter Chain III",
+      description: "Clear stage 1-1",
+      cadenceType: "one_time",
+      isActive: true,
+      chainId: "starter_chain",
+      chainStep: 3,
+      requiresClaimToUnlockNext: true,
+    },
+  ]).onConflictDoNothing({ target: questDefinitions.code });
+
+  const questCodes = [
+    "daily_sortie_clear_1",
+    "weekly_boss_clear_3",
+    "monthly_clear_a_plus",
+    "yearly_stage_enter_11",
+    "one_time_first_clear",
+    "chain_starter_1",
+    "chain_starter_2",
+    "chain_starter_3",
+  ] as const;
+
+  const questByCode = new Map<string, number>();
+  for (const code of questCodes) {
+    const quest = await db.query.questDefinitions.findFirst({ where: eq(questDefinitions.code, code) });
+    if (!quest) {
+      throw new Error(`Seed quest definition missing: ${code}`);
+    }
+    questByCode.set(code, quest.id);
+  }
+
+  await db.insert(questObjectives).values([
+    {
+      questDefinitionId: questByCode.get("daily_sortie_clear_1")!,
+      objectiveOrder: 1,
+      objectiveType: "stage_clear",
+      targetCount: 1,
+      targetMapId: world.id,
+      targetStageId: stage11.id,
+    },
+    {
+      questDefinitionId: questByCode.get("weekly_boss_clear_3")!,
+      objectiveOrder: 1,
+      objectiveType: "kill_count",
+      targetCount: 3,
+      targetEnemyKey: "boss",
+    },
+    {
+      questDefinitionId: questByCode.get("monthly_clear_a_plus")!,
+      objectiveOrder: 1,
+      objectiveType: "stage_clear_min_grade",
+      targetCount: 1,
+      targetMapId: world.id,
+      targetStageId: stage11.id,
+      targetMinClearGrade: "A",
+    },
+    {
+      questDefinitionId: questByCode.get("yearly_stage_enter_11")!,
+      objectiveOrder: 1,
+      objectiveType: "stage_enter",
+      targetCount: 1,
+      targetMapId: world.id,
+      targetStageId: stage11.id,
+    },
+    {
+      questDefinitionId: questByCode.get("one_time_first_clear")!,
+      objectiveOrder: 1,
+      objectiveType: "stage_clear",
+      targetCount: 1,
+      targetMapId: world.id,
+      targetStageId: stage11.id,
+    },
+    {
+      questDefinitionId: questByCode.get("chain_starter_1")!,
+      objectiveOrder: 1,
+      objectiveType: "kill_count",
+      targetCount: 2,
+      targetEnemyKey: "normal",
+    },
+    {
+      questDefinitionId: questByCode.get("chain_starter_2")!,
+      objectiveOrder: 1,
+      objectiveType: "stage_enter",
+      targetCount: 1,
+      targetMapId: world.id,
+      targetStageId: stage11.id,
+    },
+    {
+      questDefinitionId: questByCode.get("chain_starter_3")!,
+      objectiveOrder: 1,
+      objectiveType: "stage_clear",
+      targetCount: 1,
+      targetMapId: world.id,
+      targetStageId: stage11.id,
+    },
+  ]).onConflictDoNothing();
+
+  await db.insert(questRewards).values([
+    {
+      questDefinitionId: questByCode.get("daily_sortie_clear_1")!,
+      rewardType: "resource",
+      resourceType: "fuel",
+      amount: 100,
+    },
+    {
+      questDefinitionId: questByCode.get("weekly_boss_clear_3")!,
+      rewardType: "resource",
+      resourceType: "ammo",
+      amount: 150,
+    },
+    {
+      questDefinitionId: questByCode.get("monthly_clear_a_plus")!,
+      rewardType: "equipment",
+      equipmentTemplateId: twinGun.id,
+      amount: 1,
+    },
+    {
+      questDefinitionId: questByCode.get("yearly_stage_enter_11")!,
+      rewardType: "resource",
+      resourceType: "premium_material",
+      amount: 5,
+    },
+    {
+      questDefinitionId: questByCode.get("one_time_first_clear")!,
+      rewardType: "ship",
+      shipTemplateId: fubukiTemplate.id,
+      amount: 1,
+    },
+    {
+      questDefinitionId: questByCode.get("chain_starter_1")!,
+      rewardType: "resource",
+      resourceType: "steel",
+      amount: 80,
+    },
+    {
+      questDefinitionId: questByCode.get("chain_starter_2")!,
+      rewardType: "resource",
+      resourceType: "bauxite",
+      amount: 80,
+    },
+    {
+      questDefinitionId: questByCode.get("chain_starter_3")!,
+      rewardType: "equipment",
+      equipmentTemplateId: twinGun.id,
+      amount: 1,
+    },
+  ]).onConflictDoNothing();
+
+  // 12) Seed preset tables.
+  await db.insert(fleetPresets).values({
+    userId: seededUser.id,
+    name: "Starter Preset",
+    sortOrder: 0,
+  }).onConflictDoNothing();
+
+  const seededFleetPreset = await db.query.fleetPresets.findFirst({
+    where: eq(fleetPresets.userId, seededUser.id),
+  });
+
+  if (!seededFleetPreset) {
+    throw new Error("Seed fleet preset missing after insert");
+  }
+
+  await db.insert(fleetPresetMembers).values([
+    { fleetPresetId: seededFleetPreset.id, slotIndex: 0, shipTemplateId: fubukiTemplate.id },
+    { fleetPresetId: seededFleetPreset.id, slotIndex: 1, shipTemplateId: akagiTemplate.id },
+  ]).onConflictDoNothing();
+
+  await db.insert(shipEquipmentPresets).values({
+    userId: seededUser.id,
+    name: "Starter DD Gun Preset",
+    shipTemplateId: fubukiTemplate.id,
+    sortOrder: 0,
+  }).onConflictDoNothing();
+
+  const seededShipEquipPreset = await db.query.shipEquipmentPresets.findFirst({
+    where: eq(shipEquipmentPresets.userId, seededUser.id),
+  });
+
+  if (!seededShipEquipPreset) {
+    throw new Error("Seed ship equipment preset missing after insert");
+  }
+
+  await db.insert(shipEquipmentPresetItems).values([
+    { shipEquipmentPresetId: seededShipEquipPreset.id, slotIndex: 0, equipmentTemplateId: twinGun.id },
+  ]).onConflictDoNothing();
+
+  // 13) Seed repair runtime table.
+  const existingRepairRun = await db.query.playerRepairRuns.findFirst({
+    where: eq(playerRepairRuns.userId, seededUser.id),
+  });
+
+  if (!existingRepairRun) {
+    const nowTs = new Date();
+    const startedAt = new Date(nowTs.getTime() - 120 * 60 * 1000);
+    const endsAt = new Date(startedAt.getTime() + 30 * 60 * 1000);
+    const completedAt = new Date(endsAt.getTime() + 60 * 1000);
+    const claimedAt = new Date(completedAt.getTime() + 60 * 1000);
+
+    await db.insert(playerRepairRuns).values({
+      userId: seededUser.id,
+      rosterEntryId: seededRoster.id,
+      status: "claimed",
+      hpLostSnapshot: 5,
+      shipWeightSnapshot: fubukiTemplate.weight,
+      shipLevelSnapshot: seededRoster.level,
+      durationMinutesSnapshot: 30,
+      startedAt,
+      endsAt,
+      completedAt,
+      claimedAt,
+      claimIdempotencyKey: `seed_repair_claim_${seededUser.id}`,
+    });
+  }
+
+  // 14) Seed player quest runtime tables.
+  const dailyWindow = await db.query.questCadenceWindows.findFirst({
+    where: eq(questCadenceWindows.cadenceType, "daily"),
+  });
+  const dailyQuestDef = await db.query.questDefinitions.findFirst({
+    where: eq(questDefinitions.code, "daily_sortie_clear_1"),
+  });
+
+  if (!dailyWindow || !dailyQuestDef) {
+    throw new Error("Seed daily quest runtime prerequisites missing");
+  }
+
+  await db.insert(playerQuests).values({
+    userId: seededUser.id,
+    questDefinitionId: dailyQuestDef.id,
+    cadenceWindowId: dailyWindow.id,
+    status: "available",
+  }).onConflictDoNothing();
+
+  const seededPlayerQuest = await db.query.playerQuests.findFirst({
+    where: and(
+      eq(playerQuests.userId, seededUser.id),
+      eq(playerQuests.questDefinitionId, dailyQuestDef.id),
+      eq(playerQuests.cadenceWindowId, dailyWindow.id)
+    ),
+  });
+
+  const dailyQuestObjective = await db.query.questObjectives.findFirst({
+    where: eq(questObjectives.questDefinitionId, dailyQuestDef.id),
+  });
+
+  if (!seededPlayerQuest || !dailyQuestObjective) {
+    throw new Error("Seed player quest runtime rows missing after insert");
+  }
+
+  await db.insert(playerQuestObjectiveProgress).values({
+    playerQuestId: seededPlayerQuest.id,
+    questObjectiveId: dailyQuestObjective.id,
+    progressCount: 0,
+    isComplete: false,
+  }).onConflictDoNothing();
+
+  // 15) Seed sortie runtime tables with one finalized sample.
+  const sortiePhaseToken = `seed_sortie_${seededUser.id}`;
+  let seededSortie = await db.query.playerSorties.findFirst({
+    where: eq(playerSorties.phaseToken, sortiePhaseToken),
+  });
+
+  if (!seededSortie) {
+    const startedAt = new Date(Date.now() - 30 * 60 * 1000);
+    const endedAt = new Date(startedAt.getTime() + 20 * 60 * 1000);
+    const finalizedAt = new Date(endedAt.getTime() + 60 * 1000);
+
+    await db.insert(playerSorties).values({
+      userId: seededUser.id,
+      fleetId: seededFleet.id,
+      worldStageId: stage11.id,
+      currentNodeId: nodeC.id,
+      state: "finalized",
+      phaseToken: sortiePhaseToken,
+      phaseIndex: 1,
+      pendingManualChoice: false,
+      disconnectFinalizationPending: false,
+      startedAt,
+      lastTransitionAt: endedAt,
+      endedAt,
+      finalizedAt,
+      finalizationReason: "explicit",
+    });
+
+    seededSortie = await db.query.playerSorties.findFirst({
+      where: eq(playerSorties.phaseToken, sortiePhaseToken),
+    });
+  }
+
+  if (!seededSortie) {
+    throw new Error("Seed sortie missing after insert");
+  }
+
+  await db.insert(playerSortieNodeVisits).values({
+    playerSortieId: seededSortie.id,
+    nodeId: nodeA.id,
+    visitOrder: 1,
+    routeMode: "manual",
+    selectedRouteId: routeFromA.id,
+    outcomeType: "navigation",
+    outcomePayload: { selectedRouteId: routeFromA.id },
+  }).onConflictDoNothing();
+
+  const seededNodeVisit = await db.query.playerSortieNodeVisits.findFirst({
+    where: and(
+      eq(playerSortieNodeVisits.playerSortieId, seededSortie.id),
+      eq(playerSortieNodeVisits.visitOrder, 1)
+    ),
+  });
+
+  if (!seededNodeVisit) {
+    throw new Error("Seed sortie node visit missing after insert");
+  }
+
+  await db.insert(playerSortieManualChoices).values({
+    playerSortieId: seededSortie.id,
+    nodeVisitId: seededNodeVisit.id,
+    nodeId: nodeA.id,
+    choiceToken: `seed_choice_${seededSortie.id}`,
+    allowedEdgeIds: [routeFromA.id],
+    selectedRouteId: routeFromA.id,
+    status: "resolved",
+    resolvedAt: new Date(),
+  }).onConflictDoNothing();
+
+  const existingBattleSnapshot = await db.query.playerSortieBattleSnapshots.findFirst({
+    where: eq(playerSortieBattleSnapshots.playerSortieId, seededSortie.id),
+  });
+
+  if (!existingBattleSnapshot) {
+    await db.insert(playerSortieBattleSnapshots).values({
+      playerSortieId: seededSortie.id,
+      nodeVisitId: seededNodeVisit.id,
+      nodeId: nodeC.id,
+      formation: "line_ahead",
+      battleResult: "victory",
+      expDelta: 20,
+      resourceDelta: { fuel: -3, ammo: -2 },
+      rewardPayload: { steel: 10 },
+    });
+  }
+
+  await db.insert(playerSortiePhaseTransitions).values({
+    playerSortieId: seededSortie.id,
+    phaseIndex: 1,
+    fromState: "started",
+    toState: "finalized",
+    phaseToken: `seed_phase_transition_${seededSortie.id}`,
+    requiredAction: "ack_result",
+    payload: { reason: "seed_finalization" },
+  }).onConflictDoNothing();
+
+  // 16) Seed audit table.
+  const existingAuditEvent = await db.query.auditEvents.findFirst({
+    where: and(
+      eq(auditEvents.userId, seededUser.id),
+      eq(auditEvents.action, "seed_setup")
+    ),
+  });
+
+  if (!existingAuditEvent) {
+    await db.insert(auditEvents).values({
+      userId: seededUser.id,
+      action: "seed_setup",
+      source: "seed",
+      entityType: "user",
+      entityId: String(seededUser.id),
+      idempotencyKey: `seed_audit_${seededUser.id}`,
+      metadata: { initialized: true },
+    });
+  }
 
   console.log("Seed completed successfully");
 }

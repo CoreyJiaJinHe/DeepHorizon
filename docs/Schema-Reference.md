@@ -32,6 +32,7 @@ This document summarizes the current PostgreSQL schema in apps/server/src/db/sch
 - Key columns:
   - Identity: id, code, name, description, ship_class, rarity.
   - Stats: firepower, torpedo, aa, armor, hp, evasion, airplane_count, asw, speed, los, range, luck.
+  - Sortie supply capacity: total_fuel, total_ammo.
   - Repair input: weight.
   - Equipment model: slot_count.
 - Constraints: code unique, non-negative stat checks, hp/weight positive checks.
@@ -44,8 +45,34 @@ This document summarizes the current PostgreSQL schema in apps/server/src/db/sch
 ### roster_entries
 - Purpose: player-owned ship instances.
 - Key columns: id, user_id, ship_template_id, level, max_hp, current_hp, is_locked.
+- Mutable stat columns: current_firepower, current_torpedo, current_aa, current_armor, current_evasion, current_asw, current_los, current_luck.
+- Sortie runtime columns: current_fuel, current_ammo, current_airplane_count.
 - Constraints: level >= 1, max_hp > 0, current_hp between 0 and max_hp.
 - Notes: duplicate ships are allowed; no uniqueness on ship_template_id per user.
+### ship_template_stat_caps
+- Purpose: immutable per-template stat caps used by growth and duplicate-consumption rules.
+- Key columns: ship_template_id, stat_key, base_cap.
+- Notes:
+  - Includes caps for growth-eligible combat stats and Limit Break HP cap handling.
+  - Service logic computes effective cap from base cap + progression modifiers.
+
+### ship_level_exp_thresholds
+- Purpose: immutable level curve table for deterministic EXP progression.
+- Key columns: level, required_exp_to_next, total_exp_to_reach.
+- Notes:
+  - Supports level-based growth interpolation and level-cap enforcement.
+
+### Ship Growth Scope Boundary
+- Database scope:
+  - Persists mutable per-ship stats and sortie consumables on roster entries.
+  - Persists immutable per-template stat caps.
+  - Persists deterministic EXP thresholds for level progression.
+- Service/gameplay scope:
+  - Applies duplicate-consumption stat gains for firepower, torpedo, aa, and armor.
+  - Applies random +1 growth rolls for firepower, torpedo, aa, and armor on level-up.
+  - Applies linear level-to-cap interpolation for evasion, asw, and los through level 100.
+  - HP is not part of normal growth and only changes through Limit Break rules.
+  - Enforces cap clamps and writes updated values back to roster rows.
 
 ## Equipment Content and Ownership
 
@@ -152,6 +179,33 @@ This document summarizes the current PostgreSQL schema in apps/server/src/db/sch
 
 ### player_world_progression
 - Purpose: per-user stage progression and clear tracking.
+
+## Sortie Runtime Persistence
+
+### Why Sortie Runtime Is Stored
+- Gameplay transition logic is still executed in server memory.
+- Runtime state is persisted so the server-authoritative flow survives process restarts and disconnects.
+- Persisted phase tokens and transition checkpoints protect idempotency for retried client calls.
+- Worker jobs (timeout/disconnect finalization) require durable rows to resolve stale sessions safely.
+
+### player_sorties
+- Purpose: canonical active/finalized sortie runtime row.
+- Key columns: user_id, fleet_id, world_stage_id, state, phase_token, phase_index, timestamps.
+- Active uniqueness: one active sortie per user is enforced by a partial unique index.
+- Retention policy: finalized rows are operational history only (default 24h retention, configurable up to 7d).
+- Visibility policy: user-facing history should be a capped recent window (default last 5 finalized sorties).
+
+### player_sortie_node_visits
+- Purpose: ordered traversal history and node outcome snapshots.
+
+### player_sortie_manual_choices
+- Purpose: pending/resolved manual route-choice snapshots.
+
+### player_sortie_battle_snapshots
+- Purpose: immutable combat result payloads (formation/result/reward deltas).
+
+### player_sortie_phase_transitions
+- Purpose: deterministic phase transition checkpoints for replay-safe progression.
 
 ## Expedition System
 

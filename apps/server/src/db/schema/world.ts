@@ -15,6 +15,7 @@ import { sql } from "drizzle-orm";
 export const worldStageType = pgEnum("world_stage_type", ["normal", "special"]);
 export const worldNodeType = pgEnum("world_node_type", ["start", "normal", "boss", "dead_end"]);
 export const worldRouteConditionType = pgEnum("world_route_condition_type", ["composition", "line_of_sight"]);
+export const worldRouteModeType = pgEnum("world_route_mode_type", ["auto", "manual"]);
 
 export const worldTemplates = pgTable(
     "world_templates",
@@ -81,6 +82,7 @@ export const worldStageRoutes = pgTable(
         id: serial("id").primaryKey(),
         worldStageId: integer("world_stage_id").notNull().references(() => worldStages.id, { onDelete: "cascade" }),
         fromNodeId: integer("from_node_id").notNull().references(() => worldStageNodes.id, { onDelete: "cascade" }),
+        routeMode: worldRouteModeType("route_mode").notNull().default("auto"),
         successNodeId: integer("success_node_id").notNull().references(() => worldStageNodes.id, { onDelete: "restrict" }),
         failureNodeId: integer("failure_node_id").notNull().references(() => worldStageNodes.id, { onDelete: "restrict" }),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

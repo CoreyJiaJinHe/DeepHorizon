@@ -154,6 +154,8 @@ export const playerAccountCaps = pgTable(
         shipgirlCapAmount: integer("shipgirl_cap_amount").notNull().default(50),
         equipmentCapLevel: integer("equipment_cap_level").notNull().default(1),
         equipmentCapAmount: integer("equipment_cap_amount").notNull(),
+        fleetPresetCapacity: integer("fleet_preset_capacity").notNull().default(10),
+        shipEquipmentPresetCapacity: integer("ship_equipment_preset_capacity").notNull().default(20),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => ({
@@ -162,5 +164,7 @@ export const playerAccountCaps = pgTable(
         equipmentLevelPositive: check("player_account_caps_equipment_level_positive_chk", sql`${t.equipmentCapLevel} > 0`),
         shipgirlCapPositive: check("player_account_caps_shipgirl_cap_positive_chk", sql`${t.shipgirlCapAmount} > 0`),
         equipmentCapPositive: check("player_account_caps_equipment_cap_positive_chk", sql`${t.equipmentCapAmount} > 0`),
+        fleetPresetCapacityPositive: check("player_account_caps_fleet_preset_capacity_positive_chk", sql`${t.fleetPresetCapacity} > 0`),
+        shipEquipmentPresetCapacityPositive: check("player_account_caps_ship_equipment_preset_capacity_positive_chk", sql`${t.shipEquipmentPresetCapacity} > 0`),
     })
 );

@@ -983,10 +983,44 @@ Locked feature contracts:
 - Luck progression is separate from Limit Break progression.
 - Luck actions must not mutate Limit Break counters.
 
+2.1 Duplicate-consumption stat growth (locked)
+- Duplicate/undesired ship consumption can increase only these four stats:
+	- firepower
+	- torpedo
+	- aa
+	- armor
+- Duplicate-consumption growth for these stats must clamp at each stat's cap.
+- HP is not part of duplicate-consumption growth and only changes through Limit Break rules.
+
+2.2 Level-up growth model (locked)
+- Random +1 growth model applies to:
+	- firepower
+	- torpedo
+	- aa
+	- armor
+- Each eligible level-up may increase one or more of the above stats by +1 according to game logic, never above cap.
+- Linear mapping model applies to:
+	- evasion
+	- asw
+	- los
+- Linear stats begin at their minimum value and scale with level such that they reach cap at level 100.
+- Formula evaluation and RNG are service-layer responsibilities; DB persists inputs, caps, and resulting values.
+
 3. EXP progression persistence
 - Player-owned ships must persist both current EXP toward next level and total accumulated EXP.
 - Level-up thresholds must come from DB tables, not hardcoded constants.
 - EXP progression data must support max-level enforcement tied to Limit Break state.
+
+3.1 Scope boundary for growth behavior
+- Schema scope:
+	- mutable roster stat persistence (`current_*`, `max_hp`, consumables)
+	- immutable cap persistence (`ship_template_stat_caps`)
+	- immutable level curve persistence (`ship_level_exp_thresholds`)
+- Service scope:
+	- duplicate-consumption growth resolution
+	- level-up random +1 resolution
+	- linear interpolation for evasion/asw/los to level 100 cap
+	- cap clamp enforcement and row updates
 
 Tables/columns to add in this ticket:
 
@@ -1094,6 +1128,15 @@ Out-of-scope for this ticket:
 1. API endpoints for applying limit breaks or luck growth.
 2. Combat formula balancing for exact stat growth curves beyond cap contract.
 3. UI flows for duplicate consumption confirmation.
+
+Follow-up implementation placement:
+1. Phase 3 service milestone (new): Ship growth application services
+- Implement authoritative growth application endpoints/services that:
+	- consume duplicates for firepower/torpedo/aa/armor growth,
+	- apply random +1 level-up growth for firepower/torpedo/aa/armor,
+	- apply linear level-up mapping for evasion/asw/los,
+	- clamp all growth at configured caps from `ship_template_stat_caps`.
+- Add integration tests for cap behavior, deterministic clamp rules, and level-100 linear-cap completion.
 
 ### 3.4.8) Sortie Runtime and Navigation Rules (Locked)
 These rules are locked for implementation and must be preserved across schema, API, and worker behavior.

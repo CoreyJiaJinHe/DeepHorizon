@@ -64,6 +64,9 @@ export const equipmentTagEnum = pgEnum("equipment_tag", [
     "auxiliary",
     "drum",
     "special_ammo",
+    "armor",
+    "crew",
+    "shell",
     "other",
 ]);
 //Rarity: 1-6, where 6 is the rarest. In words that is: common, uncommon, rare, elite, super rare, legendary
