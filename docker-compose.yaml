@@ -1,0 +1,26 @@
+# docker-compose.yml
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: deep_horizon-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: deephorizon_game
+    ports:
+      - "5432:5432"
+    volumes:
+      - deephorizongame_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d deephorizon_game"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  # The 'name' key forces the exact volume name on the host
+  deephorizongame_postgres_data:
+    name: deephorizongame_postgres_data
