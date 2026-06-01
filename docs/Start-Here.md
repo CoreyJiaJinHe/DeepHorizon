@@ -29,7 +29,7 @@ Create runtime env files for services:
 Minimum required values:
 
 ```dotenv
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/kancolle_game
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/deephorizon_game
 SESSION_SECRET=change-me
 APP_TIMEZONE=UTC
 DAILY_RESET_HOUR_UTC=0

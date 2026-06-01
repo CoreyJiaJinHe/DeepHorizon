@@ -98,6 +98,8 @@ How to use:
   - Basic abuse protection per route/IP.
 - `@fastify/swagger`, `@fastify/swagger-ui`
   - OpenAPI document generation and docs UI endpoint.
+- `@fastify/sensible`
+  - HTTP error handling
 - `zod`
   - Runtime schema validation and type inference.
 - `dotenv`
