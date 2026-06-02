@@ -22,7 +22,10 @@ const server = Fastify({ logger: true });
 // Register sensible plugin
 await server.register(sensible);
 // 1. Register Core Plugins
-await server.register(cors, { origin: true, credentials: true });
+await server.register(cors, {
+  origin: 'http://localhost:5173',
+  credentials: true
+});
 await server.register(cookie);
 await server.register(rateLimit, { max: 100, timeWindow: "1 minute" });
 

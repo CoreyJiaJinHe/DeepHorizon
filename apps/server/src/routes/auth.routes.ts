@@ -14,7 +14,6 @@ const userLoginSchema = z.object({
   password: z.string(),
 });
 
-
 export async function authRoutes(fastify: FastifyInstance) {
   // POST /auth/register
   fastify.post('/auth/register', async (request, reply) => {
@@ -31,7 +30,7 @@ export async function authRoutes(fastify: FastifyInstance) {
           })),
         });
       }
-      throw error; // Re-throw if it's not a Zod error
+      throw error;
     }
 
     const { username, password } = parsedBody;
@@ -40,17 +39,20 @@ export async function authRoutes(fastify: FastifyInstance) {
       const user = await AuthService.register(username, password);
       return reply.status(201).send({ user: { id: user.id, username: user.username } });
     } catch (error: any) {
-      if (error.message === 'Username already taken') {
-        // fastify-sensible errors can be sent directly
-        return reply.send(fastify.httpErrors.conflict('Username already taken'));
+      // Log the error for debugging
+      fastify.log.error(error, 'Registration failed');
+      
+      // Handle specific known errors
+      if (error.message?.includes('Username already taken') || error.code === '23505') { // 23505 is PostgreSQL unique violation
+        return reply.status(409).send({ error: 'Username already taken' });
       }
-      return reply.send(fastify.httpErrors.internalServerError('Internal server error'));
+      
+      // Generic error
+      return reply.status(500).send({ error: 'Internal server error' });
     }
   });
 
 
-  // POST /auth/login
-  
   // POST /auth/login
   fastify.post('/auth/login', async (request, reply) => {
     let parsedBody;
