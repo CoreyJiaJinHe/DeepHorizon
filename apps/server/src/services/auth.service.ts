@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { users, userSessions } from '../db/schema';
+import { users, userSessions, activeUserSessions } from '../db/schema';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 import argon2 from 'argon2';
 import { randomBytes } from 'crypto';
@@ -53,19 +53,36 @@ export class AuthService {
         if (!isValid) {
             throw new AuthError('Invalid credentials');
         }
+        // 1. Handle existing active session: Move it to history before creating a new one
+        const existingActiveSession = await db
+            .select()
+            .from(activeUserSessions)
+            .where(eq(activeUserSessions.userId, user.id))
+            .limit(1);
 
-        await db
-            .update(userSessions)
-            .set({ revokedAt: new Date() })
-            .where(eq(userSessions.userId, user.id));
+        if (existingActiveSession.length > 0) {
+            const oldSession = existingActiveSession[0];
+            // Archive the old active session to the history table
+            await db.insert(userSessions).values({
+                userId: oldSession.userId,
+                sessionTokenHash: oldSession.sessionTokenHash,
+                expiresAt: oldSession.expiresAt,
+                revokedAt: new Date(), // Mark as revoked in history
+            });
+            // Remove from active table
+            await db
+                .delete(activeUserSessions)
+                .where(eq(activeUserSessions.userId, user.id));
+        }
 
+        // 2. Create new active session
         const sessionToken = randomBytes(32).toString('hex');
         const sessionTokenHash = await argon2.hash(sessionToken);
 
         const expiresAt = new Date();
         expiresAt.setHours(expiresAt.getHours() + 24);
 
-        await db.insert(userSessions).values({
+        await db.insert(activeUserSessions).values({
             userId: user.id,
             sessionTokenHash,
             expiresAt,
@@ -80,34 +97,58 @@ export class AuthService {
     static async logout(sessionToken: string) {
         const sessionTokenHash = await argon2.hash(sessionToken);
 
+
+        // 1. Find the active session
+        const [activeSession] = await db
+            .select()
+            .from(activeUserSessions)
+            .where(eq(activeUserSessions.sessionTokenHash, sessionTokenHash))
+            .limit(1);
+
+        if (!activeSession) {
+            // Session not found in active table (already logged out or expired)
+            return;
+        }
+
+        // 2. Move to history
+        await db.insert(userSessions).values({
+            userId: activeSession.userId,
+            sessionTokenHash: activeSession.sessionTokenHash,
+            expiresAt: activeSession.expiresAt,
+            revokedAt: new Date(),
+        });
+
+        // 3. Delete from active table
         await db
-            .update(userSessions)
-            .set({ revokedAt: new Date() })
-            .where(eq(userSessions.sessionTokenHash, sessionTokenHash));
+            .delete(activeUserSessions)
+            .where(eq(activeUserSessions.id, activeSession.id));
     }
 
     static async getCurrentUser(sessionToken: string) {
         const sessionTokenHash = await argon2.hash(sessionToken);
 
-        const [session] = await db
+        // 1. Check the ACTIVE table only
+        const [activeSession] = await db
             .select({
                 user: users,
-                session: userSessions,
+                session: activeUserSessions,
             })
-            .from(userSessions)
-            .innerJoin(users, eq(userSessions.userId, users.id))
-            .where(eq(userSessions.sessionTokenHash, sessionTokenHash))
+            .from(activeUserSessions)
+            .innerJoin(users, eq(activeUserSessions.userId, users.id))
+            .where(eq(activeUserSessions.sessionTokenHash, sessionTokenHash))
             .limit(1);
 
-        if (!session) {
+        if (!activeSession) {
             return null;
         }
 
-        // Check expiration and revocation
-        if (session.session.revokedAt || session.session.expiresAt < new Date()) {
+        // 2. Check expiration
+        if (activeSession.session.expiresAt < new Date()) {
+            // If expired, we should probably clean it up, but for now just return null
+            // Optionally: You could auto-logout here by moving to history
             return null;
         }
 
-        return session.user;
+        return activeSession.user;
     }
 }
