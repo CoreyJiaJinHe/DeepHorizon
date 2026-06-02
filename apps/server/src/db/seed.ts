@@ -47,7 +47,7 @@ import {
   shipEquipmentPresetItems,
   shipEquipmentPresets,
   shipTemplateEquipmentSlots,
-  shipTemplateStatCaps,
+  // shipTemplateStatCaps,
   playerWorldProgression,
   playerResources,
   repairRunStatusEnum,
@@ -131,6 +131,14 @@ async function main() {
       los: 7,
       range: "short",
       luck: 10,
+      capFirepower: 69,
+      capTorpedo: 89,
+      capAA: 59,
+      capArmor: 49,
+      capEvasion: 89,
+      capASW: 79,
+      capLOS: 49,
+      capLuck: 49,
       totalFuel: 15,
       totalAmmo: 15,
       weight: 8,
@@ -154,6 +162,14 @@ async function main() {
       los: 42,
       range: "long",
       luck: 12,
+      capFirepower: 59,
+      capTorpedo: 0,
+      capAA: 119,
+      capArmor: 89,
+      capEvasion: 79,
+      capASW: 0,
+      capLOS: 99,
+      capLuck: 69,
       totalFuel: 60,
       totalAmmo: 60,
       weight: 36,
@@ -682,26 +698,6 @@ async function main() {
   if (!fubukiTemplate || !akagiTemplate) {
     throw new Error("Seed ship templates missing for growth-cap baseline");
   }
-
-  await db.insert(shipTemplateStatCaps).values([
-    { shipTemplateId: fubukiTemplate.id, statKey: "firepower", baseCap: 69 },
-    { shipTemplateId: fubukiTemplate.id, statKey: "torpedo", baseCap: 89 },
-    { shipTemplateId: fubukiTemplate.id, statKey: "aa", baseCap: 59 },
-    { shipTemplateId: fubukiTemplate.id, statKey: "armor", baseCap: 49 },
-    { shipTemplateId: fubukiTemplate.id, statKey: "evasion", baseCap: 89 },
-    { shipTemplateId: fubukiTemplate.id, statKey: "asw", baseCap: 79 },
-    { shipTemplateId: fubukiTemplate.id, statKey: "los", baseCap: 49 },
-    { shipTemplateId: fubukiTemplate.id, statKey: "luck", baseCap: 49 },
-
-    { shipTemplateId: akagiTemplate.id, statKey: "firepower", baseCap: 59 },
-    { shipTemplateId: akagiTemplate.id, statKey: "torpedo", baseCap: 0 },
-    { shipTemplateId: akagiTemplate.id, statKey: "aa", baseCap: 119 },
-    { shipTemplateId: akagiTemplate.id, statKey: "armor", baseCap: 89 },
-    { shipTemplateId: akagiTemplate.id, statKey: "evasion", baseCap: 79 },
-    { shipTemplateId: akagiTemplate.id, statKey: "asw", baseCap: 0 },
-    { shipTemplateId: akagiTemplate.id, statKey: "los", baseCap: 99 },
-    { shipTemplateId: akagiTemplate.id, statKey: "luck", baseCap: 69 },
-  ]).onConflictDoNothing();
 
   const expRows: Array<{ level: number; requiredExpToNext: bigint; totalExpToReach: bigint }> = [];
   let cumulativeExp = 0n;

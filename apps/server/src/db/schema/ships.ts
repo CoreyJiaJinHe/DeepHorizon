@@ -92,6 +92,16 @@ export const shipTemplates = pgTable(
         los: integer("los").notNull(),
         range: shipRangeEnum("range").notNull(),
         luck: integer("luck").notNull(),
+
+        capFirepower: integer("cap_firepower").notNull().default(0),
+        capTorpedo: integer("cap_torpedo").notNull().default(0),
+        capAA: integer("cap_aa").notNull().default(0),
+        capArmor: integer("cap_armor").notNull().default(0),
+        capEvasion: integer("cap_evasion").notNull().default(0),
+        capASW: integer("cap_asw").notNull().default(0),
+        capLOS: integer("cap_los").notNull().default(0),
+        capLuck: integer("cap_luck").notNull().default(0),
+
         totalFuel: integer("total_fuel").notNull().default(0),
         totalAmmo: integer("total_ammo").notNull().default(0),
         weight: integer("weight").notNull(),
@@ -112,6 +122,17 @@ export const shipTemplates = pgTable(
         check("ship_templates_asw_non_negative_chk", sql`${t.asw} >= 0`),
         check("ship_templates_los_non_negative_chk", sql`${t.los} >= 0`),
         check("ship_templates_luck_non_negative_chk", sql`${t.luck} >= 0`),
+
+        check("ship_templates_cap_firepower_non_negative_chk", sql`${t.capFirepower} >= 0`),
+        check("ship_templates_cap_torpedo_non_negative_chk", sql`${t.capTorpedo} >= 0`),
+        check("ship_templates_cap_aa_non_negative_chk", sql`${t.capAA} >= 0`),
+        check("ship_templates_cap_armor_non_negative_chk", sql`${t.capArmor} >= 0`),
+        check("ship_templates_cap_evasion_non_negative_chk", sql`${t.capEvasion} >= 0`),
+        check("ship_templates_cap_asw_non_negative_chk", sql`${t.capASW} >= 0`),
+        check("ship_templates_cap_los_non_negative_chk", sql`${t.capLOS} >= 0`),
+        check("ship_templates_cap_luck_non_negative_chk", sql`${t.capLuck} >= 0`),
+    
+
         check("ship_templates_total_fuel_non_negative_chk", sql`${t.totalFuel} >= 0`),
         check("ship_templates_total_ammo_non_negative_chk", sql`${t.totalAmmo} >= 0`),
         check("ship_templates_weight_positive_chk", sql`${t.weight} > 0`),
@@ -145,23 +166,23 @@ export const shipTemplateEquipmentSlots = pgTable(
     ]
 );
 
-// Base stat caps per ship template and stat key.
-// Runtime effective cap scales with limit break count.
-export const shipTemplateStatCaps = pgTable(
-    "ship_template_stat_caps",
-    {
-        shipTemplateId: integer("ship_template_id")
-            .notNull()
-            .references(() => shipTemplates.id, { onDelete: "cascade" }),
-        statKey: shipStatKeyEnum("stat_key").notNull(),
-        baseCap: integer("base_cap").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    },
-    (t) => [
-        primaryKey({ columns: [t.shipTemplateId, t.statKey] }),
-        check("ship_template_stat_caps_base_cap_non_negative_chk", sql`${t.baseCap} >= 0`),
-    ]
-);
+// // Base stat caps per ship template and stat key.
+// // Runtime effective cap scales with limit break count.
+// export const shipTemplateStatCaps = pgTable(
+//     "ship_template_stat_caps",
+//     {
+//         shipTemplateId: integer("ship_template_id")
+//             .notNull()
+//             .references(() => shipTemplates.id, { onDelete: "cascade" }),
+//         statKey: shipStatKeyEnum("stat_key").notNull(),
+//         baseCap: integer("base_cap").notNull(),
+//         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+//     },
+//     (t) => [
+//         primaryKey({ columns: [t.shipTemplateId, t.statKey] }),
+//         check("ship_template_stat_caps_base_cap_non_negative_chk", sql`${t.baseCap} >= 0`),
+//     ]
+// );
 
 // Level thresholds for EXP progression from 1..150.
 export const shipLevelExpThresholds = pgTable(

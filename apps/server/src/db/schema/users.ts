@@ -1,4 +1,4 @@
-import { index, integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { index, integer, pgTable, serial, text, timestamp ,unique} from "drizzle-orm/pg-core";
 export interface User {
   id: number;
   username: string;
@@ -15,6 +15,18 @@ export const users = pgTable("users", {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
+
+// --- NEW TABLE: Active Sessions ---
+// This table holds ONLY the currently valid session for each user.
+export const activeUserSessions = pgTable("active_user_sessions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(), // Enforces 1:1
+  sessionTokenHash: text("session_token_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  userIdx: unique("active_sessions_user_id_unique").on(t.userId), // Explicit unique constraint
+}));
 
 
 export const userSessions = pgTable("user_sessions", {
@@ -36,4 +48,13 @@ export interface UserSession {
   sessionTokenHash: string;
   expiresAt: Date;
   revokedAt: Date | null;
+}
+
+// New type for active sessions
+export interface ActiveUserSession {
+  id: number;
+  userId: number;
+  sessionTokenHash: string;
+  expiresAt: Date;
+  createdAt: Date;
 }
