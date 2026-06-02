@@ -1,11 +1,21 @@
 import { index, integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+export interface User {
+  id: number;
+  username: string;
+  passwordHash: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
+
+
 
 export const userSessions = pgTable("user_sessions", {
   id: serial("id").primaryKey(),
@@ -18,3 +28,12 @@ export const userSessions = pgTable("user_sessions", {
   userIdx: index("user_sessions_user_id_idx").on(t.userId),
   expiresAtIdx: index("user_sessions_expires_at_idx").on(t.expiresAt),
 }));
+
+// 4. Export the UserSessions type as well if needed
+export interface UserSession {
+  id: number;
+  userId: number;
+  sessionTokenHash: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+}
