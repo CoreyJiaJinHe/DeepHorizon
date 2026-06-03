@@ -27,12 +27,12 @@ pnpm db:studio
 
 Confirm these table groups exist:
 - Identity/session: users, user_sessions
-- Ship domain: ship_class_slot_rules, ship_templates, ship_template_equipment_slots, roster_entries
+- Ship domain: ship_type_slot_rules, ship_templates, ship_template_equipment_slots, roster_entries
 - Equipment domain: equipment_templates, equipment_template_stats, equipment_template_tags, equipment_template_upgrade_stats, player_equipment, roster_equipment_assignments
 - Fleet domain: fleets, fleet_members
 - Base/economy: player_resources, player_base, base_upgrade_templates, base_upgrade_template_costs, player_resource_caps, player_passive_regen, player_account_caps
 - Progression/world: world_templates, world_stages, world_stage_nodes, world_stage_routes, world_stage_route_conditions, player_world_progression
-- Expedition domain: expedition_templates, expedition_rewards, expedition_ship_class_requirements, expedition_stat_requirements, expedition_equipment_requirements, expedition_reward_modifiers, player_expedition_runs, player_expedition_run_rewards
+- Expedition domain: expedition_templates, expedition_rewards, expedition_ship_type_requirements, expedition_stat_requirements, expedition_equipment_requirements, expedition_reward_modifiers, player_expedition_runs, player_expedition_run_rewards
 - Repair domain: player_repair_runs
 - Presets: fleet_presets, fleet_preset_members, ship_equipment_presets, ship_equipment_preset_items
 - Audit: audit_events

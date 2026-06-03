@@ -11,7 +11,10 @@
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen",
       "autoAttachChildProcesses": true,
-      "skipFiles": ["<node_internals>/**"]
+      "skipFiles": ["<node_internals>/**"],
+      "presentation": {
+        "hidden": true
+      }
     },
     {
       "name": "Worker: Dev",
@@ -23,7 +26,10 @@
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen",
       "autoAttachChildProcesses": true,
-      "skipFiles": ["<node_internals>/**"]
+      "skipFiles": ["<node_internals>/**"],
+      "presentation": {
+        "hidden": true
+      }
     },
     {
       "name": "Client: Dev Server",
@@ -35,14 +41,20 @@
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen",
       "autoAttachChildProcesses": true,
-      "skipFiles": ["<node_internals>/**"]
+      "skipFiles": ["<node_internals>/**"],
+      "presentation": {
+        "hidden": true
+      }
     },
     {
       "name": "Client: Open Browser",
       "type": "pwa-chrome",
       "request": "launch",
       "url": "http://127.0.0.1:5173",
-      "webRoot": "${workspaceFolder}/apps/client/src"
+      "webRoot": "${workspaceFolder}/apps/client/src",
+      "presentation": {
+        "hidden": true
+      }
     },
     {
       "name": "DB: Generate",
@@ -53,7 +65,10 @@
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen",
-      "skipFiles": ["<node_internals>/**"]
+      "skipFiles": ["<node_internals>/**"],
+      "presentation": {
+        "hidden": true
+      }
     },
     {
       "name": "DB: Migrate",
@@ -64,7 +79,10 @@
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen",
-      "skipFiles": ["<node_internals>/**"]
+      "skipFiles": ["<node_internals>/**"],
+      "presentation": {
+        "hidden": true
+      }
     },
     {
       "name": "DB: Check (Generate + Migrate)",
@@ -75,7 +93,10 @@
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen",
-      "skipFiles": ["<node_internals>/**"]
+      "skipFiles": ["<node_internals>/**"],
+      "presentation": {
+        "hidden": true
+      }
     },
     {
       "name": "DB: Sync (Generate + Migrate + Seed)",
@@ -97,27 +118,25 @@
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen",
-      "skipFiles": ["<node_internals>/**"]
+      "skipFiles": ["<node_internals>/**"],
+      "presentation": {
+        "hidden": true
+      }
     },
     {
       "name": "DB: Open Drizzle Browser",
       "type": "pwa-chrome",
       "request": "launch",
-      "url": "https://local.drizzle.studio"
+      "url": "https://local.drizzle.studio",
+      "presentation": {
+        "hidden": true
+      }
     }
   ],
   "compounds": [
     {
-      "name": "App: Dev (Server + Worker + Client)",
-      "configurations": ["Server: Dev", "Worker: Dev", "Client: Dev Server"]
-    },
-    {
       "name": "App: Dev + Browser",
       "configurations": ["Server: Dev", "Worker: Dev", "Client: Dev Server", "Client: Open Browser"]
-    },
-    {
-      "name": "DB: Studio + Browser",
-      "configurations": ["DB: Drizzle Studio", "DB: Open Drizzle Browser"]
     },
     {
       "name": "DB: Sync + Studio + Browser",
@@ -126,6 +145,10 @@
         "DB: Drizzle Studio",
         "DB: Open Drizzle Browser"
       ]
-    }
+    },
+    {
+      "name": "DB: Studio + Browser",
+      "configurations": ["DB: Drizzle Studio", "DB: Open Drizzle Browser"]
+    },
   ]
 }
