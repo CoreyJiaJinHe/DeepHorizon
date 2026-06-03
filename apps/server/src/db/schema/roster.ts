@@ -9,6 +9,7 @@ import {
     serial,
     text,
     timestamp,
+    uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { shipTemplates, users } from "../schema";
@@ -18,6 +19,7 @@ export const rosterEntries= pgTable(
     {
         id: serial("id").primaryKey(),
         userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+        playerShipId: integer("player_ship_id").notNull(), // <--- THE NEW PER-USER ID
         shipTemplateId: integer("ship_template_id").notNull().references(() => shipTemplates.id, { onDelete: "restrict" }),
         level: integer("level").notNull().default(1),
         maxLevel: integer("max_level").notNull().default(100),
@@ -43,6 +45,8 @@ export const rosterEntries= pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
+        uniqueIndex("roster_entries_user_ship_id_unique_idx").on(t.userId, t.playerShipId),
+
         check("roster_entries_level_positive_chk", sql`${t.level} >= 1`),
         check("roster_entries_max_level_bounds_chk", sql`${t.maxLevel} between 1 and 150`),
         check("roster_entries_limit_break_count_bounds_chk", sql`${t.limitBreakCount} between 0 and 5`),

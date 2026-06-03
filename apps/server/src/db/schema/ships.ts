@@ -13,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
-export const shipClassEnum = pgEnum("ship_class", [
+export const shipTypeEnum = pgEnum("ship_type", [
     "coastal",
     "destroyer",
     "light_cruiser",
@@ -44,19 +44,22 @@ export const shipRangeEnum = pgEnum("ship_range", [
 // auxiliary: 2-4,
 // light_cruiser: 3-5
 // heavy_cruiser / aircraft_carrier / battleship: 4-6
-export const shipClassSlotRules = pgTable(
-    "ship_class_slot_rules",
-    {
-        shipClass: shipClassEnum("ship_class").primaryKey(),
-        minSlots: integer("min_slots").notNull(),
-        maxSlots: integer("max_slots").notNull(),
-    },
-    (t) => [
-        check("ship_class_slot_rules_min_slots_bounds_chk", sql`${t.minSlots} between 1 and 6`),
-        check("ship_class_slot_rules_max_slots_bounds_chk", sql`${t.maxSlots} between 1 and 6`),
-        check("ship_class_slot_rules_min_le_max_chk", sql`${t.minSlots} <= ${t.maxSlots}`),
-    ]
-);
+
+
+//I am realizing that this might never be used unless I enforce equipment restrictions on the slots.
+// export const shipTypeSlotRules = pgTable(
+//     "ship_type_slot_rules",
+//     {
+//         shipType: shipTypeEnum("ship_type").primaryKey(),
+//         minSlots: integer("min_slots").notNull(),
+//         maxSlots: integer("max_slots").notNull(),
+//     },
+//     (t) => [
+//         check("ship_type_slot_rules_min_slots_bounds_chk", sql`${t.minSlots} between 1 and 6`),
+//         check("ship_type_slot_rules_max_slots_bounds_chk", sql`${t.maxSlots} between 1 and 6`),
+//         check("ship_type_slot_rules_min_le_max_chk", sql`${t.minSlots} <= ${t.maxSlots}`),
+//     ]
+// );
 
 export const shipStatKeyEnum = pgEnum("ship_stat_key", [
     "firepower",
@@ -77,9 +80,11 @@ export const shipTemplates = pgTable(
         name: text("name").notNull(),
         description: text("description").notNull(),
         rarity: integer("rarity").notNull(),
-        shipClass: shipClassEnum("ship_class")
-            .notNull()
-            .references(() => shipClassSlotRules.shipClass, { onDelete: "restrict" }),
+        shipType: shipTypeEnum("ship_type")
+            .notNull(),
+            // .references(() => shipTypeSlotRules.shipType, { onDelete: "restrict" }),
+        shipClass: text("ship_class").notNull(),
+        nationality: text("nationality").notNull(),
         firepower: integer("firepower").notNull(),
         torpedo: integer("torpedo").notNull(),
         aa: integer("aa").notNull(),
@@ -110,7 +115,7 @@ export const shipTemplates = pgTable(
     },
     (t) => [
         uniqueIndex("ship_templates_code_idx").on(t.code),
-        index("ship_templates_ship_class_idx").on(t.shipClass),
+        index("ship_templates_ship_type_idx").on(t.shipType),
         check("ship_templates_rarity_bounds_chk", sql`${t.rarity} between 1 and 6`),
         check("ship_templates_firepower_non_negative_chk", sql`${t.firepower} >= 0`),
         check("ship_templates_torpedo_non_negative_chk", sql`${t.torpedo} >= 0`),
@@ -151,7 +156,7 @@ export const shipTemplateEquipmentSlots = pgTable(
             .notNull()
             .references(() => shipTemplates.id, { onDelete: "cascade" }),
         slotIndex: integer("slot_index").notNull(),
-        unlockLevel: integer("unlock_level").notNull().default(1),
+        // unlockLevel: integer("unlock_level").notNull().default(1),
     },
     (t) => [
         primaryKey({ columns: [t.shipTemplateId, t.slotIndex] }),
@@ -159,10 +164,10 @@ export const shipTemplateEquipmentSlots = pgTable(
             "ship_template_equipment_slots_slot_index_bounds_chk",
             sql`${t.slotIndex} between 0 and 5`
         ),
-        check(
-            "ship_template_equipment_slots_unlock_level_bounds_chk",
-            sql`${t.unlockLevel} >= 1`
-        ),
+        // check(
+        //     "ship_template_equipment_slots_unlock_level_bounds_chk",
+        //     sql`${t.unlockLevel} >= 1`
+        // ),
     ]
 );
 

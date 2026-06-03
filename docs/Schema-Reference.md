@@ -23,14 +23,15 @@ This document summarizes the current PostgreSQL schema in apps/server/src/db/sch
 
 ## Ship Content and Player Roster
 
-### ship_class_slot_rules
+#This was fucking stupid and is now removed.
+### ship_type_slot_rules
 - Purpose: class-based slot count rules.
-- Key columns: ship_class, min_slots, max_slots.
+- Key columns: ship_type, min_slots, max_slots.
 
 ### ship_templates
 - Purpose: immutable ship template data.
 - Key columns:
-  - Identity: id, code, name, description, ship_class, rarity.
+  - Identity: id, code, name, description, ship_type, rarity.
   - Stats: firepower, torpedo, aa, armor, hp, evasion, airplane_count, asw, speed, los, range, luck.
   - Sortie supply capacity: total_fuel, total_ammo.
   - Repair input: weight.
@@ -38,13 +39,13 @@ This document summarizes the current PostgreSQL schema in apps/server/src/db/sch
 - Constraints: code unique, non-negative stat checks, hp/weight positive checks.
 
 ### ship_template_equipment_slots
-- Purpose: per-template slot unlock levels.
-- Key columns: ship_template_id, slot_index, unlock_level.
-- Constraints: composite PK, slot index bounds, unlock level bounds.
+- Purpose: per-template slot restrictions (future idea.) Unlock based on levels is STUPID.
+- Key columns: ship_template_id, slot_index.
+- Constraints: composite PK, slot index bounds.
 
 ### roster_entries
 - Purpose: player-owned ship instances.
-- Key columns: id, user_id, ship_template_id, level, max_hp, current_hp, is_locked.
+- Key columns: id, user_id, ship_player_id, ship_template_id, level, max_hp, current_hp, is_locked.
 - Mutable stat columns: current_firepower, current_torpedo, current_aa, current_armor, current_evasion, current_asw, current_los, current_luck.
 - Sortie runtime columns: current_fuel, current_ammo, current_airplane_count.
 - Constraints: level >= 1, max_hp > 0, current_hp between 0 and max_hp.
@@ -78,16 +79,13 @@ This document summarizes the current PostgreSQL schema in apps/server/src/db/sch
 
 ### equipment_templates
 - Purpose: immutable equipment definitions.
-- Key columns: id, code, name, type, rarity, behavior_key, speed, range, max_upgrade_level.
+- Key columns: id, code, name, type, rarity, behavior_key, speed, range, max_upgrade_level, tags.
+- Tags hold the categorical equipment tags.
 - Constraints: code unique, max_upgrade_level bounds.
 
 ### equipment_template_stats
 - Purpose: sparse numeric stat map per equipment template.
 - Key columns: equipment_template_id, stat_key, stat_value.
-
-### equipment_template_tags
-- Purpose: categorical equipment tags.
-- Key columns: equipment_template_id, tag.
 
 ### equipment_template_upgrade_stats
 - Purpose: per-level stat deltas.
@@ -158,7 +156,8 @@ This document summarizes the current PostgreSQL schema in apps/server/src/db/sch
 
 ### player_account_caps
 - Purpose: per-user ship and equipment capacity limits.
-- Defaults: shipgirl_cap_amount defaults to 50.
+- Defaults: shipgirl_cap_amount defaults to 100. Equipment capacity defaults to 400.
+- For some odd reason, there was code to limit the level of shipgirls and equipment? That was stupid and removed.
 
 ## Progression and World Data
 
@@ -217,7 +216,7 @@ This document summarizes the current PostgreSQL schema in apps/server/src/db/sch
 ### expedition_rewards
 - Purpose: base multi-resource rewards by expedition.
 
-### expedition_ship_class_requirements
+### expedition_ship_type_requirements
 - Purpose: class composition requirements.
 
 ### expedition_stat_requirements

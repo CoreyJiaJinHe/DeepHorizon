@@ -68,6 +68,7 @@ export const equipmentTagEnum = pgEnum("equipment_tag", [
     "crew",
     "shell",
     "other",
+    "special"
 ]);
 //Rarity: 1-6, where 6 is the rarest. In words that is: common, uncommon, rare, elite, super rare, legendary
 //Code: a unique identifier for the item, e.g. "61cm_quad_torpedo". 
@@ -85,7 +86,7 @@ export const equipmentTemplates = pgTable(
         code: text("code").notNull(),
         name: text("name").notNull(),
         description: text("description").notNull(),
-        type: text("type").notNull(),
+        type: equipmentTagEnum("type").notNull(),
         rarity: integer("rarity").notNull(),
         behaviorKey: equipmentBehaviorKeyEnum("behavior_key").notNull().default("none"),
         speed: equipmentSpeedEnum("speed"),
@@ -116,18 +117,19 @@ export const equipmentTemplateStats = pgTable(
     })
 );
 
-export const equipmentTemplateTags = pgTable(
-    "equipment_template_tags",
-    {
-        equipmentTemplateId: integer("equipment_template_id")
-            .notNull()
-            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
-        tag: equipmentTagEnum("tag").notNull(),
-    },
-    (t) => ({
-        pk: primaryKey({ columns: [t.equipmentTemplateId, t.tag] }),
-    })
-);
+//Why the fuck is this separate from equipmentTemplate
+// export const equipmentTemplateTags = pgTable(
+//     "equipment_template_tags",
+//     {
+//         equipmentTemplateId: integer("equipment_template_id")
+//             .notNull()
+//             .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+//         tag: equipmentTagEnum("tag").notNull(),
+//     },
+//     (t) => ({
+//         pk: primaryKey({ columns: [t.equipmentTemplateId, t.tag] }),
+//     })
+// );
 
 // Optional stat deltas applied per upgrade level for each template.
 // Insert rows only for levels/stat keys that actually change.

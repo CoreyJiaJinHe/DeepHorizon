@@ -479,20 +479,18 @@ Tables to add in this ticket:
   - Minimum indexes: unique token hash, user index, expires_at index.
 
 2. Ship content templates
-- `ship_class_slot_rules`
-  - Purpose: class-level slot min/max rules.
+- `ship_type_slot_rules`
+  - Purpose: type-level slot min/max rules.
 - `ship_templates`
   - Purpose: stable ship template identity and class metadata.
 - `ship_template_equipment_slots`
-  - Purpose: slot-indexed unlock model (`unlock_level`) per ship template.
+  - Purpose: slot-indexed equipment restrictions per ship template.
 
 3. Equipment content templates
 - `equipment_templates`
-  - Purpose: stable equipment identity and baseline behavior.
+  - Purpose: stable equipment identity and baseline behavior. Now also holds the equipment tags because it was stupid to have them separate.
 - `equipment_template_stats`
   - Purpose: sparse stat storage by key.
-- `equipment_template_tags`
-  - Purpose: categorical filter tags.
 - `equipment_template_upgrade_stats`
   - Purpose: stat deltas by upgrade level.
 
@@ -1031,6 +1029,7 @@ Tables/columns to add in this ticket:
 	- `current_exp` bigint not null default 0.
 	- `total_exp` bigint not null default 0.
 	- `luck_bonus_from_duplicates` integer not null default 0.
+	- `ship_player_id` integer
 - Minimum checks:
 	- `limit_break_count between 0 and 5`.
 	- `max_level between 1 and 150`.

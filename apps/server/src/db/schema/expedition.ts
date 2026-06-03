@@ -15,7 +15,7 @@ import { sql } from "drizzle-orm";
 import { equipmentTagEnum } from "./equipment";
 import { fleets } from "./fleets";
 import { resourceTypes } from "./resources";
-import { shipClassEnum } from "./ships";
+import { shipTypeEnum } from "./ships";
 import { users } from "./users";
 
 export const expeditionStatKeyEnum = pgEnum("expedition_stat_key", [
@@ -82,20 +82,20 @@ export const expeditionRewards = pgTable(
     })
 );
 
-// Composition requirements by ship class.
-export const expeditionShipClassRequirements = pgTable(
-    "expedition_ship_class_requirements",
+// Composition requirements by ship type.
+export const expeditionShipTypeRequirements = pgTable(
+    "expedition_ship_type_requirements",
     {
         expeditionTemplateId: integer("expedition_template_id")
             .notNull()
             .references(() => expeditionTemplates.id, { onDelete: "cascade" }),
-        shipClass: shipClassEnum("ship_class").notNull(),
+        shipType: shipTypeEnum("ship_type").notNull(),
         minimumCount: integer("minimum_count").notNull(),
     },
     (t) => ({
-        pk: primaryKey({ columns: [t.expeditionTemplateId, t.shipClass] }),
+        pk: primaryKey({ columns: [t.expeditionTemplateId, t.shipType] }),
         minimumCountPositive: check(
-            "expedition_ship_class_requirements_minimum_count_positive_chk",
+            "expedition_ship_type_requirements_minimum_count_positive_chk",
             sql`${t.minimumCount} > 0`
         ),
     })

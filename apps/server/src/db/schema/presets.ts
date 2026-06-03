@@ -9,9 +9,7 @@ import {
     uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { equipmentTemplates } from "./equipment";
-import { shipTemplates } from "./ships";
-import { users } from "./users";
+import {playerEquipment, shipTemplates, rosterEntries, users} from "../schema";
 
 // Saved fleet compositions separate from active fleets.
 export const fleetPresets = pgTable(
@@ -39,17 +37,34 @@ export const fleetPresetMembers = pgTable(
             .notNull()
             .references(() => fleetPresets.id, { onDelete: "cascade" }),
         slotIndex: integer("slot_index").notNull(),
-        shipTemplateId: integer("ship_template_id")
+        rosterEntryId: integer("roster_entry_id")
             .notNull()
-            .references(() => shipTemplates.id, { onDelete: "restrict" }),
+            .references(() => rosterEntries.id, { onDelete: "restrict" }),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => ({
         fleetPresetIdx: index("fleet_preset_members_fleet_preset_id_idx").on(t.fleetPresetId),
         slotUnique: uniqueIndex("fleet_preset_members_slot_unique_idx").on(t.fleetPresetId, t.slotIndex),
         slotIndexBounds: check("fleet_preset_members_slot_index_bounds_chk", sql`${t.slotIndex} between 0 and 5`),
+        preventDuplicate: uniqueIndex("fleet_preset_members_ship_unique_per_preset_idx").on(t.fleetPresetId, t.rosterEntryId)
     })
 );
+
+{/*Add this in server later to prevent multiple of the same ship from being placed into the same preset fleet.
+function validateFleetComposition(selectedRosterShips: RosterShip[]) {
+  // Extract just the template IDs (e.g., [EnterpriseID, EnterpriseID, DestroyerID])
+  const templateIds = selectedRosterShips.map(ship => ship.shipTemplateId);
+  
+  // A Set removes duplicates. If the size changes, a duplicate exists!
+  const hasDuplicateTypes = new Set(templateIds).size !== templateIds.length;
+
+  if (hasDuplicateTypes) {
+    throw new Error("You cannot have more than one copy of the same ship type in a single fleet!");
+  }
+}
+*/}
+
+
 
 // Saved ship equipment loadouts separate from active assignments.
 export const shipEquipmentPresets = pgTable(
@@ -79,9 +94,9 @@ export const shipEquipmentPresetItems = pgTable(
             .notNull()
             .references(() => shipEquipmentPresets.id, { onDelete: "cascade" }),
         slotIndex: integer("slot_index").notNull(),
-        equipmentTemplateId: integer("equipment_template_id")
+        playerEquipmentId: integer("player_template_id")
             .notNull()
-            .references(() => equipmentTemplates.id, { onDelete: "restrict" }),
+            .references(() => playerEquipment.id, { onDelete: "restrict" }),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => ({
