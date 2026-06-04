@@ -59,9 +59,12 @@ export const sortieManualChoiceStatusEnum = pgEnum("sortie_manual_choice_status"
 ]);
 
 export const sortieBattleResultEnum = pgEnum("sortie_battle_result", [
-    "victory",
-    "defeat",
-    "draw",
+    "ss_victory",
+    "s_victory",
+    "a_victory",
+    "b_victory",
+    "c_draw",
+    "d_defeat"
 ]);
 
 export const sortieFormationEnum = pgEnum("sortie_formation", [
@@ -84,17 +87,14 @@ export const playerSorties = pgTable(
     "player_sorties",
     {
         id: serial("id").primaryKey(),
-        userId: integer("user_id")
-            .notNull()
-            .references(() => users.id, { onDelete: "cascade" }),
-        fleetId: integer("fleet_id")
-            .notNull()
-            .references(() => fleets.id, { onDelete: "restrict" }),
-        worldStageId: integer("world_stage_id")
-            .notNull()
-            .references(() => worldStages.id, { onDelete: "restrict" }),
-        currentNodeId: integer("current_node_id")
-            .references(() => worldStageNodes.id, { onDelete: "set null" }),
+        userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+        fleetId: integer("fleet_id").notNull().references(() => fleets.id, { onDelete: "restrict" }),
+        
+        // COMPOSITE CONTEXT TRACKING (Safely links tracking state to localized ids)
+        worldId: integer("world_id").notNull(),
+        worldStageId: integer("world_stage_id").notNull(),
+        currentNodeId: integer("current_node_id"), 
+        
         state: sortieStateEnum("state").notNull().default("started"),
         phaseToken: text("phase_token").notNull(),
         phaseIndex: integer("phase_index").notNull().default(0),
@@ -109,23 +109,37 @@ export const playerSorties = pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
-        uniqueIndex("player_sorties_phase_token_unique_idx").on(t.phaseToken),
+        // Enforce max 1 active session per player
         uniqueIndex("player_sorties_user_active_unique_idx")
             .on(t.userId)
             .where(sql`${t.state} in ('started', 'navigating', 'resolving_node', 'awaiting_manual_choice', 'battle_result')`),
+            
+        // FIX 2: Enforce that the currently active token is unique per active session
+        uniqueIndex("player_sorties_user_active_token_unique_idx")
+            .on(t.userId, t.phaseToken)
+            .where(sql`${t.state} in ('started', 'navigating', 'resolving_node', 'awaiting_manual_choice', 'battle_result')`),
+
         index("player_sorties_user_state_idx").on(t.userId, t.state),
         index("player_sorties_user_finalized_at_idx").on(t.userId, t.finalizedAt),
         index("player_sorties_finalized_at_idx").on(t.finalizedAt),
-        index("player_sorties_world_stage_idx").on(t.worldStageId),
+        index("player_sorties_world_stage_idx").on(t.worldId, t.worldStageId),
+        
+        // COMPOSITE LINK GATES: Lock the active trajectory down to the current localized world + stage unit
+        foreignKey({
+            columns: [t.worldId, t.worldStageId],
+            foreignColumns: [worldStages.worldTemplateId, worldStages.id]
+        }).onDelete("restrict"),
+        
+        // COMPOSITE LINK GATES: Safely verify that the node the user is standing on exists within this exact world and stage layout
+        // FIX 1: Set to RESTRICT to prevent template deletions from breaking active player sessions
+        foreignKey({
+            columns: [t.worldId, t.worldStageId, t.currentNodeId],
+            foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id]
+        }).onDelete("restrict"),
+
         check("player_sorties_phase_index_non_negative_chk", sql`${t.phaseIndex} >= 0`),
-        check(
-            "player_sorties_ended_after_started_chk",
-            sql`${t.endedAt} is null or ${t.endedAt} >= ${t.startedAt}`
-        ),
-        check(
-            "player_sorties_finalized_after_ended_chk",
-            sql`${t.finalizedAt} is null or (${t.endedAt} is not null and ${t.finalizedAt} >= ${t.endedAt})`
-        ),
+        check("player_sorties_ended_after_started_chk", sql`${t.endedAt} is null or ${t.endedAt} >= ${t.startedAt}`),
+        check("player_sorties_finalized_after_ended_chk", sql`${t.finalizedAt} is null or (${t.endedAt} is not null and ${t.finalizedAt} >= ${t.endedAt})`),
     ]
 );
 
@@ -134,12 +148,13 @@ export const playerSortieNodeVisits = pgTable(
     "player_sortie_node_visits",
     {
         id: serial("id").primaryKey(),
-        playerSortieId: integer("player_sortie_id")
-            .notNull()
-            .references(() => playerSorties.id, { onDelete: "cascade" }),
-        nodeId: integer("node_id")
-            .notNull()
-            .references(() => worldStageNodes.id, { onDelete: "restrict" }),
+        playerSortieId: integer("player_sortie_id").notNull().references(() => playerSorties.id, { onDelete: "cascade" }),
+        
+        // Node identifiers matching the parent coordinate space
+        worldId: integer("world_id").notNull(),
+        worldStageId: integer("world_stage_id").notNull(),
+        nodeId: integer("node_id").notNull(),
+        
         visitOrder: integer("visit_order").notNull(),
         routeMode: worldRouteModeType("route_mode").notNull().default("auto"),
         selectedRouteId: integer("selected_route_id"),
@@ -152,10 +167,17 @@ export const playerSortieNodeVisits = pgTable(
             name: "psnv_route_fk",
             columns: [t.selectedRouteId],
             foreignColumns: [worldStageRoutes.id],
-        }).onDelete("set null"),
+        }).onDelete("cascade"),
+        
+        // COMPOSITE FK: Verifies the history track row matches a real node structure
+        foreignKey({
+            columns: [t.worldId, t.worldStageId, t.nodeId],
+            foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id]
+        }).onDelete("restrict"),
+
         uniqueIndex("player_sortie_node_visits_sortie_order_unique_idx").on(t.playerSortieId, t.visitOrder),
         index("player_sortie_node_visits_sortie_idx").on(t.playerSortieId),
-        index("player_sortie_node_visits_node_idx").on(t.nodeId),
+        index("player_sortie_node_visits_node_idx").on(t.worldId, t.worldStageId, t.nodeId),
         check("player_sortie_node_visits_order_positive_chk", sql`${t.visitOrder} >= 1`),
     ]
 );
@@ -167,9 +189,11 @@ export const playerSortieManualChoices = pgTable(
         id: serial("id").primaryKey(),
         playerSortieId: integer("player_sortie_id").notNull(),
         nodeVisitId: integer("node_visit_id"),
-        nodeId: integer("node_id")
-            .notNull()
-            .references(() => worldStageNodes.id, { onDelete: "restrict" }),
+        
+        worldId: integer("world_id").notNull(),
+        worldStageId: integer("world_stage_id").notNull(),
+        nodeId: integer("node_id").notNull(),
+        
         choiceToken: text("choice_token").notNull(),
         allowedEdgeIds: jsonb("allowed_edge_ids").$type<number[]>().notNull().default([]),
         selectedRouteId: integer("selected_route_id"),
@@ -180,28 +204,18 @@ export const playerSortieManualChoices = pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
+        foreignKey({ name: "psmc_sortie_fk", columns: [t.playerSortieId], foreignColumns: [playerSorties.id] }).onDelete("cascade"),
+        foreignKey({ name: "psmc_visit_fk", columns: [t.nodeVisitId], foreignColumns: [playerSortieNodeVisits.id] }).onDelete("cascade"),
+        foreignKey({ name: "psmc_route_fk", columns: [t.selectedRouteId], foreignColumns: [worldStageRoutes.id] }).onDelete("set null"),
+        
         foreignKey({
-            name: "psmc_sortie_fk",
-            columns: [t.playerSortieId],
-            foreignColumns: [playerSorties.id],
-        }).onDelete("cascade"),
-        foreignKey({
-            name: "psmc_visit_fk",
-            columns: [t.nodeVisitId],
-            foreignColumns: [playerSortieNodeVisits.id],
-        }).onDelete("set null"),
-        foreignKey({
-            name: "psmc_route_fk",
-            columns: [t.selectedRouteId],
-            foreignColumns: [worldStageRoutes.id],
-        }).onDelete("set null"),
+            columns: [t.worldId, t.worldStageId, t.nodeId],
+            foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id]
+        }).onDelete("restrict"),
+
         uniqueIndex("player_sortie_manual_choices_choice_token_unique_idx").on(t.choiceToken),
         index("player_sortie_manual_choices_sortie_status_idx").on(t.playerSortieId, t.status),
-        check(
-            "player_sortie_manual_choices_resolution_shape_chk",
-            sql`(${t.status} = 'resolved' and ${t.resolvedAt} is not null and ${t.selectedRouteId} is not null)
-                or (${t.status} <> 'resolved')`
-        ),
+        check("player_sortie_manual_choices_resolution_shape_chk", sql`(${t.status} = 'resolved' and ${t.resolvedAt} is not null and ${t.selectedRouteId} is not null) or (${t.status} <> 'resolved')`),
     ]
 );
 
@@ -212,9 +226,11 @@ export const playerSortieBattleSnapshots = pgTable(
         id: serial("id").primaryKey(),
         playerSortieId: integer("player_sortie_id").notNull(),
         nodeVisitId: integer("node_visit_id"),
-        nodeId: integer("node_id")
-            .notNull()
-            .references(() => worldStageNodes.id, { onDelete: "restrict" }),
+        
+        worldId: integer("world_id").notNull(),
+        worldStageId: integer("world_stage_id").notNull(),
+        nodeId: integer("node_id").notNull(),
+        
         formation: sortieFormationEnum("formation").notNull(),
         battleResult: sortieBattleResultEnum("battle_result").notNull(),
         expDelta: integer("exp_delta").notNull().default(0),
@@ -223,16 +239,14 @@ export const playerSortieBattleSnapshots = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
+        foreignKey({ name: "psbs_sortie_fk", columns: [t.playerSortieId], foreignColumns: [playerSorties.id] }).onDelete("cascade"),
+        foreignKey({ name: "psbs_visit_fk", columns: [t.nodeVisitId], foreignColumns: [playerSortieNodeVisits.id] }).onDelete("cascade"),
+        
         foreignKey({
-            name: "psbs_sortie_fk",
-            columns: [t.playerSortieId],
-            foreignColumns: [playerSorties.id],
-        }).onDelete("cascade"),
-        foreignKey({
-            name: "psbs_visit_fk",
-            columns: [t.nodeVisitId],
-            foreignColumns: [playerSortieNodeVisits.id],
-        }).onDelete("set null"),
+            columns: [t.worldId, t.worldStageId, t.nodeId],
+            foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id]
+        }).onDelete("restrict"),
+
         index("player_sortie_battle_snapshots_sortie_idx").on(t.playerSortieId),
         check("player_sortie_battle_snapshots_exp_non_negative_chk", sql`${t.expDelta} >= 0`),
     ]
@@ -259,7 +273,8 @@ export const playerSortiePhaseTransitions = pgTable(
             foreignColumns: [playerSorties.id],
         }).onDelete("cascade"),
         uniqueIndex("player_sortie_phase_transitions_sortie_phase_unique_idx").on(t.playerSortieId, t.phaseIndex),
-        uniqueIndex("player_sortie_phase_transitions_phase_token_unique_idx").on(t.phaseToken),
+        uniqueIndex("player_sortie_phase_transitions_sortie_token_unique_idx")
+            .on(t.playerSortieId, t.phaseToken),
         index("player_sortie_phase_transitions_sortie_idx").on(t.playerSortieId),
         check("player_sortie_phase_transitions_phase_non_negative_chk", sql`${t.phaseIndex} >= 0`),
     ]

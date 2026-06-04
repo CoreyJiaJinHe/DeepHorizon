@@ -7,9 +7,10 @@ import {
     text,
     timestamp,
     uniqueIndex,
+
 } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
-import {playerEquipment, shipTemplates, rosterEntries, users} from "../schema";
+import { sql, relations } from "drizzle-orm";
+import { playerEquipment, shipTemplates, rosterEntries, users } from "../schema";
 
 // Saved fleet compositions separate from active fleets.
 export const fleetPresets = pgTable(
@@ -49,6 +50,28 @@ export const fleetPresetMembers = pgTable(
         preventDuplicate: uniqueIndex("fleet_preset_members_ship_unique_per_preset_idx").on(t.fleetPresetId, t.rosterEntryId)
     })
 );
+
+export const fleetPresetsRelations = relations(fleetPresets, ({ many }) => ({
+    members: many(fleetPresetMembers),
+}));
+
+
+// Define relations for Fleet Members
+// 2. Updated Fleet Members Relations (Now includes the ship/roster entry)
+export const fleetPresetMembersRelations = relations(fleetPresetMembers, ({ one }) => ({
+    preset: one(fleetPresets, {
+        fields: [fleetPresetMembers.fleetPresetId],
+        references: [fleetPresets.id],
+    }),
+    shipDetails: one(rosterEntries, {
+        fields: [fleetPresetMembers.rosterEntryId],
+        references: [rosterEntries.id],
+    }),
+}));
+// 3. Add Roster Entries Relations (If not already defined)
+export const rosterEntriesRelations = relations(rosterEntries, ({ many }) => ({
+    presetMemberships: many(fleetPresetMembers),
+}));
 
 {/*Add this in server later to prevent multiple of the same ship from being placed into the same preset fleet.
 function validateFleetComposition(selectedRosterShips: RosterShip[]) {

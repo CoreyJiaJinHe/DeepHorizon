@@ -162,19 +162,3 @@ export const shipLuckGrowthEvents = pgTable(
         ),
     ]
 );
-
-// export const rosterEntryEquipment = pgTable(
-//     "roster_entry_equipment",
-//     {
-//         rosterEntryId: integer("roster_entry_id")
-//             .notNull()
-//             .references(() => rosterEntries.id, { onDelete: "cascade" }),
-//         slotIndex: integer("slot_index").notNull(),
-//         equipmentTemplateId: integer("equipment_template_id")
-//             .notNull()
-//             .references(() => equipmentTemplates.id, { onDelete: "restrict" }),
-//     },
-//     (t) => ({
-//         pk: primaryKey({ columns: [t.rosterEntryId, t.slotIndex] }),
-//     })
-// );

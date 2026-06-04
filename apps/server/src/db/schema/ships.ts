@@ -98,6 +98,7 @@ export const shipTemplates = pgTable(
         range: shipRangeEnum("range").notNull(),
         luck: integer("luck").notNull(),
 
+        // Runtime effective cap scales with limit break count.
         capFirepower: integer("cap_firepower").notNull().default(0),
         capTorpedo: integer("cap_torpedo").notNull().default(0),
         capAA: integer("cap_aa").notNull().default(0),
@@ -171,23 +172,6 @@ export const shipTemplateEquipmentSlots = pgTable(
     ]
 );
 
-// // Base stat caps per ship template and stat key.
-// // Runtime effective cap scales with limit break count.
-// export const shipTemplateStatCaps = pgTable(
-//     "ship_template_stat_caps",
-//     {
-//         shipTemplateId: integer("ship_template_id")
-//             .notNull()
-//             .references(() => shipTemplates.id, { onDelete: "cascade" }),
-//         statKey: shipStatKeyEnum("stat_key").notNull(),
-//         baseCap: integer("base_cap").notNull(),
-//         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-//     },
-//     (t) => [
-//         primaryKey({ columns: [t.shipTemplateId, t.statKey] }),
-//         check("ship_template_stat_caps_base_cap_non_negative_chk", sql`${t.baseCap} >= 0`),
-//     ]
-// );
 
 // Level thresholds for EXP progression from 1..150.
 export const shipLevelExpThresholds = pgTable(

@@ -9,7 +9,7 @@ import {
     timestamp,
     uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
+import { sql, relations } from "drizzle-orm";
 import { rosterEntries, users } from "../schema";
 
 export const fleets = pgTable(
@@ -52,3 +52,25 @@ export const fleetMembers = pgTable(
         check("fleet_members_slot_index_bounds_chk", sql`${t.slotIndex} between 0 and 5`),
     ]
 );
+
+// Relations for fleets
+export const fleetsRelations = relations(fleets, ({ many }) => ({
+    fleetMembers: many(fleetMembers),
+}));
+
+// Relations for fleet_members (The join table)
+export const fleetMembersRelations = relations(fleetMembers, ({ one }) => ({
+    fleet: one(fleets, {
+        fields: [fleetMembers.fleetId],
+        references: [fleets.id],
+    }),
+    rosterEntry: one(rosterEntries, {
+        fields: [fleetMembers.rosterEntryId],
+        references: [rosterEntries.id],
+    }),
+}));
+
+// Relations for roster_entries
+export const rosterEntriesRelations = relations(rosterEntries, ({ one }) => ({
+    fleetMember: one(fleetMembers), // One-to-one mapping due to your uniqueIndex
+}));

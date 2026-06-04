@@ -117,20 +117,6 @@ export const equipmentTemplateStats = pgTable(
     })
 );
 
-//Why the fuck is this separate from equipmentTemplate
-// export const equipmentTemplateTags = pgTable(
-//     "equipment_template_tags",
-//     {
-//         equipmentTemplateId: integer("equipment_template_id")
-//             .notNull()
-//             .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
-//         tag: equipmentTagEnum("tag").notNull(),
-//     },
-//     (t) => ({
-//         pk: primaryKey({ columns: [t.equipmentTemplateId, t.tag] }),
-//     })
-// );
-
 // Optional stat deltas applied per upgrade level for each template.
 // Insert rows only for levels/stat keys that actually change.
 export const equipmentTemplateUpgradeStats = pgTable(
