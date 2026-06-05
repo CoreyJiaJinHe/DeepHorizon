@@ -51,27 +51,10 @@ export const fleetPresetMembers = pgTable(
     })
 );
 
-export const fleetPresetsRelations = relations(fleetPresets, ({ many }) => ({
-    members: many(fleetPresetMembers),
-}));
 
+// 3. Add Roster Entries Relations (If not already defined) 
+//fleet.ts has one. Might be the wrong one.
 
-// Define relations for Fleet Members
-// 2. Updated Fleet Members Relations (Now includes the ship/roster entry)
-export const fleetPresetMembersRelations = relations(fleetPresetMembers, ({ one }) => ({
-    preset: one(fleetPresets, {
-        fields: [fleetPresetMembers.fleetPresetId],
-        references: [fleetPresets.id],
-    }),
-    shipDetails: one(rosterEntries, {
-        fields: [fleetPresetMembers.rosterEntryId],
-        references: [rosterEntries.id],
-    }),
-}));
-// 3. Add Roster Entries Relations (If not already defined)
-export const rosterEntriesRelations = relations(rosterEntries, ({ many }) => ({
-    presetMemberships: many(fleetPresetMembers),
-}));
 
 {/*Add this in server later to prevent multiple of the same ship from being placed into the same preset fleet.
 function validateFleetComposition(selectedRosterShips: RosterShip[]) {
@@ -117,7 +100,7 @@ export const shipEquipmentPresetItems = pgTable(
             .notNull()
             .references(() => shipEquipmentPresets.id, { onDelete: "cascade" }),
         slotIndex: integer("slot_index").notNull(),
-        playerEquipmentId: integer("player_template_id")
+        playerEquipmentId: integer("player_equipment_id")
             .notNull()
             .references(() => playerEquipment.id, { onDelete: "restrict" }),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

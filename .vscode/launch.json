@@ -120,7 +120,7 @@
       "internalConsoleOptions": "neverOpen",
       "skipFiles": ["<node_internals>/**"],
       "presentation": {
-        "hidden": true
+        
       }
     },
     {

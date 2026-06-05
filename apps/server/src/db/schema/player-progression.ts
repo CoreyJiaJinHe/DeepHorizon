@@ -7,6 +7,7 @@ import {
     serial,
     timestamp,
     uniqueIndex,
+    foreignKey
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { users } from "../schema";
@@ -17,7 +18,10 @@ export const playerWorldProgression = pgTable(
     {
         id: serial("id").primaryKey(),
         userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-        worldStageId: integer("world_stage_id").notNull().references(() => worldStages.id, { onDelete: "cascade" }),
+        // 1. We must track both parts of the composite parent key
+        worldTemplateId: integer("world_template_id").notNull(),
+        worldStageId: integer("world_stage_id").notNull(),
+
         clearCount: integer("clear_count").notNull().default(0),
         isCleared: boolean("is_cleared").notNull().default(false),
         unlockedAt: timestamp("unlocked_at", { withTimezone: true }).defaultNow().notNull(),
@@ -27,9 +31,17 @@ export const playerWorldProgression = pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
+        // 2. Map the composite foreign key back to worldStages safely
+        foreignKey({
+            columns: [t.worldTemplateId, t.worldStageId],
+            foreignColumns: [worldStages.worldTemplateId, worldStages.id],
+        }).onDelete("cascade"),
+
         index("player_world_progression_user_idx").on(t.userId),
-        index("player_world_progression_world_stage_idx").on(t.worldStageId),
-        uniqueIndex("player_world_progression_user_stage_unique_idx").on(t.userId, t.worldStageId),
+        // 3. Updated indexes to include the template tracking context
+        index("player_world_progression_world_stage_idx").on(t.worldTemplateId, t.worldStageId),
+        uniqueIndex("player_world_progression_user_stage_unique_idx").on(t.userId, t.worldTemplateId, t.worldStageId),
+        
         check("player_world_progression_clear_count_non_negative_chk", sql`${t.clearCount} >= 0`),
         check(
             "player_world_progression_is_cleared_requires_clears_chk",
