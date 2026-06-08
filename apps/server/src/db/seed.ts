@@ -54,6 +54,12 @@ async function main() {
   // 4.3) Seed equipment into ship template slots
   await Seed.seedShipTemplateEquipmentSlots()
 
+  // 5) Seed Enemies
+  await Seed.seedEnemyTemplates()
+  await Seed.seedEnemyTemplateEquipmentSlots()
+  await Seed.seedEnemyFleets()
+  await Seed.seedHostileEncounters()
+
   // 5) Seed one player and baseline account state.
   await Seed.seedUsers()
   await Seed.seedUserSession()

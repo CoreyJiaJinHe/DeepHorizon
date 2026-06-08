@@ -12,6 +12,9 @@ import {
     uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+export const templateTypeEnum = pgEnum("template_type", 
+    ["friendly", 
+    "abyssal_unit"]);
 
 export const shipTypeEnum = pgEnum("ship_type", [
     "coastal",
@@ -45,22 +48,6 @@ export const shipRangeEnum = pgEnum("ship_range", [
 // light_cruiser: 3-5
 // heavy_cruiser / aircraft_carrier / battleship: 4-6
 
-
-//I am realizing that this might never be used unless I enforce equipment restrictions on the slots.
-// export const shipTypeSlotRules = pgTable(
-//     "ship_type_slot_rules",
-//     {
-//         shipType: shipTypeEnum("ship_type").primaryKey(),
-//         minSlots: integer("min_slots").notNull(),
-//         maxSlots: integer("max_slots").notNull(),
-//     },
-//     (t) => [
-//         check("ship_type_slot_rules_min_slots_bounds_chk", sql`${t.minSlots} between 1 and 6`),
-//         check("ship_type_slot_rules_max_slots_bounds_chk", sql`${t.maxSlots} between 1 and 6`),
-//         check("ship_type_slot_rules_min_le_max_chk", sql`${t.minSlots} <= ${t.maxSlots}`),
-//     ]
-// );
-
 export const shipStatKeyEnum = pgEnum("ship_stat_key", [
     "firepower",
     "torpedo",
@@ -76,6 +63,8 @@ export const shipTemplates = pgTable(
     "ship_templates",
     {
         id: serial("id").primaryKey(),
+        templateType: templateTypeEnum("template_type").notNull().default("friendly"),
+
         code: text("code").notNull(),
         name: text("name").notNull(),
         description: text("description").notNull(),
@@ -83,8 +72,10 @@ export const shipTemplates = pgTable(
         shipType: shipTypeEnum("ship_type")
             .notNull(),
             // .references(() => shipTypeSlotRules.shipType, { onDelete: "restrict" }),
+
         shipClass: text("ship_class").notNull(),
         nationality: text("nationality").notNull(),
+
         firepower: integer("firepower").notNull(),
         torpedo: integer("torpedo").notNull(),
         aa: integer("aa").notNull(),
@@ -110,13 +101,32 @@ export const shipTemplates = pgTable(
 
         totalFuel: integer("total_fuel").notNull().default(0),
         totalAmmo: integer("total_ammo").notNull().default(0),
-        weight: integer("weight").notNull(),
+        weight: integer("weight").notNull().default(0),
         slotCount: integer("slot_count").notNull(),
+
+        // --- ENEMY-SPECIFIC DATA (Nullable for Players) ---
+        baseExpWorth: integer("base_exp_worth").default(0),
+
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
         uniqueIndex("ship_templates_code_idx").on(t.code),
         index("ship_templates_ship_type_idx").on(t.shipType),
+        index("ship_templates_template_type_idx").on(t.templateType),
+
+        // 1. INTEGRITY CONSTRAINT: Enforce fields based on templateType
+        check(
+            "ship_templates_type_fields_chk",
+            sql`(${t.templateType} = 'friendly_ship' AND 
+                  ${t.shipClass} IS NOT NULL AND 
+                  ${t.nationality} IS NOT NULL AND 
+                  ${t.weight} IS NOT NULL) OR 
+                (${t.templateType} = 'boss_unit' AND 
+                  ${t.shipClass} IS NULL AND 
+                  ${t.nationality} IS NULL AND 
+                  ${t.weight} IS NULL)`
+        ),
+
         check("ship_templates_rarity_bounds_chk", sql`${t.rarity} between 1 and 6`),
         check("ship_templates_firepower_non_negative_chk", sql`${t.firepower} >= 0`),
         check("ship_templates_torpedo_non_negative_chk", sql`${t.torpedo} >= 0`),

@@ -27,6 +27,8 @@ export const rosterEntries= pgTable(
         currentExp: bigint("current_exp", { mode: "bigint" }).notNull().default(sql`0`),
         totalExp: bigint("total_exp", { mode: "bigint" }).notNull().default(sql`0`),
         luckBonusFromDuplicates: integer("luck_bonus_from_duplicates").notNull().default(0),
+
+        
         currentFirepower: integer("current_firepower").notNull().default(0),
         currentTorpedo: integer("current_torpedo").notNull().default(0),
         currentAa: integer("current_aa").notNull().default(0),
@@ -40,6 +42,7 @@ export const rosterEntries= pgTable(
         currentFuel: integer("current_fuel").notNull().default(0),
         currentAmmo: integer("current_ammo").notNull().default(0),
         currentAirplaneCount: integer("current_airplane_count").notNull().default(0),
+
         isLocked: boolean("is_locked").notNull().default(false),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

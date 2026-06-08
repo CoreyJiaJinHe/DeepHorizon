@@ -8,6 +8,7 @@ import {
     text,
     timestamp,
     uniqueIndex,
+    boolean
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { resourceTypes } from "./resources";
@@ -93,14 +94,23 @@ export const equipmentTemplates = pgTable(
         range: equipmentRangeEnum("range"),
         maxUpgradeLevel: integer("max_upgrade_level").notNull().default(10),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+
+        isAbyssalGear: boolean("is_abyssal_gear").notNull().default(false),
+        
     },
-    (t) => ({
-        codeUnique: uniqueIndex("equipment_templates_code_idx").on(t.code),
-        maxUpgradeLevelBounds: check(
+    (t) => [
+        uniqueIndex("equipment_templates_code_idx").on(t.code),
+        check(
             "equipment_templates_max_upgrade_level_bounds_chk",
             sql`${t.maxUpgradeLevel} between 0 and 10`
         ),
-    })
+
+        //Optimization: Ensure enemies don't get upgradable gear signatures if maxUpgradeLevel should be 0 for them
+        // check(
+        //     "equipment_templates_enemy_gear_upgrade_chk",
+        //     sql`(${t.isAbyssalGear} = false) or (${t.maxUpgradeLevel} = 0)`
+        // ),
+    ]
 );
 
 export const equipmentTemplateStats = pgTable(

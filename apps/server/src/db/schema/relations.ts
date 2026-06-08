@@ -4,7 +4,10 @@ import { shipTemplates } from "./ships";
 import { fleets, fleetMembers } from "./fleets";
 import { rosterEntries, shipLimitBreakEvents, shipLuckGrowthEvents } from "./roster";
 import { fleetPresetMembers, fleetPresets } from "./presets"
-import { worldTemplates,worldStages ,worldStageNodes,worldStageRoutes} from "./world";
+import {equipmentTemplates} from "./equipment"
+import { worldTemplates,worldStages ,worldStageNodes, worldStageRouteBranches} from "./world";
+import {enemyTemplates,enemyTemplateEquipmentSlots, enemyFleets, enemyFleetMembers} from "./enemies"
+import {enemyEncounterPoolFleets, enemyEncounterPools} from "./enemyEncounter"
 // 1. Fleets Relations
 export const fleetsRelations = relations(fleets, ({ many }) => ({
     fleetMembers: many(fleetMembers),
@@ -59,49 +62,140 @@ export const worldTemplatesRelations = relations(worldTemplates, ({ many }) => (
     stages: many(worldStages),
 }));
 
+
 export const worldStagesRelations = relations(worldStages, ({ one, many }) => ({
     worldTemplate: one(worldTemplates, {
         fields: [worldStages.worldTemplateId],
         references: [worldTemplates.id],
     }),
     nodes: many(worldStageNodes),
-    routes: many(worldStageRoutes),
+    // Changed from routes to many branches
+    branches: many(worldStageRouteBranches), 
 }));
 
 
-// 2. World Stage Nodes Relations
+// // 2. World Stage Nodes Relations
 export const worldStageNodesRelations = relations(worldStageNodes, ({ one, many }) => ({
     stage: one(worldStages, {
         fields: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId],
         references: [worldStages.worldTemplateId, worldStages.id],
     }),
-    fromRoute: one(worldStageRoutes, {
-        fields: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-        references: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.fromNodeId],
+    encounterPool: one(enemyEncounterPools, {
+        fields: [worldStageNodes.enemyEncounterPoolId],
+        references: [enemyEncounterPools.id],
     }),
-    asSuccessDestination: many(worldStageRoutes, { relationName: "success_paths" }),
-    asFailureDestination: many(worldStageRoutes, { relationName: "failure_paths" }),
+    // All paths leaving this specific node
+    outgoingBranches: many(worldStageRouteBranches, { relationName: "node_outgoing_branches" }),
+    // All paths that could lead to this specific node
+    incomingBranches: many(worldStageRouteBranches, { relationName: "node_incoming_branches" }),
 }));
 
 
-// 3. World Stage Routes Relations
-export const worldStageRoutesRelations = relations(worldStageRoutes, ({ one }) => ({
+// 3. World Stage Route Branches Relations
+export const worldStageRouteBranchesRelations = relations(worldStageRouteBranches, ({ one }) => ({
     stage: one(worldStages, {
-        fields: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId],
+        fields: [worldStageRouteBranches.worldTemplateId, worldStageRouteBranches.worldStageId],
         references: [worldStages.worldTemplateId, worldStages.id],
     }),
     fromNode: one(worldStageNodes, {
-        fields: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.fromNodeId],
+        fields: [worldStageRouteBranches.worldTemplateId, worldStageRouteBranches.worldStageId, worldStageRouteBranches.fromNodeId],
         references: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+        relationName: "node_outgoing_branches",
     }),
-    successNode: one(worldStageNodes, {
-        fields: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.successNodeId],
+    toNode: one(worldStageNodes, {
+        fields: [worldStageRouteBranches.worldTemplateId, worldStageRouteBranches.worldStageId, worldStageRouteBranches.toNodeId],
         references: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-        relationName: "success_paths",
+        relationName: "node_incoming_branches",
     }),
-    failureNode: one(worldStageNodes, {
-        fields: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.failureNodeId],
-        references: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-        relationName: "failure_paths",
+}));
+
+
+// export const worldStageNodesRelations = relations(worldStageNodes, ({ one, many }) => ({
+//     stage: one(worldStages, {
+//         fields: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId],
+//         references: [worldStages.worldTemplateId, worldStages.id],
+//     }),
+//     fromRoute: one(worldStageRoutes, {
+//         fields: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+//         references: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.fromNodeId],
+//     }),
+//     asSuccessDestination: many(worldStageRoutes, { relationName: "success_paths" }),
+//     asFailureDestination: many(worldStageRoutes, { relationName: "failure_paths" }),
+
+//     encounterPool: one(enemyEncounterPools, {
+//         fields: [worldStageNodes.enemyEncounterPoolId],
+//         references: [enemyEncounterPools.id],
+//     }),
+// }));
+
+
+// // 3. World Stage Routes Relations
+// export const worldStageRoutesRelations = relations(worldStageRoutes, ({ one }) => ({
+//     stage: one(worldStages, {
+//         fields: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId],
+//         references: [worldStages.worldTemplateId, worldStages.id],
+//     }),
+//     fromNode: one(worldStageNodes, {
+//         fields: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.fromNodeId],
+//         references: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+//     }),
+//     successNode: one(worldStageNodes, {
+//         fields: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.successNodeId],
+//         references: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+//         relationName: "success_paths",
+//     }),
+//     failureNode: one(worldStageNodes, {
+//         fields: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.failureNodeId],
+//         references: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+//         relationName: "failure_paths",
+//     }),
+// }));
+
+
+// Enemy Templates Relations
+export const enemyTemplatesRelations = relations(enemyTemplates, ({ many }) => ({
+    slots: many(enemyTemplateEquipmentSlots),
+}));
+
+export const enemyTemplateEquipmentSlotsRelations = relations(enemyTemplateEquipmentSlots, ({ one }) => ({
+    enemy: one(enemyTemplates, {
+        fields: [enemyTemplateEquipmentSlots.enemyTemplateId],
+        references: [enemyTemplates.id],
+    }),
+    equipmentDetails: one(equipmentTemplates, {
+        fields: [enemyTemplateEquipmentSlots.equipmentTemplateId],
+        references: [equipmentTemplates.id],
+    }),
+}));
+
+export const enemyFleetsRelations = relations(enemyFleets, ({ many }) => ({
+    members: many(enemyFleetMembers),
+}));
+
+export const enemyFleetMembersRelations = relations(enemyFleetMembers, ({ one }) => ({
+    party: one(enemyFleets, {
+        fields: [enemyFleetMembers.enemyFleetId],
+        references: [enemyFleets.id],
+    }),
+    enemyDetails: one(enemyTemplates, {
+        fields: [enemyFleetMembers.enemyTemplateId],
+        references: [enemyTemplates.id],
+    }),
+}));
+
+//World Node Encounters Relations
+
+export const enemyEncounterPoolsRelations = relations(enemyEncounterPools, ({ many }) => ({
+    variations: many(enemyEncounterPoolFleets),
+}));
+
+export const enemyEncounterPoolFleetsRelations = relations(enemyEncounterPoolFleets, ({ one }) => ({
+    pool: one(enemyEncounterPools, {
+        fields: [enemyEncounterPoolFleets.poolId],
+        references: [enemyEncounterPools.id],
+    }),
+    partyDetails: one(enemyFleets, {
+        fields: [enemyEncounterPoolFleets.enemyFleetId],
+        references: [enemyFleets.id],
     }),
 }));

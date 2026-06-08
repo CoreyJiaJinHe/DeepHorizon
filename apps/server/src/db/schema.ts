@@ -1,4 +1,6 @@
 export * from "./schema/audit";
+export * from "./schema/enemies";
+export * from "./schema/enemyEncounter"
 export * from "./schema/equipment";
 export * from "./schema/expedition";
 export * from "./schema/fleets";

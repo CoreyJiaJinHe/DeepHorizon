@@ -13,9 +13,10 @@ import {
     primaryKey
 } from "drizzle-orm/pg-core";
 import { sql, relations } from "drizzle-orm";
+import {enemyEncounterPools} from "./enemyEncounter";
 
 export const worldStageType = pgEnum("world_stage_type", ["normal", "special"]);
-export const worldNodeType = pgEnum("world_node_type", ["start", "normal", "boss", "dead_end"]);
+export const worldNodeType = pgEnum("world_node_type", ["start", "routing", "resource", "normal", "boss", "dead_end"]);
 export const worldRouteConditionType = pgEnum("world_route_condition_type", ["composition", "line_of_sight"]);
 export const worldRouteModeType = pgEnum("world_route_mode_type", ["auto", "manual"]);
 
@@ -72,6 +73,13 @@ export const worldStageNodes = pgTable(
         nodeType: worldNodeType("node_type").notNull().default("normal"), 
         nodeIndex: integer("node_index").notNull(),
 
+        //Enemy encounter pool
+        enemyEncounterPoolId: integer("enemy_encounter_pool_id")
+            .references(() => enemyEncounterPools.id, { onDelete: "set null" }),
+
+        // NEW FEATURE: Phase Tracking for Map Splitting
+        phase: integer("phase").notNull().default(1),
+
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
@@ -91,69 +99,141 @@ export const worldStageNodes = pgTable(
         
         // Logical bounds validation
         check("world_stage_nodes_node_index_bounds_chk", sql`${t.nodeIndex} between 1 and 19`),
+
+        // Updated rule: Boss nodes must point to a variations pool, start nodes never do
+        check(
+            "world_stage_nodes_pool_assignment_rules_chk",
+            sql`(${t.nodeType} = 'boss' and ${t.enemyEncounterPoolId} is not null) or 
+                (${t.nodeType} = 'start' and ${t.enemyEncounterPoolId} is null) or 
+                (${t.nodeType} not in ('boss', 'start'))`
+        ),
     ]
 );
 
-export const worldStageRoutes = pgTable(
-    "world_stage_routes",
+// export const worldStageRoutes = pgTable(
+//     "world_stage_routes",
+//     {
+//         id: serial("id").primaryKey(), // Internal route tracking ID is fine to be serial, or change to composite if preferred
+//         worldTemplateId: integer("world_template_id").notNull(),
+//         worldStageId: integer("world_stage_id").notNull(),
+        
+//         fromNodeId: integer("from_node_id").notNull(),
+//         routeMode: worldRouteModeType("route_mode").notNull().default("auto"),
+//         successNodeId: integer("success_node_id").notNull(),
+//         failureNodeId: integer("failure_node_id").notNull(),
+//         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+//         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+//     },
+//     (t) => [
+//         index("world_stage_routes_stage_context_idx").on(t.worldTemplateId, t.worldStageId),
+
+//         // COMPOSITE FOREIGN KEYS: Complete isolation containment guardrails.
+//         // Prevents paths from connecting nodes from competing worlds or external stages.
+//         foreignKey({
+//             columns: [t.worldTemplateId, t.worldStageId, t.fromNodeId],
+//             foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+//         }).onDelete("cascade"),
+        
+//         foreignKey({
+//             columns: [t.worldTemplateId, t.worldStageId, t.successNodeId],
+//             foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+//         }).onDelete("restrict"),
+        
+//         foreignKey({
+//             columns: [t.worldTemplateId, t.worldStageId, t.failureNodeId],
+//             foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+//         }).onDelete("restrict"),
+
+//         // Traversal safety constraints
+//         check("world_stage_routes_success_failure_different_chk", sql`${t.successNodeId} <> ${t.failureNodeId}`),
+//         check("world_stage_routes_no_self_loops_success_chk", sql`${t.fromNodeId} <> ${t.successNodeId}`),
+//         check("world_stage_routes_no_self_loops_failure_chk", sql`${t.fromNodeId} <> ${t.failureNodeId}`),
+//     ]
+// );
+
+// export const worldStageRouteConditions = pgTable(
+//     "world_stage_route_conditions",
+//     {
+//         id: serial("id").primaryKey(),
+//         routeId: integer("route_id").notNull().references(() => worldStageRoutes.id, { onDelete: "cascade" }),
+//         conditionType: worldRouteConditionType("condition_type").notNull(),
+//         ruleExpression: text("rule_expression").notNull(),
+//         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+//         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+//     },
+//     (t) => [
+//         uniqueIndex("world_stage_route_conditions_route_type_idx").on(t.routeId, t.conditionType),
+//         index("world_stage_route_conditions_route_id_idx").on(t.routeId),
+//     ]
+// );
+export const worldStageRouteBranches = pgTable(
+    "world_stage_route_branches",
     {
-        id: serial("id").primaryKey(), // Internal route tracking ID is fine to be serial, or change to composite if preferred
+        id: serial("id").primaryKey(),
         worldTemplateId: integer("world_template_id").notNull(),
         worldStageId: integer("world_stage_id").notNull(),
         
+        // Where the fleet is leaving from
         fromNodeId: integer("from_node_id").notNull(),
+        // Where the fleet could potentially go
+        toNodeId: integer("to_node_id").notNull(),
+        
+        // Sequence processing priority (1 is evaluated first, then 2, etc.)
+        priority: integer("priority").notNull().default(1),
+        
+        // Mode controls if selection is automated or manual choice
         routeMode: worldRouteModeType("route_mode").notNull().default("auto"),
-        successNodeId: integer("success_node_id").notNull(),
-        failureNodeId: integer("failure_node_id").notNull(),
+        
+        // Condition logic expression. If null, this acts as the "else / fallback" branch!
+        ruleExpression: text("rule_expression"),
+
+        // NEW FEATURE: Route only reveals if stage has advanced to this phase
+        phase: integer("phase").notNull().default(1),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
-        // Prevent a single node from attempting to map multiple divergent routing configurations
-        uniqueIndex("world_stage_routes_stage_from_node_idx").on(t.worldTemplateId, t.worldStageId, t.fromNodeId),
-        index("world_stage_routes_stage_context_idx").on(t.worldTemplateId, t.worldStageId),
+        index("world_stage_route_branches_stage_context_idx").on(t.worldTemplateId, t.worldStageId),
+        index("world_stage_route_branches_from_node_idx").on(t.worldTemplateId, t.worldStageId, t.fromNodeId),
 
-        // COMPOSITE FOREIGN KEYS: Complete isolation containment guardrails.
-        // Prevents paths from connecting nodes from competing worlds or external stages.
+        // Safeguard lineage: Force fromNode and toNode to stay within the exact same world stage
         foreignKey({
             columns: [t.worldTemplateId, t.worldStageId, t.fromNodeId],
             foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
         }).onDelete("cascade"),
         
         foreignKey({
-            columns: [t.worldTemplateId, t.worldStageId, t.successNodeId],
+            columns: [t.worldTemplateId, t.worldStageId, t.toNodeId],
             foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-        }).onDelete("restrict"),
-        
-        foreignKey({
-            columns: [t.worldTemplateId, t.worldStageId, t.failureNodeId],
-            foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-        }).onDelete("restrict"),
+        }).onDelete("cascade"),
 
-        // Traversal safety constraints
-        check("world_stage_routes_success_failure_different_chk", sql`${t.successNodeId} <> ${t.failureNodeId}`),
-        check("world_stage_routes_no_self_loops_success_chk", sql`${t.fromNodeId} <> ${t.successNodeId}`),
-        check("world_stage_routes_no_self_loops_failure_chk", sql`${t.fromNodeId} <> ${t.failureNodeId}`),
+        // Prevent identical priority clashes out of the same node
+        uniqueIndex("world_stage_route_branches_priority_unique_idx").on(t.worldTemplateId, t.worldStageId, t.fromNodeId, t.priority),
+        
+        // Guardrail: Avoid immediate self-loops
+        check("world_stage_route_branches_no_self_loops_chk", sql`${t.fromNodeId} <> ${t.toNodeId}`),
+        check("world_stage_route_branches_priority_positive_chk", sql`${t.priority} >= 1`),
     ]
 );
 
-export const worldStageRouteConditions = pgTable(
-    "world_stage_route_conditions",
+export const worldStagePhaseRules = pgTable(
+    "world_stage_phase_rules",
     {
-        id: serial("id").primaryKey(),
-        routeId: integer("route_id").notNull().references(() => worldStageRoutes.id, { onDelete: "cascade" }),
-        conditionType: worldRouteConditionType("condition_type").notNull(),
-        ruleExpression: text("rule_expression").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+        worldTemplateId: integer("world_template_id").notNull(),
+        worldStageId: integer("world_stage_id").notNull(),
+        phase: integer("phase").notNull(),
+        objectiveType: text("objective_type").notNull().default("kill_boss"), // 'kill_boss', 'reach_node'
+        targetNodeId: integer("target_node_id").notNull(),
+        clearsRequired: integer("clears_required").notNull().default(1),
     },
     (t) => [
-        uniqueIndex("world_stage_route_conditions_route_type_idx").on(t.routeId, t.conditionType),
-        index("world_stage_route_conditions_route_id_idx").on(t.routeId),
+        primaryKey({ columns: [t.worldTemplateId, t.worldStageId, t.phase] }),
+        foreignKey({
+            columns: [t.worldTemplateId, t.worldStageId, t.targetNodeId],
+            foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+        }).onDelete("cascade"),
     ]
 );
-
-
 
 // TODO(world-rules): Add service validations and/or DB triggers for cross-row constraints.
 // 1) Each world must end up with 4..7 stages (normal stages 1..4, special stages 5..7).

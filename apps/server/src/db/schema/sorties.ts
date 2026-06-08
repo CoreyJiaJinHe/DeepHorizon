@@ -16,7 +16,7 @@ import {
 
 import { fleets } from "./fleets";
 import { users } from "./users";
-import { worldStageNodes, worldStageRoutes, worldStages, worldRouteModeType } from "./world";
+import { worldStageNodes, worldStageRouteBranches, worldStages, worldRouteModeType } from "./world";
 
 export const sortieStateEnum = pgEnum("sortie_state", [
     "started",
@@ -166,7 +166,7 @@ export const playerSortieNodeVisits = pgTable(
         foreignKey({
             name: "psnv_route_fk",
             columns: [t.selectedRouteId],
-            foreignColumns: [worldStageRoutes.id],
+            foreignColumns: [worldStageRouteBranches.id],
         }).onDelete("cascade"),
         
         // COMPOSITE FK: Verifies the history track row matches a real node structure
@@ -206,7 +206,7 @@ export const playerSortieManualChoices = pgTable(
     (t) => [
         foreignKey({ name: "psmc_sortie_fk", columns: [t.playerSortieId], foreignColumns: [playerSorties.id] }).onDelete("cascade"),
         foreignKey({ name: "psmc_visit_fk", columns: [t.nodeVisitId], foreignColumns: [playerSortieNodeVisits.id] }).onDelete("cascade"),
-        foreignKey({ name: "psmc_route_fk", columns: [t.selectedRouteId], foreignColumns: [worldStageRoutes.id] }).onDelete("set null"),
+        foreignKey({ name: "psmc_route_fk", columns: [t.selectedRouteId], foreignColumns: [worldStageRouteBranches.id] }).onDelete("set null"),
         
         foreignKey({
             columns: [t.worldId, t.worldStageId, t.nodeId],
