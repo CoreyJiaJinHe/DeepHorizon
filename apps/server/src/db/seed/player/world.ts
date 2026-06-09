@@ -39,6 +39,8 @@ export async function seedWorldProgression() {
         userId: seededUser.id,
         worldTemplateId: world.id,
         worldStageId: stage11.id,
+        currentPhase: 1,
+        phaseClearCount: 0,
         clearCount: 0,
         isCleared: false,
     }).onConflictDoNothing();

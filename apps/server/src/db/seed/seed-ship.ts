@@ -3,10 +3,11 @@ import { ensureUser, syncColumnsOnConflict } from "./seed-index";
 import {
     shipTemplates,
     shipTemplateEquipmentSlots,
-    shipLevelExpThresholds
+    shipLevelExpThresholds,
+    equipmentTemplates
 } from "../schema";
 import { db } from "../client"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 
 
 export async function seedShip() {
@@ -18,7 +19,7 @@ export async function seedShip() {
             rarity: 2,
             shipType: "destroyer",
             shipClass: "Fubuki",
-            nationality: "Japan",
+            nationality: 'Japan',
             firepower: 12,
             torpedo: 24,
             aa: 10,
@@ -51,7 +52,7 @@ export async function seedShip() {
             rarity: 4,
             shipType: "aircraft_carrier",
             shipClass: "Akagi",
-            nationality: "Japan",
+            nationality: 'Japan',
             firepower: 0,
             torpedo: 0,
             aa: 28,
@@ -85,33 +86,76 @@ export async function seedShip() {
 }
 
 export async function seedShipTemplateEquipmentSlots() {
+    const fubukiTemplate = await db.query.shipTemplates.findFirst({
+        where: eq(shipTemplates.code, "fubuki_base")
+    });
+    const akagiTemplate = await db.query.shipTemplates.findFirst({
+        where: eq(shipTemplates.code, "akagi_base")
+    });
 
-    const fubukiTemplateForSlots = await db.query.shipTemplates.findFirst({ where: eq(shipTemplates.code, "fubuki_base") });
-    const akagiTemplateForSlots = await db.query.shipTemplates.findFirst({ where: eq(shipTemplates.code, "akagi_base") });
+    // 2. Fetch the newly seeded default equipment templates
+    const destroyerGun = await db.query.equipmentTemplates.findFirst({
+        where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin")
+    });
+    const basicFighter = await db.query.equipmentTemplates.findFirst({
+        where: eq(equipmentTemplates.code, "wpn_ac_type0_fighter")
+    });
 
-    if (!fubukiTemplateForSlots || !akagiTemplateForSlots) {
-        throw new Error("Seed ship templates missing for slot seed baseline");
+    if (!fubukiTemplate || !akagiTemplate || !destroyerGun || !basicFighter) {
+        throw new Error("Required baseline ship or equipment templates are missing for slot seeding.");
     }
 
-    await db.insert(shipTemplateEquipmentSlots).values([
-        { shipTemplateId: fubukiTemplateForSlots.id, slotIndex: 0 },
-        { shipTemplateId: fubukiTemplateForSlots.id, slotIndex: 1 },
-        { shipTemplateId: fubukiTemplateForSlots.id, slotIndex: 2 },
-        { shipTemplateId: akagiTemplateForSlots.id, slotIndex: 0 },
-        { shipTemplateId: akagiTemplateForSlots.id, slotIndex: 1 },
-        { shipTemplateId: akagiTemplateForSlots.id, slotIndex: 2 },
-        { shipTemplateId: akagiTemplateForSlots.id, slotIndex: 3 },
-    ]).onConflictDoNothing();
+    const templates = [fubukiTemplate, akagiTemplate];
+
+    // 3. Build the payload, mapping specific gear to Slot 0
+    const equipmentSlotsToInsert = templates.flatMap((template) =>
+        Array.from({ length: template.slotCount }, (_, index) => {
+            let defaultEquipmentId: number | null = null;
+
+            // Fubuki gets the Twin Gun in slot 0
+            if (template.code === "fubuki_base" && index === 0) {
+                defaultEquipmentId = destroyerGun.id;
+            }
+            // Akagi gets the Fighter in slot 0
+            else if (template.code === "akagi_base" && index === 0) {
+                defaultEquipmentId = basicFighter.id;
+            }
+
+            return {
+                shipTemplateId: template.id,
+                slotIndex: index,
+                defaultEquipmentTemplateId: defaultEquipmentId, // Pass the foreign key here!
+            };
+        })
+    );
+
+    await db.insert(shipTemplateEquipmentSlots)
+        .values(equipmentSlotsToInsert)
+        .onConflictDoUpdate({
+            target: [shipTemplateEquipmentSlots.shipTemplateId, shipTemplateEquipmentSlots.slotIndex],
+            // Update the equipment if the slot relationship already exists
+            set: {
+                defaultEquipmentTemplateId: sql`EXCLUDED.default_equipment_template_id`
+            },
+        });
 }
 
 export async function seedShipGrowth() {
     const expRows: Array<{ level: number; requiredExpToNext: bigint; totalExpToReach: bigint }> = [];
     let cumulativeExp = 0n;
+    
     for (let level = 1; level <= 150; level += 1) {
         const required = level === 150 ? 0n : BigInt(100 + (level * 20));
         expRows.push({ level, requiredExpToNext: required, totalExpToReach: cumulativeExp });
         cumulativeExp += required;
     }
-
-    await db.insert(shipLevelExpThresholds).values(expRows).onConflictDoNothing();
+    await db
+        .insert(shipLevelExpThresholds)
+        .values(expRows)
+        .onConflictDoUpdate({
+            // 1. Target must be the unique identifier/primary key
+            target: [shipLevelExpThresholds.level], 
+            // 2. Pass the dynamic object directly to 'set'
+            set: syncColumnsOnConflict(shipLevelExpThresholds, ['level', 'createdAt']) 
+        });
 }

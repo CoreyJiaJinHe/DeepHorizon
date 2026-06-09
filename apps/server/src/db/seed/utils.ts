@@ -6,7 +6,7 @@ import {
     worldTemplates,
     worldStages,
     worldStageNodes,
-    worldStageRoutes,
+    worldStageRouteBranches,
 
     shipTemplates,
     equipmentTemplates,
@@ -122,11 +122,12 @@ export async function getStageNavigationGraph(worldId: number, stageId: number) 
             nodes: {
                 orderBy: (nodes, { asc }) => [asc(nodes.nodeIndex)],
             },
-            // Pulls the routing definitions with fully resolved destination codes
-            routes: {
+            // Pulls all routing branches in this stage ordered by priority
+            branches: {
+                orderBy: (branches, { asc }) => [asc(branches.priority)],
                 with: {
-                    successNode: true,
-                    failureNode: true,
+                    toNode: true,   // Resolves the destination node directly
+                    fromNode: true, // Resolves the origin node directly
                 }
             }
         }
@@ -138,6 +139,7 @@ export async function getStageNavigationGraph(worldId: number, stageId: number) 
 
     return stageData;
 }
+
 
 export async function getSpecificNodeWithPaths(
     worldId: number,
@@ -151,11 +153,11 @@ export async function getSpecificNodeWithPaths(
             eq(nodes.id, nodeId)
         ),
         with: {
-            // Resolves the routes originating from this exact node context
-            fromRoute: {
+            // Resolves all possible forks originating from this node, sorted by priority
+            outgoingBranches: {
+                orderBy: (branches, { asc }) => [asc(branches.priority)],
                 with: {
-                    successNode: true,
-                    failureNode: true,
+                    toNode: true // Shows where each specific condition path goes
                 }
             }
         }

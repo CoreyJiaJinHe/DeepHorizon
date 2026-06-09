@@ -5,11 +5,10 @@ import {
   worldTemplates,
   worldStages,
   worldStageNodes,
-  worldStageRoutes,
-  worldStageRouteConditions,
+  worldStageRouteBranches,
 } from "./../schema";
 import { db } from "./../client"
-import { eq, and } from "drizzle-orm"
+import { eq, and, type InferSelectModel } from "drizzle-orm"
 
 
 
@@ -27,17 +26,24 @@ export async function seedWorld1() {
     throw new Error("Seed world template missing: Nansei Patrol Area");
   }
 
-  // 2. Insert World Stage using composite primary key keys
+  await seedWorld1Stage1(world)
+  await seedWorld1Stage2(world)
+}
+
+type WorldTemplate = InferSelectModel<typeof worldTemplates>;
+
+export async function seedWorld1Stage1(world: WorldTemplate) {
+  // 1. Insert World Stage using composite primary key keys
   await db.insert(worldStages).values({
     worldTemplateId: world.id,
-    id: 1, // Renamed from stageNumber to match schema id field resetting to 1 per world
+    id: 1, 
     stageType: "normal",
     name: "Area 1-1: Coastal Sweep",
     clearsRequired: 1,
     hasBossHealthBar: false,
     nodeCount: 3,
   }).onConflictDoNothing({ 
-    target: [worldStages.worldTemplateId, worldStages.id] // Composite conflict target
+    target: [worldStages.worldTemplateId, worldStages.id] 
   });
 
   const stage11 = await db.query.worldStages.findFirst({
@@ -51,76 +57,132 @@ export async function seedWorld1() {
     throw new Error("Seed world stage missing: Nansei Patrol Area 1-1");
   }
 
+  // 2. Insert World Stage Nodes carrying the full context lineage down
+  await db.insert(worldStageNodes).values([
+    { worldTemplateId: world.id, worldStageId: stage11.id, id: 1, nodeCode: "A", nodeType: "start", nodeIndex: 1, enemyEncounterPoolId: null },
+    { worldTemplateId: world.id, worldStageId: stage11.id, id: 2, nodeCode: "B", nodeType: "dead_end", nodeIndex: 2, enemyEncounterPoolId: null },
+    { worldTemplateId: world.id, worldStageId: stage11.id, id: 3, nodeCode: "C", nodeType: "boss", nodeIndex: 3, enemyEncounterPoolId: 1 },
+  ]).onConflictDoUpdate({
+    target: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+    set: syncColumnsOnConflict(worldStageNodes, ["worldTemplateId", "worldStageId", "id"])
+  });
+
+  // 3. Insert World Stage Route Branches incorporating the rules directly
+  // We model your 2 conditions as 2 sequential branches leaving Node A (id: 1)
+  await db.insert(worldStageRouteBranches).values([
+    {
+      worldTemplateId: world.id,
+      worldStageId: stage11.id,
+      fromNodeId: 1,       // Leaving Node A
+      toNodeId: 3,         // Heading to Node C (Boss) if successful
+      priority: 1,         // Evaluated first!
+      routeMode: "manual",
+      ruleExpression: "fleet.destroyer_count >= 2", // Condition 1
+    },
+    {
+      worldTemplateId: world.id,
+      worldStageId: stage11.id,
+      fromNodeId: 1,       // Leaving Node A
+      toNodeId: 3,         // Heading to Node C (Boss) if successful
+      priority: 2,         // Evaluated second if priority 1 fails!
+      routeMode: "manual",
+      ruleExpression: "fleet.total_los >= 15",      // Condition 2
+    },
+    {
+      worldTemplateId: world.id,
+      worldStageId: stage11.id,
+      fromNodeId: 1,       // Leaving Node A
+      toNodeId: 2,         // Heading to Node B (Dead-End) if ALL else fails
+      priority: 3,         // The ultimate fallback catch-all loop
+      routeMode: "manual",
+      ruleExpression: null, // 👈 null acts as your fallback 'ELSE' branch
+    }
+  ]).onConflictDoUpdate({
+    target: [
+      worldStageRouteBranches.worldTemplateId, 
+      worldStageRouteBranches.worldStageId, 
+      worldStageRouteBranches.fromNodeId, 
+      worldStageRouteBranches.priority
+    ],
+    set: syncColumnsOnConflict(worldStageRouteBranches, ["worldTemplateId", "worldStageId", "fromNodeId", "priority"])
+  });
+}
+
+
+export async function seedWorld1Stage2(world: WorldTemplate) {
+
+  // 2. Insert World Stage using composite primary key keys
+  await db.insert(worldStages).values({
+    worldTemplateId: world.id,
+    id: 2, // Renamed from stageNumber to match schema id field resetting to 1 per world
+    stageType: "normal",
+    name: "Area 1-2: Coastal Sweep #2",
+    clearsRequired: 1,
+    hasBossHealthBar: false,
+    nodeCount: 5,
+  }).onConflictDoUpdate({ 
+    target: [worldStages.worldTemplateId, worldStages.id], // Composite conflict target
+    set: syncColumnsOnConflict(worldStages, ["worldTemplateId","id"])
+  });
+
+  const stage11 = await db.query.worldStages.findFirst({
+    where: and(
+      eq(worldStages.worldTemplateId, world.id),
+      eq(worldStages.id, 1)
+    ),
+  });
+
+  if (!stage11) {
+    throw new Error("Seed world stage missing: Nansei Patrol Area 1-2");
+  }
+
   // 3. Insert World Stage Nodes carrying the full context lineage down
   await db.insert(worldStageNodes).values([
-    { worldTemplateId: world.id, worldStageId: stage11.id, id: 1, nodeCode: "A", nodeType: "start", nodeIndex: 1 },
-    { worldTemplateId: world.id, worldStageId: stage11.id, id: 2, nodeCode: "B", nodeType: "dead_end", nodeIndex: 2 },
-    { worldTemplateId: world.id, worldStageId: stage11.id, id: 3, nodeCode: "C", nodeType: "boss", nodeIndex: 3 },
-  ]).onConflictDoNothing({
-    target: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id] // Composite conflict target
+    { worldTemplateId: world.id, worldStageId: stage11.id, id: 1, nodeCode: "A", nodeType: "start", nodeIndex: 1, enemyEncounterPoolId: null },
+    { worldTemplateId: world.id, worldStageId: stage11.id, id: 2, nodeCode: "B", nodeType: "dead_end", nodeIndex: 2, enemyEncounterPoolId: null },
+    { worldTemplateId: world.id, worldStageId: stage11.id, id: 3, nodeCode: "C", nodeType: "boss", nodeIndex: 3, enemyEncounterPoolId: 1 },
+  ]).onConflictDoUpdate({
+    // 1. Keep your target database keys matching the primary key
+    target: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+    
+    // 2. Pass strings wrapped in quotes, and include all 3 composite primary keys!
+    set: syncColumnsOnConflict(worldStageNodes, ["worldTemplateId", "worldStageId", "id"])
   });
-
-  const nodeA = await db.query.worldStageNodes.findFirst({
-    where: and(
-        eq(worldStageNodes.worldTemplateId, world.id), 
-        eq(worldStageNodes.worldStageId, stage11.id), 
-        eq(worldStageNodes.nodeCode, "A")
-    ),
-  });
-  const nodeB = await db.query.worldStageNodes.findFirst({
-    where: and(
-        eq(worldStageNodes.worldTemplateId, world.id), 
-        eq(worldStageNodes.worldStageId, stage11.id), 
-        eq(worldStageNodes.nodeCode, "B")
-    ),
-  });
-  const nodeC = await db.query.worldStageNodes.findFirst({
-    where: and(
-        eq(worldStageNodes.worldTemplateId, world.id), 
-        eq(worldStageNodes.worldStageId, stage11.id), 
-        eq(worldStageNodes.nodeCode, "C")
-    ),
-  });
-
-  if (!nodeA || !nodeB || !nodeC) {
-    throw new Error("Seed world stage nodes missing for Nansei Patrol Area 1-1");
-  }
-
-  // 4. Insert World Stage Route passing the isolation context fields
-  await db.insert(worldStageRoutes).values({
-    worldTemplateId: world.id,
-    worldStageId: stage11.id,
-    fromNodeId: nodeA.id,
-    routeMode: "manual",
-    successNodeId: nodeC.id,
-    failureNodeId: nodeB.id,
-  }).onConflictDoNothing({
-    target: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.fromNodeId]
-  });
-
-  const routeFromA = await db.query.worldStageRoutes.findFirst({
-    where: and(
-      eq(worldStageRoutes.worldTemplateId, world.id),
-      eq(worldStageRoutes.worldStageId, stage11.id),
-      eq(worldStageRoutes.fromNodeId, nodeA.id)
-    ),
-  });
-
-  if (!routeFromA) {
-    throw new Error("Seed world route missing for Nansei Patrol Area 1-1 from node A");
-  }
-
-  // 5. Route conditions still map to routeFromA.id since it is a flat surrogate serial key
-  await db.insert(worldStageRouteConditions).values([
+  await db.insert(worldStageRouteBranches).values([
     {
-      routeId: routeFromA.id,
-      conditionType: "composition",
-      ruleExpression: "fleet.destroyer_count >= 2",
+      worldTemplateId: world.id,
+      worldStageId: stage11.id,
+      fromNodeId: 1,       // Leaving Node A
+      toNodeId: 3,         // Heading to Node C (Boss) if successful
+      priority: 1,         // Evaluated first!
+      routeMode: "manual",
+      ruleExpression: "fleet.destroyer_count >= 2", // Condition 1
     },
     {
-      routeId: routeFromA.id,
-      conditionType: "line_of_sight",
-      ruleExpression: "fleet.total_los >= 15",
+      worldTemplateId: world.id,
+      worldStageId: stage11.id,
+      fromNodeId: 1,       // Leaving Node A
+      toNodeId: 3,         // Heading to Node C (Boss) if successful
+      priority: 2,         // Evaluated second if priority 1 fails!
+      routeMode: "manual",
+      ruleExpression: "fleet.total_los >= 15",      // Condition 2
     },
-  ]).onConflictDoNothing();
+    {
+      worldTemplateId: world.id,
+      worldStageId: stage11.id,
+      fromNodeId: 1,       // Leaving Node A
+      toNodeId: 2,         // Heading to Node B (Dead-End) if ALL else fails
+      priority: 3,         // The ultimate fallback catch-all loop
+      routeMode: "manual",
+      ruleExpression: null, // 👈 null acts as your fallback 'ELSE' branch
+    }
+  ]).onConflictDoUpdate({
+    target: [
+      worldStageRouteBranches.worldTemplateId, 
+      worldStageRouteBranches.worldStageId, 
+      worldStageRouteBranches.fromNodeId, 
+      worldStageRouteBranches.priority
+    ],
+    set: syncColumnsOnConflict(worldStageRouteBranches, ["worldTemplateId", "worldStageId", "fromNodeId", "priority"])
+  });
 }

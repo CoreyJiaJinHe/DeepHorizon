@@ -45,6 +45,7 @@ export const equipmentStatKeyEnum = pgEnum("equipment_stat_key", [
 export const equipmentBehaviorKeyEnum = pgEnum("equipment_behavior_key", [
     "none",
     "jet_plane",
+    "initial_air_battle",
     "opening_torpedo",
     "night_carrier_capable",
 ]);
@@ -104,12 +105,6 @@ export const equipmentTemplates = pgTable(
             "equipment_templates_max_upgrade_level_bounds_chk",
             sql`${t.maxUpgradeLevel} between 0 and 10`
         ),
-
-        //Optimization: Ensure enemies don't get upgradable gear signatures if maxUpgradeLevel should be 0 for them
-        // check(
-        //     "equipment_templates_enemy_gear_upgrade_chk",
-        //     sql`(${t.isAbyssalGear} = false) or (${t.maxUpgradeLevel} = 0)`
-        // ),
     ]
 );
 

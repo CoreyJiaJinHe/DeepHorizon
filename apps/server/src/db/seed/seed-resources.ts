@@ -21,19 +21,34 @@ export async function seedPlayerResources(){
       { userId: seededUser.id, resourceType: "instant_repair", amount: 5 },
       { userId: seededUser.id, resourceType: "instant_construction", amount: 2 },
       { userId: seededUser.id, resourceType: "premium_material", amount: 20 },
-    ]).onConflictDoNothing();
+    ]).onConflictDoUpdate(
+      {
+        target: playerResources.userId,
+        set: syncColumnsOnConflict(playerResources, ['id','userId','createdAt'])
+      }
+    );
   
     await db.insert(playerResourceCaps).values([
       { userId: seededUser.id, resourceType: "fuel", level: 1, capAmount: 3000 },
       { userId: seededUser.id, resourceType: "ammo", level: 1, capAmount: 3000 },
       { userId: seededUser.id, resourceType: "steel", level: 1, capAmount: 3000 },
       { userId: seededUser.id, resourceType: "bauxite", level: 1, capAmount: 3000 },
-    ]).onConflictDoNothing();
+    ]).onConflictDoUpdate(
+      {
+        target: playerResourceCaps.userId,
+        set: syncColumnsOnConflict(playerResourceCaps, ['id','userId'])
+      }
+    );
   
     await db.insert(playerPassiveRegen).values([
       { userId: seededUser.id, resourceType: "fuel", level: 1, regenPerHour: 10 },
       { userId: seededUser.id, resourceType: "ammo", level: 1, regenPerHour: 10 },
       { userId: seededUser.id, resourceType: "steel", level: 1, regenPerHour: 8 },
       { userId: seededUser.id, resourceType: "bauxite", level: 1, regenPerHour: 6 },
-    ]).onConflictDoNothing();
+    ]).onConflictDoUpdate(
+      {
+        target: playerPassiveRegen.userId,
+        set: syncColumnsOnConflict(playerPassiveRegen, ['id','userId'])
+      }
+    );
 }

@@ -19,65 +19,94 @@ export async function seedEquipment() {
     // 3) Seed a small equipment template set.
     await db.insert(equipmentTemplates).values([
         {
-            code: "drum_canister",
+            code: "aux_log_drum_canister",
             name: "Drum Canister",
             description: "Auxiliary logistics equipment",
             type: "auxiliary",
             rarity: 2,
             behaviorKey: "none",
             maxUpgradeLevel: 0,
+            isAbyssalGear: false
         },
         {
-            code: "basic_repair_team",
+            code: "aux_con_basic_repair_team",
             name: "Basic Repair Team",
             description: "Emergency repair consumable",
             type: "special",
             rarity: 3,
             behaviorKey: "none",
             maxUpgradeLevel: 0,
+            isAbyssalGear: false
         },
         {
-            code: "127mm_twin_gun",
+            //Old code is 127mm_twin_gun
+            //New code:
+            code: "wpn_dd_127mm_twin",
             name: "12.7cm Twin Gun Mount",
             description: "Upgradeable starter main gun",
             type: "main_gun",
             rarity: 2,
             behaviorKey: "none",
             maxUpgradeLevel: 10,
+            isAbyssalGear: false
         },
-    ]).onConflictDoNothing({ target: equipmentTemplates.code });
+        {
+            code: "wpn_ac_type0_fighter",
+            name: "Type Zero Fighter",
+            description: "Basic Airplane Fighter",
+            type: "fighter",
+            rarity: 2,
+            behaviorKey: "initial_air_battle",
+            maxUpgradeLevel: 10,
+            isAbyssalGear: false
+        },
+        {
+            code: "wpn_aby_127mm_single",
+            name: "Abyssal 12.7cm Single Gun Mount",
+            description: "A Basic Enemy main gun",
+            type: "main_gun",
+            rarity: 1,
+            behaviorKey: "none",
+            maxUpgradeLevel: 10,
+            isAbyssalGear: true
+        }
+    ]).onConflictDoUpdate({ 
+        target: equipmentTemplates.code,
+        set: syncColumnsOnConflict(equipmentTemplates, ['code', 'createdAt'])
+    });
 }
 
 export async function seedEquipmentTemplateStats() {
     const twinGun = await db.query.equipmentTemplates.findFirst({
-        where: eq(equipmentTemplates.code, "127mm_twin_gun"),
+        where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin"),
     });
     if (!twinGun) {
-        throw new Error("Seed equipment template missing: 127mm_twin_gun");
+        throw new Error("Seed equipment template missing: wpn_dd_127mm_twin");
     }
     await db.insert(equipmentTemplateStats).values([
         { equipmentTemplateId: twinGun.id, statKey: "firepower", statValue: 2 },
         { equipmentTemplateId: twinGun.id, statKey: "aa", statValue: 1 },
-    ]).onConflictDoNothing();
-
-    // await db.insert(equipmentTemplateTags).values([
-    //     { equipmentTemplateId: twinGun.id, tag: "main_gun" },
-    //     { equipmentTemplateId: twinGun.id, tag: "other" },
-    // ]).onConflictDoNothing();
+    ]).onConflictDoUpdate({ 
+        target: equipmentTemplateStats.equipmentTemplateId,
+        set: syncColumnsOnConflict(equipmentTemplateStats, ['equipmentTemplateId'])
+    });
 
     await db.insert(equipmentTemplateUpgradeStats).values([
         { equipmentTemplateId: twinGun.id, upgradeLevel: 1, statKey: "firepower", statDelta: 1 },
         { equipmentTemplateId: twinGun.id, upgradeLevel: 2, statKey: "firepower", statDelta: 1 },
-    ]).onConflictDoNothing();
+    ]).onConflictDoUpdate({ 
+        target: equipmentTemplateStats.equipmentTemplateId,
+        set: syncColumnsOnConflict(equipmentTemplateStats, ['equipmentTemplateId'])
+    });
 }
 
 export async function seedEquipmentImprovement() {
     const twinGun = await db.query.equipmentTemplates.findFirst({
-        where: eq(equipmentTemplates.code, "127mm_twin_gun"),
+        where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin"),
     });
 
     if (!twinGun) {
-        throw new Error("Seed equipment template missing: 127mm_twin_gun");
+        throw new Error("Seed equipment template missing: wpn_dd_127mm_twin");
     }
 
     await db.insert(equipmentTemplateUpgradeCosts).values([
@@ -89,5 +118,8 @@ export async function seedEquipmentImprovement() {
         { equipmentTemplateId: twinGun.id, upgradeLevel: 2, resourceType: "ammo", amount: 25 },
         { equipmentTemplateId: twinGun.id, upgradeLevel: 2, resourceType: "steel", amount: 55 },
         { equipmentTemplateId: twinGun.id, upgradeLevel: 2, resourceType: "improvement_material", amount: 2 },
-    ]).onConflictDoNothing();
+    ]).onConflictDoUpdate({ 
+        target: equipmentTemplateUpgradeCosts.equipmentTemplateId,
+        set: syncColumnsOnConflict(equipmentTemplateUpgradeCosts, ['equipmentTemplateId'])
+    });
 }

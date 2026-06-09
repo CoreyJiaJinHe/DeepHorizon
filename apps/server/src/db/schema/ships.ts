@@ -12,6 +12,7 @@ import {
     uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import {equipmentTemplates} from "./equipment"
 export const templateTypeEnum = pgEnum("template_type", 
     ["friendly", 
     "abyssal_unit"]);
@@ -59,6 +60,22 @@ export const shipStatKeyEnum = pgEnum("ship_stat_key", [
     "luck",
 ]);
 
+export const shipNationalityEnum = pgEnum("ship_nationality",
+    [
+        "Japan", //Japan
+        "United States", //United States
+        "France", //France
+        "Russia", //Russia
+        "Germany", //Germany
+        "United Kingdoms", //United Kingdoms
+        "Canada", //Canada
+        "Italy", //Italy
+        "Australia",
+        "Abyssal"
+    ]
+)
+
+
 export const shipTemplates = pgTable(
     "ship_templates",
     {
@@ -74,7 +91,7 @@ export const shipTemplates = pgTable(
             // .references(() => shipTypeSlotRules.shipType, { onDelete: "restrict" }),
 
         shipClass: text("ship_class").notNull(),
-        nationality: text("nationality").notNull(),
+        nationality: shipNationalityEnum("nationality").notNull(),
 
         firepower: integer("firepower").notNull(),
         torpedo: integer("torpedo").notNull(),
@@ -157,9 +174,6 @@ export const shipTemplates = pgTable(
 );
 
 // One row per slot on a ship template.
-// unlockLevel controls locked/unlocked behavior at runtime:
-// unlockLevel = 1 means immediately usable.
-// unlockLevel > 1 means locked until the unit reaches that level.
 export const shipTemplateEquipmentSlots = pgTable(
     "ship_template_equipment_slots",
     {
@@ -167,7 +181,9 @@ export const shipTemplateEquipmentSlots = pgTable(
             .notNull()
             .references(() => shipTemplates.id, { onDelete: "cascade" }),
         slotIndex: integer("slot_index").notNull(),
-        // unlockLevel: integer("unlock_level").notNull().default(1),
+
+        defaultEquipmentTemplateId: integer("default_equipment_template_id")
+            .references(() => equipmentTemplates.id, { onDelete: "restrict" }),
     },
     (t) => [
         primaryKey({ columns: [t.shipTemplateId, t.slotIndex] }),
@@ -175,10 +191,6 @@ export const shipTemplateEquipmentSlots = pgTable(
             "ship_template_equipment_slots_slot_index_bounds_chk",
             sql`${t.slotIndex} between 0 and 5`
         ),
-        // check(
-        //     "ship_template_equipment_slots_unlock_level_bounds_chk",
-        //     sql`${t.unlockLevel} >= 1`
-        // ),
     ]
 );
 
@@ -199,6 +211,49 @@ export const shipLevelExpThresholds = pgTable(
         check(
             "ship_level_exp_thresholds_level_150_terminal_chk",
             sql`${t.level} <> 150 or ${t.requiredExpToNext} = 0`
+        ),
+    ]
+);
+
+
+export const shipEvolution = pgTable(
+    "ship_evolution",
+    {
+        id: serial("id").primaryKey(),
+        fromTemplateId: integer("from_template_id")
+            .notNull()
+            .references(() => shipTemplates.id, { onDelete: "cascade" }),
+        toTemplateId: integer("to_template_id")
+            .notNull()
+            .references(() => shipTemplates.id, { onDelete: "cascade" }),
+        
+        requiredShipLevel: integer("required_ship_level").notNull().default(1),
+    },
+    (t) => [
+        uniqueIndex("ship_evolution_path_idx").on(t.fromTemplateId, t.toTemplateId),
+        check("ship_evolution_level_positive_chk", sql`${t.requiredShipLevel} > 0`),
+    ]
+);
+
+
+import { resourceTypes } from "./resources";
+
+export const shipEvolutionUpgradeCosts = pgTable(
+    "ship_evolution_upgrade_costs",
+    {
+        shipEvolutionId: integer("ship_evolution_id")
+            .notNull()
+            .references(() => shipEvolution.id, { onDelete: "cascade" }),
+        resourceType: resourceTypes("resource_type").notNull(),
+        amount: integer("amount").notNull(),
+    },
+    (t) => [
+        // Composite PK: An evolution path can require multiple different resources, but only one entry per resource type
+        primaryKey({ columns: [t.shipEvolutionId, t.resourceType] }),
+        
+        check(
+            "ship_evolution_upgrade_costs_amount_positive_chk",
+            sql`${t.amount} > 0`
         ),
     ]
 );

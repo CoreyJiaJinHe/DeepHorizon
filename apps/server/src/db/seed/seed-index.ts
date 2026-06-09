@@ -10,6 +10,7 @@ export * from "./player/world";
 
 export * from "./audit";
 export * from "./seed-base";
+export * from "./seed-enemy";
 export * from "./seed-equipment";
 export * from "./seed-expedition";
 export * from "./seed-index";

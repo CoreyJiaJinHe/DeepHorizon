@@ -1,6 +1,6 @@
 import { relations } from "drizzle-orm";
 import { users } from "./users"; // Adjust paths to your actual files
-import { shipTemplates } from "./ships";
+import { shipTemplates, shipEvolution,shipEvolutionUpgradeCosts } from "./ships";
 import { fleets, fleetMembers } from "./fleets";
 import { rosterEntries, shipLimitBreakEvents, shipLuckGrowthEvents } from "./roster";
 import { fleetPresetMembers, fleetPresets } from "./presets"
@@ -30,12 +30,6 @@ export const rosterEntriesRelations = relations(rosterEntries, ({ one }) => ({
     // The key here is singular: 'fleetMember'
     fleetMember: one(fleetMembers), 
 }));
-// export const rosterEntriesRelations = relations(rosterEntries, ({ many }) => ({
-//     presetMemberships: many(fleetPresetMembers),
-// }));
-
-
-
 
 
 export const fleetPresetsRelations = relations(fleetPresets, ({ many }) => ({
@@ -110,48 +104,6 @@ export const worldStageRouteBranchesRelations = relations(worldStageRouteBranche
 }));
 
 
-// export const worldStageNodesRelations = relations(worldStageNodes, ({ one, many }) => ({
-//     stage: one(worldStages, {
-//         fields: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId],
-//         references: [worldStages.worldTemplateId, worldStages.id],
-//     }),
-//     fromRoute: one(worldStageRoutes, {
-//         fields: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-//         references: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.fromNodeId],
-//     }),
-//     asSuccessDestination: many(worldStageRoutes, { relationName: "success_paths" }),
-//     asFailureDestination: many(worldStageRoutes, { relationName: "failure_paths" }),
-
-//     encounterPool: one(enemyEncounterPools, {
-//         fields: [worldStageNodes.enemyEncounterPoolId],
-//         references: [enemyEncounterPools.id],
-//     }),
-// }));
-
-
-// // 3. World Stage Routes Relations
-// export const worldStageRoutesRelations = relations(worldStageRoutes, ({ one }) => ({
-//     stage: one(worldStages, {
-//         fields: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId],
-//         references: [worldStages.worldTemplateId, worldStages.id],
-//     }),
-//     fromNode: one(worldStageNodes, {
-//         fields: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.fromNodeId],
-//         references: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-//     }),
-//     successNode: one(worldStageNodes, {
-//         fields: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.successNodeId],
-//         references: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-//         relationName: "success_paths",
-//     }),
-//     failureNode: one(worldStageNodes, {
-//         fields: [worldStageRoutes.worldTemplateId, worldStageRoutes.worldStageId, worldStageRoutes.failureNodeId],
-//         references: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-//         relationName: "failure_paths",
-//     }),
-// }));
-
-
 // Enemy Templates Relations
 export const enemyTemplatesRelations = relations(enemyTemplates, ({ many }) => ({
     slots: many(enemyTemplateEquipmentSlots),
@@ -197,5 +149,41 @@ export const enemyEncounterPoolFleetsRelations = relations(enemyEncounterPoolFle
     partyDetails: one(enemyFleets, {
         fields: [enemyEncounterPoolFleets.enemyFleetId],
         references: [enemyFleets.id],
+    }),
+}));
+
+
+// Ship Remodel/Evolution Relations
+export const shipTemplatesRelations = relations(shipTemplates, ({ many }) => ({
+    // A single ship template can evolve into multiple different ships (branching paths)
+    evolutions: many(shipEvolution, { relationName: "from_template" }),
+    // A single ship template could be the result of multiple different paths
+    demotions: many(shipEvolution, { relationName: "to_template" }),
+}));
+
+// 2. Relations for the Evolution Table
+export const shipEvolutionRelations = relations(shipEvolution, ({ one, many }) => ({
+    // Links back to the source ship template
+    fromTemplate: one(shipTemplates, {
+        fields: [shipEvolution.fromTemplateId],
+        references: [shipTemplates.id],
+        relationName: "from_template",
+    }),
+    // Links back to the target upgraded ship template
+    toTemplate: one(shipTemplates, {
+        fields: [shipEvolution.toTemplateId],
+        references: [shipTemplates.id],
+        relationName: "to_template",
+    }),
+    // Links to the multi-resource costs required for this specific evolution
+    costs: many(shipEvolutionUpgradeCosts),
+}));
+
+// 3. Relations for the Upgrade Costs Table
+export const shipEvolutionUpgradeCostsRelations = relations(shipEvolutionUpgradeCosts, ({ one }) => ({
+    // Many cost entries point back to a single evolution action
+    evolution: one(shipEvolution, {
+        fields: [shipEvolutionUpgradeCosts.shipEvolutionId],
+        references: [shipEvolution.id],
     }),
 }));

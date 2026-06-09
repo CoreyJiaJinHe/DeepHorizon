@@ -71,12 +71,12 @@ export async function seedPresets() {
     }
 
 
-    const twinGun = await getEquipmentTemplate("127mm_twin_gun")
+    const twinGun = await getEquipmentTemplate("wpn_dd_127mm_twin")
 
     const twinGunEquipment = await getEquipmentRoster(twinGun.id, seededUser.id)
 
     await db.insert(shipEquipmentPresetItems).values([
-        { shipEquipmentPresetId: seededShipEquipPreset.id, slotIndex: 0, playerEquipmentId: twinGunEquipment.id },
+        { shipEquipmentPresetId: seededShipEquipPreset.id, slotIndex: 0, playerEquipmentId: twinGunEquipment.equipmentTemplateId },
     ]).onConflictDoNothing();
 
 }

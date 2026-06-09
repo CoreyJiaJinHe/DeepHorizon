@@ -11,10 +11,10 @@ import { db } from "../../client"
 import { eq, max } from "drizzle-orm"
 
 
-export async function calculateHighestPlayerShipID(playerID: number){
-    const highestShip = await db.select({currentMax: max(rosterEntries.playerShipId)})
-    .from(rosterEntries)
-    .where(eq(rosterEntries.userId, playerID))
+export async function calculateHighestPlayerShipID(playerID: number) {
+    const highestShip = await db.select({ currentMax: max(rosterEntries.playerShipId) })
+        .from(rosterEntries)
+        .where(eq(rosterEntries.userId, playerID))
 
     const nextPlayerShipID = (highestShip[0]?.currentMax ?? 0) + 1;
     return nextPlayerShipID
@@ -32,41 +32,47 @@ export async function seedPlayerRoster() {
         const fubuki = await db.query.shipTemplates.findFirst({ where: eq(shipTemplates.code, "fubuki_base") });
         if (!fubuki) throw new Error("Seed ship template missing: fubuki_base");
 
-        let nextPlayerShipID= await calculateHighestPlayerShipID(seededUser.id)
+        let nextPlayerShipID = await calculateHighestPlayerShipID(seededUser.id)
 
-        await db.insert(rosterEntries).values({
-            userId: seededUser.id,
-            playerShipId: nextPlayerShipID,
-            shipTemplateId: fubuki.id,
-            level: 1,
-            currentFirepower: fubuki.firepower,
-            currentTorpedo: fubuki.torpedo,
-            currentAa: fubuki.aa,
-            currentArmor: fubuki.armor,
-            currentEvasion: fubuki.evasion,
-            currentAsw: fubuki.asw,
-            currentLos: fubuki.los,
-            currentLuck: fubuki.luck,
-            maxHp: fubuki.hp,
-            currentHp: fubuki.hp,
-            currentFuel: fubuki.totalFuel,
-            currentAmmo: fubuki.totalAmmo,
-            currentAirplaneCount: fubuki.airplaneCount,
-            isLocked: false,
-        });
+        await db.insert(rosterEntries)
+            .values({
+                userId: seededUser.id,
+                playerShipId: nextPlayerShipID,
+                shipTemplateId: fubuki.id,
+                level: 1,
+                currentFirepower: fubuki.firepower,
+                currentTorpedo: fubuki.torpedo,
+                currentAa: fubuki.aa,
+                currentArmor: fubuki.armor,
+                currentEvasion: fubuki.evasion,
+                currentAsw: fubuki.asw,
+                currentLos: fubuki.los,
+                currentLuck: fubuki.luck,
+                maxHp: fubuki.hp,
+                currentHp: fubuki.hp,
+                currentFuel: fubuki.totalFuel,
+                currentAmmo: fubuki.totalAmmo,
+                currentAirplaneCount: fubuki.airplaneCount,
+                isLocked: false,
+            })
+            .onConflictDoUpdate({
+                target: rosterEntries.userId,
+                set: syncColumnsOnConflict(rosterEntries, ['userId', 'createdAt'])
+            });
+        ;
 
-        nextPlayerShipID= await calculateHighestPlayerShipID(seededUser.id)
+        nextPlayerShipID = await calculateHighestPlayerShipID(seededUser.id)
 
         await db.insert(rosterEntries).values({
             userId: seededUser.id,
             playerShipId: nextPlayerShipID,
             shipTemplateId: fubuki.id,
             level: 5,
-            currentFirepower: fubuki.firepower+20,
-            currentTorpedo: fubuki.torpedo+20,
-            currentAa: fubuki.aa+5,
-            currentArmor: fubuki.armor+20,
-            currentEvasion: fubuki.evasion+10,
+            currentFirepower: fubuki.firepower + 20,
+            currentTorpedo: fubuki.torpedo + 20,
+            currentAa: fubuki.aa + 5,
+            currentArmor: fubuki.armor + 20,
+            currentEvasion: fubuki.evasion + 10,
             currentAsw: fubuki.asw,
             currentLos: fubuki.los,
             currentLuck: fubuki.luck,

@@ -22,10 +22,10 @@ export async function seedPlayerEquipment() {
 
 
     const twinGun = await db.query.equipmentTemplates.findFirst({
-        where: eq(equipmentTemplates.code, "127mm_twin_gun"),
+        where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin"),
     });
     if (!twinGun) {
-        throw new Error("Seed equipment template missing: 127mm_twin_gun");
+        throw new Error("Seed equipment template missing: wpn_dd_127mm_twin");
     }
 
     if (!existingPlayerEquipment) {

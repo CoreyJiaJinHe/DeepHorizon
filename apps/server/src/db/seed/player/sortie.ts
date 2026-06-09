@@ -60,7 +60,7 @@ export async function seedPlayerActiveSortie() {
 
     // 5. TABLE 3: Seed the pending manual choice route options available at Node A
     // Fetch the route ID leading out of Node A to supply the allowed edges constraint
-    const routeFromA = await db.query.worldStageRoutes.findFirst({
+    const routeFromA = await db.query.worldStageRouteBranches.findFirst({
         where: (routes, { and, eq }) => and(
             eq(routes.worldTemplateId, world.id),
             eq(routes.worldStageId, stage11.id),
