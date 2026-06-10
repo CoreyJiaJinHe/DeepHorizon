@@ -1,0 +1,47 @@
+.screenContainer {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-height: 80vh; /* Keeps it vertically centered in its view frame */
+    gap: 3rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    box-sizing: border-box;
+}
+
+.gameTitle {
+    font-size: 3.5rem;
+    font-weight: 800;
+    color: #1f2937;
+    text-align: center;
+    letter-spacing: -0.05em;
+    margin: 0;
+    text-transform: uppercase;
+}
+
+.giantStartBtn {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #ffffff;
+    background-color: #10b981; /* Premium Emerald Green */
+    border: none;
+    border-radius: 50px; /* Pill shaped button */
+    padding: 1.5rem 4rem;
+    cursor: pointer;
+    box-shadow: 0 10px 25px -5px rgba(16, 185, 129, 0.4);
+    transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), 
+                background-color 0.2s ease, 
+                box-shadow 0.2s ease;
+}
+
+/* Subtle, explosive bounce effect on hover */
+.giantStartBtn:hover {
+    background-color: #059669;
+    transform: scale(1.08);
+    box-shadow: 0 15px 30px -5px rgba(5, 150, 105, 0.5);
+}
+
+/* Push-down effect when clicked */
+.giantStartBtn:active {
+    transform: scale(0.98);
+}

@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react';
 import { useAuth } from './hooks/useAuth';
 import { LoginForm } from './ui_components/LoginForm';
 import { RegisterForm } from './ui_components/RegisterForm';
+import { StartGame } from './ui_components/StartGame'; // Imported StartGame component
 
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
@@ -26,19 +27,24 @@ function App() {
 
   // 2. UI State for toggling between Login and Register views
   const [showRegister, setShowRegister] = useState(false);
-
-  // 3. Redirect countdown logic
   const [redirectCountdown, setRedirectCountdown] = useState(5);
-
   const [loginUIState, setLoginUIState] = useState(false);
 
+  // 3. Redirect countdown logic
+const [isRedirected, setIsRedirected] = useState(false);
+
+// Redirect countdown logic
   useEffect(() => {
     if (isLoggedIn) {
+      // Reset states just in case logging back in
+      setIsRedirected(false);
+      setRedirectCountdown(5);
+
       const timer = setInterval(() => {
         setRedirectCountdown((prev) => {
           if (prev <= 1) {
             clearInterval(timer);
-            // Redirect logic here if needed
+            setIsRedirected(true); // Trigger the blank/redirected state
             return 0;
           }
           return prev - 1;
@@ -61,20 +67,57 @@ function App() {
   };
 
   const handleLogout = async () => {
-    setLoginUIState((current) => !current)
     await logout();
+    setIsRedirected(false);
+    setLoginUIState(false); // Drop them back to the hero page
   };
+
+  const handleStartGame = () => {
+    console.log("Game initialization logic goes here!");
+    // e.g., Route to game engine context, load canvases, assets, etc.
+  };
+
+  
+// Condition 1: If redirected after successful login, show an empty page (with navbar)
+  if (isLoggedIn && isRedirected) {
+    return (
+      <>
+        <nav className="navbar">
+          <div className="nav-logo">MyApp</div>
+          <ul className="nav-links">
+            <li>
+              <button onClick={handleLogout} className="nav-btn logout-variant">Logout</button>
+            </li>
+          </ul>
+        </nav>
+        <div className="empty-page-container">
+          {/* Empty page content goes here */}
+          <StartGame onStart={handleStartGame} />
+        </div>
+      </>
+    );
+  }
 
 
   return (
     <>
+      {/* --- Fixed Navbar Layout --- */}
       <nav className="navbar">
+        <div className="nav-logo" onClick={() => setLoginUIState(false)}>MyApp</div>
         <ul className="nav-links">
           <li>
             {isLoggedIn ? (
-              <button onClick={handleLogout} className="nav-btn">Logout</button>
+              <button onClick={handleLogout} className="nav-btn logout-variant">Logout</button>
             ) : (
-              <button onClick={() => { setShowRegister(false), setLoginUIState((current) => !current); }} className="nav-btn">Login</button>
+              <button 
+                onClick={() => { 
+                  setShowRegister(false); 
+                  setLoginUIState((current) => !current); 
+                }} 
+                className="nav-btn"
+              >
+                {loginUIState ? "Home" : "Login"}
+              </button>
             )}
           </li>
         </ul>
@@ -82,11 +125,11 @@ function App() {
 
       {/* --- Auth Section --- */}
       {isLoggedIn ? (
-        <div className="login-success-message" style={{ textAlign: 'center', marginTop: '50px' }}>
+        <div className="login-success-message" style={{ textAlign: 'center', marginTop: '100px' }}>
           <h2>Login successful!</h2>
           <p>You are now logged in as <strong>{userName}</strong></p>
           <p>Redirecting in {redirectCountdown} second{redirectCountdown !== 1 ? "s" : ""}...</p>
-          <button onClick={handleLogout} className="logout-btn">Logout</button>
+          <button onClick={handleLogout} className="nav-btn logout-variant" style={{ marginTop: '20px' }}>Cancel / Logout</button>
         </div>
       ) : (
         loginUIState && (
@@ -109,10 +152,9 @@ function App() {
           </div>
         )
       )}
-
-      {/* --- Vite Default Content (Only show if NOT logged in) --- */}
-      {!loginUIState && (
-        <div className="vite-default">
+{/* --- Vite Default Content (Only show if NOT logged in and NOT viewing login screen) --- */}
+      {!isLoggedIn && !loginUIState && (
+        <div className="vite-default" style={{ marginTop: '80px' }}>
           <section id="center">
             <div className="hero">
               <img src={heroImg} className="base" width="170" height="179" alt="" />

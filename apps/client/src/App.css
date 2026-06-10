@@ -182,3 +182,83 @@
     border-right-color: var(--border);
   }
 }
+
+
+
+
+/* --- Navbar Styling --- */
+.navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 60px;
+  background-color: #1a1a1a; /* Dark sleek background */
+  border-bottom: 1px solid #333;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2rem;
+  box-sizing: border-box;
+  z-index: 1000; /* Ensures it stays on top of content */
+}
+
+.nav-logo {
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: #646cff;
+  cursor: pointer;
+  user-select: none;
+}
+
+.nav-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+}
+
+.nav-btn {
+  background-color: #646cff;
+  color: white;
+  border: none;
+  padding: 0.5rem 1.2rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.25s, transform 0.1s;
+}
+
+.nav-btn:hover {
+  background-color: #535bf2;
+}
+
+.nav-btn:active {
+  transform: scale(0.98);
+}
+
+/* Optional styling variation for logout button styling */
+.nav-btn.logout-variant {
+  background-color: #e04040;
+}
+
+.nav-btn.logout-variant:hover {
+  background-color: #c03030;
+}
+
+/* Container spacing layout fix to prevent navbar overlaying code content */
+.login-container, .login-success-message {
+  margin-top: 100px; 
+}
+
+/* Placeholder for your empty redirected landing view */
+.empty-page-container {
+  min-height: calc(100vh - 60px);
+  width: 100%;
+  padding-top: 60px;
+  background-color: #242424; /* Matches common dark themes */
+}
+
+

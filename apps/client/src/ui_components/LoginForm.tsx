@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import styles from './LoginForm.module.css'; // Import CSS Module
 
 interface LoginFormProps {
     onLogin: (username: string, password: string) => Promise<boolean>;
@@ -10,23 +11,23 @@ interface LoginFormProps {
 export const LoginForm: React.FC<LoginFormProps> = ({ onLogin, onSwitchToRegister, error, isLoading }) => {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!username || !password) return;
 
-        const success = await onLogin(username, password);
-        if (success) {
-            // Success is handled by the parent component via state change
-        }
+        await onLogin(username, password);
     };
 
     return (
-        <div className="login-form-container">
+        <div className={styles.authFormContainer}>
             <h1>Login</h1>
-            {error && <div className="error-message">{error}</div>}
-            <form className="login-form" onSubmit={handleSubmit}>
-                <div className="form-group">
+            
+            {error && <div className={styles.errorMessage}>{error}</div>}
+            
+            <form className={styles.authForm} onSubmit={handleSubmit}>
+                <div className={styles.formGroup}>
                     <label htmlFor="username">Username</label>
                     <input
                         id="username"
@@ -36,21 +37,35 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLogin, onSwitchToRegiste
                         required
                     />
                 </div>
-                <div className="form-group">
+                
+                <div className={styles.formGroup}>
                     <label htmlFor="password">Password</label>
-                    <input
-                        id="password"
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                    />
+                    <div className={styles.passwordInputWrapper}>
+                        <input
+                            id="password"
+                            type={showPassword ? 'text' : 'password'}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            required
+                        />
+                        <button
+                            type="button"
+                            className={styles.togglePasswordBtn}
+                            onClick={() => setShowPassword(!showPassword)}
+                        >
+                            {showPassword ? 'Hide' : 'Show'}
+                        </button>
+                    </div>
                 </div>
-                <button className="block mt-6 mx-auto" type="submit" disabled={isLoading}>
+                
+                <button className={styles.submitBtn} type="submit" disabled={isLoading}>
                     {isLoading ? 'Logging in...' : 'Login'}
                 </button>
             </form>
-            <button type="button" onClick={onSwitchToRegister}>
+            
+            <hr className={styles.divider} />
+            
+            <button type="button" className={styles.switchFormBtn} onClick={onSwitchToRegister}>
                 Create Account
             </button>
         </div>
