@@ -4,8 +4,8 @@ import { ensureUser, syncColumnsOnConflict } from "./seed-index";
 import {
     baseUpgradeTemplates,
     baseUpgradeTemplateCosts
-} from "./../schema";
-import { db } from "./../client"
+} from "../schema";
+import { db } from "../client"
 import { eq, and } from "drizzle-orm"
 
 

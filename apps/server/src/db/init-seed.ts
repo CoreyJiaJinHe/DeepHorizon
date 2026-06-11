@@ -2,7 +2,7 @@ import "dotenv/config";
 
 import {sql, type Table, getTableColumns} from "drizzle-orm";
 
-import * as Seed from "./seed/seed-index";
+import * as Seed from "./init-seed/seed-index";
 
 
 /**

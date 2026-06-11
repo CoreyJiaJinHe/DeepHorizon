@@ -1,13 +1,16 @@
 
-import { ensureUser, syncColumnsOnConflict } from "./seed-index";
+import { syncColumnsOnConflict } from "./seed-index";
 import {
     shipTemplates,
     shipTemplateEquipmentSlots,
     shipLevelExpThresholds,
     equipmentTemplates
 } from "../schema";
+import fs from 'fs';
+import path from 'path';
+import YAML from 'yaml';
 import { db } from "../client"
-import { eq, sql } from "drizzle-orm"
+import { eq, sql,InferInsertModel  } from "drizzle-orm"
 
 
 export async function seedShip() {
@@ -159,3 +162,112 @@ export async function seedShipGrowth() {
             set: syncColumnsOnConflict(shipLevelExpThresholds, ['level', 'createdAt']) 
         });
 }
+
+
+
+
+export async function seedShipFromJSON(){
+    // 1. Build the path to your new .json data file
+    const filePath = path.join(__dirname, 'ships-aircraft-carrier.json');
+    const fileContent = fs.readFileSync(filePath, 'utf8');
+    
+    // 2. Parse natively using JSON.parse and apply Drizzle type rules
+    const parsedData = JSON.parse(fileContent) as InferInsertModel<typeof shipTemplates>[];
+
+    console.log(`⚓ Loading ${parsedData.length} ship templates from JSON...`);
+
+    // 3. Batch insert into your shipTemplates table using your conflict utilities
+    await db
+        .insert(shipTemplates)
+        .values(parsedData)
+        .onConflictDoUpdate({
+            target: shipTemplates.code,
+            set: syncColumnsOnConflict(shipTemplates, ['code', 'id']),
+        });
+        
+    console.log('✅ Ship templates successfully synchronized from JSON!');
+}
+
+//Yaml loading seed functions
+export async function seedShipFromYAML() {
+    // 1. Build path to the yaml file
+    const filePath = path.join(__dirname, 'ships-aircraft-carrier.yaml');
+    const fileContent = fs.readFileSync(filePath, 'utf8');
+    
+    // 2. Parse and apply strong type boundaries from Drizzle
+    const parsedData = YAML.parse(fileContent) as InferInsertModel<typeof shipTemplates>[];
+
+    console.log(`⚓ Loading ${parsedData.length} ship templates from YAML...`);
+
+    // 3. Batch insert using your conflict handling rules
+    await db
+        .insert(shipTemplates)
+        .values(parsedData)
+        .onConflictDoUpdate({
+            target: shipTemplates.code,
+            set: syncColumnsOnConflict(shipTemplates, ['code', 'id']),
+        });
+        
+    console.log('✅ Ship templates successfully synchronized!');
+}
+
+
+// /**
+//  * FUTURE IMPLEMENTATION ARCHITECTURE: AUTOMATED MODULE SEEDING
+//  * 
+//  * WHY THIS WAS DESIGNED:
+//  * To completely decoupling game data scaling from code adjustments. As the game expands 
+//  * to thousands of templates (e.g., ships-cruisers.yaml, ships-battleships.yaml), this 
+//  * utility dynamically loads them without needing structural code modifications.
+//  * 
+//  * DEPLOYMENT INSTRUCTIONS:
+//  * 1. Move all ship target YAML datasets into a unified sub-directory (e.g., /data).
+//  * 2. Replace the hardcoded `seedShip()` invocation inside your master `main.ts` script 
+//  *    with an invocation of `futureAutoSeedAllShips()`.
+//  * 3. Keep the "ships-" prefix nomenclature constraints intact for automatic detection.
+//  */
+// export async function futureAutoSeedAllShips() {
+//   // Target folder where modular game datasets will live
+//   const seedsDirectory = path.join(__dirname, 'data');
+
+//   // Verify directory existence to prevent execution crashes
+//   if (!fs.existsSync(seedsDirectory)) {
+//     console.warn(`⚠️ Auto-seeder failed: Directory not found at [${seedsDirectory}]`);
+//     return;
+//   }
+
+//   // 1. SCAN: Gather files matching prefix/suffix criteria
+//   const files = fs.readdirSync(seedsDirectory);
+//   const targetShipFiles = files.filter(
+//     (file) => file.startsWith('ships-') && file.endsWith('.yaml')
+//   );
+
+//   console.log(`🔍 Auto-Seeder: Found ${targetShipFiles.length} dataset modules...`);
+
+//   // 2. LOOP & BATCH: Process each dataset dynamically inside an isolated iteration loop
+//   for (const file of targetShipFiles) {
+//     const filePath = path.join(seedsDirectory, file);
+//     const fileContent = fs.readFileSync(filePath, 'utf8');
+    
+//     // Parse individual text files cleanly into strict TypeScript shapes
+//     const batchData = YAML.parse(fileContent) as InferInsertModel<typeof shipTemplates>[];
+
+//     if (!batchData || batchData.length === 0) {
+//       console.log(`⏩ Skipping empty data block in: [${file}]`);
+//       continue;
+//     }
+
+//     console.log(`⚓ Streaming ${batchData.length} records into DB from file: [${file}]`);
+
+//     // 3. UPSERT EXECUTION: Safely seed or update data fields
+//     await db
+//       .insert(shipTemplates)
+//       .values(batchData)
+//       .onConflictDoUpdate({
+//         target: shipTemplates.code,
+//         set: syncColumnsOnConflict(shipTemplates, ['code', 'id']),
+//       });
+//   }
+
+//   console.log('✅ Automated batch processing execution sequence finalized.');
+// }

@@ -50,3 +50,10 @@ export async function seedPlayerAccountCaps(){
     shipEquipmentPresetCapacity: 2,
   }).onConflictDoNothing();
 }
+
+
+
+
+
+
+

@@ -6,7 +6,7 @@ import { sql, type Table, and, eq, getTableColumns } from "drizzle-orm";
 
 import {
   playerResources,
-  playerResourceCaps,
+  playerWarehouseUpgrades,
   playerPassiveRegen,
 } from "../schema";
 import { db } from "../client"
@@ -28,23 +28,23 @@ export async function seedPlayerResources(){
       }
     );
   
-    await db.insert(playerResourceCaps).values([
-      { userId: seededUser.id, resourceType: "fuel", level: 1, capAmount: 3000 },
-      { userId: seededUser.id, resourceType: "ammo", level: 1, capAmount: 3000 },
-      { userId: seededUser.id, resourceType: "steel", level: 1, capAmount: 3000 },
-      { userId: seededUser.id, resourceType: "bauxite", level: 1, capAmount: 3000 },
+    await db.insert(playerWarehouseUpgrades).values([
+      { userId: seededUser.id, resourceType: "fuel", level: 1},
+      { userId: seededUser.id, resourceType: "ammo", level: 1},
+      { userId: seededUser.id, resourceType: "steel", level: 1},
+      { userId: seededUser.id, resourceType: "bauxite", level: 1},
     ]).onConflictDoUpdate(
       {
-        target: playerResourceCaps.userId,
-        set: syncColumnsOnConflict(playerResourceCaps, ['id','userId'])
+        target: playerWarehouseUpgrades.userId,
+        set: syncColumnsOnConflict(playerWarehouseUpgrades, ['id','userId'])
       }
     );
   
     await db.insert(playerPassiveRegen).values([
-      { userId: seededUser.id, resourceType: "fuel", level: 1, regenPerHour: 10 },
-      { userId: seededUser.id, resourceType: "ammo", level: 1, regenPerHour: 10 },
-      { userId: seededUser.id, resourceType: "steel", level: 1, regenPerHour: 8 },
-      { userId: seededUser.id, resourceType: "bauxite", level: 1, regenPerHour: 6 },
+      { userId: seededUser.id, resourceType: "fuel", level: 1},
+      { userId: seededUser.id, resourceType: "ammo", level: 1 },
+      { userId: seededUser.id, resourceType: "steel", level: 1},
+      { userId: seededUser.id, resourceType: "bauxite", level: 1 },
     ]).onConflictDoUpdate(
       {
         target: playerPassiveRegen.userId,

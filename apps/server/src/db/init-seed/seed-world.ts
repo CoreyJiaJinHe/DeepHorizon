@@ -6,8 +6,8 @@ import {
   worldStages,
   worldStageNodes,
   worldStageRouteBranches,
-} from "./../schema";
-import { db } from "./../client"
+} from "../schema";
+import { db } from "../client"
 import { eq, and, type InferSelectModel } from "drizzle-orm"
 
 

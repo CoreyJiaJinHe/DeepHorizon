@@ -8,8 +8,8 @@ import {
     expeditionStatRequirements,
     expeditionEquipmentRequirements,
     expeditionRewardModifiers
-} from "./../schema";
-import { db } from "./../client"
+} from "../schema";
+import { db } from "../client"
 import { eq } from "drizzle-orm"
 
 export async function seedExpedition() {

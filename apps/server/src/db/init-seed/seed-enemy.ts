@@ -10,8 +10,8 @@ import {
     enemyFleetMembers,
     enemyEncounterPools,
     enemyEncounterPoolFleets
-} from "./../schema";
-import { db } from "./../client"
+} from "../schema";
+import { db } from "../client"
 import { eq, inArray } from "drizzle-orm"
 
 

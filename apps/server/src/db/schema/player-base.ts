@@ -108,25 +108,25 @@ export const baseUpgradeTemplateCosts = pgTable(
     })
 );
 
-// Player storage cap levels and final cap values for each resource.
-export const playerResourceCaps = pgTable(
-    "player_resource_caps",
+// Player storage cap levels
+export const playerWarehouseUpgrades = pgTable(
+    "player_warehouse_upgrades",
     {
         id: serial("id").primaryKey(),
         userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
         resourceType: resourceTypes("resource_type").notNull(),
         level: integer("level").notNull().default(1),
-        capAmount: integer("cap_amount").notNull(),
+        // capAmount: integer("cap_amount").notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => ({
-        userResourceUnique: uniqueIndex("player_resource_caps_user_resource_unique_idx").on(t.userId, t.resourceType),
-        levelPositive: check("player_resource_caps_level_positive_chk", sql`${t.level} > 0`),
-        capPositive: check("player_resource_caps_cap_positive_chk", sql`${t.capAmount} > 0`),
+        userResourceUnique: uniqueIndex("player_warehouse_upgrades_user_resource_unique_idx").on(t.userId, t.resourceType),
+        levelPositive: check("player_warehouse_upgrades_level_positive_chk", sql`${t.level} > 0`),
+        // capPositive: check("player_warehouse_upgrades_cap_positive_chk", sql`${t.capAmount} > 0`),
     })
 );
 
-// Player passive regen levels and current regen values (per hour).
+// Player passive regen levels
 export const playerPassiveRegen = pgTable(
     "player_passive_regen",
     {
@@ -134,13 +134,13 @@ export const playerPassiveRegen = pgTable(
         userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
         resourceType: resourceTypes("resource_type").notNull(),
         level: integer("level").notNull().default(1),
-        regenPerHour: integer("regen_per_hour").notNull(),
+        // regenPerHour: integer("regen_per_hour").notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => ({
         userResourceUnique: uniqueIndex("player_passive_regen_user_resource_unique_idx").on(t.userId, t.resourceType),
         levelPositive: check("player_passive_regen_level_positive_chk", sql`${t.level} > 0`),
-        regenNonNegative: check("player_passive_regen_non_negative_chk", sql`${t.regenPerHour} >= 0`),
+        // regenNonNegative: check("player_passive_regen_non_negative_chk", sql`${t.regenPerHour} >= 0`),
     })
 );
 

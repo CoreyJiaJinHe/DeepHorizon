@@ -30,7 +30,7 @@ Confirm these table groups exist:
 - Ship domain: ship_templates, ship_template_equipment_slots, roster_entries
 - Equipment domain: equipment_templates, equipment_template_stats, equipment_template_upgrade_stats, player_equipment, roster_equipment_assignments
 - Fleet domain: fleets, fleet_members
-- Base/economy: player_resources, player_base, base_upgrade_templates, base_upgrade_template_costs, player_resource_caps, player_passive_regen, player_account_caps
+- Base/economy: player_resources, player_base, base_upgrade_templates, base_upgrade_template_costs, player_warehouse_upgrades, player_passive_regen, player_account_caps
 - Progression/world: world_templates, world_stages, world_stage_nodes, world_stage_routes, world_stage_route_conditions, player_world_progression
 - Expedition domain: expedition_templates, expedition_rewards, expedition_ship_type_requirements, expedition_stat_requirements, expedition_equipment_requirements, expedition_reward_modifiers, player_expedition_runs, player_expedition_run_rewards
 - Repair domain: player_repair_runs
@@ -67,8 +67,8 @@ Confirm ship_templates contains:
 - akagi_base
 
 Confirm equipment_templates contains:
-- drum_canister
-- basic_repair_team
+- aux_con_basic_repair_team
+- aux_con_basic_repair_team
 
 Confirm expedition_templates contains:
 - expedition_001

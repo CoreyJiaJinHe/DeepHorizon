@@ -148,7 +148,7 @@ This document summarizes the current PostgreSQL schema in apps/server/src/db/sch
 - Purpose: resource costs for each upgrade template level.
 - Key columns: base_upgrade_template_id, resource_type, amount.
 
-### player_resource_caps
+### player_warehouse_upgrades
 - Purpose: per-user cap progression per resource.
 
 ### player_passive_regen

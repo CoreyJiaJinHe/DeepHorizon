@@ -7,8 +7,8 @@ import {
     questDefinitions,
     questObjectives,
     questRewards,
-} from "./../schema";
-import { db } from "./../client"
+} from "../schema";
+import { db } from "../client"
 import { eq, and } from "drizzle-orm"
 
 async function getQuestByCode() {
