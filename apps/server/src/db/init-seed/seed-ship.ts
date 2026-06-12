@@ -16,8 +16,9 @@ import { eq, sql,InferInsertModel  } from "drizzle-orm"
 export async function seedShip() {
     await db.insert(shipTemplates).values([
         {
-            code: "fubuki_base",
+            code: "japan_fubuki_1927_base",
             name: "Fubuki",
+            launchYear: 1927,
             description: "Starter destroyer template",
             rarity: 2,
             shipType: "destroyer",
@@ -49,8 +50,9 @@ export async function seedShip() {
             slotCount: 3,
         },
         {
-            code: "akagi_base",
+            code: "japan_akagi_1925_base",
             name: "Akagi",
+            launchYear: 1925,
             description: "Starter carrier template",
             rarity: 4,
             shipType: "aircraft_carrier",
@@ -90,10 +92,10 @@ export async function seedShip() {
 
 export async function seedShipTemplateEquipmentSlots() {
     const fubukiTemplate = await db.query.shipTemplates.findFirst({
-        where: eq(shipTemplates.code, "fubuki_base")
+        where: eq(shipTemplates.code, "japan_fubuki_1927_base")
     });
     const akagiTemplate = await db.query.shipTemplates.findFirst({
-        where: eq(shipTemplates.code, "akagi_base")
+        where: eq(shipTemplates.code, "japan_akagi_1925_base")
     });
 
     // 2. Fetch the newly seeded default equipment templates
@@ -116,11 +118,11 @@ export async function seedShipTemplateEquipmentSlots() {
             let defaultEquipmentId: number | null = null;
 
             // Fubuki gets the Twin Gun in slot 0
-            if (template.code === "fubuki_base" && index === 0) {
+            if (template.code === "japan_fubuki_1927_base" && index === 0) {
                 defaultEquipmentId = destroyerGun.id;
             }
             // Akagi gets the Fighter in slot 0
-            else if (template.code === "akagi_base" && index === 0) {
+            else if (template.code === "japan_akagi_1925_base" && index === 0) {
                 defaultEquipmentId = basicFighter.id;
             }
 
@@ -165,18 +167,122 @@ export async function seedShipGrowth() {
 
 
 
+//Define a lean type representing only what you actually want to type into your JSON file
+export interface UnifiedJsonClass {
+    shipClass: string;
+    shipType: "coastal" | "destroyer" | "light_cruiser" | "heavy_cruiser" | "aircraft_carrier" | "battleship" | "auxiliary";
+    nationality: "Japan" | "United States" | "France" | "Russia" | "Germany" | "United Kingdoms" | "Canada" | "Italy" | "Australia";
+    launchYear: number; // Used as fallback if variant doesn't specify one
+    rarity: number;
+    slotCount: number;
+    speed: "fastest" | "fast" | "slow" | "slowest";
+    range: "short" | "medium" | "long" | "very_long";
+    totalFuel: number;
+    totalAmmo: number;
+    weight: number;
+    // Core stats block directly on the layout
+    hp: number; firepower: number; torpedo: number; aa: number; armor: number; evasion: number; asw: number; los: number; luck: number;
+    capFirepower: number; capTorpedo: number; capAA: number; capArmor: number; capEvasion: number; capASW: number; capLOS: number; capLuck: number;
+    
+    // Optional collection of variations / sister vessels
+    variants?: {
+        name: string;
+        launchYear: number;
+        nationality?: "Japan" | "United States" | "France" | "Russia" | "Germany" | "United Kingdoms" | "Canada" | "Italy" | "Australia";
+        // Optional unique overrides if a specific sister ship has different stats
+        luck?: number;
+        capLuck?: number;
+        rarity?: number;
+    }[];
+}
 
-export async function seedShipFromJSON(){
-    // 1. Build the path to your new .json data file
-    const filePath = path.join(__dirname, 'ships-aircraft-carrier.json');
+export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): InferInsertModel<typeof shipTemplates>[] {
+    const recordsToInsert: InferInsertModel<typeof shipTemplates>[] = [];
+
+    for (const classNode of classesList) {
+        // Condition A: If there are no variants, the ship is a lone wolf (like Shimakaze).
+        // Create exactly one template matching the root data details.
+        if (!classNode.variants || classNode.variants.length === 0) {
+            recordsToInsert.push(buildModelRow(classNode.shipClass, classNode.launchYear, classNode.nationality, classNode));
+            continue;
+        }
+
+        // Condition B: Process the sister ships, mixing the class properties with variant records
+        for (const variant of classNode.variants) {
+            const finalNation = variant.nationality ?? classNode.nationality;
+            
+            // Apply optional property overrides safely
+            const hybridData = {
+                ...classNode,
+                luck: variant.luck ?? classNode.luck,
+                capLuck: variant.capLuck ?? classNode.capLuck,
+                rarity: variant.rarity ?? classNode.rarity
+            };
+
+            recordsToInsert.push(buildModelRow(variant.name, variant.launchYear, finalNation, hybridData));
+        }
+    }
+
+    return recordsToInsert;
+}
+
+// Internal compiler helper to format a single row accurately for Drizzle
+function buildModelRow(name: string, year: number, nation: string, source: Omit<UnifiedJsonClass, 'variants'>): InferInsertModel<typeof shipTemplates> {
+    const slugName = name.toLowerCase().replace(/[\s-]/g, "_");
+    const slugNation = nation.toLowerCase().replace(/[\s-]/g, "_");
+
+    return {
+        templateType: "friendly",
+        code: `${slugNation}_${slugName}_${year}_base`,
+        name: name,
+        launchYear: year,
+        nationality: nation as any,
+        shipClass: source.shipClass,
+        shipType: source.shipType,
+        rarity: source.rarity,
+        slotCount: source.slotCount,
+        speed: source.speed,
+        range: source.range,
+        totalFuel: source.totalFuel,
+        totalAmmo: source.totalAmmo,
+        weight: source.weight,
+        description: `The historical ${source.shipClass}-class ${source.shipType}, ${name}.`,
+
+        hp: source.hp,
+        firepower: source.firepower,
+        torpedo: source.torpedo,
+        aa: source.aa,
+        armor: source.armor,
+        evasion: source.evasion,
+        asw: source.asw,
+        los: source.los,
+        luck: source.luck,
+        airplaneCount: source.shipType === "aircraft_carrier" ? 60 : 0,
+
+        capFirepower: source.capFirepower,
+        capTorpedo: source.capTorpedo,
+        capAA: source.capAA,
+        capArmor: source.capArmor,
+        capEvasion: source.capEvasion,
+        capASW: source.capASW,
+        capLOS: source.capLOS,
+        capLuck: source.capLuck,
+    };
+}
+
+export async function seedShipFromJSON() {
+    const filePath = path.join(__dirname, 'ships-unified.json');
     const fileContent = fs.readFileSync(filePath, 'utf8');
     
-    // 2. Parse natively using JSON.parse and apply Drizzle type rules
-    const parsedData = JSON.parse(fileContent) as InferInsertModel<typeof shipTemplates>[];
+    const masterJsonList = JSON.parse(fileContent) as UnifiedJsonClass[];
 
-    console.log(`⚓ Loading ${parsedData.length} ship templates from JSON...`);
+    console.log(`⚓ Compiling unified ship ledger...`);
 
-    // 3. Batch insert into your shipTemplates table using your conflict utilities
+    // Flatten classes and nested sister variants into explicit table rows
+    const parsedData = flattenUnifiedJsonToModels(masterJsonList);
+
+    console.log(`🚀 Executing sync for ${parsedData.length} generated database records...`);
+
     await db
         .insert(shipTemplates)
         .values(parsedData)
@@ -185,7 +291,7 @@ export async function seedShipFromJSON(){
             set: syncColumnsOnConflict(shipTemplates, ['code', 'id']),
         });
         
-    console.log('✅ Ship templates successfully synchronized from JSON!');
+    console.log('✅ Entire fleet database ledger successfully synchronized!');
 }
 
 //Yaml loading seed functions

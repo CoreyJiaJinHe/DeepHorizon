@@ -24,6 +24,7 @@ export const shipTypeEnum = pgEnum("ship_type", [
     "heavy_cruiser",
     "aircraft_carrier",
     "battleship",
+    "submarine",
     "auxiliary",
 ]);
 
@@ -83,8 +84,15 @@ export const shipTemplates = pgTable(
         templateType: templateTypeEnum("template_type").notNull().default("friendly"),
 
         code: text("code").notNull(),
+        //Code should be nationality_clean_name_launch_year. 
+
         name: text("name").notNull(),
+
+        // The historical launch or commission year to break name ties cleanly
+        launchYear: integer("launch_year"),
+
         description: text("description").notNull(),
+
         rarity: integer("rarity").notNull(),
         shipType: shipTypeEnum("ship_type")
             .notNull(),
@@ -134,15 +142,18 @@ export const shipTemplates = pgTable(
         // 1. INTEGRITY CONSTRAINT: Enforce fields based on templateType
         check(
             "ship_templates_type_fields_chk",
-            sql`(${t.templateType} = 'friendly_ship' AND 
+            sql`(${t.templateType} = 'friendly' AND 
                   ${t.shipClass} IS NOT NULL AND 
                   ${t.nationality} IS NOT NULL AND 
-                  ${t.weight} IS NOT NULL) OR 
-                (${t.templateType} = 'boss_unit' AND 
+                  ${t.weight} IS NOT NULL AND
+                  ${t.launchYear} IS NOT NULL) OR 
+                (${t.templateType} = 'abyssal_unit' AND 
                   ${t.shipClass} IS NULL AND 
                   ${t.nationality} IS NULL AND 
-                  ${t.weight} IS NULL)`
+                  ${t.weight} IS NULL AND
+                  ${t.launchYear} IS NULL)`
         ),
+        check("ship_templates_launch_year_bounds_chk", sql`${t.launchYear} between 1800 and 2100`),
 
         check("ship_templates_rarity_bounds_chk", sql`${t.rarity} between 1 and 6`),
         check("ship_templates_firepower_non_negative_chk", sql`${t.firepower} >= 0`),
@@ -172,6 +183,9 @@ export const shipTemplates = pgTable(
         check("ship_templates_slot_count_bounds_chk", sql`${t.slotCount} between 1 and 6`),
     ]
 );
+
+// In the Archive / Codex / Deck Builder: Display ${ship.name} (${ship.launchYear}) 
+//("Akagi (1925)") so players can easily tell their collection items apart.
 
 // One row per slot on a ship template.
 export const shipTemplateEquipmentSlots = pgTable(
