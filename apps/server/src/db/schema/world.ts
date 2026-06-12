@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql, relations } from "drizzle-orm";
 import {enemyEncounterPools} from "./enemyEncounter";
+import {dropPools} from "./ships-drop-pool";
 
 export const worldStageType = pgEnum("world_stage_type", ["normal", "special"]);
 export const worldNodeType = pgEnum("world_node_type", ["start", "routing", "resource", "normal", "boss", "dead_end"]);
@@ -109,6 +110,40 @@ export const worldStageNodes = pgTable(
         ),
     ]
 );
+
+export const battleRankEnum = pgEnum("battle_rank", ["S", "A", "B", "C"]);
+
+export const worldStageNodeDrops = pgTable(
+    "world_stage_node_drops",
+    {
+        id: serial("id").primaryKey(),
+        
+        // Lineage tracking to pinpoint the exact node
+        worldTemplateId: integer("world_template_id").notNull(),
+        worldStageId: integer("world_stage_id").notNull(),
+        worldStageNodeId: integer("world_stage_node_id").notNull(),
+        
+        // The required rank outcome to qualify for this pool
+        minRank: battleRankEnum("min_rank").notNull().default("S"),
+        
+        // The specific target pool for this outcome
+        dropPoolId: integer("drop_pool_id")
+            .notNull()
+            .references(() => dropPools.id, { onDelete: "cascade" }),
+    },
+    (t) => [
+        // Composite foreign key to guarantee absolute structural alignment with your nodes
+        foreignKey({
+            columns: [t.worldTemplateId, t.worldStageId, t.worldStageNodeId],
+            foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+        }).onDelete("cascade"),
+
+        // Prevent configuring the exact same rank threshold twice for a single node
+        uniqueIndex("world_stage_node_drops_rank_unique_idx")
+            .on(t.worldTemplateId, t.worldStageId, t.worldStageNodeId, t.minRank),
+    ]
+);
+
 
 // export const worldStageRoutes = pgTable(
 //     "world_stage_routes",

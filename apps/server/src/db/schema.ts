@@ -15,6 +15,7 @@ export * from "./schema/repair";
 export * from "./schema/resources";
 export * from "./schema/roster";
 export * from "./schema/ships-crafting"
+export * from "./schema/ships-drop-pool"
 export * from "./schema/ships";
 export * from "./schema/sorties";
 export * from "./schema/users";

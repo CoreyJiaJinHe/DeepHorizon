@@ -7,9 +7,10 @@ import { fleetPresetMembers, fleetPresets } from "./presets"
 import {equipmentTemplates, equipmentTemplateStats, 
     equipmentTemplateUpgradeStats, equipmentTemplateUpgradeCosts, 
     equipmentTemplateUpgradeFodderCosts, equipmentEvolutions} from "./equipment"
-import { worldTemplates,worldStages ,worldStageNodes, worldStageRouteBranches} from "./world";
+import { worldTemplates,worldStages ,worldStageNodes, worldStageRouteBranches, worldStageNodeDrops} from "./world";
 import {enemyTemplates,enemyTemplateEquipmentSlots, enemyFleets, enemyFleetMembers} from "./enemies"
 import {enemyEncounterPoolFleets, enemyEncounterPools} from "./enemyEncounter"
+import {dropPools} from "./ships-drop-pool"
 // 1. Fleets Relations
 export const fleetsRelations = relations(fleets, ({ many }) => ({
     fleetMembers: many(fleetMembers),
@@ -84,6 +85,9 @@ export const worldStageNodesRelations = relations(worldStageNodes, ({ one, many 
     outgoingBranches: many(worldStageRouteBranches, { relationName: "node_outgoing_branches" }),
     // All paths that could lead to this specific node
     incomingBranches: many(worldStageRouteBranches, { relationName: "node_incoming_branches" }),
+
+    //Link to battle rank drop-pool routing rules.
+    nodeDrops: many(worldStageNodeDrops),
 }));
 
 
@@ -104,7 +108,27 @@ export const worldStageRouteBranchesRelations = relations(worldStageRouteBranche
         relationName: "node_incoming_branches",
     }),
 }));
-
+// 2. Define the routing relationship for the junction table
+export const worldStageNodeDropsRelations = relations(worldStageNodeDrops, ({ one }) => ({
+    // Points directly back to its unique parent node via its compound identity
+    node: one(worldStageNodes, {
+        fields: [
+            worldStageNodeDrops.worldTemplateId, 
+            worldStageNodeDrops.worldStageId, 
+            worldStageNodeDrops.worldStageNodeId
+        ],
+        references: [
+            worldStageNodes.worldTemplateId, 
+            worldStageNodes.worldStageId, 
+            worldStageNodes.id
+        ],
+    }),
+    // Points directly to the targeted drop pool container
+    dropPool: one(dropPools, {
+        fields: [worldStageNodeDrops.dropPoolId],
+        references: [dropPools.id],
+    }),
+}));
 
 // Enemy Templates Relations
 export const enemyTemplatesRelations = relations(enemyTemplates, ({ many }) => ({
