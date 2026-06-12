@@ -11,6 +11,13 @@ import { sql } from "drizzle-orm";
 import { users } from "../schema";
 
 
+export const CORE_RESOURCE_TYPES = ["fuel", "ammo", "steel", "bauxite"] as const;
+export const coreResourceTypes = pgEnum ("core_resource_types",[
+    "fuel",
+    "ammo",
+    "steel",
+    "bauxite",
+])
 export const resourceTypes = pgEnum("resource_types", [
     "fuel",
     "ammo",
