@@ -4,7 +4,9 @@ import { shipTemplates, shipEvolution,shipEvolutionUpgradeCosts } from "./ships"
 import { fleets, fleetMembers } from "./fleets";
 import { rosterEntries, shipLimitBreakEvents, shipLuckGrowthEvents } from "./roster";
 import { fleetPresetMembers, fleetPresets } from "./presets"
-import {equipmentTemplates} from "./equipment"
+import {equipmentTemplates, equipmentTemplateStats, 
+    equipmentTemplateUpgradeStats, equipmentTemplateUpgradeCosts, 
+    equipmentTemplateUpgradeFodderCosts, equipmentEvolutions} from "./equipment"
 import { worldTemplates,worldStages ,worldStageNodes, worldStageRouteBranches} from "./world";
 import {enemyTemplates,enemyTemplateEquipmentSlots, enemyFleets, enemyFleetMembers} from "./enemies"
 import {enemyEncounterPoolFleets, enemyEncounterPools} from "./enemyEncounter"
@@ -185,5 +187,29 @@ export const shipEvolutionUpgradeCostsRelations = relations(shipEvolutionUpgrade
     evolution: one(shipEvolution, {
         fields: [shipEvolutionUpgradeCosts.shipEvolutionId],
         references: [shipEvolution.id],
+    }),
+}));
+
+
+//Equipment Upgrade/Evolution Tables
+export const equipmentTemplatesRelations = relations(equipmentTemplates, ({ many }) => ({
+    stats: many(equipmentTemplateStats),
+    upgradeStats: many(equipmentTemplateUpgradeStats),
+    resourceCosts: many(equipmentTemplateUpgradeCosts),
+    fodderCosts: many(equipmentTemplateUpgradeFodderCosts),
+    
+    // Maps outward to all possible evolution paths branching from this equipment
+    evolutions: many(equipmentEvolutions, { relationName: "sourceEquipment" }),
+}));
+
+export const equipmentEvolutionsRelations = relations(equipmentEvolutions, ({ one }) => ({
+    sourceEquipment: one(equipmentTemplates, {
+        fields: [equipmentEvolutions.sourceEquipmentTemplateId],
+        references: [equipmentTemplates.id],
+        relationName: "sourceEquipment"
+    }),
+    targetEquipment: one(equipmentTemplates, {
+        fields: [equipmentEvolutions.targetEquipmentTemplateId],
+        references: [equipmentTemplates.id],
     }),
 }));

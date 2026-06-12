@@ -8,6 +8,7 @@ import {
     serial,
     timestamp,
     uniqueIndex,
+    primaryKey
 } from "drizzle-orm/pg-core";
 
 import { equipmentTemplates } from "./equipment";
@@ -62,5 +63,24 @@ export const rosterEquipmentAssignments = pgTable(
         playerEquipmentUnique: uniqueIndex("roster_equipment_assignments_player_equipment_unique_idx").on(t.playerEquipmentId),
         rosterEntryIdx: index("roster_equipment_assignments_roster_entry_idx").on(t.rosterEntryId),
         slotIndexBounds: check("roster_equipment_assignments_slot_index_bounds_chk", sql`${t.slotIndex} between 0 and 5`),
+    })
+);
+
+
+//Player equipment recipes
+//PLAYER DISCOVERY / LEDGER INDEX
+// Tracks player completion. This serves as the "Gatekeeper" check for crafting.
+// When a player gets a ship holding gear OR hits the RNG pool, write a row here.
+export const playerDiscoveredEquipment = pgTable(
+    "player_discovered_equipment",
+    {
+        userId: integer("user_id").notNull(), // Points to your core user/profile table
+        equipmentTemplateId: integer("equipment_template_id")
+            .notNull()
+            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+        discoveredAt: timestamp("discovered_at", { withTimezone: true }).defaultNow().notNull(),
+    },
+    (t) => ({
+        pk: primaryKey({ columns: [t.userId, t.equipmentTemplateId] }),
     })
 );

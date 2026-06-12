@@ -8,10 +8,12 @@ import {
     text,
     timestamp,
     uniqueIndex,
-    boolean
+    boolean,
+    real
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { resourceTypes } from "./resources";
+import {shipNationalityEnum as nationalityEnum} from "./ships";
 
 // Categorical stats
 export const equipmentSpeedEnum = pgEnum("equipment_speed", [
@@ -85,7 +87,7 @@ export const equipmentTemplates = pgTable(
     "equipment_templates",
     {
         id: serial("id").primaryKey(),
-        code: text("code").notNull(),
+        code: text("code").notNull(), // e.g., "wpn_dd_127mm_twin_1928_base"
         name: text("name").notNull(),
         description: text("description").notNull(),
         type: equipmentTagEnum("type").notNull(),
@@ -93,11 +95,15 @@ export const equipmentTemplates = pgTable(
         behaviorKey: equipmentBehaviorKeyEnum("behavior_key").notNull().default("none"),
         speed: equipmentSpeedEnum("speed"),
         range: equipmentRangeEnum("range"),
+
+        nationality: nationalityEnum("nationality").notNull().default("Unknown"),
+
         maxUpgradeLevel: integer("max_upgrade_level").notNull().default(10),
+        statMultiplierPerLevel: real("stat_multiplier_per_level").notNull().default(0),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 
         isAbyssalGear: boolean("is_abyssal_gear").notNull().default(false),
-        
+        isCraftable: boolean("is_craftable").notNull().default(false),
     },
     (t) => [
         uniqueIndex("equipment_templates_code_idx").on(t.code),
@@ -164,4 +170,75 @@ export const equipmentTemplateUpgradeCosts = pgTable(
             sql`${t.amount} > 0`
         ),
     })
+);
+
+export const equipmentEvolutions = pgTable(
+    "equipment_evolutions",
+    {
+        // The equipment being upgraded/sacrificed at max level (e.g., base gun)
+        sourceEquipmentTemplateId: integer("source_equipment_template_id")
+            .notNull()
+            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+
+        // The next model being generated (e.g., Mk2 version)
+        targetEquipmentTemplateId: integer("target_equipment_template_id")
+            .notNull()
+            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+    },
+    (t) => ({
+        pk: primaryKey({ columns: [t.sourceEquipmentTemplateId, t.targetEquipmentTemplateId] }),
+    })
+);
+
+// 🌟 NEW STRUCTURE: Fodder / Duplicate Gear Upgrade Cost tracking
+export const equipmentTemplateUpgradeFodderCosts = pgTable(
+    "equipment_template_upgrade_fodder_costs",
+    {
+        equipmentTemplateId: integer("equipment_template_id")
+            .notNull()
+            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+        upgradeLevel: integer("upgrade_level").notNull(),
+        
+        // The specific item required to be spent from player inventory (e.g., a duplicate base gun)
+        fodderEquipmentTemplateId: integer("fodder_equipment_template_id")
+            .notNull()
+            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+        quantity: integer("quantity").notNull().default(1),
+    },
+    (t) => ({
+        pk: primaryKey({ columns: [t.equipmentTemplateId, t.upgradeLevel, t.fodderEquipmentTemplateId] }),
+        upgradeLevelBounds: check(
+            "equipment_template_upgrade_fodder_level_bounds_chk",
+            sql`${t.upgradeLevel} between 1 and 10`
+        ),
+        quantityPositive: check(
+            "equipment_template_upgrade_fodder_qty_positive_chk",
+            sql`${t.quantity} > 0`
+        ),
+    })
+);
+
+
+// STATIC RECIPES TABLE
+// Holds the fixed material price to craft a specific weapon template.
+// Only templates with `isCraftable: true` will look up rows here.
+export const equipmentRecipes = pgTable(
+    "equipment_recipes",
+    {
+        equipmentTemplateId: integer("equipment_template_id")
+            .primaryKey() // One row per equipment template
+            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+            
+        fuel: integer("fuel").notNull().default(0),
+        ammo: integer("ammo").notNull().default(0),
+        steel: integer("steel").notNull().default(0),
+        bauxite: integer("bauxite").notNull().default(0),
+    },
+    (t) => [
+        // Optional database checks to ensure costs are never negative
+        check("recipes_fuel_positive_chk", sql`${t.fuel} >= 0`),
+        check("recipes_ammo_positive_chk", sql`${t.ammo} >= 0`),
+        check("recipes_steel_positive_chk", sql`${t.steel} >= 0`),
+        check("recipes_bauxite_positive_chk", sql`${t.bauxite} >= 0`),
+    ]
 );
