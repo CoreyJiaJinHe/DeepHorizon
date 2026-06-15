@@ -41,12 +41,12 @@ export async function authRoutes(fastify: FastifyInstance) {
     } catch (error: any) {
       // Log the error for debugging
       fastify.log.error(error, 'Registration failed');
-      
+
       // Handle specific known errors
       if (error.message?.includes('Username already taken') || error.code === '23505') { // 23505 is PostgreSQL unique violation
         return reply.status(409).send({ error: 'Username already taken' });
       }
-      
+
       // Generic error
       return reply.status(500).send({ error: 'Internal server error' });
     }
