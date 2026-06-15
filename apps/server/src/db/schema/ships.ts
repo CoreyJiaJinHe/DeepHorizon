@@ -12,7 +12,7 @@ import {
     uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import {equipmentTemplates} from "./equipment"
+import {equipmentTemplates, equipmentTagEnum} from "./equipment"
 export const templateTypeEnum = pgEnum("template_type", 
     ["friendly", 
     "abyssal_unit"]);
@@ -29,17 +29,19 @@ export const shipTypeEnum = pgEnum("ship_type", [
 ]);
 
 export const shipSpeedEnum = pgEnum("ship_speed", [
-    "fastest",
-    "fast",
-    "slow",
     "slowest",
+    "slow",
+    "fast",
+    "fastest",
 ]);
 
 export const shipRangeEnum = pgEnum("ship_range", [
+    "shortest",
     "short",
     "medium",
     "long",
     "very_long",
+    "super_long",
 ]);
 
 // Class-level slot bounds used by validation logic.
@@ -72,7 +74,8 @@ export const shipNationalityEnum = pgEnum("ship_nationality",
         "Canada", //Canada
         "Italy", //Italy
         "Australia",
-        "Abyssal"
+        "Abyssal",
+        "Unknown"
     ]
 )
 
@@ -126,7 +129,7 @@ export const shipTemplates = pgTable(
 
         totalFuel: integer("total_fuel").notNull().default(0),
         totalAmmo: integer("total_ammo").notNull().default(0),
-        weight: integer("weight").notNull().default(0),
+        weight: integer("weight").default(0),
         slotCount: integer("slot_count").notNull(),
 
         // --- ENEMY-SPECIFIC DATA (Nullable for Players) ---
@@ -179,7 +182,7 @@ export const shipTemplates = pgTable(
 
         check("ship_templates_total_fuel_non_negative_chk", sql`${t.totalFuel} >= 0`),
         check("ship_templates_total_ammo_non_negative_chk", sql`${t.totalAmmo} >= 0`),
-        check("ship_templates_weight_positive_chk", sql`${t.weight} > 0`),
+        check("ship_templates_weight_non_negative_chk", sql`${t.weight} >= 0`),
         check("ship_templates_slot_count_bounds_chk", sql`${t.slotCount} between 1 and 6`),
     ]
 );
@@ -271,3 +274,21 @@ export const shipEvolutionUpgradeCosts = pgTable(
         ),
     ]
 );
+
+
+export const shipEquipmentRestrictions = pgTable("ship_equipment_restrictions", {
+    id: serial("id").primaryKey(),
+    
+    // Target Boundary: Apply rule globally to a hull class type...
+    shipType: text("ship_type"), // e.g., "submarine", "destroyer", "aircraft_carrier"
+    
+    // ...OR target an exact specific hull variant override (nullable for global rules)
+    shipTemplateId: integer("ship_template_id").references(() => shipTemplates.id, { onDelete: "cascade" }),
+
+    // The Payload Anchor: The exact tag type allowed on this platform
+    allowedEquipmentType: equipmentTagEnum("allowed_equipment_type").notNull(), 
+
+    // Optional Granularity: Restrict specific equipment types to specific slots
+    // Leave null if the item can go into ANY available slot on the vessel
+    slotIndex: integer("slot_index"), 
+});

@@ -8,9 +8,13 @@ import {
     // equipmentTemplateTags,
     equipmentTemplateUpgradeStats,
     equipmentTagEnum,
+    equipmentBehaviorKeyEnum,
+    equipmentRangeEnum,
+    equipmentSpeedEnum,
     equipmentTemplateUpgradeFodderCosts,
     equipmentEvolutions,
-    equipmentRecipes
+    equipmentRecipes,
+    shipNationalityEnum as nationalityEnum
 } from "../schema";
 import { db } from "../client"
 import { eq } from "drizzle-orm"
@@ -51,7 +55,7 @@ export async function seedEquipment() {
             code: "wpn_dd_127mm_twin",
             name: "12.7cm Twin Gun Mount",
             description: "Upgradeable starter main gun",
-            type: "main_gun",
+            type: "main_gun_small",
             rarity: 2,
             behaviorKey: "none",
             nationality: "Japan",
@@ -64,7 +68,7 @@ export async function seedEquipment() {
             code: "wpn_dd_127mm_twin_mk2",
             name: "12.7cm Twin Gun Mount Mk2",
             description: "Advanced tracking anti-air dual purpose variant.",
-            type: "main_gun",
+            type: "main_gun_small",
             rarity: 3,
             behaviorKey: "none",
             nationality: "Japan",
@@ -88,7 +92,7 @@ export async function seedEquipment() {
             code: "wpn_aby_127mm_single",
             name: "Abyssal 12.7cm Single Gun Mount",
             description: "A Basic Enemy main gun",
-            type: "main_gun",
+            type: "main_gun_small",
             rarity: 1,
             behaviorKey: "none",
             nationality: "Abyssal",
@@ -191,12 +195,13 @@ export interface JsonEquipmentItem {
     name: string;
     description: string;
     rarity: number;
+    serviceYear?: number;
+    type?: typeof equipmentTagEnum.enumValues[number]; // Item override (e.g., if groups bundle multiple types)
     isCraftable?: boolean;
     isAbyssalGear?: boolean;     // Item override
     maxUpgradeLevel?: number;    // Item override
     statMultiplierPerLevel?: number; 
-    type?: any;                  // Item override (e.g., if groups bundle multiple types)
-    behaviorKey?: any;           // Item override
+    behaviorKey?: typeof equipmentBehaviorKeyEnum.enumValues[number];           // Item override
     nationality?: string;        // Item override
     stats: Record<string, number>;
     recipe?: JsonCraftingRecipe;
@@ -205,11 +210,12 @@ export interface JsonEquipmentItem {
 
 export interface UnifiedJsonEquipmentGroup {
     groupCode: string;
-    type: any;
-    behaviorKey?: any;
-    range?: any;
-    speed?: any;
-    nationality: string; // Faction default for everything in this family block
+    type: typeof equipmentTagEnum.enumValues[number];
+    behaviorKey?: typeof equipmentBehaviorKeyEnum.enumValues[number];
+    range?: typeof equipmentRangeEnum.enumValues[number];
+    speed?: typeof equipmentSpeedEnum.enumValues[number];
+    serviceYear: number; // Group baseline technology era
+    nationality: typeof nationalityEnum.enumValues[number]; // Faction default for everything in this family block
     items: JsonEquipmentItem[];
     evolutionLinks?: { from: string; to: string }[];
 }
@@ -237,6 +243,9 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
             const resolvedIsAbyssal = item.isAbyssalGear ?? false;
             const resolvedMultiplier = item.statMultiplierPerLevel ?? 0;
             
+            // 🌟 Tech Generation Era Fallback mapping
+            const resolvedYear = item.serviceYear ?? group.serviceYear ?? 1900;
+            
             // 1. Instatitate or synchronize primary gear record
             const [inserted] = await db.insert(equipmentTemplates).values({
                 code: item.code,
@@ -247,6 +256,7 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
                 behaviorKey: resolvedBehavior,
                 range: group.range,
                 speed: group.speed,
+                serviceYear: resolvedYear, // 🌟 Saves tech generation directly to DB index
                 nationality: resolvedNationality as any,
                 isCraftable: item.isCraftable ?? true,
                 isAbyssalGear: resolvedIsAbyssal,

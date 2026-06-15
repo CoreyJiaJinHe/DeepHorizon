@@ -43,6 +43,7 @@ export const rosterEntries= pgTable(
         currentAmmo: integer("current_ammo").notNull().default(0),
         currentAirplaneCount: integer("current_airplane_count").notNull().default(0),
 
+        currentMorale: integer("current_morale").notNull().default(49),
         isLocked: boolean("is_locked").notNull().default(false),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -71,6 +72,7 @@ export const rosterEntries= pgTable(
         check("roster_entries_current_fuel_non_negative_chk", sql`${t.currentFuel} >= 0`),
         check("roster_entries_current_ammo_non_negative_chk", sql`${t.currentAmmo} >= 0`),
         check("roster_entries_current_airplane_count_non_negative_chk", sql`${t.currentAirplaneCount} >= 0`),
+        check("roster_entries_morale_bounds_chk", sql`${t.limitBreakCount} between 0 and 100`),
     ]
 );
 

@@ -61,8 +61,13 @@ export const equipmentTagEnum = pgEnum("equipment_tag", [
     "fighter",
     "bomber",
     "torpedo",
-    "main_gun",
-    "secondary_gun",
+    "main_gun_small",   // Destroyer caliber (e.g., 120mm - 130mm)
+    "main_gun_medium",  // Cruiser caliber (e.g., 140mm - 203mm)
+    "main_gun_large",   // Battleship/Capital caliber (e.g., 280mm - 460mm)
+    
+    "secondary_gun_small",
+    "secondary_gun_medium",
+
     "aa_gun",
     "landing_craft",
     "auxiliary",
@@ -95,7 +100,8 @@ export const equipmentTemplates = pgTable(
         behaviorKey: equipmentBehaviorKeyEnum("behavior_key").notNull().default("none"),
         speed: equipmentSpeedEnum("speed"),
         range: equipmentRangeEnum("range"),
-
+        
+        serviceYear: integer("service_year").notNull().default(1900),
         nationality: nationalityEnum("nationality").notNull().default("Unknown"),
 
         maxUpgradeLevel: integer("max_upgrade_level").notNull().default(10),
