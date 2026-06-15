@@ -66,6 +66,8 @@ export async function executeDropPoolSeed(payload: DropPoolSeedPayload): Promise
             for (const poolData of payload.dropPools) {
                 console.log(`Syncing pool container: "${poolData.name}"`);
 
+                let poolId: number;
+
                 const [upsertedPool] = await tx
                     .insert(dropPools)
                     .values({ name: poolData.name })
@@ -75,35 +77,49 @@ export async function executeDropPoolSeed(payload: DropPoolSeedPayload): Promise
                     })
                     .returning({ id: dropPools.id });
 
-                poolNameToIdMap.set(poolData.name, upsertedPool.id);
+                // Hardening guard: If returning array is blank due to an existing collision state signature
+                if (!upsertedPool) {
+                    const [existingPool] = await tx
+                        .select({ id: dropPools.id })
+                        .from(dropPools)
+                        .where(eq(dropPools.name, poolData.name));
+                    
+                    if (!existingPool) {
+                        throw new Error(`Critical Seed Failure: Container pool "${poolData.name}" could not be created or located.`);
+                    }
+                    poolId = existingPool.id;
+                } else {
+                    poolId = upsertedPool.id;
+                }
+                poolNameToIdMap.set(poolData.name, poolId);
 
                 // Clear out legacy configured drop items to prevent dirty re-seed state accumulations
                 await tx.delete(dropPoolItems).where(eq(dropPoolItems.dropPoolId, upsertedPool.id));
 
                 const itemsToInsert = poolData.items.map((item) => {
-                    let resolvedTemplateId: number | null = null;
+                let resolvedTemplateId: number | null = null;
 
-                    if (item.targetType === "single_ship") {
-                        if (!item.shipTemplateCode) throw new Error(`Pool "${poolData.name}" item is missing shipTemplateCode.`);
-                        resolvedTemplateId = codeToIdMap.get(item.shipTemplateCode) ?? null;
-                        if (!resolvedTemplateId) {
-                            throw new Error(`Seeding aborted: Ship template code "${item.shipTemplateCode}" was not found in database. Run ship seed first.`);
-                        }
+                if (item.targetType === "single_ship") {
+                    if (!item.shipTemplateCode) throw new Error(`Pool "${poolData.name}" item is missing shipTemplateCode.`);
+                    resolvedTemplateId = codeToIdMap.get(item.shipTemplateCode) ?? null;
+                    if (!resolvedTemplateId) {
+                        throw new Error(`Seeding aborted: Ship template code "${item.shipTemplateCode}" was not found in database. Run ship seed first.`);
                     }
-
-                    return {
-                        dropPoolId: upsertedPool.id,
-                        targetType: item.targetType,
-                        shipTemplateId: resolvedTemplateId,
-                        shipClass: item.targetType === "ship_class" ? item.shipClass : null,
-                        weight: item.weight
-                    };
-                });
-
-                if (itemsToInsert.length > 0) {
-                    await tx.insert(dropPoolItems).values(itemsToInsert);
                 }
+
+                return {
+                    dropPoolId: poolId, // Bound safely via structural fallback variable
+                    targetType: item.targetType,
+                    shipTemplateId: resolvedTemplateId,
+                    shipClass: item.targetType === "ship_class" ? item.shipClass : null,
+                    weight: item.weight
+                };
+            });
+
+            if (itemsToInsert.length > 0) {
+                await tx.insert(dropPoolItems).values(itemsToInsert);
             }
+        }
 
             // PHASE 3: Map drop pools to the stage nodes via battle ranks
             for (const nodeRule of payload.nodeRoutingRules) {
@@ -146,6 +162,7 @@ export async function executeDropPoolSeed(payload: DropPoolSeedPayload): Promise
         throw error;
     }
 }
+
 // export async function runSeedFromFile(relativeOrAbsolutePath: string): Promise<void> {
 //     try {
 //         const resolvedPath = path.resolve(relativeOrAbsolutePath);

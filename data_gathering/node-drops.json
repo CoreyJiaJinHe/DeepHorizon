@@ -1,0 +1,56 @@
+{
+  "dropPools": [
+    {
+      "name": "World 1-4 Boss S-Rank Drop Pool",
+      "items": [
+        {
+          "targetType": "single_ship",
+          "shipTemplateCode": "japan_shimakaze_1942_base",
+          "weight": 50
+        },
+        {
+          "targetType": "ship_class",
+          "shipClass": "Fletcher",
+          "weight": 450
+        },
+        {
+          "targetType": "ship_class",
+          "shipClass": "Fubuki",
+          "weight": 500
+        }
+      ]
+    },
+    {
+      "name": "World 1-4 Boss A-Rank Drop Pool",
+      "items": [
+        {
+          "targetType": "single_ship",
+          "shipTemplateCode": "japan_fubuki_1927_base",
+          "weight": 300
+        },
+        {
+          "targetType": "ship_class",
+          "shipClass": "Fubuki",
+          "weight": 700
+        }
+      ]
+    }
+  ],
+  "nodeRoutingRules": [
+    {
+      "worldTemplateId": 1,
+      "worldStageId": 4,
+      "worldStageNodeId": 14,
+      "routes": [
+        {
+          "minRank": "S",
+          "dropPoolName": "World 1-4 Boss S-Rank Drop Pool"
+        },
+        {
+          "minRank": "A",
+          "dropPoolName": "World 1-4 Boss A-Rank Drop Pool"
+        }
+      ]
+    }
+  ]
+}

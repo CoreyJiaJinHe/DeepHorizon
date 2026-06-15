@@ -144,63 +144,6 @@ export const worldStageNodeDrops = pgTable(
     ]
 );
 
-
-// export const worldStageRoutes = pgTable(
-//     "world_stage_routes",
-//     {
-//         id: serial("id").primaryKey(), // Internal route tracking ID is fine to be serial, or change to composite if preferred
-//         worldTemplateId: integer("world_template_id").notNull(),
-//         worldStageId: integer("world_stage_id").notNull(),
-        
-//         fromNodeId: integer("from_node_id").notNull(),
-//         routeMode: worldRouteModeType("route_mode").notNull().default("auto"),
-//         successNodeId: integer("success_node_id").notNull(),
-//         failureNodeId: integer("failure_node_id").notNull(),
-//         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-//         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-//     },
-//     (t) => [
-//         index("world_stage_routes_stage_context_idx").on(t.worldTemplateId, t.worldStageId),
-
-//         // COMPOSITE FOREIGN KEYS: Complete isolation containment guardrails.
-//         // Prevents paths from connecting nodes from competing worlds or external stages.
-//         foreignKey({
-//             columns: [t.worldTemplateId, t.worldStageId, t.fromNodeId],
-//             foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-//         }).onDelete("cascade"),
-        
-//         foreignKey({
-//             columns: [t.worldTemplateId, t.worldStageId, t.successNodeId],
-//             foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-//         }).onDelete("restrict"),
-        
-//         foreignKey({
-//             columns: [t.worldTemplateId, t.worldStageId, t.failureNodeId],
-//             foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-//         }).onDelete("restrict"),
-
-//         // Traversal safety constraints
-//         check("world_stage_routes_success_failure_different_chk", sql`${t.successNodeId} <> ${t.failureNodeId}`),
-//         check("world_stage_routes_no_self_loops_success_chk", sql`${t.fromNodeId} <> ${t.successNodeId}`),
-//         check("world_stage_routes_no_self_loops_failure_chk", sql`${t.fromNodeId} <> ${t.failureNodeId}`),
-//     ]
-// );
-
-// export const worldStageRouteConditions = pgTable(
-//     "world_stage_route_conditions",
-//     {
-//         id: serial("id").primaryKey(),
-//         routeId: integer("route_id").notNull().references(() => worldStageRoutes.id, { onDelete: "cascade" }),
-//         conditionType: worldRouteConditionType("condition_type").notNull(),
-//         ruleExpression: text("rule_expression").notNull(),
-//         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-//         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-//     },
-//     (t) => [
-//         uniqueIndex("world_stage_route_conditions_route_type_idx").on(t.routeId, t.conditionType),
-//         index("world_stage_route_conditions_route_id_idx").on(t.routeId),
-//     ]
-// );
 export const worldStageRouteBranches = pgTable(
     "world_stage_route_branches",
     {
