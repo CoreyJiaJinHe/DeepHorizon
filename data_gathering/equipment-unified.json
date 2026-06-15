@@ -1,0 +1,333 @@
+[
+    {
+        "groupCode": "wpn_dd_127mm_family",
+        "type": "main_gun_small",
+        "behaviorKey": "none",
+        "range": "short",
+        "serviceYear": 1928,
+        "nationality": "Japan",
+        "items": [
+            {
+                "code": "wpn_dd_127mm_twin",
+                "name": "12.7cm Twin Gun Mount",
+                "description": "Upgradeable starter main gun vintage 1928.",
+                "rarity": 2,
+                "isCraftable": true,
+                "stats": {
+                    "firepower": 2,
+                    "aa": 1
+                },
+                "recipe": {
+                    "fuel": 100,
+                    "ammo": 150,
+                    "steel": 200,
+                    "bauxite": 0
+                },
+                "upgrades": [
+                    {
+                        "levels": "1-10",
+                        "costs": {
+                            "fuel": 30,
+                            "steel": 40
+                        }
+                    },
+                    {
+                        "levels": "10",
+                        "stats": {
+                            "firepower": 1
+                        }
+                    }
+                ]
+            },
+            {
+                "code": "wpn_dd_127mm_twin_mk2",
+                "name": "12.7cm Twin Gun Mount Mk2",
+                "description": "Advanced tracking anti-air dual purpose variant.",
+                "rarity": 3,
+                "serviceYear": 1943,
+                "isCraftable": false,
+                "stats": {
+                    "firepower": 3,
+                    "aa": 3
+                },
+                "upgrades": [
+                    {
+                        "levels": "1-6",
+                        "costs": {
+                            "fuel": 40,
+                            "steel": 60
+                        }
+                    }
+                ]
+            }
+        ],
+        "evolutionLinks": [
+            {
+                "from": "wpn_dd_127mm_twin",
+                "to": "wpn_dd_127mm_twin_mk2"
+            }
+        ]
+    },
+    {
+        "groupCode": "wpn_dd_dahlgren_family",
+        "type": "main_gun_small",
+        "behaviorKey": "none",
+        "range": "shortest",
+        "serviceYear": 1866,
+        "nationality": "United States",
+        "items": [
+            {
+                "code": "wpn_dd_32in_pounder",
+                "name": "32-Inch Dahlgren Pounder Cannon",
+                "description": "Start main gun vintage 1866.",
+                "rarity": 1,
+                "isCraftable": true,
+                "stats": {
+                    "firepower": 2
+                },
+                "recipe": {
+                    "fuel": 1,
+                    "ammo": 5,
+                    "steel": 10,
+                    "bauxite": 0
+                },
+                "upgrades": [
+                    {
+                        "levels": "1-10",
+                        "costs": {
+                            "ammo":10,
+                            "steel": 10
+                        }
+                    },
+                    {
+                        "levels": "10",
+                        "stats": {
+                            "firepower": 1
+                        }
+                    }
+                ]
+            },
+            {
+                "code": "wpn_dd_8in_pounder",
+                "name": "IX-inch Dahlgren Shell Gun",
+                "description": "The more popular Dahlgren of the time period.",
+                "rarity": 1,
+                "serviceYear": 1864,
+                "isCraftable": true,
+                "stats": {
+                    "firepower": 2
+                },
+                "recipe": {
+                    "fuel": 1,
+                    "ammo": 5,
+                    "steel": 10,
+                    "bauxite": 0
+                },
+                "upgrades": [
+                    {
+                        "levels": "1-10",
+                        "costs": {
+                            "ammo":10,
+                            "steel": 10
+                        }
+                    },
+                    {
+                        "levels": "10",
+                        "stats": {
+                            "firepower": 1
+                        }
+                    }
+                ]
+            }
+        ],
+        "evolutionLinks": []
+    },
+    {
+        "groupCode": "logistics_drums",
+        "type": "auxiliary",
+        "serviceYear": 1900,
+        "nationality": "Unknown",
+        "items": [
+            {
+                "code": "aux_log_drum_canister",
+                "name": "Drum Canister",
+                "description": "Auxiliary logistics equipment",
+                "rarity": 2,
+                "maxUpgradeLevel": 0,
+                "isCraftable": true,
+                "recipe": {
+                    "fuel": 50,
+                    "ammo": 0,
+                    "steel": 50,
+                    "bauxite": 0
+                },
+                "stats": {}
+            }
+        ]
+    },
+    {
+        "groupCode": "fleet_consumables",
+        "type": "special",
+        "serviceYear": 1900,
+        "nationality": "Unknown",
+        "items": [
+            {
+                "code": "aux_con_basic_repair_team",
+                "name": "Basic Repair Team",
+                "description": "Emergency repair consumable",
+                "rarity": 3,
+                "maxUpgradeLevel": 0,
+                "isCraftable": false,
+                "stats": {}
+            }
+        ]
+    },
+    {
+        "groupCode": "mitsubishi_a6m_family",
+        "type": "fighter",
+        "behaviorKey": "initial_air_battle",
+        "serviceYear": 1940,
+        "nationality": "Japan",
+        "items": [
+            {
+                "code": "pln_ftr_zero_t21",
+                "name": "Type 0 Fighter Model 21",
+                "description": "Legendary carrier-based fleet fighter airplane.",
+                "rarity": 3,
+                "maxUpgradeLevel": 10,
+                "isCraftable": true,
+                "recipe": {
+                    "fuel": 50,
+                    "ammo": 50,
+                    "steel": 0,
+                    "bauxite": 150
+                },
+                "stats": {
+                    "aa": 6,
+                    "evasion": 2
+                }
+            }
+        ]
+    },
+    {
+        "groupCode": "abyssal_standard_guns",
+        "type": "main_gun_small",
+        "serviceYear": 1941,
+        "nationality": "Abyssal",
+        "items": [
+            {
+                "code": "wpn_aby_127mm_single",
+                "name": "Abyssal 12.7cm Single Gun Mount",
+                "description": "A Basic Enemy main gun",
+                "rarity": 1,
+                "maxUpgradeLevel": 10,
+                "isAbyssalGear": true,
+                "isCraftable": false,
+                "stats": {
+                    "firepower": 1
+                }
+            }
+        ]
+    },
+    {
+        "groupCode": "nakajima_a4n_family",
+        "type": "fighter",
+        "behaviorKey": "initial_air_battle",
+        "serviceYear": 1935,
+        "nationality": "Japan",
+        "items": [
+            {
+                "code": "pln_ftr_type96",
+                "name": "Type 96 Fighter",
+                "description": "Pre-war operational carrier biplane fighter layout.",
+                "rarity": 2,
+                "maxUpgradeLevel": 10,
+                "isCraftable": true,
+                "recipe": {
+                    "fuel": 40,
+                    "ammo": 30,
+                    "steel": 0,
+                    "bauxite": 100
+                },
+                "stats": {
+                    "aa": 3,
+                    "evasion": 1
+                }
+            }
+        ]
+    },
+    {
+        "groupCode": "aichi_d1a_family",
+        "type": "bomber",
+        "behaviorKey": "surface_strike",
+        "serviceYear": 1934,
+        "nationality": "Japan",
+        "items": [
+            {
+                "code": "pln_bmr_type96",
+                "name": "Type 96 Carrier Bomber",
+                "description": "Early dive-bomber configuration support airplane.",
+                "rarity": 2,
+                "maxUpgradeLevel": 10,
+                "isCraftable": true,
+                "recipe": {
+                    "fuel": 40,
+                    "ammo": 50,
+                    "steel": 0,
+                    "bauxite": 120
+                },
+                "stats": {
+                    "firepower": 4,
+                    "los": 1
+                }
+            },
+            {
+                "code": "pln_bmr_val_t11",
+                "name": "Type 99 Bomber Model 11",
+                "description": "High-accuracy monoplane carrier dive bomber blueprint.",
+                "rarity": 3,
+                "maxUpgradeLevel": 10,
+                "isCraftable": true,
+                "recipe": {
+                    "fuel": 50,
+                    "ammo": 60,
+                    "steel": 10,
+                    "bauxite": 160
+                },
+                "stats": {
+                    "firepower": 7,
+                    "los": 2,
+                    "asw": 3
+                }
+            }
+        ]
+    },
+    {
+        "groupCode": "nakajima_b5n_family",
+        "type": "airborne",
+        "behaviorKey": "torpedo_strike",
+        "serviceYear": 1937,
+        "nationality": "Japan",
+        "items": [
+            {
+                "code": "pln_torp_kate_t97",
+                "name": "Type 97 Torpedo Bomber",
+                "description": "Standard carrier-borne flagship torpedo strike airplane.",
+                "rarity": 3,
+                "maxUpgradeLevel": 10,
+                "isCraftable": true,
+                "recipe": {
+                    "fuel": 60,
+                    "ammo": 70,
+                    "steel": 10,
+                    "bauxite": 180
+                },
+                "stats": {
+                    "torpedo": 8,
+                    "los": 4,
+                    "asw": 2
+                }
+            }
+        ]
+    }
+]

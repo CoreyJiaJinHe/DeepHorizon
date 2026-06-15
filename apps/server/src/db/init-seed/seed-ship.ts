@@ -4,7 +4,13 @@ import {
     shipTemplates,
     shipTemplateEquipmentSlots,
     shipLevelExpThresholds,
-    equipmentTemplates
+    equipmentTemplates,
+    equipmentTagEnum,
+    shipTypeEnum, 
+    shipSpeedEnum, 
+    shipRangeEnum,
+    shipNationalityEnum,
+    shipEquipmentRestrictions
 } from "../schema";
 import fs from 'fs';
 import path from 'path';
@@ -165,78 +171,204 @@ export async function seedShipGrowth() {
         });
 }
 
-
+export interface JsonSlotAssignment {
+    slotIndex: number;
+    equipmentCode: string;
+}
 
 //Define a lean type representing only what you actually want to type into your JSON file
 export interface UnifiedJsonClass {
     shipClass: string;
-    shipType: "coastal" | "destroyer" | "light_cruiser" | "heavy_cruiser" | "aircraft_carrier" | "battleship" | "auxiliary";
-    nationality: "Japan" | "United States" | "France" | "Russia" | "Germany" | "United Kingdoms" | "Canada" | "Italy" | "Australia";
+    shipType: typeof shipTypeEnum.enumValues[number];
+    nationality: typeof shipNationalityEnum.enumValues[number];
     launchYear: number; // Used as fallback if variant doesn't specify one
     rarity: number;
     slotCount: number;
-    speed: "fastest" | "fast" | "slow" | "slowest";
-    range: "short" | "medium" | "long" | "very_long";
+    speed: typeof shipSpeedEnum.enumValues[number];
+    range: typeof shipRangeEnum.enumValues[number];
     totalFuel: number;
     totalAmmo: number;
     weight: number;
+    
     // Core stats block directly on the layout
     hp: number; firepower: number; torpedo: number; aa: number; armor: number; evasion: number; asw: number; los: number; luck: number;
     capFirepower: number; capTorpedo: number; capAA: number; capArmor: number; capEvasion: number; capASW: number; capLOS: number; capLuck: number;
+    airplaneCount: number;
     
+    allowedEquipmentTypes: typeof equipmentTagEnum.enumValues[number][];
+    defaultEquipmentSlots?: JsonSlotAssignment[];
+
+    // ==========================================
+    // UPDATED: Global Modification Blueprints
+    // ==========================================
+    tiers?: {
+        tierIndex: number;
+        suffix: string;
+        launchYearFallback: number;
+        statOverrides: {
+            rarity?: number;
+            slotCount?: number;
+            speed?: typeof shipSpeedEnum.enumValues[number];
+            range?: typeof shipRangeEnum.enumValues[number];
+            totalFuel?: number;
+            totalAmmo?: number;
+            weight?: number;
+            hp?: number; firepower?: number; torpedo?: number; aa?: number; armor?: number; evasion?: number; asw?: number; los?: number; luck?: number;
+            capFirepower?: number; capTorpedo?: number; capAA?: number; capArmor?: number; capEvasion?: number; capASW?: number; capLOS?: number; capLuck?: number;
+            airplaneCount?: number;
+        };
+        defaultEquipmentSlots?: JsonSlotAssignment[];
+    }[];
+
     // Optional collection of variations / sister vessels
     variants?: {
         name: string;
         launchYear: number;
-        nationality?: "Japan" | "United States" | "France" | "Russia" | "Germany" | "United Kingdoms" | "Canada" | "Italy" | "Australia";
-        // Optional unique overrides if a specific sister ship has different stats
-        luck?: number;
-        capLuck?: number;
+        suffix?: string; // e.g. "Mk2" or "Kai"
+        nationality?: typeof shipNationalityEnum.enumValues[number];
+        slotCount?: number;
         rarity?: number;
+        
+        // Optional flat stat overrides
+        hp?: number; firepower?: number; torpedo?: number; aa?: number; armor?: number; evasion?: number; asw?: number; los?: number; luck?: number;
+        capFirepower?: number; capTorpedo?: number; capAA?: number; capArmor?: number; capEvasion?: number; capASW?: number; capLOS?: number; capLuck?: number;
+        airplaneCount?: number;
+
+        allowedEquipmentTypes?: typeof equipmentTagEnum.enumValues[number][]; 
+        defaultEquipmentSlots?: JsonSlotAssignment[];
+
+        // ==========================================
+        // UPDATED: Sister-Specific Filters
+        // ==========================================
+        disabledTiers?: number[];
+        tierLaunchYears?: Record<string, number>; // Maps tierIndex string keys to specific years, e.g. { "2": 1945 }
     }[];
 }
 
-export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): InferInsertModel<typeof shipTemplates>[] {
-    const recordsToInsert: InferInsertModel<typeof shipTemplates>[] = [];
+export interface FlatShipExtraction {
+    modelRow: typeof shipTemplates.$inferInsert;
+    equipmentSlots: JsonSlotAssignment[];
+    allowedEquipmentTypes: typeof equipmentTagEnum.enumValues[number][];
+}
+
+export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): FlatShipExtraction[] {
+    const extractions: FlatShipExtraction[] = [];
 
     for (const classNode of classesList) {
-        // Condition A: If there are no variants, the ship is a lone wolf (like Shimakaze).
-        // Create exactly one template matching the root data details.
-        if (!classNode.variants || classNode.variants.length === 0) {
-            recordsToInsert.push(buildModelRow(classNode.shipClass, classNode.launchYear, classNode.nationality, classNode));
-            continue;
-        }
+        // Step A: Resolve Tiers blueprint. Defaults to base Tier 1 if tiers array is empty/missing.
+        const activeTiers = classNode.tiers && classNode.tiers.length > 0 
+            ? classNode.tiers 
+            : [{ tierIndex: 1, suffix: "", launchYearFallback: classNode.launchYear, statOverrides: {} }];
 
-        // Condition B: Process the sister ships, mixing the class properties with variant records
-        for (const variant of classNode.variants) {
-            const finalNation = variant.nationality ?? classNode.nationality;
-            
-            // Apply optional property overrides safely
-            const hybridData = {
-                ...classNode,
-                luck: variant.luck ?? classNode.luck,
-                capLuck: variant.capLuck ?? classNode.capLuck,
-                rarity: variant.rarity ?? classNode.rarity
-            };
+        // Step B: Resolve Variants baseline. Lone wolves (empty variants) auto-generate their base array here.
+        const activeVariants = classNode.variants && classNode.variants.length > 0
+            ? classNode.variants
+            : [{ 
+                name: classNode.shipClass, 
+                launchYear: classNode.launchYear, 
+                disabledTiers: [], 
+                tierLaunchYears: {} 
+              } as unknown as NonNullable<UnifiedJsonClass['variants']>[number]];
 
-            recordsToInsert.push(buildModelRow(variant.name, variant.launchYear, finalNation, hybridData));
+        // Step C: Execute Uniform Matrix generation loop
+        for (const variant of activeVariants) {
+            for (const tier of activeTiers) {
+                
+                // Historical Filter Guard: Skip generation if this specific unit explicitly skipped this upgrade path
+                if (variant.disabledTiers?.includes(tier.tierIndex)) {
+                    continue; 
+                }
+
+                const finalNation = variant.nationality ?? classNode.nationality;
+                
+                const computedName = tier.suffix && tier.suffix.trim() !== ""
+                    ? `${variant.name} ${tier.suffix.trim()}`
+                    : variant.name;
+
+                // Handle timeline resolution
+                let computedLaunchYear = tier.tierIndex === 1 ? variant.launchYear : tier.launchYearFallback;
+                if (variant.tierLaunchYears && variant.tierLaunchYears[tier.tierIndex]) {
+                    computedLaunchYear = variant.tierLaunchYears[tier.tierIndex];
+                }
+
+                // Core stat assignment hierarchy (Global Tier Overrides > Variant Quirks > Base Class Stats)
+                const hybridData: Omit<UnifiedJsonClass, 'variants' | 'tiers'> = {
+                    shipClass: classNode.shipClass,
+                    shipType: classNode.shipType,
+                    nationality: finalNation,
+                    launchYear: computedLaunchYear,
+                    speed: classNode.speed,
+                    range: classNode.range,
+                    totalFuel: classNode.totalFuel,
+                    totalAmmo: classNode.totalAmmo,
+                    weight: classNode.weight,
+                    
+                    rarity: tier.statOverrides.rarity ?? variant.rarity ?? classNode.rarity,
+                    slotCount: tier.statOverrides.slotCount ?? variant.slotCount ?? classNode.slotCount,
+                    
+                    hp: tier.statOverrides.hp ?? variant.hp ?? classNode.hp,
+                    firepower: tier.statOverrides.firepower ?? variant.firepower ?? classNode.firepower,
+                    torpedo: tier.statOverrides.torpedo ?? variant.torpedo ?? classNode.torpedo,
+                    aa: tier.statOverrides.aa ?? variant.aa ?? classNode.aa,
+                    armor: tier.statOverrides.armor ?? variant.armor ?? classNode.armor,
+                    evasion: tier.statOverrides.evasion ?? variant.evasion ?? classNode.evasion,
+                    asw: tier.statOverrides.asw ?? variant.asw ?? classNode.asw,
+                    los: tier.statOverrides.los ?? variant.los ?? classNode.los,
+                    luck: tier.statOverrides.luck ?? variant.luck ?? classNode.luck,
+                    
+                    capFirepower: tier.statOverrides.capFirepower ?? variant.capFirepower ?? classNode.capFirepower,
+                    capTorpedo: tier.statOverrides.capTorpedo ?? variant.capTorpedo ?? classNode.capTorpedo,
+                    capAA: tier.statOverrides.capAA ?? variant.capAA ?? classNode.capAA,
+                    capArmor: tier.statOverrides.capArmor ?? variant.capArmor ?? classNode.capArmor,
+                    capEvasion: tier.statOverrides.capEvasion ?? variant.capEvasion ?? classNode.capEvasion,
+                    capASW: tier.statOverrides.capASW ?? variant.capASW ?? classNode.capASW,
+                    capLOS: tier.statOverrides.capLOS ?? variant.capLOS ?? classNode.capLOS,
+                    capLuck: tier.statOverrides.capLuck ?? variant.capLuck ?? classNode.capLuck,
+                    airplaneCount: tier.statOverrides.airplaneCount ?? variant.airplaneCount ?? classNode.airplaneCount,
+                    allowedEquipmentTypes: variant.allowedEquipmentTypes ?? classNode.allowedEquipmentTypes ?? []
+                };
+
+                const computedSlots = variant.defaultEquipmentSlots 
+                    ?? tier.defaultEquipmentSlots 
+                    ?? classNode.defaultEquipmentSlots 
+                    ?? [];
+
+                extractions.push({
+                    modelRow: buildModelRow(computedName, variant.name, computedLaunchYear, finalNation, hybridData, tier.suffix),
+                    equipmentSlots: computedSlots,
+                    allowedEquipmentTypes: hybridData.allowedEquipmentTypes
+                });
+            }
         }
     }
 
-    return recordsToInsert;
+    return extractions;
 }
 
 // Internal compiler helper to format a single row accurately for Drizzle
-function buildModelRow(name: string, year: number, nation: string, source: Omit<UnifiedJsonClass, 'variants'>): InferInsertModel<typeof shipTemplates> {
-    const slugName = name.toLowerCase().replace(/[\s-]/g, "_");
+function buildModelRow(
+    displayName: string, 
+    rawName: string, 
+    year: number, 
+    nation: typeof shipNationalityEnum.enumValues[number], 
+    source: Omit<UnifiedJsonClass, 'variants'>,
+    suffix?: string
+): typeof shipTemplates.$inferInsert {
+    // Clean strings: strip spaces, dashes, and special punctuation
+    const slugName = rawName.toLowerCase().replace(/[\s-]/g, "_");
     const slugNation = nation.toLowerCase().replace(/[\s-]/g, "_");
+    const cleanSuffix = suffix && suffix.trim() !== "" 
+        ? suffix.trim().toLowerCase().replace(/[\s-]/g, "_") 
+        : "base";
 
+    // Example Output for Fletcher Mk2: us_fletcher_1944_mk2
+    const permanentDbCode = `${slugNation}_${slugName}_${year}_${cleanSuffix}`;
     return {
         templateType: "friendly",
-        code: `${slugNation}_${slugName}_${year}_base`,
-        name: name,
+        code: permanentDbCode, 
+        name: displayName, // Saved cleanly as "Fletcher Mk2" for the game UI
         launchYear: year,
-        nationality: nation as any,
+        nationality: nation,
         shipClass: source.shipClass,
         shipType: source.shipType,
         rarity: source.rarity,
@@ -246,7 +378,7 @@ function buildModelRow(name: string, year: number, nation: string, source: Omit<
         totalFuel: source.totalFuel,
         totalAmmo: source.totalAmmo,
         weight: source.weight,
-        description: `The historical ${source.shipClass}-class ${source.shipType}, ${name}.`,
+        description: `The historical ${source.shipClass}-class ${source.shipType}, ${displayName}.`,
 
         hp: source.hp,
         firepower: source.firepower,
@@ -257,7 +389,7 @@ function buildModelRow(name: string, year: number, nation: string, source: Omit<
         asw: source.asw,
         los: source.los,
         luck: source.luck,
-        airplaneCount: source.shipType === "aircraft_carrier" ? 60 : 0,
+        airplaneCount: source.shipType === "aircraft_carrier" ? source.airplaneCount ?? 60 : 0,
 
         capFirepower: source.capFirepower,
         capTorpedo: source.capTorpedo,
@@ -278,20 +410,90 @@ export async function seedShipFromJSON() {
 
     console.log(`⚓ Compiling unified ship ledger...`);
 
-    // Flatten classes and nested sister variants into explicit table rows
-    const parsedData = flattenUnifiedJsonToModels(masterJsonList);
+    // 1. Flatten the JSON data into rows and extract slot settings out-of-band
+    const extractions = flattenUnifiedJsonToModels(masterJsonList);
 
-    console.log(`🚀 Executing sync for ${parsedData.length} generated database records...`);
+    // 2. Fetch all equipment templates from the DB to instantly map string codes -> integer IDs
+    const gearRows = await db.select({ id: equipmentTemplates.id, code: equipmentTemplates.code }).from(equipmentTemplates);
+    const gearCodeToIdMap = new Map<string, number>(gearRows.map(r => [r.code, r.id]));
 
-    await db
-        .insert(shipTemplates)
-        .values(parsedData)
-        .onConflictDoUpdate({
+    // This array collects all slot settings to write to the database in a final bulk step
+    const pendingSlotInserts: Array<{ shipTemplateId: number; slotIndex: number; defaultEquipmentTemplateId: number | null }> = [];
+    
+    // Tracks allowed equipment type validation records for bulk execution
+    const pendingRestrictionInserts: Array<{ shipTemplateId: number; shipType: string; allowedEquipmentType: any }> = [];
+
+    console.log(`🚀 Executing sync for ${extractions.length} generated database records...`);
+    
+    const dynamicUpdateSet = syncColumnsOnConflict(shipTemplates, ["id", "code"]);
+    for (const item of extractions) {
+        // 3. Insert or update the ship template row. 
+        // We add .returning() to catch the auto-generated ID from the database!
+        const [insertedShip] = await db
+            .insert(shipTemplates)
+            .values(item.modelRow)
+            .onConflictDoUpdate({
             target: shipTemplates.code,
-            set: syncColumnsOnConflict(shipTemplates, ['code', 'id']),
-        });
+            set: dynamicUpdateSet
+        })
+            .returning({ id: shipTemplates.id, slotCount: shipTemplates.slotCount, shipType: shipTemplates.shipType });
+
+        // 4. Generate the database rows for each slot up to the ship's absolute capacity bound
+        for (let i = 0; i < insertedShip.slotCount; i++) {
+            const manualAssignment = item.equipmentSlots.find(s => s.slotIndex === i);
+            let mappedGearId: number | null = null;
+
+            if (manualAssignment) {
+                mappedGearId = gearCodeToIdMap.get(manualAssignment.equipmentCode) ?? null;
+                if (!mappedGearId) {
+                    console.warn(`⚠️  Equipment alignment mismatch: Hardware key '${manualAssignment.equipmentCode}' not found in database registry. Leaving slot ${i} empty.`);
+                }
+            }
+
+            pendingSlotInserts.push({
+                shipTemplateId: insertedShip.id,
+                slotIndex: i,
+                defaultEquipmentTemplateId: mappedGearId
+            });
+        }
+
+        // Process dynamic equipment restriction configurations for this specific framework execution
+        for (const tag of item.allowedEquipmentTypes) {
+            pendingRestrictionInserts.push({
+                shipTemplateId: insertedShip.id,
+                shipType: insertedShip.shipType,
+                allowedEquipmentType: tag
+            });
+        }
+    }
+
+    // 5. Bulk write the relational slots configurations to the database
+    if (pendingSlotInserts.length > 0) {
+        console.log(`🔧 Bulk synchronization executing for ${pendingSlotInserts.length} loadout slots...`);
+        await db.insert(shipTemplateEquipmentSlots)
+            .values(pendingSlotInserts)
+            .onConflictDoUpdate({
+                target: [shipTemplateEquipmentSlots.shipTemplateId, shipTemplateEquipmentSlots.slotIndex],
+                set: {
+                    defaultEquipmentTemplateId: sql`EXCLUDED.default_equipment_template_id`
+                }
+            });
+    }
+
+    // Bulk write deployment restriction specifications to the layout framework
+    if (pendingRestrictionInserts.length > 0) {
+        console.log(`🔒 Mapping deployment restrictions for compiled variants...`);
         
-    console.log('✅ Entire fleet database ledger successfully synchronized!');
+        // Clean out historical tracking records to prevent key/relation pollution before insertion passes
+        const templateIdsToClean = [...new Set(pendingRestrictionInserts.map(r => r.shipTemplateId))];
+        for (const targetId of templateIdsToClean) {
+            await db.delete(shipEquipmentRestrictions).where(eq(shipEquipmentRestrictions.shipTemplateId, targetId));
+        }
+
+        await db.insert(shipEquipmentRestrictions).values(pendingRestrictionInserts);
+    }
+        
+    console.log('✅ Entire fleet and loadout database ledger successfully synchronized!');
 }
 
 //Yaml loading seed functions

@@ -1,0 +1,76 @@
+[
+  {
+    "shipClass": "String (Name of the class, e.g., 'Fletcher')",
+    "shipType": "String (e.g., 'destroyer', 'aircraft_carrier', etc.)",
+    "nationality": "String (e.g., 'Japan', 'United States', 'Abyssal')",
+    "launchYear": 0, // Number (Used as fallback for base tier calculations)
+    "rarity": 0, // Number (1 to 5)
+    "slotCount": 0, // Number (Total active hardware slots available)
+    "speed": "String (e.g., 'slow', 'fast', 'fastest')",
+    "range": "String (e.g., 'short', 'medium', 'long')",
+    "totalFuel": 0, // Number (Operations resource expenditure)
+    "totalAmmo": 0, // Number (Operations resource expenditure)
+    "weight": 0, // Number (Hull tonnage scale)
+    
+    // Core Initial Stats Block
+    "hp": 0, "firepower": 0, "torpedo": 0, "aa": 0, "armor": 0, "evasion": 0, "asw": 0, "los": 0, "luck": 0,
+    
+    // Hard Maximum Cap Limits
+    "capFirepower": 0, "capTorpedo": 0, "capAA": 0, "capArmor": 0, "capEvasion": 0, "capASW": 0, "capLOS": 0, "capLuck": 0,
+    "airplaneCount": 0, // Number (Hangar ceiling limit, set to 0 for surface hulls)
+    
+    // Array of string equipment tags valid for placement on this chassis
+    "allowedEquipmentTypes": [
+      "main_gun_small",
+      "torpedo",
+      "auxiliary"
+    ],
+    
+    // OPTIONAL: Standard equipment assignments on initial construction
+    "defaultEquipmentSlots": [
+      {
+        "slotIndex": 0,
+        "equipmentCode": "String (Valid code from your equipment file)"
+      }
+    ],
+    
+    // OPTIONAL: Global upgrade blueprint layers applied to the entire sister matrix
+    "tiers": [
+      {
+        "tierIndex": 1, // Number (Base model must always be tierIndex: 1)
+        "suffix": "", // String (Blank for initial launch state)
+        "launchYearFallback": 0, // Number (Default timeline key if variant doesn't override)
+        "statOverrides": {} // Object (Kept empty for baseline model tracking)
+      },
+      {
+        "tierIndex": 2, // Number (Subsequent refit tracking indexes)
+        "suffix": " Kai", // String (Trailing suffix appended to sister unit display name)
+        "launchYearFallback": 0, // Number (Global target timeline year for modernization)
+        "statOverrides": {
+          "rarity": 0, // Optional stat bumps overlayed directly onto the base unit
+          "hp": 0,
+          "aa": 0
+        },
+        "defaultEquipmentSlots": [ // Optional: Modernized loadout layout swaps
+          { "slotIndex": 0, "equipmentCode": "upgraded_weapon_code" }
+        ]
+      }
+    ],
+    
+    // OPTIONAL: Active listing of individual real-world ships under this architecture
+    "variants": [
+      {
+        "name": "String (The ship's distinct name, e.g., 'Radford')",
+        "launchYear": 0, // Number (The specific historical date this hull floated)
+        
+        // --- Optional Customization Variables Per Sister Ship ---
+        "luck": 0, // Optional: Individual historical luck overrides
+        "capLuck": 0,
+        "disabledTiers": [2], // Optional: Array of tierIndexes this specific unit skips
+        "tierLaunchYears": {
+          "2": 1945 // Optional: Map specific tierIndexes to unique historical dates
+        }
+      }
+    ]
+  }
+]

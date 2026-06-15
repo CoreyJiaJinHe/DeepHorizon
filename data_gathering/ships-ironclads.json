@@ -1,0 +1,70 @@
+[
+    {
+        "shipClass": "City",
+        "shipType": "coastal",
+        "nationality": "United States",
+        "launchYear": 1862,
+        "rarity": 1,
+        "slotCount": 2,
+        "speed": "slowest",
+        "range": "shortest",
+        "totalFuel": 5,
+        "totalAmmo": 5,
+        "weight": 5,
+        "hp": 8,
+        "firepower": 5,
+        "torpedo": 0,
+        "aa": 0,
+        "armor": 2,
+        "evasion": 2,
+        "asw": 0,
+        "los": 3,
+        "luck": 2,
+        "capFirepower": 15,
+        "capTorpedo": 0,
+        "capAA": 0,
+        "capArmor": 10,
+        "capEvasion": 10,
+        "capASW": 0,
+        "capLOS": 5,
+        "capLuck": 10,
+        "allowedEquipmentTypes": [
+            "main_gun_small",
+            "torpedo",
+            "aa_gun"
+        ],
+        "defaultEquipmentSlots": [
+      {
+        "slotIndex": 0,
+        "equipmentCode": "wpn_dd_32in_pounder"
+      },
+      {
+        "slotIndex": 1,
+        "equipmentCode": "wpn_dd_8in_pounder"
+      }
+    ],
+        "variants": [
+            {
+                "name": "Carondelet"
+            },
+            {
+                "name": "Louisville"
+            },
+            {
+                "name": "Cincinnati"
+            },
+            {
+                "name": "Mound City"
+            },
+            {
+                "name": "Cairo"
+            },
+            {
+                "name": "Pittsburgh"
+            },
+            {
+                "name": "Baron DeKalb"
+            }
+        ]
+    }
+]
