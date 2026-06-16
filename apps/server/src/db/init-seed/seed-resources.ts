@@ -23,7 +23,10 @@ export async function seedPlayerResources(){
       { userId: seededUser.id, resourceType: "premium_material", amount: 20 },
     ]).onConflictDoUpdate(
       {
-        target: playerResources.userId,
+        target: [
+            playerResources.userId,
+            playerResources.resourceType
+        ],
         set: syncColumnsOnConflict(playerResources, ['id','userId','createdAt'])
       }
     );
@@ -35,7 +38,7 @@ export async function seedPlayerResources(){
       { userId: seededUser.id, resourceType: "bauxite", level: 1},
     ]).onConflictDoUpdate(
       {
-        target: playerWarehouseUpgrades.userId,
+        target: [playerWarehouseUpgrades.userId, playerResources.resourceType],
         set: syncColumnsOnConflict(playerWarehouseUpgrades, ['id','userId'])
       }
     );
@@ -47,7 +50,7 @@ export async function seedPlayerResources(){
       { userId: seededUser.id, resourceType: "bauxite", level: 1 },
     ]).onConflictDoUpdate(
       {
-        target: playerPassiveRegen.userId,
+        target: [playerPassiveRegen.userId,playerResources.resourceType],
         set: syncColumnsOnConflict(playerPassiveRegen, ['id','userId'])
       }
     );

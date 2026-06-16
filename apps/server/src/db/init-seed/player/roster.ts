@@ -29,8 +29,8 @@ export async function seedPlayerRoster() {
     });
 
     if (!existingRoster) {
-        const fubuki = await db.query.shipTemplates.findFirst({ where: eq(shipTemplates.code, "fubuki_base") });
-        if (!fubuki) throw new Error("Seed ship template missing: fubuki_base");
+        const fubuki = await db.query.shipTemplates.findFirst({ where: eq(shipTemplates.code, "japan_fubuki_1927_base") });
+        if (!fubuki) throw new Error("Seed ship template missing: japan_fubuki_1927_base");
 
         let nextPlayerShipID = await calculateHighestPlayerShipID(seededUser.id)
 
@@ -56,7 +56,10 @@ export async function seedPlayerRoster() {
                 isLocked: false,
             })
             .onConflictDoUpdate({
-                target: rosterEntries.userId,
+                target: [
+                    rosterEntries.userId, 
+                    rosterEntries.playerShipId
+                ],
                 set: syncColumnsOnConflict(rosterEntries, ['userId', 'createdAt'])
             });
         ;
@@ -98,7 +101,7 @@ export async function seedPlayerRoster() {
         where: eq(shipLimitBreakEvents.rosterEntryId, seededRoster.id),
     });
 
-    const fubukiTemplate = await db.query.shipTemplates.findFirst({ where: eq(shipTemplates.code, "fubuki_base") });
+    const fubukiTemplate = await db.query.shipTemplates.findFirst({ where: eq(shipTemplates.code, "japan_fubuki_1927_base") });
     if (!fubukiTemplate) {
         throw new Error("Seed ship templates missing for slot seed baseline");
     }

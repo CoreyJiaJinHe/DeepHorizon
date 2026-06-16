@@ -6,11 +6,12 @@ import { rosterEntries, shipLimitBreakEvents, shipLuckGrowthEvents } from "./ros
 import { fleetPresetMembers, fleetPresets } from "./presets"
 import {equipmentTemplates, equipmentTemplateStats, 
     equipmentTemplateUpgradeStats, equipmentTemplateUpgradeCosts, 
-    equipmentTemplateUpgradeFodderCosts, equipmentEvolutions} from "./equipment"
+    equipmentTemplateUpgradeFodderCosts, equipmentEvolutions, equipmentRecipes} from "./equipment"
 import { worldTemplates,worldStages ,worldStageNodes, worldStageRouteBranches, worldStageNodeDrops} from "./world";
 import {enemyTemplates,enemyTemplateEquipmentSlots, enemyFleets, enemyFleetMembers} from "./enemies"
 import {enemyEncounterPoolFleets, enemyEncounterPools} from "./enemyEncounter"
 import {dropPools} from "./ships-drop-pool"
+import { playerEquipment } from "./player-equipment";
 // 1. Fleets Relations
 export const fleetsRelations = relations(fleets, ({ many }) => ({
     fleetMembers: many(fleetMembers),
@@ -223,17 +224,74 @@ export const equipmentTemplatesRelations = relations(equipmentTemplates, ({ many
     fodderCosts: many(equipmentTemplateUpgradeFodderCosts),
     
     // Maps outward to all possible evolution paths branching from this equipment
+    // 1. Forward paths: What can this gear evolve INTO?
     evolutions: many(equipmentEvolutions, { relationName: "sourceEquipment" }),
+    
+    // 2. Backward paths: What gear did this evolve FROM?
+    evolvedFrom: many(equipmentEvolutions, { relationName: "targetEquipment" }),
+}));
+
+export const equipmentTemplateStatsRelations = relations(equipmentTemplateStats, ({ one }) => ({
+    equipmentTemplate: one(equipmentTemplates, {
+        fields: [equipmentTemplateStats.equipmentTemplateId],
+        references: [equipmentTemplates.code],
+    }),
+}));
+
+export const equipmentTemplateUpgradeStatsRelations = relations(equipmentTemplateUpgradeStats, ({ one }) => ({
+    equipmentTemplate: one(equipmentTemplates, {
+        fields: [equipmentTemplateUpgradeStats.equipmentTemplateId],
+        references: [equipmentTemplates.code],
+    }),
+}));
+
+export const equipmentTemplateUpgradeCostsRelations = relations(equipmentTemplateUpgradeCosts, ({ one }) => ({
+    equipmentTemplate: one(equipmentTemplates, {
+        fields: [equipmentTemplateUpgradeCosts.equipmentTemplateId],
+        references: [equipmentTemplates.code],
+    }),
+}));
+
+export const equipmentTemplateUpgradeFodderCostsRelations = relations(equipmentTemplateUpgradeFodderCosts, ({ one }) => ({
+    equipmentTemplate: one(equipmentTemplates, {
+        fields: [equipmentTemplateUpgradeFodderCosts.equipmentTemplateId],
+        references: [equipmentTemplates.code],
+    }),
 }));
 
 export const equipmentEvolutionsRelations = relations(equipmentEvolutions, ({ one }) => ({
     sourceEquipment: one(equipmentTemplates, {
         fields: [equipmentEvolutions.sourceEquipmentTemplateId],
-        references: [equipmentTemplates.id],
-        relationName: "sourceEquipment"
+        references: [equipmentTemplates.code],
+        relationName: "sourceEquipment" // Matches 'evolutions'
     }),
     targetEquipment: one(equipmentTemplates, {
         fields: [equipmentEvolutions.targetEquipmentTemplateId],
-        references: [equipmentTemplates.id],
+        references: [equipmentTemplates.code],
+        relationName: "targetEquipment" // Matches 'evolvedFrom'
+    }),
+}));
+
+export const equipmentRecipesRelations = relations(equipmentRecipes, ({ one }) => ({
+    equipmentTemplate: one(equipmentTemplates, {
+        fields: [equipmentRecipes.equipmentTemplateCode], 
+        references: [equipmentTemplates.code],          
+    }),
+}));
+
+
+
+//Player Equipment Relations
+export const playerEquipmentRelations = relations(playerEquipment, ({ one }) => ({
+    // Links a player's distinct weapon instance back to the static dictionary data
+    template: one(equipmentTemplates, {
+        fields: [playerEquipment.equipmentTemplateCode],
+        references: [equipmentTemplates.code],           
+    }),
+    
+    // Links the item instance to the user who owns it
+    owner: one(users, {
+        fields: [playerEquipment.userId],
+        references: [users.id],
     }),
 }));

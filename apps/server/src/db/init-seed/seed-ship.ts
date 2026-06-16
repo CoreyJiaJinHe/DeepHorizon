@@ -12,9 +12,8 @@ import {
     shipNationalityEnum,
     shipEquipmentRestrictions
 } from "../schema";
-import fs from 'fs';
+import { promises as fs } from 'fs';
 import path from 'path';
-import YAML from 'yaml';
 import { db } from "../client"
 import { eq, sql,InferInsertModel  } from "drizzle-orm"
 
@@ -286,7 +285,8 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): Fla
                     : variant.name;
 
                 // Handle timeline resolution
-                let computedLaunchYear = tier.tierIndex === 1 ? variant.launchYear : tier.launchYearFallback;
+                //Fall back to classNode.launchYear if variant.launchYear is missing or undefined
+                let computedLaunchYear = tier.tierIndex === 1 ? (variant.launchYear ?? classNode.launchYear) : tier.launchYearFallback;
                 if (variant.tierLaunchYears && variant.tierLaunchYears[tier.tierIndex]) {
                     computedLaunchYear = variant.tierLaunchYears[tier.tierIndex];
                 }
@@ -402,9 +402,7 @@ function buildModelRow(
     };
 }
 
-export async function seedShipFromJSON() {
-    const filePath = path.join(__dirname, 'ships-unified.json');
-    const fileContent = fs.readFileSync(filePath, 'utf8');
+export async function seedShipFromJSON(fileContent: string) {
     
     const masterJsonList = JSON.parse(fileContent) as UnifiedJsonClass[];
 
@@ -496,28 +494,81 @@ export async function seedShipFromJSON() {
     console.log('✅ Entire fleet and loadout database ledger successfully synchronized!');
 }
 
-//Yaml loading seed functions
-export async function seedShipFromYAML() {
-    // 1. Build path to the yaml file
-    const filePath = path.join(__dirname, 'ships-aircraft-carrier.yaml');
-    const fileContent = fs.readFileSync(filePath, 'utf8');
-    
-    // 2. Parse and apply strong type boundaries from Drizzle
-    const parsedData = YAML.parse(fileContent) as InferInsertModel<typeof shipTemplates>[];
 
-    console.log(`⚓ Loading ${parsedData.length} ship templates from YAML...`);
 
-    // 3. Batch insert using your conflict handling rules
-    await db
-        .insert(shipTemplates)
-        .values(parsedData)
-        .onConflictDoUpdate({
-            target: shipTemplates.code,
-            set: syncColumnsOnConflict(shipTemplates, ['code', 'id']),
-        });
-        
-    console.log('✅ Ship templates successfully synchronized!');
+export async function seedShipDatabase() {
+    try {
+        const envPath = process.env.SHIP_DATA_PATH;
+
+        if (!envPath) {
+            throw new Error('Missing required environment variable: SHIP_DATA_PATH.');
+        }
+
+        const folderPath = path.resolve(envPath);
+        console.log(`[Seed] Scanning directory for ship data: ${folderPath}`);
+
+        // 1. Get all file names inside the directory
+        const allFiles = await fs.readdir(folderPath);
+
+        // 2. Filter out anything that isn't a .json file
+        const jsonFiles = allFiles.filter(file => file.endsWith('.json'));
+
+        if (jsonFiles.length === 0) {
+            console.warn(`[Seed] No JSON files found in ${folderPath}`);
+            return;
+        }
+        // 3. Read and parse ALL files simultaneously in parallel
+        const allShipsData = await Promise.all(
+            jsonFiles.map(async (fileName) => {
+                const filePath = path.join(folderPath, fileName);
+                const fileContent = await fs.readFile(filePath, 'utf8');
+                
+                // Parse it locally so we can merge objects/arrays easily
+                return JSON.parse(fileContent);
+            })
+        );
+
+        // 4. Combine the data into one single payload
+        // (Assuming each JSON file is an array of ships. Adjust if they are objects!)
+        const unifiedShipsData = allShipsData.flat(); 
+
+        console.log(`[Seed] Successfully merged ${jsonFiles.length} files. Total ships to seed: ${unifiedShipsData.length}`);
+        // 5. Convert back to string if your function strictly expects a raw text string, 
+        // OR pass the unified object/array directly if your function can accept it.
+        const stringifiedPayload = JSON.stringify(unifiedShipsData);
+        await seedShipFromJSON(stringifiedPayload);
+        console.log('[Seed] Ship database successfully seeded!');
+
+
+    } catch (error) {
+        console.error('[Seed] Failed to seed ship database:', error);
+        throw error;
+    }
 }
+
+
+// //Yaml loading seed functions
+// export async function seedShipFromYAML() {
+//     // 1. Build path to the yaml file
+//     const filePath = path.join(__dirname, 'ships-aircraft-carrier.yaml');
+//     const fileContent = fs.readFileSync(filePath, 'utf8');
+    
+//     // 2. Parse and apply strong type boundaries from Drizzle
+//     const parsedData = YAML.parse(fileContent) as InferInsertModel<typeof shipTemplates>[];
+
+//     console.log(`⚓ Loading ${parsedData.length} ship templates from YAML...`);
+
+//     // 3. Batch insert using your conflict handling rules
+//     await db
+//         .insert(shipTemplates)
+//         .values(parsedData)
+//         .onConflictDoUpdate({
+//             target: shipTemplates.code,
+//             set: syncColumnsOnConflict(shipTemplates, ['code', 'id']),
+//         });
+        
+//     console.log('✅ Ship templates successfully synchronized!');
+// }
 
 
 // /**

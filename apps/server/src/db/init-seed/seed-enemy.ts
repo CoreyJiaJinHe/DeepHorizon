@@ -104,8 +104,11 @@ export async function seedEnemyTemplateEquipmentSlots() {
     await db.insert(enemyTemplateEquipmentSlots)
         .values(dynamicSlotsPayload)
         .onConflictDoUpdate({
-            target: enemyTemplateEquipmentSlots.enemyTemplateId,
-            set: syncColumnsOnConflict(enemyTemplateEquipmentSlots, ['id', 'enemyTemplateId']),
+            target: [
+                enemyTemplateEquipmentSlots.enemyTemplateId,
+                enemyTemplateEquipmentSlots.slotIndex
+            ],
+            set: syncColumnsOnConflict(enemyTemplateEquipmentSlots, ['enemyTemplateId', 'slotIndex']),
         });
 }
 
@@ -152,7 +155,10 @@ export async function seedEnemyFleets() {
         .values(fleetCompositionPayload)
         // If it already exists, do nothing to prevent unique index slot crashes
         .onConflictDoUpdate({
-            target: enemyFleetMembers.enemyFleetId,
+            target: [
+            enemyFleetMembers.enemyFleetId,
+            enemyFleetMembers.slotIndex
+        ],
             set: syncColumnsOnConflict(enemyFleetMembers, ['id', 'enemyFleetId'])
         })
 
@@ -180,7 +186,10 @@ export async function seedHostileEncounters() {
             weight: 100,     // 100% chance to roll this composition variant
         })
         .onConflictDoUpdate({
-            target: enemyEncounterPoolFleets.poolId,
+            target: [
+            enemyEncounterPoolFleets.poolId,
+            enemyEncounterPoolFleets.enemyFleetId
+        ],
             set: syncColumnsOnConflict(enemyEncounterPoolFleets, ['id', 'poolId'])
         });
 }

@@ -37,22 +37,24 @@ export function syncColumnsOnConflict<T extends Table>(
 async function main() {
   // 1) Seed class slot rules. REMOVED
   
+  //Okay, process needs to be changed. Seed equipment first, then ships.
 
   // 2) Seed a small ship template set.
-  await Seed.seedShip()
+  await Seed.seedEquipmentDatabase()
+  await Seed.seedShipDatabase()
 
   // 3) Seed growth-cap domain tables.
   await Seed.seedShipGrowth()
 
 
   // 4) Seed a small equipment template set.
-  await Seed.seedEquipment()
+ // await Seed.seedEquipment()
   // 4.1) Seed equipment template stats
-  await Seed.seedEquipmentTemplateStats()
+  //await Seed.seedEquipmentTemplateStats()
   // 4.2) Seed equipment upgrade costs with multi-resource combinations per level.
-  await Seed.seedEquipmentImprovement()
+  //await Seed.seedEquipmentImprovement()
   // 4.3) Seed equipment into ship template slots
-  await Seed.seedShipTemplateEquipmentSlots()
+  //await Seed.seedShipTemplateEquipmentSlots()
 
   // 5) Seed Enemies
   await Seed.seedEnemyTemplates()

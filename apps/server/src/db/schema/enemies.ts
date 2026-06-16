@@ -1,4 +1,4 @@
-import { check, index, integer, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { check, index, integer, pgTable, serial, text, timestamp, uniqueIndex,primaryKey } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { shipTypeEnum, shipSpeedEnum, shipRangeEnum, shipTemplates } from "./ships"; 
 import { equipmentTemplates } from "./equipment";
@@ -55,7 +55,7 @@ export const enemyTemplates = pgTable(
 export const enemyTemplateEquipmentSlots = pgTable(
     "enemy_template_equipment_slots",
     {
-        id: serial("id").primaryKey(),
+        //id: serial("id").primaryKey(),
         enemyTemplateId: integer("enemy_template_id")
             .notNull()
             .references(() => enemyTemplates.id, { onDelete: "cascade" }),
@@ -68,8 +68,9 @@ export const enemyTemplateEquipmentSlots = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
+        primaryKey({ columns: [t.enemyTemplateId, t.slotIndex] }),
         // Ensure an enemy template only has one item configuration per slot index
-        uniqueIndex("enemy_slots_template_index_unique_idx").on(t.enemyTemplateId, t.slotIndex),
+        // uniqueIndex("enemy_slots_template_index_unique_idx").on(t.enemyTemplateId, t.slotIndex),
         check("enemy_slots_slot_index_bounds_chk", sql`${t.slotIndex} between 0 and 5`),
     ]
 );

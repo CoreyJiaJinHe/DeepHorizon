@@ -37,7 +37,12 @@ export function syncColumnsOnConflict<T extends Table>(
     const columns = getTableColumns(table);
     const updateSet: Record<string, any> = {};
 
+    // Add keys that should NEVER be updated on an upsert
+    const blacklistedKeys = [...conflictKeys, 'id', 'createdAt', 'created_at'];
     for (const columnName in columns) {
+        if (blacklistedKeys.includes(columnName)) {
+            continue;
+        }
         // Automatically skip primary keys/uniques causing the conflict
         if (conflictKeys.includes(columnName as keyof T['_']['columns'])) {
             continue;
@@ -217,14 +222,14 @@ export async function getEquipmentTemplate(equipmentTemplateCodeName: string) {
     return equipmentTemplate
 }
 
-export async function getEquipmentRoster(equipmentID: number, userID: number) {
+export async function getEquipmentRoster(equipmentTemplateCode: string, userID: number) {
     const result = await db.select()
         .from(playerEquipment)
-        .where(and(eq(playerEquipment.userId, userID), (eq(playerEquipment.equipmentTemplateId, equipmentID))))
+        .where(and(eq(playerEquipment.userId, userID), (eq(playerEquipment.equipmentTemplateCode, equipmentTemplateCode))))
 
     const equipment = result[0];
     if (!equipment) {
-        throw new Error(`Player ${userID} does not have equipment ${equipmentID}`)
+        throw new Error(`Player ${userID} does not have equipment ${equipmentTemplateCode}`)
     }
     return equipment
 }

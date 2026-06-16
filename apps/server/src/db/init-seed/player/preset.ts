@@ -17,7 +17,7 @@ import { eq, and } from "drizzle-orm"
 export async function seedPresets() {
     const seededUser = await seedUsers()
 
-    const fubukiTemplate = await getShipTemplateByCodeName("fubuki_base")
+    const fubukiTemplate = await getShipTemplateByCodeName("japan_fubuki_1927_base")
 
     await db.insert(fleetPresets).values({
         userId: seededUser.id,
@@ -73,10 +73,10 @@ export async function seedPresets() {
 
     const twinGun = await getEquipmentTemplate("wpn_dd_127mm_twin")
 
-    const twinGunEquipment = await getEquipmentRoster(twinGun.id, seededUser.id)
+    const twinGunEquipment = await getEquipmentRoster(twinGun.code, seededUser.id)
 
     await db.insert(shipEquipmentPresetItems).values([
-        { shipEquipmentPresetId: seededShipEquipPreset.id, slotIndex: 0, playerEquipmentId: twinGunEquipment.equipmentTemplateId },
+        { shipEquipmentPresetId: seededShipEquipPreset.id, slotIndex: 0, playerEquipmentId: twinGunEquipment.id },
     ]).onConflictDoNothing();
 
 }
