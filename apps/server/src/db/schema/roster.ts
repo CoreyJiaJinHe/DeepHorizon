@@ -12,7 +12,8 @@ import {
     uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql,relations } from "drizzle-orm";
-import { shipTemplates, users } from "../schema";
+import {shipTemplates} from "./ships";
+import {  users } from "./users";
 
 export const rosterEntries= pgTable(
     "roster_entries",

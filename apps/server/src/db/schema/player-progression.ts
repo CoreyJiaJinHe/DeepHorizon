@@ -12,7 +12,7 @@ import {
     pgEnum
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { users } from "../schema";
+import { users } from "./users";
 import { worldStages } from "./world";
 
 export const playerWorldProgression = pgTable(

@@ -8,7 +8,7 @@ import {
     uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { users } from "../schema";
+import { users } from "./users";
 
 
 export const CORE_RESOURCE_TYPES = ["fuel", "ammo", "steel", "bauxite"] as const;

@@ -8,12 +8,13 @@ import {
     text,
     timestamp,
     uniqueIndex,
+    index,
     boolean,
     real
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { resourceTypes } from "./resources";
-import {shipNationalityEnum as nationalityEnum} from "./ships";
+import {shipNationalityEnum as nationalityEnum} from "./enums";
 
 // Categorical stats
 export const equipmentSpeedEnum = pgEnum("equipment_speed", [
@@ -24,6 +25,7 @@ export const equipmentSpeedEnum = pgEnum("equipment_speed", [
 ]);
 
 export const equipmentRangeEnum = pgEnum("equipment_range", [
+    "shortest",
     "short",
     "medium",
     "long",
@@ -48,6 +50,8 @@ export const equipmentBehaviorKeyEnum = pgEnum("equipment_behavior_key", [
     "none",
     "jet_plane",
     "initial_air_battle",
+    "surface_strike",
+    "torpedo_strike",
     "opening_torpedo",
     "night_carrier_capable",
 ]);
@@ -92,7 +96,7 @@ export const equipmentTemplates = pgTable(
     "equipment_templates",
     {
         id: serial("id").primaryKey(),
-        code: text("code").notNull(), // e.g., "wpn_dd_127mm_twin_1928_base"
+        code: text("code").notNull().unique(), // e.g., "wpn_dd_127mm_twin_1928_base"
         name: text("name").notNull(),
         description: text("description").notNull(),
         type: equipmentTagEnum("type").notNull(),
@@ -231,9 +235,17 @@ export const equipmentTemplateUpgradeFodderCosts = pgTable(
 export const equipmentRecipes = pgTable(
     "equipment_recipes",
     {
-        equipmentTemplateId: integer("equipment_template_id")
-            .primaryKey() // One row per equipment template
-            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+        id: serial("id").primaryKey(),
+
+        // 🌟 2. Move away from templateID and point to the string code
+        equipmentTemplateCode: text("equipment_template_code")
+            .notNull()
+            .unique()
+            .references(() => equipmentTemplates.code, { onDelete: "cascade", onUpdate: "cascade" }),
+
+        // equipmentTemplateId: integer("equipment_template_id")
+        //     .primaryKey() // One row per equipment template
+        //     .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
             
         fuel: integer("fuel").notNull().default(0),
         ammo: integer("ammo").notNull().default(0),
@@ -241,6 +253,7 @@ export const equipmentRecipes = pgTable(
         bauxite: integer("bauxite").notNull().default(0),
     },
     (t) => [
+        index("equipment_recipes_template_code_idx").on(t.equipmentTemplateCode),
         // Optional database checks to ensure costs are never negative
         check("recipes_fuel_positive_chk", sql`${t.fuel} >= 0`),
         check("recipes_ammo_positive_chk", sql`${t.ammo} >= 0`),

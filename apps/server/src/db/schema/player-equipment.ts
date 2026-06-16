@@ -8,7 +8,8 @@ import {
     serial,
     timestamp,
     uniqueIndex,
-    primaryKey
+    primaryKey,
+    text
 } from "drizzle-orm/pg-core";
 
 import { equipmentTemplates } from "./equipment";
@@ -24,9 +25,9 @@ export const playerEquipment = pgTable(
         userId: integer("user_id")
             .notNull()
             .references(() => users.id, { onDelete: "cascade" }),
-        equipmentTemplateId: integer("equipment_template_id")
+        equipmentTemplateCode: text("equipment_template_code")
             .notNull()
-            .references(() => equipmentTemplates.id, { onDelete: "restrict" }),
+            .references(() => equipmentTemplates.code, { onDelete: "restrict", onUpdate: "cascade" }),
         upgradeLevel: integer("upgrade_level").notNull().default(0),
         isLocked: boolean("is_locked").notNull().default(false),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -34,7 +35,7 @@ export const playerEquipment = pgTable(
     },
     (t) => ({
         userIdx: index("player_equipment_user_id_idx").on(t.userId),
-        templateIdx: index("player_equipment_template_id_idx").on(t.equipmentTemplateId),
+        templateCodeIdx: index("player_equipment_template_code_idx").on(t.equipmentTemplateCode),
         upgradeLevelBounds: check(
             "player_equipment_upgrade_level_bounds_chk",
             sql`${t.upgradeLevel} between 0 and 10`

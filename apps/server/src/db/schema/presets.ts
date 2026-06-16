@@ -10,7 +10,10 @@ import {
 
 } from "drizzle-orm/pg-core";
 import { sql, relations } from "drizzle-orm";
-import { playerEquipment, shipTemplates, rosterEntries, users } from "../schema";
+import {playerEquipment} from "./player-equipment"
+import {shipTemplates} from "./ships"
+import {rosterEntries} from "./roster"
+import {users} from "./users"
 
 // Saved fleet compositions separate from active fleets.
 export const fleetPresets = pgTable(

@@ -10,7 +10,8 @@ import {
     uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql, relations } from "drizzle-orm";
-import { rosterEntries, users } from "../schema";
+import { users } from "./users";
+import {rosterEntries} from "./roster"
 
 export const fleets = pgTable(
     "fleets",

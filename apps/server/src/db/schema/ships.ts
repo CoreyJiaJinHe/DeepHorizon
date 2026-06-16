@@ -13,19 +13,38 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import {equipmentTemplates, equipmentTagEnum} from "./equipment"
+import {shipNationalityEnum} from "./enums"
 export const templateTypeEnum = pgEnum("template_type", 
     ["friendly", 
     "abyssal_unit"]);
 
 export const shipTypeEnum = pgEnum("ship_type", [
+    // --- Age of Steam / Ironclad Era ---
+    "ironclad",
+    "protected_cruiser",
+    "torpedo_boat",
+    
+    // --- World Wars / Dreadnought Era ---
+    
     "coastal",
     "destroyer",
+    "destroyer_escort",
     "light_cruiser",
     "heavy_cruiser",
-    "aircraft_carrier",
+    "battlecruiser",
     "battleship",
+    "aircraft_carrier",
     "submarine",
-    "auxiliary",
+    
+    // --- Modern Era ---
+    "corvette",
+    "frigate",
+    "guided_missile_destroyer",
+    "guided_missile_cruiser",
+    "nuclear_submarine",
+    
+    // --- General ---
+    "auxiliary"
 ]);
 
 export const shipSpeedEnum = pgEnum("ship_speed", [
@@ -63,21 +82,6 @@ export const shipStatKeyEnum = pgEnum("ship_stat_key", [
     "luck",
 ]);
 
-export const shipNationalityEnum = pgEnum("ship_nationality",
-    [
-        "Japan", //Japan
-        "United States", //United States
-        "France", //France
-        "Russia", //Russia
-        "Germany", //Germany
-        "United Kingdoms", //United Kingdoms
-        "Canada", //Canada
-        "Italy", //Italy
-        "Australia",
-        "Abyssal",
-        "Unknown"
-    ]
-)
 
 
 export const shipTemplates = pgTable(
