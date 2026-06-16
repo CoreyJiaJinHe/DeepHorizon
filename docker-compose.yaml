@@ -19,6 +19,24 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+  # =========================================================================
+  # FUTURE SERVER CONFIG (Disabled/Commented out until server is functional)
+  # =========================================================================
+  # server:
+  #   build: ./apps/server
+  #   container_name: deep_horizon-server
+  #   ports:
+  #     - "3000:3000"
+  #   environment:
+  #     - DATABASE_URL=postgres://postgres:postgres@postgres:5432/deephorizon_game
+  #     # Points the TS code to the exact asset location inside the container
+  #     - EQUIPMENT_DATA_PATH=/app/assets/equipment-unified.json
+  #   volumes:
+  #     # Maps your local JSON file into the container
+  #     - ./apps/server/assets/equipment-unified.json:/app/assets/equipment-unified.json
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
 
 volumes:
   # The 'name' key forces the exact volume name on the host
