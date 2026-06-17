@@ -15,15 +15,15 @@ import { eq, and, type InferSelectModel } from "drizzle-orm"
 export async function seedWorld1() {
   await db.insert(worldTemplates).values({
     id: 1, // Explicitly pass the world ID coordinate (World 1)
-    name: "Nansei Patrol Area",
+    name: "Canada St. Lawrence River",
   }).onConflictDoNothing({ target: worldTemplates.name });
 
   const world = await db.query.worldTemplates.findFirst({
-    where: eq(worldTemplates.name, "Nansei Patrol Area"),
+    where: eq(worldTemplates.name, "Canada St. Lawrence River"),
   });
 
   if (!world) {
-    throw new Error("Seed world template missing: Nansei Patrol Area");
+    throw new Error("Seed world template missing: Canada St. Lawrence River");
   }
 
   await seedWorld1Stage1(world)
@@ -38,7 +38,7 @@ export async function seedWorld1Stage1(world: WorldTemplate) {
     worldTemplateId: world.id,
     id: 1, 
     stageType: "normal",
-    name: "Area 1-1: Coastal Sweep",
+    name: "Area 1-1: River Sweep",
     clearsRequired: 1,
     hasBossHealthBar: false,
     nodeCount: 3,
@@ -54,7 +54,7 @@ export async function seedWorld1Stage1(world: WorldTemplate) {
   });
 
   if (!stage11) {
-    throw new Error("Seed world stage missing: Nansei Patrol Area 1-1");
+    throw new Error("Seed world stage missing: River Area 1-1");
   }
 
   // 2. Insert World Stage Nodes carrying the full context lineage down
@@ -133,7 +133,7 @@ export async function seedWorld1Stage2(world: WorldTemplate) {
   });
 
   if (!stage11) {
-    throw new Error("Seed world stage missing: Nansei Patrol Area 1-2");
+    throw new Error("Seed world stage missing: Coastal Sweep 1-2");
   }
 
   // 3. Insert World Stage Nodes carrying the full context lineage down

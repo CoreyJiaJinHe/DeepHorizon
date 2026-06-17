@@ -14,7 +14,7 @@ import { eq, and } from "drizzle-orm"
 
 export async function seedPlayerActiveSortie() {
     const seededUser = await seedUsers();
-    const world = await getWorld("Nansei Patrol Area");
+    const world = await getWorld("Canada St. Lawrence River");
     // 2. Fetch target node via localized parameters
     const stage11 = await getWorldStage(world.id, 1);
     const nodeA = await getWorldStageNode(world.id, stage11.id, "A");

@@ -18,11 +18,11 @@ export async function seedWorldProgression() {
     const seededUser = await seedUsers()
 
     const world = await db.query.worldTemplates.findFirst({
-        where: eq(worldTemplates.name, "Nansei Patrol Area"),
+        where: eq(worldTemplates.name, "Canada St. Lawrence River"),
     });
 
     if (!world) {
-        throw new Error("Seed world template missing: Nansei Patrol Area");
+        throw new Error("Seed world template missing: Canada St. Lawrence River");
     }
     const stage11 = await db.query.worldStages.findFirst({
         where: and(
@@ -32,7 +32,7 @@ export async function seedWorldProgression() {
     });
 
     if (!stage11) {
-        throw new Error("Seed world stage missing: Nansei Patrol Area 1-1");
+        throw new Error("Seed world stage missing: Canada St. Lawrence River 1-1");
     }
     // Ensure the seeded account has baseline world progression.
     await db.insert(playerWorldProgression).values({

@@ -20,6 +20,7 @@ export async function seedExpedition() {
         durationMinutes: 30,
         minFleetSize: 2,
         maxFleetSize: 6,
+        baseShipExp: 10,
         fuelCost: 20,
         ammoCost: 20,
         isSpecial: false,

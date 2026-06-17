@@ -53,6 +53,7 @@ export const expeditionTemplates = pgTable(
         fuelCost: integer("fuel_cost").notNull().default(0),
         ammoCost: integer("ammo_cost").notNull().default(0),
         isSpecial: boolean("is_special").notNull().default(false),
+        baseShipExp: integer("base_ship_exp").notNull().default(0),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },

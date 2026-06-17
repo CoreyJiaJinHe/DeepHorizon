@@ -175,7 +175,7 @@ export async function seedQuests() {
 async function seedQuestObjectives(){
     const questByCode = await getQuestByCode()
 
-    const world = await getWorld("Nansei Patrol Area")
+    const world = await getWorld("Canada St. Lawrence River")
     const stage11 = await getWorldStage(world.id, 1)
 
     await db.insert(questObjectives).values([
@@ -250,7 +250,7 @@ export async function seedQuestRewards() {
     
     const questByCode= await getQuestByCode()
 
-    const fubukiTemplate = await getShipTemplateByCodeName("fubuki_base")
+    const fubukiTemplate = await getShipTemplateByCodeName("japan_fubuki_1927_base")
 
     const twinGun = await getEquipmentTemplate("wpn_dd_127mm_twin")
 
