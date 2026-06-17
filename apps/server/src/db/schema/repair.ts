@@ -7,6 +7,7 @@ import {
     serial,
     text,
     timestamp,
+    uniqueIndex
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { rosterEntries } from "./roster";
@@ -31,25 +32,31 @@ export const playerRepairRuns = pgTable(
         rosterEntryId: integer("roster_entry_id")
             .notNull()
             .references(() => rosterEntries.id, { onDelete: "restrict" }),
-        status: repairRunStatusEnum("status").notNull().default("running"),
+
+        dockIndex: integer("dock_index").notNull(),
+
         hpLostSnapshot: integer("hp_lost_snapshot").notNull(),
         shipWeightSnapshot: integer("ship_weight_snapshot").notNull(),
         shipLevelSnapshot: integer("ship_level_snapshot").notNull(),
         durationMinutesSnapshot: integer("duration_minutes_snapshot").notNull(),
+
         startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
         endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
-        completedAt: timestamp("completed_at", { withTimezone: true }),
-        claimedAt: timestamp("claimed_at", { withTimezone: true }),
-        claimIdempotencyKey: text("claim_idempotency_key"),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => ({
-        rosterEntryIdx: index("player_repair_runs_roster_entry_idx").on(t.rosterEntryId),
+        rosterEntryUnique: uniqueIndex("player_repair_runs_roster_entry_unique_idx").on(t.rosterEntryId),
+
         userIdx: index("player_repair_runs_user_idx").on(t.userId),
-        statusIdx: index("player_repair_runs_status_idx").on(t.status),
         endsAtIdx: index("player_repair_runs_ends_at_idx").on(t.endsAt),
-        claimIdempotencyKeyIdx: index("player_repair_runs_claim_idempotency_key_idx").on(t.claimIdempotencyKey),
+
+        // 1. A user can never have two ships in the exact same dock layout slot at once!
+        userDockUnique: uniqueIndex("player_repair_runs_user_dock_unique_idx").on(t.userId, t.dockIndex),
+        // 2. Enforce absolute bounds across all 10 potential unlocked slots (0 to 9)
+        dockIndexBounds: check("player_repair_runs_dock_index_bounds_chk", sql`${t.dockIndex} between 0 and 9`),
+
+
         hpLostPositive: check("player_repair_runs_hp_lost_positive_chk", sql`${t.hpLostSnapshot} > 0`),
         shipWeightPositive: check("player_repair_runs_ship_weight_positive_chk", sql`${t.shipWeightSnapshot} > 0`),
         shipLevelPositive: check("player_repair_runs_ship_level_positive_chk", sql`${t.shipLevelSnapshot} >= 1`),
