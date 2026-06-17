@@ -1,0 +1,94 @@
+{
+  "hq": [
+    { "toLevel": 2, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 2 }] },
+    { "toLevel": 3, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 5 }] },
+    { "toLevel": 4, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 10 }] },
+    { "toLevel": 5, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 20 }] }
+  ],
+  "armoury": [
+    { "toLevel": 2, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 2 }] },
+    { "toLevel": 3, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 4 }] },
+    { "toLevel": 4, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 8 }] },
+    { "toLevel": 5, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 15 }] }
+  ],
+  "dockyard": [
+    { "toLevel": 2, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 2 }] },
+    { "toLevel": 3, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 6 }] },
+    { "toLevel": 4, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 12 }] },
+    { "toLevel": 5, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 25 }] }
+  ],
+  "refinery": [
+    {
+      "toLevel": 2,
+      "upgradeCosts": [
+        { "resourceType": "fuel", "amount": 300 },
+        { "resourceType": "ammo", "amount": 150 }
+      ]
+    },
+    {
+      "toLevel": 3,
+      "upgradeCosts": [
+        { "resourceType": "fuel", "amount": 1200 },
+        { "resourceType": "ammo", "amount": 800 },
+        { "resourceType": "steel", "amount": 400 }
+      ]
+    },
+    {
+      "toLevel": 4,
+      "upgradeCosts": [
+        { "resourceType": "fuel", "amount": 4500 },
+        { "resourceType": "ammo", "amount": 3200 },
+        { "resourceType": "steel", "amount": 1800 },
+        { "resourceType": "bauxite", "amount": 500 }
+      ]
+    },
+    {
+      "toLevel": 5,
+      "upgradeCosts": [
+        { "resourceType": "fuel", "amount": 15000 },
+        { "resourceType": "ammo", "amount": 11000 },
+        { "resourceType": "steel", "amount": 7500 },
+        { "resourceType": "bauxite", "amount": 2500 },
+        { "resourceType": "premium_material", "amount": 5 }
+      ]
+    }
+  ],
+  "warehouse": [
+    {
+      "toLevel": 2,
+      "upgradeCosts": [
+        { "resourceType": "fuel", "amount": 200 },
+        { "resourceType": "steel", "amount": 120 },
+        { "resourceType": "bauxite", "amount": 80 }
+      ]
+    },
+    {
+      "toLevel": 3,
+      "upgradeCosts": [
+        { "resourceType": "fuel", "amount": 900 },
+        { "resourceType": "ammo", "amount": 400 },
+        { "resourceType": "steel", "amount": 600 },
+        { "resourceType": "bauxite", "amount": 300 }
+      ]
+    },
+    {
+      "toLevel": 4,
+      "upgradeCosts": [
+        { "resourceType": "fuel", "amount": 3500 },
+        { "resourceType": "ammo", "amount": 2000 },
+        { "resourceType": "steel", "amount": 2800 },
+        { "resourceType": "bauxite", "amount": 1200 }
+      ]
+    },
+    {
+      "toLevel": 5,
+      "upgradeCosts": [
+        { "resourceType": "fuel", "amount": 12000 },
+        { "resourceType": "ammo", "amount": 8000 },
+        { "resourceType": "steel", "amount": 10000 },
+        { "resourceType": "bauxite", "amount": 5000 },
+        { "resourceType": "premium_material", "amount": 5 }
+      ]
+    }
+  ]
+}
