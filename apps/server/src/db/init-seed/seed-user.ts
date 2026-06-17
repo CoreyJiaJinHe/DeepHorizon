@@ -44,10 +44,12 @@ export async function seedPlayerAccountCaps(){
   const seededUser = await seedUsers()
   await db.insert(playerAccountCaps).values({
     userId: seededUser.id,
-    shipgirlCapAmount: 100,
-    equipmentCapAmount: 400,
-    fleetPresetCapacity: 1,
-    shipEquipmentPresetCapacity: 2,
+    // shipgirlCapAmount: 100,
+    // equipmentCapAmount: 400,
+    // activeFleetBaseCapacity: 1,
+    // dockyardRepairBaseSlots: 1,
+    // fleetPresetCapacity: 1,
+    // shipEquipmentPresetCapacity: 2,
   }).onConflictDoNothing();
 }
 

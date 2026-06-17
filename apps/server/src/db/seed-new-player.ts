@@ -7,20 +7,8 @@ import {
     playerBase,
     playerAccountCaps,
     playerResources,
-    playerWarehouseUpgrades,
-    playerPassiveRegen,
-    
-    CORE_RESOURCE_TYPES,
-    worldTemplates,
-    worldStages,
-    worldStageNodes,
-    worldStageRouteBranches,
-
-    shipTemplates,
-    equipmentTemplates,
-    rosterEntries,
-
-    playerEquipment,
+    playerBaseFacilities,
+    facilityTypeEnum,
 } from "./schema";
 
 import { type InferSelectModel } from 'drizzle-orm';
@@ -40,6 +28,7 @@ export async function seedNewPlayer(username: string, passwordHash: string) {
         // Use a transaction to ensure database atomicity (all tables succeed, or all roll back)
         const newPlayer = await db.transaction(async (tx) => {
             // 1. Seed the core user account
+            // Fixed: Changed from global db to transactional tx to preserve atomicity execution
             await tx.insert(users)
                 .values({ username, passwordHash })
                 .onConflictDoNothing({ target: users.username });
@@ -52,46 +41,47 @@ export async function seedNewPlayer(username: string, passwordHash: string) {
                 throw new Error("Failed to create or fetch seeded user record.");
             }
 
-            await db.insert(playerBase).values({
+            // Fixed: Consolidated queries to use transactional tx context runner
+            await tx.insert(playerBase).values({
                 userId: userRow.id,
                 level: 1,
                 experience: 0,
             }).onConflictDoNothing();
 
-
-            await db.insert(playerAccountCaps).values({
+            await tx.insert(playerAccountCaps).values({
                 userId: userRow.id,
                 shipgirlCapAmount: 100,
                 equipmentCapAmount: 400,
                 fleetPresetCapacity: 1,
                 shipEquipmentPresetCapacity: 2,
+                // Note: base capacities default to 1 and bonus capacities default to 0 inside schema definitions automatically
             }).onConflictDoNothing();
 
-
-            await db.insert(playerResources)
+            await tx.insert(playerResources)
                 .values(INITIAL_RESOURCES.map(r => ({ userId: userRow.id, ...r })))
                 .onConflictDoUpdate({
-                    target: playerResources.userId,
+                    target: [playerResources.userId, playerResources.resourceType],
                     set: syncColumnsOnConflict(playerResources, ['id', 'userId', 'createdAt'])
                 });
 
-            await db.insert(playerWarehouseUpgrades).values(CORE_RESOURCE_TYPES.map(type => ({ userId: userRow.id, resourceType: type, level: 1 })))
-                .onConflictDoUpdate(
-                    {
-                        target: playerWarehouseUpgrades.userId,
-                        set: syncColumnsOnConflict(playerWarehouseUpgrades, ['id', 'userId'])
-                    }
-                );
+            // 2. Seed Default Level 1 States for All 5 New Facilities
+            // Replaces legacy playerWarehouseUpgrades and playerPassiveRegen mappings completely
+            const standardFacilities = facilityTypeEnum.enumValues; // Loops through ["hq", "armoury", "dockyard", "warehouse", "refinery"]
+            
+            await tx.insert(playerBaseFacilities)
+                .values(
+                    standardFacilities.map((type) => ({
+                        userId: userRow.id,
+                        facilityType: type,
+                        level: 1, // Every building starts operational at baseline Level 1
+                    }))
+                )
+                .onConflictDoUpdate({
+                    target: [playerBaseFacilities.userId, playerBaseFacilities.facilityType],
+                    set: syncColumnsOnConflict(playerBaseFacilities, ['id', 'userId', 'facilityType'])
+                });
 
-            await db.insert(playerPassiveRegen)
-                .values(CORE_RESOURCE_TYPES.map(type => ({ userId: userRow.id, resourceType: type, level: 1 })))
-                .onConflictDoUpdate(
-                    {
-                        target: playerPassiveRegen.userId,
-                        set: syncColumnsOnConflict(playerPassiveRegen, ['id', 'userId'])
-                    }
-                );
-                // Return the user data out of the transaction block
+            // Return the user data out of the transaction block
             return userRow;
         });
 

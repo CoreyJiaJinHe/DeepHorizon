@@ -1,0 +1,107 @@
+
+// ==========================================
+// 1. TYPE DEFINITIONS
+// ==========================================
+
+export interface FacilityLevelBase {
+    description: string;
+}
+
+export interface HQLevel extends FacilityLevelBase {
+    activeFleetBaseCapacity: number;
+    shipgirlCapAmount: number;
+}
+
+export interface ArmouryLevel extends FacilityLevelBase {
+    equipmentCapAmount: number;
+}
+
+export interface DockyardLevel extends FacilityLevelBase {
+    dockyardRepairBaseSlots: number;
+}
+
+export interface WarehouseLevel extends FacilityLevelBase {
+    coreResourceCapAmount: number; // Applies strictly to the core capped resources
+}
+
+export interface RefineryLevel {
+    fuelRegenPerHour: number;
+    ammoRegenPerHour: number;
+    steelRegenPerHour: number;
+    bauxiteRegenPerHour: number;
+}
+
+export interface FacilityConfig<T> {
+    name: string;
+    description: string;
+    levels: Record<number, T>;
+}
+
+export interface GameFacilitiesConfig {
+    hq: FacilityConfig<HQLevel>;
+    armoury: FacilityConfig<ArmouryLevel>;
+    dockyard: FacilityConfig<DockyardLevel>;
+    warehouse: FacilityConfig<WarehouseLevel>;
+    refinery: FacilityConfig<RefineryLevel>;
+}
+// ==========================================
+// 2. CONFIGURATION DATA
+// ==========================================
+
+export const FACILITY_CONFIG: GameFacilitiesConfig = {
+    hq: {
+        name: "Headquarters",
+        description: "Controls active fleet capacity, command limits, and maximum shipgirl roster capacity.",
+        levels: {
+            1: { activeFleetBaseCapacity: 1, shipgirlCapAmount: 100, description: "Base operations established." },
+            2: { activeFleetBaseCapacity: 2, shipgirlCapAmount: 120, description: "Expands tactical command bounds." },
+            3: { activeFleetBaseCapacity: 3, shipgirlCapAmount: 150, description: "Advanced comms array unlocked." },
+            4: { activeFleetBaseCapacity: 4, shipgirlCapAmount: 180, description: "Unlocks secondary operational theater." },
+            5: { activeFleetBaseCapacity: 5, shipgirlCapAmount: 220, description: "Max baseline fleet deployment unlocked." }
+        }
+    },
+    armoury: {
+        name: "Armoury",
+        description: "Provides secure, specialized storage space for ship weaponry and equipment gear.",
+        levels: {
+            1: { equipmentCapAmount: 400, description: "Standard storage lockers operational." },
+            2: { equipmentCapAmount: 450, description: "Optimized vertical sorting racks installed." },
+            3: { equipmentCapAmount: 520, description: "Climate-controlled casing modules added." },
+            4: { equipmentCapAmount: 600, description: "High-density automated gear retrieval." },
+            5: { equipmentCapAmount: 700, description: "Deep-reserve military hardware vaults." }
+        }
+    },
+    dockyard: {
+        name: "Dockyard Repair Hub",
+        description: "Manages emergency healing facilities, structural maintenance, and active repair slots.",
+        levels: {
+            1: { dockyardRepairBaseSlots: 1, description: "Single-berth emergency crane operational." },
+            2: { dockyardRepairBaseSlots: 2, description: "Secondary scaffolding and drydock added." },
+            3: { dockyardRepairBaseSlots: 3, description: "Automated hull-patching welding arms." },
+            4: { dockyardRepairBaseSlots: 4, description: "Parallel heavy cruiser restoration bays." },
+            5: { dockyardRepairBaseSlots: 5, description: "Fleet-scale repair matrix finalized." }
+        }
+    },
+    warehouse: {
+        name: "Central Resource Warehouse",
+        description: "Sets the maximum capacity limit for primary core resource reserves.",
+        levels: {
+            1: { coreResourceCapAmount: 5000, description: "Basic silos deployed." },
+            2: { coreResourceCapAmount: 10000, description: "Reinforced structural vault expansion." },
+            3: { coreResourceCapAmount: 18000, description: "Underground pressurized container grids." },
+            4: { coreResourceCapAmount: 30000, description: "Bulk automated sorting and liquefaction." },
+            5: { coreResourceCapAmount: 50000, description: "Strategic regional resource repository." }
+        }
+    },
+    refinery: {
+        name: "Refinery Complex",
+        description: "Governs the baseline hourly passive regeneration throughput for essential combat resources.",
+        levels: {
+            1: { fuelRegenPerHour: 60, ammoRegenPerHour: 60, steelRegenPerHour: 40, bauxiteRegenPerHour: 15 },
+            2: { fuelRegenPerHour: 120, ammoRegenPerHour: 120, steelRegenPerHour: 80, bauxiteRegenPerHour: 30 },
+            3: { fuelRegenPerHour: 200, ammoRegenPerHour: 200, steelRegenPerHour: 140, bauxiteRegenPerHour: 55 },
+            4: { fuelRegenPerHour: 320, ammoRegenPerHour: 320, steelRegenPerHour: 220, bauxiteRegenPerHour: 90 },
+            5: { fuelRegenPerHour: 500, ammoRegenPerHour: 500, steelRegenPerHour: 350, bauxiteRegenPerHour: 140 }
+        }
+    }
+};
