@@ -1,0 +1,24 @@
+[
+  {
+    "poolName": "Stage_1_1_Normal_Node_A",
+    "fleets": [
+      {
+        "enemyFleetCode": "World-1-1-A",
+        "weight": 70
+      },
+      {
+        "enemyFleetCode": "World-1-1-B",
+        "weight": 30
+      }
+    ]
+  },
+  {
+    "poolName": "Stage_1_1_Boss_Node",
+    "fleets": [
+      {
+        "enemyFleetCode": "World-1-1-A",
+        "weight": 100
+      }
+    ]
+  }
+]

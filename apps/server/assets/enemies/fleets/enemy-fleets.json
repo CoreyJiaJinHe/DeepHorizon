@@ -1,0 +1,26 @@
+[
+  {
+    "code": "World-1-1-A",
+    "name": "Abyssal Vanguard Destroyer Division 1",
+    "members": [
+      {
+        "slotIndex": 0,
+        "enemyTemplateCode": "DD_CLASS_01"
+      },
+      {
+        "slotIndex": 1,
+        "enemyTemplateCode": "DD_CLASS_02"
+      }
+    ]
+  },
+  {
+    "code": "World-1-1-B",
+    "name": "Abyssal Strike Fleet Division 2",
+    "members": [
+      {
+        "slotIndex": 0,
+        "enemyTemplateCode": "DD_CLASS_02"
+      }
+    ]
+  }
+]

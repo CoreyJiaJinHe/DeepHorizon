@@ -1,0 +1,83 @@
+[
+  {
+    "shipClass": "Abyssal Boss Battleship",
+    "shipType": "battleship",
+    "nationality": "Abyssal",
+    "rarity": 5,
+    "slotCount": 4,
+    "speed": "medium",
+    "range": "long",
+    "airplaneCount": 12,
+    "baseExpWorth": 600,
+    "totalFuel": 90,
+    "totalAmmo": 120,
+    "weight": 32000,
+    "hp": 100,
+    "firepower": 92,
+    "torpedo": 0,
+    "aa": 50,
+    "armor": 130,
+    "evasion": 20,
+    "asw": 0,
+    "los": 60,
+    "luck": 15,
+    "playableStats": {
+      "slotCount": 4,
+      "hp": 85,
+      "firepower": 92,
+      "torpedo": 0,
+      "aa": 80,
+      "armor": 90,
+      "evasion": 20,
+      "asw": 0,
+      "los": 55,
+      "luck": 1
+    },
+    
+    "defaultEquipmentSlots": [
+      {
+        "slotIndex": 0,
+        "equipmentCode": "wpn_aby_410mm_twin"
+      },
+      {
+        "slotIndex": 1,
+        "equipmentCode": "wpn_aby_410mm_twin"
+      },
+      {
+        "slotIndex": 2,
+        "equipmentCode": "wpn_aby_410mm_twin"
+      },
+      {
+        "slotIndex": 3,
+        "equipmentCode": "wpn_aby_410mm_twin"
+      }
+    ],
+    
+    "variants": [
+      {
+        "code": "E_BOSS_BATTLESHIP_01",
+        "name": "Abyssal Princess",
+        "description": "The wild, uncontrolled boss encounter."
+      },
+      {
+        "code": "E_BOSS_BATTLESHIP_01",
+        "name": "Abyssal Princess (Desperate)",
+        "description": "An empowered boss variation with cranked combat parameters.",
+        "hp": 150,
+        "firepower": 140,
+        "armor": 160,
+        "baseExpWorth": 1000,
+        "defaultEquipmentSlots": [
+          {
+            "slotIndex": 0,
+            "equipmentCode": "wpn_aby_410mm_twin_kai"
+          },
+          {
+            "slotIndex": 1,
+            "equipmentCode": "wpn_aby_410mm_twin_kai"
+          }
+        ]
+      }
+    ]
+  }
+]

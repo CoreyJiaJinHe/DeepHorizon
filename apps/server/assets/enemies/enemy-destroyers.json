@@ -1,0 +1,49 @@
+[
+    {
+        "shipClass": "Abyssal Destroyer Class",
+        "shipType": "destroyer",
+        "nationality": "Abyssal",
+        "rarity": 2,
+        "slotCount": 2,
+        "speed": "fast",
+        "range": "short",
+        "airplaneCount": 0,
+        "baseExpWorth": 20,
+        "hp": 15,
+        "firepower": 12,
+        "torpedo": 24,
+        "aa": 10,
+        "armor": 9,
+        "evasion": 18,
+        "asw": 20,
+        "los": 7,
+        "luck": 10,
+        "defaultEquipmentSlots": [
+            {
+                "slotIndex": 0,
+                "equipmentCode": "wpn_aby_127mm_single"
+            },
+            {
+                "slotIndex": 1,
+                "equipmentCode": "wpn_aby_127mm_single"
+            }
+        ],
+        "variants": [
+            {
+                "code": "DD_CLASS_01",
+                "name": "Destroyer",
+                "description": "Basic destroyer template"
+            },
+            {
+                "code": "DD_CLASS_02",
+                "name": "Destroyer",
+                "description": "Basic destroyer template",
+                "firepower": 15,
+                "torpedo": 26,
+                "aa": 12,
+                "armor": 10,
+                "baseExpWorth": 22
+            }
+        ]
+    }
+]
