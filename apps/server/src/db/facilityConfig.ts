@@ -37,12 +37,17 @@ export interface FacilityConfig<T> {
     levels: Record<number, T>;
 }
 
+export interface DispatchHubLevel extends FacilityLevelBase {
+    maxExpeditionAutoRerunHours: number; // The exact cap mapped to this level (12, 24, 36, 48, 72)
+}
+
 export interface GameFacilitiesConfig {
     hq: FacilityConfig<HQLevel>;
     armoury: FacilityConfig<ArmouryLevel>;
     dockyard: FacilityConfig<DockyardLevel>;
     warehouse: FacilityConfig<WarehouseLevel>;
     refinery: FacilityConfig<RefineryLevel>;
+    dispatch_hub: FacilityConfig<DispatchHubLevel>;
 }
 // ==========================================
 // 2. CONFIGURATION DATA
@@ -102,6 +107,17 @@ export const FACILITY_CONFIG: GameFacilitiesConfig = {
             3: { fuelRegenPerHour: 200, ammoRegenPerHour: 200, steelRegenPerHour: 140, bauxiteRegenPerHour: 55 },
             4: { fuelRegenPerHour: 320, ammoRegenPerHour: 320, steelRegenPerHour: 220, bauxiteRegenPerHour: 90 },
             5: { fuelRegenPerHour: 500, ammoRegenPerHour: 500, steelRegenPerHour: 350, bauxiteRegenPerHour: 140 }
+        }
+    },
+    dispatch_hub: {
+        name: "Logistics Dispatch Hub",
+        description: "Manages automated, long-term fleet route routing. Higher levels increase maximum continuous autonomous deployment durations.",
+        levels: {
+            1: { maxExpeditionAutoRerunHours: 12, description: "Enables 12-hour continuous redeployment loops." },
+            2: { maxExpeditionAutoRerunHours: 24, description: "Allows loops up to 24 hours." },
+            3: { maxExpeditionAutoRerunHours: 36, description: "Extends operations to 36 hours." },
+            4: { maxExpeditionAutoRerunHours: 48, description: "Limit raised to 48 hours." },
+            5: { maxExpeditionAutoRerunHours: 72, description: "Max loop ceiling unlocked at 72 hours." }
         }
     }
 };

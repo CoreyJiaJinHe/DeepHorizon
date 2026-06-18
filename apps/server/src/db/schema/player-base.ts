@@ -20,13 +20,14 @@ import { users } from "./users";
 // 3) account_cap: raises player roster/inventory limits (shipgirl and equipment cap).
 // 4) active_fleet_cap: raises number of active player fleets from base 4 to 10.
 // 5) active_dockyards: raises number of active dockyards from default 1 to 10. 3 can be obtained from quests, but can be skipped for just upgrades.
-export const baseUpgradeCategoryEnum = pgEnum("base_upgrade_category", [
-    "account_cap",
-    "active_dockyards",
-    "active_fleet_cap",
-    "passive_regen",
-    "resource_cap"
-]);
+// export const baseUpgradeCategoryEnum = pgEnum("base_upgrade_category", [
+//     "account_cap",
+//     "active_dockyards",
+//     "active_fleet_cap",
+//     "passive_regen",
+//     "resource_cap",
+//     'expedition-rerun-duration'
+// ]);
 
 export const facilityTypeEnum = pgEnum("facility_type", [
     "armoury",        // Controls equipment storage capacity
@@ -34,6 +35,7 @@ export const facilityTypeEnum = pgEnum("facility_type", [
     "hq",             // Controls active fleet capacity, shipgirl limits
     "refinery",       // Controls passive resource regeneration
     "warehouse",      // Controls resource caps
+    "dispatch_hub",      // Controls expedition auto-rerun duration limits (NEW)
 ]);
 
 // Only used when category = account_cap.
@@ -221,6 +223,9 @@ export const playerAccountCaps = pgTable(
         // Dockyard Slots Split
         dockyardRepairBaseSlots: integer("dockyard_repair_base_slots").notNull().default(1),   // From Dockyard Level
         dockyardRepairBonusSlots: integer("dockyard_repair_bonus_slots").notNull().default(0),  // From Quests/Items
+
+        // Expedition Auto-Rerun Duration Split (In Hours)
+        expeditionAutoRerunBaseHours: integer("expedition_auto_rerun_base_hours").notNull().default(0),  // 0 means locked, scales up to 72 based on comms_hub level
         
         fleetPresetCapacity: integer("fleet_preset_capacity").notNull().default(1),
 
