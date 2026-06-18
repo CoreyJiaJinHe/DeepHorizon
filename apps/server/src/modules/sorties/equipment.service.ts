@@ -20,7 +20,7 @@ export async function equipItem(userId: number, rosterEntryId: number, playerEqu
 
     const [gearResult] = await db.select()
         .from(playerEquipment)
-        .innerJoin(equipmentTemplates, eq(playerEquipment.equipmentTemplateId, equipmentTemplates.id))
+        .innerJoin(equipmentTemplates, eq(playerEquipment.equipmentTemplateCode, equipmentTemplates.code))
         .where(eq(playerEquipment.id, playerEquipmentId));
 
     if (!gearResult) throw new Error("Equipment not found.");
@@ -41,7 +41,7 @@ export async function equipItem(userId: number, rosterEntryId: number, playerEqu
 
     // 🌟 3. Execute the Unified Era, Caliber, and Custom Slot Allowlist Validations
     const validation = await verifyEquipmentDeployment({
-        shipTemplateId: unitTemplate.id,
+        shipTemplateCode: unitTemplate.code,
         shipType: unitTemplate.shipType as any, // Casted safely to match our valid validation bounds
         shipLaunchYear: unitTemplate.launchYear ?? 1900,
         equipmentType: gearTemplate.type,
@@ -64,7 +64,7 @@ function calculateCurrentStat(baseStat: number, currentUpgradeLevel: number): nu
 }
 
 export interface EquipValidationRequest {
-    shipTemplateId: number; // 🌟 Track variant id to enable custom explicit hull overrides
+    shipTemplateCode: string; // 🌟 Track variant id to enable custom explicit hull overrides
     shipType: "coastal" | "destroyer" | "light_cruiser" | "heavy_cruiser" | "aircraft_carrier" | "battleship" | "auxiliary" | "submarine"; // 🌟 Added submarine bound
     shipLaunchYear: number;
     equipmentType: typeof equipmentTagEnum.enumValues[number];
@@ -119,7 +119,7 @@ export async function verifyEquipmentDeployment(req: EquipValidationRequest): Pr
             and(
                 // Matches explicit item template variations OR global weight class type mappings
                 or(
-                    eq(shipEquipmentRestrictions.shipTemplateId, req.shipTemplateId),
+                    eq(shipEquipmentRestrictions.shipTemplateCode, req.shipTemplateCode),
                     eq(shipEquipmentRestrictions.shipType, req.shipType)
                 ),
                 // Evaluates if structural restriction applies globally to all slots (null) or a specific target index

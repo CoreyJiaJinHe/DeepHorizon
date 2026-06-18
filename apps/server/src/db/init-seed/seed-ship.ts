@@ -132,9 +132,9 @@ export async function seedShipTemplateEquipmentSlots() {
             }
 
             return {
-                shipTemplateId: template.id,
+                shipTemplateCode: template.code,
                 slotIndex: index,
-                defaultEquipmentTemplateId: defaultEquipmentId, // Pass the foreign key here!
+                defaultEquipmentTemplateCode: template.code, // Pass the foreign key here!
             };
         })
     );
@@ -142,10 +142,10 @@ export async function seedShipTemplateEquipmentSlots() {
     await db.insert(shipTemplateEquipmentSlots)
         .values(equipmentSlotsToInsert)
         .onConflictDoUpdate({
-            target: [shipTemplateEquipmentSlots.shipTemplateId, shipTemplateEquipmentSlots.slotIndex],
+            target: [shipTemplateEquipmentSlots.shipTemplateCode, shipTemplateEquipmentSlots.slotIndex],
             // Update the equipment if the slot relationship already exists
             set: {
-                defaultEquipmentTemplateId: sql`EXCLUDED.default_equipment_template_id`
+                defaultEquipmentTemplateCode: sql`EXCLUDED.default_equipment_template_id`
             },
         });
 }
@@ -412,14 +412,22 @@ export async function seedShipFromJSON(fileContent: string) {
     const extractions = flattenUnifiedJsonToModels(masterJsonList);
 
     // 2. Fetch all equipment templates from the DB to instantly map string codes -> integer IDs
-    const gearRows = await db.select({ id: equipmentTemplates.id, code: equipmentTemplates.code }).from(equipmentTemplates);
-    const gearCodeToIdMap = new Map<string, number>(gearRows.map(r => [r.code, r.id]));
+    const gearRows = await db.select({ code: equipmentTemplates.code }).from(equipmentTemplates);
+    const validGearCodes = new Set<string>(gearRows.map(r => r.code));
 
     // This array collects all slot settings to write to the database in a final bulk step
-    const pendingSlotInserts: Array<{ shipTemplateId: number; slotIndex: number; defaultEquipmentTemplateId: number | null }> = [];
+    const pendingSlotInserts: Array<{ 
+        shipTemplateCode: string; 
+        slotIndex: number; 
+        defaultEquipmentTemplateCode: string | null 
+    }> = [];
     
     // Tracks allowed equipment type validation records for bulk execution
-    const pendingRestrictionInserts: Array<{ shipTemplateId: number; shipType: string; allowedEquipmentType: any }> = [];
+    const pendingRestrictionInserts: Array<{ 
+        shipTemplateCode: string;
+        shipType: string; 
+        allowedEquipmentType: any 
+    }> = [];
 
     console.log(`🚀 Executing sync for ${extractions.length} generated database records...`);
     
@@ -431,34 +439,40 @@ export async function seedShipFromJSON(fileContent: string) {
             .insert(shipTemplates)
             .values(item.modelRow)
             .onConflictDoUpdate({
-            target: shipTemplates.code,
-            set: dynamicUpdateSet
-        })
-            .returning({ id: shipTemplates.id, slotCount: shipTemplates.slotCount, shipType: shipTemplates.shipType });
+                target: shipTemplates.code,
+                set: dynamicUpdateSet
+            })
+            .returning({ 
+                code: shipTemplates.code, 
+                slotCount: shipTemplates.slotCount, 
+                shipType: shipTemplates.shipType 
+        });
 
         // 4. Generate the database rows for each slot up to the ship's absolute capacity bound
         for (let i = 0; i < insertedShip.slotCount; i++) {
             const manualAssignment = item.equipmentSlots.find(s => s.slotIndex === i);
-            let mappedGearId: number | null = null;
+            let mappedGearCode: string | null = null;
 
             if (manualAssignment) {
-                mappedGearId = gearCodeToIdMap.get(manualAssignment.equipmentCode) ?? null;
-                if (!mappedGearId) {
+                // Check if the code exists in our valid set
+                if (validGearCodes.has(manualAssignment.equipmentCode)) {
+                    mappedGearCode = manualAssignment.equipmentCode;
+                } else {
                     console.warn(`⚠️  Equipment alignment mismatch: Hardware key '${manualAssignment.equipmentCode}' not found in database registry. Leaving slot ${i} empty.`);
                 }
             }
 
             pendingSlotInserts.push({
-                shipTemplateId: insertedShip.id,
+                shipTemplateCode: insertedShip.code, // Changed to code
                 slotIndex: i,
-                defaultEquipmentTemplateId: mappedGearId
+                defaultEquipmentTemplateCode: mappedGearCode // Changed to code
             });
         }
 
         // Process dynamic equipment restriction configurations for this specific framework execution
         for (const tag of item.allowedEquipmentTypes) {
             pendingRestrictionInserts.push({
-                shipTemplateId: insertedShip.id,
+                shipTemplateCode: insertedShip.code, // Changed to code
                 shipType: insertedShip.shipType,
                 allowedEquipmentType: tag
             });
@@ -471,9 +485,9 @@ export async function seedShipFromJSON(fileContent: string) {
         await db.insert(shipTemplateEquipmentSlots)
             .values(pendingSlotInserts)
             .onConflictDoUpdate({
-                target: [shipTemplateEquipmentSlots.shipTemplateId, shipTemplateEquipmentSlots.slotIndex],
+                target: [shipTemplateEquipmentSlots.shipTemplateCode, shipTemplateEquipmentSlots.slotIndex],
                 set: {
-                    defaultEquipmentTemplateId: sql`EXCLUDED.default_equipment_template_id`
+                    defaultEquipmentTemplateCode: sql`EXCLUDED.default_equipment_template_id`
                 }
             });
     }
@@ -482,10 +496,11 @@ export async function seedShipFromJSON(fileContent: string) {
     if (pendingRestrictionInserts.length > 0) {
         console.log(`🔒 Mapping deployment restrictions for compiled variants...`);
         
-        // Clean out historical tracking records to prevent key/relation pollution before insertion passes
-        const templateIdsToClean = [...new Set(pendingRestrictionInserts.map(r => r.shipTemplateId))];
-        for (const targetId of templateIdsToClean) {
-            await db.delete(shipEquipmentRestrictions).where(eq(shipEquipmentRestrictions.shipTemplateId, targetId));
+        // Clean out historical tracking records using code instead of id
+        const templateCodesToClean = [...new Set(pendingRestrictionInserts.map(r => r.shipTemplateCode))];
+        for (const targetCode of templateCodesToClean) {
+            await db.delete(shipEquipmentRestrictions)
+                .where(eq(shipEquipmentRestrictions.shipTemplateCode, targetCode)); // Changed to shipTemplateCode
         }
 
         await db.insert(shipEquipmentRestrictions).values(pendingRestrictionInserts);

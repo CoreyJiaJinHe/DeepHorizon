@@ -137,7 +137,7 @@ export const shipTemplates = pgTable(
         slotCount: integer("slot_count").notNull(),
 
         // --- ENEMY-SPECIFIC DATA (Nullable for Players) ---
-        baseExpWorth: integer("base_exp_worth").default(0),
+        //baseExpWorth: integer("base_exp_worth").default(0),
 
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
@@ -198,16 +198,16 @@ export const shipTemplates = pgTable(
 export const shipTemplateEquipmentSlots = pgTable(
     "ship_template_equipment_slots",
     {
-        shipTemplateId: integer("ship_template_id")
+        shipTemplateCode: text("ship_template_code")
             .notNull()
-            .references(() => shipTemplates.id, { onDelete: "cascade" }),
+            .references(() => shipTemplates.code, { onDelete: "cascade" }),
         slotIndex: integer("slot_index").notNull(),
 
-        defaultEquipmentTemplateId: integer("default_equipment_template_id")
-            .references(() => equipmentTemplates.id, { onDelete: "restrict" }),
+        defaultEquipmentTemplateCode: text("default_equipment_template_code")
+            .references(() => equipmentTemplates.code, { onDelete: "restrict" }),
     },
     (t) => [
-        primaryKey({ columns: [t.shipTemplateId, t.slotIndex] }),
+        primaryKey({ columns: [t.shipTemplateCode, t.slotIndex] }),
         check(
             "ship_template_equipment_slots_slot_index_bounds_chk",
             sql`${t.slotIndex} between 0 and 5`
@@ -287,7 +287,7 @@ export const shipEquipmentRestrictions = pgTable("ship_equipment_restrictions", 
     shipType: text("ship_type"), // e.g., "submarine", "destroyer", "aircraft_carrier"
     
     // ...OR target an exact specific hull variant override (nullable for global rules)
-    shipTemplateId: integer("ship_template_id").references(() => shipTemplates.id, { onDelete: "cascade" }),
+    shipTemplateCode: text("ship_template_code").references(() => shipTemplates.code, { onDelete: "cascade" }),
 
     // The Payload Anchor: The exact tag type allowed on this platform
     allowedEquipmentType: equipmentTagEnum("allowed_equipment_type").notNull(), 
