@@ -108,67 +108,71 @@ import { eq, notInArray, sql } from "drizzle-orm"
 
 export async function seedEquipmentEvolution() {
     // --- Link the Evolution Bridge ---
-    const baseGun = await db.query.equipmentTemplates.findFirst({
-        where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin")
-    });
-    const mk2Gun = await db.query.equipmentTemplates.findFirst({
-        where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin_mk2")
-    });
+    // const baseGun = await db.query.equipmentTemplates.findFirst({
+    //     where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin")
+    // });
+    // const mk2Gun = await db.query.equipmentTemplates.findFirst({
+    //     where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin_mk2")
+    // });
 
-    if (baseGun && mk2Gun) {
-        // Link Base -> Mk2 inside our evolution bridge table
-        await db.insert(equipmentEvolutions).values({
-            sourceEquipmentTemplateId: baseGun.id,
-            targetEquipmentTemplateId: mk2Gun.id
-        }).onConflictDoNothing();
-    }
+    await db.insert(equipmentEvolutions).values({
+        sourceEquipmentTemplateCode: "wpn_dd_127mm_twin",
+        targetEquipmentTemplateCode: "wpn_dd_127mm_twin_mk2"
+    }).onConflictDoNothing();
 }
 
 export async function seedEquipmentTemplateStats() {
-    const twinGun = await db.query.equipmentTemplates.findFirst({
-        where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin"),
-    });
-    if (!twinGun) throw new Error("Seed equipment template missing: wpn_dd_127mm_twin");
+    // const twinGun = await db.query.equipmentTemplates.findFirst({
+    //     where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin"),
+    // });
+    // if (!twinGun) throw new Error("Seed equipment template missing: wpn_dd_127mm_twin");
 
     await db.insert(equipmentTemplateStats).values([
-        { equipmentTemplateId: twinGun.id, statKey: "firepower", statValue: 2 },
-        { equipmentTemplateId: twinGun.id, statKey: "aa", statValue: 1 },
+        { equipmentTemplateCode: "wpn_dd_127mm_twin", statKey: "firepower", statValue: 2 },
+        { equipmentTemplateCode: "wpn_dd_127mm_twin", statKey: "aa", statValue: 1 },
     ]).onConflictDoUpdate({
-        target: equipmentTemplateStats.equipmentTemplateId,
-        set: syncColumnsOnConflict(equipmentTemplateStats, ['equipmentTemplateId'])
+        target: [equipmentTemplateStats.equipmentTemplateCode, equipmentTemplateStats.statKey],
+        set: {
+            statValue: sql`excluded.stat_value`
+        }
     });
 }
 
 export async function seedEquipmentImprovement() {
-    const twinGun = await db.query.equipmentTemplates.findFirst({
-        where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin"),
-    });
-    const mk2Gun = await db.query.equipmentTemplates.findFirst({
-        where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin_mk2"),
-    });
+    // const twinGun = await db.query.equipmentTemplates.findFirst({
+    //     where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin"),
+    // });
+    // const mk2Gun = await db.query.equipmentTemplates.findFirst({
+    //     where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin_mk2"),
+    // });
 
-    if (!twinGun || !mk2Gun) {
-        throw new Error("Seed components required for upgrade costs are missing!");
-    }
+    // if (!twinGun || !mk2Gun) {
+    //     throw new Error("Seed components required for upgrade costs are missing!");
+    // }
 
     // 1. Seed standard material resource costs
     await db.insert(equipmentTemplateUpgradeCosts).values([
-        { equipmentTemplateId: twinGun.id, upgradeLevel: 1, resourceType: "fuel", amount: 30 },
-        { equipmentTemplateId: twinGun.id, upgradeLevel: 1, resourceType: "steel", amount: 40 },
+        { equipmentTemplateCode: "wpn_dd_127mm_twin", upgradeLevel: 1, resourceType: "fuel", amount: 30 },
+        { equipmentTemplateCode: "wpn_dd_127mm_twin", upgradeLevel: 1, resourceType: "steel", amount: 40 },
 
-        { equipmentTemplateId: mk2Gun.id, upgradeLevel: 7, resourceType: "fuel", amount: 50 },
-        { equipmentTemplateId: mk2Gun.id, upgradeLevel: 7, resourceType: "steel", amount: 80 },
+        { equipmentTemplateCode: "wpn_dd_127mm_twin_mk2", upgradeLevel: 7, resourceType: "fuel", amount: 50 },
+        { equipmentTemplateCode: "wpn_dd_127mm_twin_mk2", upgradeLevel: 7, resourceType: "steel", amount: 80 },
     ]).onConflictDoUpdate({
-        target: equipmentTemplateUpgradeCosts.equipmentTemplateId,
-        set: syncColumnsOnConflict(equipmentTemplateUpgradeCosts, ['equipmentTemplateId'])
+        target: [
+            equipmentTemplateUpgradeCosts.equipmentTemplateCode, 
+            equipmentTemplateUpgradeCosts.upgradeLevel, 
+            equipmentTemplateUpgradeCosts.resourceType
+        ],
+        set: {
+            amount: sql`excluded.amount`
+        }
     });
 
-    // 2. 🌟 NEW ACTION: Seed the fodder duplicate gear cost constraint
-    // To upgrade the Mk2 gun to level 7, the player must sacrifice 1 duplicate Base Gun mount
+    // 2. Seed the fodder duplicate gear cost constraint
     await db.insert(equipmentTemplateUpgradeFodderCosts).values({
-        equipmentTemplateId: mk2Gun.id,
+        equipmentTemplateCode: "wpn_dd_127mm_twin_mk2",
         upgradeLevel: 7,
-        fodderEquipmentTemplateId: twinGun.id, // Sacrificing the base gun!
+        fodderEquipmentTemplateCode: "wpn_dd_127mm_twin", 
         quantity: 1
     }).onConflictDoNothing();
 }
@@ -257,7 +261,7 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
             // 🌟 Tech Generation Era Fallback mapping
             const resolvedYear = item.serviceYear ?? group.serviceYear ?? 1900;
 
-            // 1. Instatitate or synchronize primary gear record
+            // 1. Instantiate or synchronize primary gear record
             const [inserted] = await db.insert(equipmentTemplates).values({
                 code: item.code,
                 name: item.name,
@@ -276,7 +280,7 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
             }).onConflictDoUpdate({
                 target: equipmentTemplates.code,
                 set: syncColumnsOnConflict(equipmentTemplates, ['code'])
-            }).returning({ id: equipmentTemplates.id, code:equipmentTemplates.code });
+            }).returning({ code: equipmentTemplates.code });
 
             // throw new Error(`
             // ============================================================
@@ -288,16 +292,12 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
             // Is item.recipe defined?:   ${!!item.recipe}
             // ============================================================
             //         `);
-            if (!inserted || !inserted.id) {
-                throw new Error(`Critical Seed Failure: Database failed to return a valid tracking ID for item code '${item.code}'`);
+            if (!inserted) {
+                throw new Error(`Critical Seed Failure: Database failed to return a valid mapping for item code '${item.code}'`);
             }
-
-            // Store database reference ID for our second-pass links
-            codeToIdMap[item.code] = inserted.id;
-
             // 2. Extract and flush baseline stats configuration
             const baseStatsRows = Object.entries(item.stats || {}).map(([key, val]) => ({
-                equipmentTemplateId: inserted.id,
+                equipmentTemplateCode: inserted.code,
                 statKey: key as any,
                 statValue: val
             }));
@@ -307,10 +307,10 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
                     .onConflictDoUpdate({
                         // Target matching the base stats primary key structure
                         target: [
-                            equipmentTemplateStats.equipmentTemplateId,
+                            equipmentTemplateStats.equipmentTemplateCode,
                             equipmentTemplateStats.statKey
                         ],
-                        set: syncColumnsOnConflict(equipmentTemplateStats, ['equipmentTemplateId', 'statKey'])
+                        set: syncColumnsOnConflict(equipmentTemplateStats, ['equipmentTemplateCode', 'statKey'])
                     });
             }
 
@@ -340,8 +340,6 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
             // PROACTIVE GUARD: Skip immediately if item has no upgrades array or can't be leveled up
             if (!item.upgrades || resolvedMaxLevel === 0) continue;
 
-            const itemDbId = codeToIdMap[item.code];
-
             for (const step of item.upgrades) {
                 // Parse out target integers from string designations ("7-9" -> [7, 8, 9])
                 const targetLevels: number[] = [];
@@ -364,7 +362,7 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
                     // Ingest level-specific statistical jumps
                     if (step.stats) {
                         const upgradeStatRows = Object.entries(step.stats).map(([k, v]) => ({
-                            equipmentTemplateId: itemDbId,
+                            equipmentTemplateCode: item.code,
                             upgradeLevel: level,
                             statKey: k as any,
                             statDelta: v
@@ -374,18 +372,19 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
                             .onConflictDoUpdate({
                                 // Target matching the upgrade stats primary key structure
                                 target: [
-                                    equipmentTemplateUpgradeStats.equipmentTemplateId,
+                                    equipmentTemplateUpgradeStats.equipmentTemplateCode,
                                     equipmentTemplateUpgradeStats.upgradeLevel,
                                     equipmentTemplateUpgradeStats.statKey
                                 ],
-                                set: syncColumnsOnConflict(equipmentTemplateUpgradeStats, ['equipmentTemplateId', 'upgradeLevel', 'statKey'])
+                                set: syncColumnsOnConflict(equipmentTemplateUpgradeStats, ['equipmentTemplateCode', 'upgradeLevel', 'statKey'])
                             });
                     }
 
                     // Ingest raw materials
+                    // Ingest raw materials
                     if (step.costs) {
                         const costRows = Object.entries(step.costs).map(([res, amt]) => ({
-                            equipmentTemplateId: itemDbId,
+                            equipmentTemplateCode: item.code,
                             upgradeLevel: level,
                             resourceType: res as any,
                             amount: amt
@@ -395,26 +394,21 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
                             .onConflictDoUpdate({
                                 // Match the 3-column composite key signature
                                 target: [
-                                    equipmentTemplateUpgradeCosts.equipmentTemplateId,
+                                    equipmentTemplateUpgradeCosts.equipmentTemplateCode,
                                     equipmentTemplateUpgradeCosts.upgradeLevel,
                                     equipmentTemplateUpgradeCosts.resourceType
                                 ],
-                                set: syncColumnsOnConflict(equipmentTemplateUpgradeCosts, ['equipmentTemplateId', 'upgradeLevel', 'resourceType'])
+                                set: syncColumnsOnConflict(equipmentTemplateUpgradeCosts, ['equipmentTemplateCode', 'upgradeLevel', 'resourceType'])
                             });
                     }
 
                     // Ingest inventory item fodder tracking rules
                     if (step.fodderCosts) {
                         for (const [fodderCode, quantity] of Object.entries(step.fodderCosts)) {
-                            const fodderDbId = codeToIdMap[fodderCode];
-                            if (!fodderDbId) {
-                                throw new Error(`Fodder resolution failure: ${fodderCode} missing.`);
-                            }
-
                             await db.insert(equipmentTemplateUpgradeFodderCosts).values({
-                                equipmentTemplateId: itemDbId,
+                                equipmentTemplateCode: item.code,
                                 upgradeLevel: level,
-                                fodderEquipmentTemplateId: fodderDbId,
+                                fodderEquipmentTemplateCode: fodderCode,
                                 quantity: quantity
                             }).onConflictDoNothing();
                         }
@@ -432,17 +426,10 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
         if (!group.evolutionLinks) continue;
 
         for (const link of group.evolutionLinks) {
-            const sourceId = codeToIdMap[link.from];
-            const targetId = codeToIdMap[link.to];
-
-            if (!sourceId || !targetId) {
-                throw new Error(`Evolution Link Failure: Failed to build bridge between components '${link.from}' -> '${link.to}'. Check spelling keys.`);
-            }
-
             // Write connection relationship natively to our flexible bridge mapping matrix
             await db.insert(equipmentEvolutions).values({
-                sourceEquipmentTemplateId: sourceId,
-                targetEquipmentTemplateId: targetId
+                sourceEquipmentTemplateCode: link.from,
+                targetEquipmentTemplateCode: link.to
             }).onConflictDoNothing();
         }
     }

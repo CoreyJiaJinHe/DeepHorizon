@@ -127,14 +127,14 @@ export const equipmentTemplates = pgTable(
 export const equipmentTemplateStats = pgTable(
     "equipment_template_stats",
     {
-        equipmentTemplateId: integer("equipment_template_id")
+        equipmentTemplateCode: text("equipment_template_code")
             .notNull()
-            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+            .references(() => equipmentTemplates.code, { onDelete: "cascade" }),
         statKey: equipmentStatKeyEnum("stat_key").notNull(),
         statValue: integer("stat_value").notNull(),
     },
     (t) => ({
-        pk: primaryKey({ columns: [t.equipmentTemplateId, t.statKey] }),
+        pk: primaryKey({ columns: [t.equipmentTemplateCode, t.statKey] }),
     })
 );
 
@@ -143,15 +143,15 @@ export const equipmentTemplateStats = pgTable(
 export const equipmentTemplateUpgradeStats = pgTable(
     "equipment_template_upgrade_stats",
     {
-        equipmentTemplateId: integer("equipment_template_id")
+        equipmentTemplateCode: text("equipment_template_code")
             .notNull()
-            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+            .references(() => equipmentTemplates.code, { onDelete: "cascade" }),
         upgradeLevel: integer("upgrade_level").notNull(),
         statKey: equipmentStatKeyEnum("stat_key").notNull(),
         statDelta: integer("stat_delta").notNull(),
     },
     (t) => ({
-        pk: primaryKey({ columns: [t.equipmentTemplateId, t.upgradeLevel, t.statKey] }),
+        pk: primaryKey({ columns: [t.equipmentTemplateCode, t.upgradeLevel, t.statKey] }),
         upgradeLevelBounds: check(
             "equipment_template_upgrade_stats_level_bounds_chk",
             sql`${t.upgradeLevel} between 0 and 10`
@@ -162,15 +162,15 @@ export const equipmentTemplateUpgradeStats = pgTable(
 export const equipmentTemplateUpgradeCosts = pgTable(
     "equipment_template_upgrade_costs",
     {
-        equipmentTemplateId: integer("equipment_template_id")
+        equipmentTemplateCode: text("equipment_template_code")
             .notNull()
-            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+            .references(() => equipmentTemplates.code, { onDelete: "cascade" }),
         upgradeLevel: integer("upgrade_level").notNull(),
         resourceType: resourceTypes("resource_type").notNull(),
         amount: integer("amount").notNull(),
     },
     (t) => ({
-        pk: primaryKey({ columns: [t.equipmentTemplateId, t.upgradeLevel, t.resourceType] }),
+        pk: primaryKey({ columns: [t.equipmentTemplateCode, t.upgradeLevel, t.resourceType] }),
         upgradeLevelBounds: check(
             "equipment_template_upgrade_costs_level_bounds_chk",
             sql`${t.upgradeLevel} between 0 and 10`
@@ -186,17 +186,17 @@ export const equipmentEvolutions = pgTable(
     "equipment_evolutions",
     {
         // The equipment being upgraded/sacrificed at max level (e.g., base gun)
-        sourceEquipmentTemplateId: integer("source_equipment_template_id")
+        sourceEquipmentTemplateCode: text("source_equipment_template_code")
             .notNull()
-            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+            .references(() => equipmentTemplates.code, { onDelete: "cascade" }),
 
         // The next model being generated (e.g., Mk2 version)
-        targetEquipmentTemplateId: integer("target_equipment_template_id")
+        targetEquipmentTemplateCode: text("target_equipment_template_code")
             .notNull()
-            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+            .references(() => equipmentTemplates.code, { onDelete: "cascade" }),
     },
     (t) => ({
-        pk: primaryKey({ columns: [t.sourceEquipmentTemplateId, t.targetEquipmentTemplateId] }),
+        pk: primaryKey({ columns: [t.sourceEquipmentTemplateCode, t.targetEquipmentTemplateCode] }),
     })
 );
 
@@ -204,19 +204,19 @@ export const equipmentEvolutions = pgTable(
 export const equipmentTemplateUpgradeFodderCosts = pgTable(
     "equipment_template_upgrade_fodder_costs",
     {
-        equipmentTemplateId: integer("equipment_template_id")
+        equipmentTemplateCode: text("equipment_template_code")
             .notNull()
-            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+            .references(() => equipmentTemplates.code, { onDelete: "cascade" }),
         upgradeLevel: integer("upgrade_level").notNull(),
         
         // The specific item required to be spent from player inventory (e.g., a duplicate base gun)
-        fodderEquipmentTemplateId: integer("fodder_equipment_template_id")
+        fodderEquipmentTemplateCode: text("fodder_equipment_template_code")
             .notNull()
-            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+            .references(() => equipmentTemplates.code, { onDelete: "cascade" }),
         quantity: integer("quantity").notNull().default(1),
     },
     (t) => ({
-        pk: primaryKey({ columns: [t.equipmentTemplateId, t.upgradeLevel, t.fodderEquipmentTemplateId] }),
+        pk: primaryKey({ columns: [t.equipmentTemplateCode, t.upgradeLevel, t.fodderEquipmentTemplateCode] }),
         upgradeLevelBounds: check(
             "equipment_template_upgrade_fodder_level_bounds_chk",
             sql`${t.upgradeLevel} between 1 and 10`

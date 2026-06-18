@@ -76,12 +76,12 @@ export const playerDiscoveredEquipment = pgTable(
     "player_discovered_equipment",
     {
         userId: integer("user_id").notNull(), // Points to your core user/profile table
-        equipmentTemplateId: integer("equipment_template_id")
+        equipmentTemplateCode: integer("equipment_template_code")
             .notNull()
-            .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
+            .references(() => equipmentTemplates.code, { onDelete: "cascade" }),
         discoveredAt: timestamp("discovered_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => ({
-        pk: primaryKey({ columns: [t.userId, t.equipmentTemplateId] }),
+        pk: primaryKey({ columns: [t.userId, t.equipmentTemplateCode] }),
     })
 );

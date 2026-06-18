@@ -6,15 +6,14 @@ import { equipmentTemplates } from "./equipment";
 export const enemyTemplates = pgTable(
     "enemy_templates",
     {
-        id: serial("id").primaryKey(),
-        code: text("code").notNull(),       // e.g., 'E_RO_I_CLASS_01'
+        code: text("code").primaryKey(),       // e.g., 'E_RO_I_CLASS_01'
         name: text("name").notNull(),       
         description: text("description").notNull(),
         rarity: integer("rarity").notNull(),
         shipType: shipTypeEnum("ship_type").notNull(),
         
-        playableShipTemplateId: integer("playable_ship_template_id")
-            .references(() => shipTemplates.id, { onDelete: "set null" }),
+        playableShipTemplateCode: text("playable_ship_template_code")
+            .references(() => shipTemplates.code, { onDelete: "set null" }),
 
         // Base Stats
         firepower: integer("firepower").notNull(),
@@ -35,7 +34,6 @@ export const enemyTemplates = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
-        uniqueIndex("enemy_templates_code_idx").on(t.code),
         index("enemy_templates_ship_type_idx").on(t.shipType),
         
         check("enemy_templates_hp_positive_chk", sql`${t.hp} > 0`),
@@ -56,19 +54,20 @@ export const enemyTemplateEquipmentSlots = pgTable(
     "enemy_template_equipment_slots",
     {
         //id: serial("id").primaryKey(),
-        enemyTemplateId: integer("enemy_template_id")
+        enemyTemplateCode: text("enemy_template_code")
             .notNull()
-            .references(() => enemyTemplates.id, { onDelete: "cascade" }),
+            .references(() => enemyTemplates.code, { onDelete: "cascade", onUpdate: "cascade" }),
+
         slotIndex: integer("slot_index").notNull(),
         
         // This links the enemy slot to a hard-coded base equipment template item
-        equipmentTemplateId: integer("equipment_template_id")
-            .references(() => equipmentTemplates.id, { onDelete: "restrict" }),
+        equipmentTemplateCode: text("equipment_template_code")
+            .references(() => equipmentTemplates.code, { onDelete: "restrict" }),
             
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
-        primaryKey({ columns: [t.enemyTemplateId, t.slotIndex] }),
+        primaryKey({ columns: [t.enemyTemplateCode, t.slotIndex] }),
         // Ensure an enemy template only has one item configuration per slot index
         // uniqueIndex("enemy_slots_template_index_unique_idx").on(t.enemyTemplateId, t.slotIndex),
         check("enemy_slots_slot_index_bounds_chk", sql`${t.slotIndex} between 0 and 5`),
@@ -79,7 +78,7 @@ export const enemyTemplateEquipmentSlots = pgTable(
 export const enemyFleets = pgTable(
     "enemy_fleets",
     {
-        id: serial("id").primaryKey(),
+        code: text("code").primaryKey(), // e.g., 'FLEET_WORLD_1_1_BOSS_v1'
         name: text("name").notNull(), // e.g., 'Abyssal Vanguard Fleet'
         description: text ("description"),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -90,18 +89,18 @@ export const enemyFleetMembers = pgTable(
     "enemy_fleet_members",
     {
         id: serial("id").primaryKey(),
-        enemyFleetId: integer("enemy_fleet_id")
+        enemyFleetCode: text("enemy_fleet_code")
             .notNull()
-            .references(() => enemyFleets.id, { onDelete: "cascade" }),
-        enemyTemplateId: integer("enemy_template_id")
+            .references(() => enemyFleets.code, { onDelete: "cascade", onUpdate: "cascade" }),
+        enemyTemplateCode: text("enemy_template_code")
             .notNull()
-            .references(() => enemyTemplates.id, { onDelete: "restrict" }),
-        
+            .references(() => enemyTemplates.code, { onDelete: "restrict" }),
+
         slotIndex: integer("slot_index").notNull(), // Position 0 to 5 in battle
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
-        uniqueIndex("enemy_fleet_members_party_slot_unique_idx").on(t.enemyFleetId, t.slotIndex),
+        uniqueIndex("enemy_fleet_members_party_slot_unique_idx").on(t.enemyFleetCode, t.slotIndex),
         check("enemy_fleet_members_slot_index_bounds_chk", sql`${t.slotIndex} between 0 and 5`),
     ]
 );

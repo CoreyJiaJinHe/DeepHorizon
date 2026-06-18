@@ -65,18 +65,17 @@ export async function seedEnemyTemplates() {
         },
     ]).onConflictDoUpdate({
         target: enemyTemplates.code,
-        set: syncColumnsOnConflict(enemyTemplates, ['code', 'id']),
+        set: syncColumnsOnConflict(enemyTemplates, ['code']),
     });
 }
 
 export async function seedEnemyTemplateEquipmentSlots() {
 
-    // 1. Fetch all enemy templates at once instead of individual micro-queries
+    // 1. Fetch all enemy templates at once instead of indivcodeual micro-queries
     const activeEnemies = await db.query.enemyTemplates.findMany({
         columns: {
-            id: true,
+            code: true,
             slotCount: true,
-            code: true
         }
     });
 
@@ -94,9 +93,9 @@ export async function seedEnemyTemplateEquipmentSlots() {
     const dynamicSlotsPayload = activeEnemies.flatMap((enemy) => {
         // Generate an array containing indices from 0 up to (slotCount - 1)
         return Array.from({ length: enemy.slotCount }, (_, index) => ({
-            enemyTemplateId: enemy.id,
+            enemyTemplateCode: enemy.code,
             slotIndex: index,
-            equipmentTemplateId: basicWeapon.id, //This is the equipment.
+            equipmentTemplateCode: basicWeapon.code, //This is the equipment.
         }));
     });
 
@@ -105,10 +104,10 @@ export async function seedEnemyTemplateEquipmentSlots() {
         .values(dynamicSlotsPayload)
         .onConflictDoUpdate({
             target: [
-                enemyTemplateEquipmentSlots.enemyTemplateId,
+                enemyTemplateEquipmentSlots.enemyTemplateCode,
                 enemyTemplateEquipmentSlots.slotIndex
             ],
-            set: syncColumnsOnConflict(enemyTemplateEquipmentSlots, ['enemyTemplateId', 'slotIndex']),
+            set: syncColumnsOnConflict(enemyTemplateEquipmentSlots, ['enemyTemplateCode', 'slotIndex']),
         });
 }
 
@@ -116,12 +115,12 @@ export async function seedEnemyTemplateEquipmentSlots() {
 export async function seedEnemyFleets() {
     const [insertedFleet] = await db.insert(enemyFleets)
         .values({
-            id: 1,
+            code: "World-1-1-A",
             name: "Abyssal Vanguard Destroyer Division 1",
         })
         .onConflictDoUpdate({
-            target: enemyFleets.id,
-            set: syncColumnsOnConflict(enemyFleets, ['id'])
+            target: enemyFleets.code,
+            set: syncColumnsOnConflict(enemyFleets, ['code'])
         })
         .returning();
 
@@ -140,13 +139,13 @@ export async function seedEnemyFleets() {
     // 3. Build your fleet configuration payload dynamically mapping your 2 templates into slots 0 and 1
     const fleetCompositionPayload = [
         {
-            enemyFleetId: insertedFleet.id, // Links cleanly to ID 1
-            enemyTemplateId: dd01.id,       // Real database ID for DD_CLASS_01
+            enemyFleetCode: insertedFleet.code, // Links cleanly to ID 1
+            enemyTemplateCode: dd01.code,       // Real database ID for DD_CLASS_01
             slotIndex: 0,                   // First member position
         },
         {
-            enemyFleetId: insertedFleet.id, // Links cleanly to ID 1
-            enemyTemplateId: dd02.id,       // Real database ID for DD_CLASS_02
+            enemyFleetCode: insertedFleet.code, // Links cleanly to ID 1
+            enemyTemplateCode: dd02.code,       // Real database ID for DD_CLASS_02
             slotIndex: 1,                   // Second member position
         },
     ];
@@ -156,41 +155,38 @@ export async function seedEnemyFleets() {
         // If it already exists, do nothing to prevent unique index slot crashes
         .onConflictDoUpdate({
             target: [
-            enemyFleetMembers.enemyFleetId,
+            enemyFleetMembers.enemyFleetCode,
             enemyFleetMembers.slotIndex
         ],
-            set: syncColumnsOnConflict(enemyFleetMembers, ['id', 'enemyFleetId'])
+            set: syncColumnsOnConflict(enemyFleetMembers, ['enemyFleetCode', 'slotIndex'])
         })
-
-
 }
 
 export async function seedHostileEncounters() {
     // 1. Create the encounter pool master record
     const [bossPool] = await db.insert(enemyEncounterPools)
         .values({
-            id: 1,
             name: "World 1-1 Boss Encounter Pool",
         })
         .onConflictDoUpdate({
-            target: enemyEncounterPools.id,
-            set: syncColumnsOnConflict(enemyEncounterPools, ['id'])
+            target: enemyEncounterPools.name,
+            set: syncColumnsOnConflict(enemyEncounterPools, ['name'])
         })
         .returning();
 
     // 2. Link your seeded enemy fleet (ID: 1) to this variation pool
     await db.insert(enemyEncounterPoolFleets)
         .values({
-            poolId: bossPool.id,
-            enemyFleetId: 1, // Your seeded fleet containing your two destroyers
+            poolName: bossPool.name,
+            enemyFleetCode: "World-1-1-A", // Your seeded fleet containing your two destroyers
             weight: 100,     // 100% chance to roll this composition variant
         })
         .onConflictDoUpdate({
             target: [
-            enemyEncounterPoolFleets.poolId,
-            enemyEncounterPoolFleets.enemyFleetId
+            enemyEncounterPoolFleets.poolName,
+            enemyEncounterPoolFleets.enemyFleetCode
         ],
-            set: syncColumnsOnConflict(enemyEncounterPoolFleets, ['id', 'poolId'])
+            set: syncColumnsOnConflict(enemyEncounterPoolFleets, ['enemyFleetCode', 'poolName'])
         });
 }
 
@@ -263,7 +259,7 @@ export async function seedCapturableBoss(data: CapturableBossInput) {
             nationality: 'Abyssal',
         }).onConflictDoUpdate({
             target: [shipTemplates.code], // Targeting the unique code index
-            set: syncColumnsOnConflict(shipTemplates, ['id', 'code', 'createdAt'])
+            set: syncColumnsOnConflict(shipTemplates, ['code', 'code', 'createdAt'])
         })
         .returning();
 
@@ -279,7 +275,7 @@ export async function seedCapturableBoss(data: CapturableBossInput) {
             slotCount: data.enemyStats.slotCount ?? 4,
 
             // Link back to the playable template record
-            playableShipTemplateId: playableShip.id,
+            playableShipTemplateCode: playableShip.code,
 
             // Map raw, heavy combat encounter stats
             hp: data.enemyStats.hp,
@@ -294,10 +290,17 @@ export async function seedCapturableBoss(data: CapturableBossInput) {
             baseExpWorth: data.enemyStats.baseExpWorth,
         }).onConflictDoUpdate({
             target: [enemyTemplates.code], // Target enemy code index
-            set: syncColumnsOnConflict(enemyTemplates, ['id', 'code', 'playableShipTemplateId', 'createdAt'])
+            set: syncColumnsOnConflict(enemyTemplates, ['code', 'playableShipTemplateCode', 'createdAt'])
         })
         .returning();
 
         return { playableShip, enemyUnit };
     });
 }
+
+export async function seedCapturableBossFromJSON(){
+
+}
+
+
+

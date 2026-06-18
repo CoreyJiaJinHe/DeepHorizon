@@ -138,11 +138,11 @@ export const enemyTemplatesRelations = relations(enemyTemplates, ({ many }) => (
 
 export const enemyTemplateEquipmentSlotsRelations = relations(enemyTemplateEquipmentSlots, ({ one }) => ({
     enemy: one(enemyTemplates, {
-        fields: [enemyTemplateEquipmentSlots.enemyTemplateId],
-        references: [enemyTemplates.id],
+        fields: [enemyTemplateEquipmentSlots.enemyTemplateCode],
+        references: [enemyTemplates.code],
     }),
     equipmentDetails: one(equipmentTemplates, {
-        fields: [enemyTemplateEquipmentSlots.equipmentTemplateId],
+        fields: [enemyTemplateEquipmentSlots.equipmentTemplateCode],
         references: [equipmentTemplates.id],
     }),
 }));
@@ -153,12 +153,12 @@ export const enemyFleetsRelations = relations(enemyFleets, ({ many }) => ({
 
 export const enemyFleetMembersRelations = relations(enemyFleetMembers, ({ one }) => ({
     party: one(enemyFleets, {
-        fields: [enemyFleetMembers.enemyFleetId],
-        references: [enemyFleets.id],
+        fields: [enemyFleetMembers.enemyFleetCode],
+        references: [enemyFleets.code],
     }),
     enemyDetails: one(enemyTemplates, {
-        fields: [enemyFleetMembers.enemyTemplateId],
-        references: [enemyTemplates.id],
+        fields: [enemyFleetMembers.enemyTemplateCode],
+        references: [enemyTemplates.code],
     }),
 }));
 
@@ -170,12 +170,12 @@ export const enemyEncounterPoolsRelations = relations(enemyEncounterPools, ({ ma
 
 export const enemyEncounterPoolFleetsRelations = relations(enemyEncounterPoolFleets, ({ one }) => ({
     pool: one(enemyEncounterPools, {
-        fields: [enemyEncounterPoolFleets.poolId],
+        fields: [enemyEncounterPoolFleets.poolName],
         references: [enemyEncounterPools.id],
     }),
     partyDetails: one(enemyFleets, {
-        fields: [enemyEncounterPoolFleets.enemyFleetId],
-        references: [enemyFleets.id],
+        fields: [enemyEncounterPoolFleets.enemyFleetCode],
+        references: [enemyFleets.code],
     }),
 }));
 
@@ -233,40 +233,40 @@ export const equipmentTemplatesRelations = relations(equipmentTemplates, ({ many
 
 export const equipmentTemplateStatsRelations = relations(equipmentTemplateStats, ({ one }) => ({
     equipmentTemplate: one(equipmentTemplates, {
-        fields: [equipmentTemplateStats.equipmentTemplateId],
+        fields: [equipmentTemplateStats.equipmentTemplateCode],
         references: [equipmentTemplates.code],
     }),
 }));
 
 export const equipmentTemplateUpgradeStatsRelations = relations(equipmentTemplateUpgradeStats, ({ one }) => ({
     equipmentTemplate: one(equipmentTemplates, {
-        fields: [equipmentTemplateUpgradeStats.equipmentTemplateId],
+        fields: [equipmentTemplateUpgradeStats.equipmentTemplateCode],
         references: [equipmentTemplates.code],
     }),
 }));
 
 export const equipmentTemplateUpgradeCostsRelations = relations(equipmentTemplateUpgradeCosts, ({ one }) => ({
     equipmentTemplate: one(equipmentTemplates, {
-        fields: [equipmentTemplateUpgradeCosts.equipmentTemplateId],
+        fields: [equipmentTemplateUpgradeCosts.equipmentTemplateCode],
         references: [equipmentTemplates.code],
     }),
 }));
 
 export const equipmentTemplateUpgradeFodderCostsRelations = relations(equipmentTemplateUpgradeFodderCosts, ({ one }) => ({
     equipmentTemplate: one(equipmentTemplates, {
-        fields: [equipmentTemplateUpgradeFodderCosts.equipmentTemplateId],
+        fields: [equipmentTemplateUpgradeFodderCosts.equipmentTemplateCode],
         references: [equipmentTemplates.code],
     }),
 }));
 
 export const equipmentEvolutionsRelations = relations(equipmentEvolutions, ({ one }) => ({
     sourceEquipment: one(equipmentTemplates, {
-        fields: [equipmentEvolutions.sourceEquipmentTemplateId],
+        fields: [equipmentEvolutions.sourceEquipmentTemplateCode],
         references: [equipmentTemplates.code],
         relationName: "sourceEquipment" // Matches 'evolutions'
     }),
     targetEquipment: one(equipmentTemplates, {
-        fields: [equipmentEvolutions.targetEquipmentTemplateId],
+        fields: [equipmentEvolutions.targetEquipmentTemplateCode],
         references: [equipmentTemplates.code],
         relationName: "targetEquipment" // Matches 'evolvedFrom'
     }),
