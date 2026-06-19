@@ -79,8 +79,8 @@ export const worldStageNodesRelations = relations(worldStageNodes, ({ one, many 
         references: [worldStages.worldTemplateId, worldStages.id],
     }),
     encounterPool: one(enemyEncounterPools, {
-        fields: [worldStageNodes.enemyEncounterPoolId],
-        references: [enemyEncounterPools.id],
+        fields: [worldStageNodes.enemyEncounterPoolName],
+        references: [enemyEncounterPools.name],
     }),
     // All paths leaving this specific node
     outgoingBranches: many(worldStageRouteBranches, { relationName: "node_outgoing_branches" }),
@@ -192,18 +192,24 @@ export const shipTemplatesRelations = relations(shipTemplates, ({ many }) => ({
 export const shipEvolutionRelations = relations(shipEvolution, ({ one, many }) => ({
     // Links back to the source ship template
     fromTemplate: one(shipTemplates, {
-        fields: [shipEvolution.fromTemplateId],
-        references: [shipTemplates.id],
+        fields: [shipEvolution.fromTemplateCode],
+        references: [shipTemplates.code],
         relationName: "from_template",
     }),
     // Links back to the target upgraded ship template
     toTemplate: one(shipTemplates, {
-        fields: [shipEvolution.toTemplateId],
-        references: [shipTemplates.id],
+        fields: [shipEvolution.toTemplateCode],
+        references: [shipTemplates.code],
         relationName: "to_template",
     }),
     // Links to the multi-resource costs required for this specific evolution
     costs: many(shipEvolutionUpgradeCosts),
+
+    // Ships that can evolve INTO this ship
+    preEvolutions: many(shipEvolution, { relationName: "to_template" }),
+    
+    // Ships that this ship can evolve INTO
+    upgrades: many(shipEvolution, { relationName: "from_template" }),
 }));
 
 // 3. Relations for the Upgrade Costs Table

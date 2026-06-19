@@ -1,15 +1,14 @@
 import { check, index, integer, pgTable, serial, text, timestamp, uniqueIndex, foreignKey, primaryKey } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { enemyFleets } from "./enemies"; // Adjust paths to your file structure
-
 // 1. The umbrella pool identifier
 export const enemyEncounterPools = pgTable(
     "enemy_encounter_pools",
     {
         id: serial("id").primaryKey(),
-        name: text("name").notNull(), // e.g., 'World 1-1 Node B Pool' or 'Standard Destroyer Mob'
+        name: text("name").notNull().unique(), // e.g., 'World 1-1 Node B Pool' or 'Standard Destroyer Mob'
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    }
+    },
 );
 
 // 2. The mapping table holding your 1-6 different party variations per pool
@@ -17,7 +16,7 @@ export const enemyEncounterPoolFleets = pgTable(
     "enemy_encounter_pool_fleets",
     {
         id: serial("id").primaryKey(),
-        poolName: text("pool_id")
+        poolName: text("pool_name")
             .notNull()
             .references(() => enemyEncounterPools.name, { onDelete: "cascade" }),
         enemyFleetCode: text("enemy_fleet_code")

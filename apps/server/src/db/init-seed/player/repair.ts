@@ -1,7 +1,7 @@
 
 
 
-import { ensureUser, syncColumnsOnConflict,getShipRoster, getShipTemplateByID , seedUsers} from "../utils";
+import { ensureUser, syncColumnsOnConflict,getShipRoster, getShipTemplateByCodeName , seedUsers} from "../utils";
 import {
     playerRepairRuns,
     equipmentTemplates,
@@ -16,7 +16,7 @@ import { eq } from "drizzle-orm"
 export async function seedPlayerRepairs() {
     const seededUser = await seedUsers()
     const seededRoster = await getShipRoster(1, seededUser.id)
-    const fubukiTemplate = await getShipTemplateByID(seededRoster.shipTemplateId)
+    const fubukiTemplate = await getShipTemplateByCodeName(seededRoster.shipTemplateCode)
     const existingRepairRun = await db.query.playerRepairRuns.findFirst({
         where: eq(playerRepairRuns.userId, seededUser.id),
     });
@@ -30,17 +30,14 @@ export async function seedPlayerRepairs() {
 
         await db.insert(playerRepairRuns).values({
             userId: seededUser.id,
-            rosterEntryId: seededRoster.id,
-            status: "claimed",
+            playerShipId: seededRoster.playerShipId,
+            dockIndex: 0,
             hpLostSnapshot: 5,
-            shipWeightSnapshot: fubukiTemplate.weight,
+            shipWeightSnapshot: fubukiTemplate.weight ?? 0,
             shipLevelSnapshot: seededRoster.level,
             durationMinutesSnapshot: 30,
             startedAt,
             endsAt,
-            completedAt,
-            claimedAt,
-            claimIdempotencyKey: `seed_repair_claim_${seededUser.id}`,
         });
     }
 

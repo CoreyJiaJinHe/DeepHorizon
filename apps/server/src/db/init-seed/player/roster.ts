@@ -38,7 +38,7 @@ export async function seedPlayerRoster() {
             .values({
                 userId: seededUser.id,
                 playerShipId: nextPlayerShipID,
-                shipTemplateId: fubuki.id,
+                shipTemplateCode: fubuki.code,
                 level: 1,
                 currentFirepower: fubuki.firepower,
                 currentTorpedo: fubuki.torpedo,
@@ -69,7 +69,7 @@ export async function seedPlayerRoster() {
         await db.insert(rosterEntries).values({
             userId: seededUser.id,
             playerShipId: nextPlayerShipID,
-            shipTemplateId: fubuki.id,
+            shipTemplateCode: fubuki.code,
             level: 5,
             currentFirepower: fubuki.firepower + 20,
             currentTorpedo: fubuki.torpedo + 20,
@@ -110,7 +110,7 @@ export async function seedPlayerRoster() {
         await db.insert(shipLimitBreakEvents).values({
             userId: seededUser.id,
             rosterEntryId: seededRoster.id,
-            consumedShipTemplateId: fubukiTemplate.id,
+            consumedShipTemplateCode: fubukiTemplate.code,
             consumedRosterEntryId: null,
             previousLimitBreakCount: 0,
             newLimitBreakCount: 1,
@@ -128,7 +128,7 @@ export async function seedPlayerRoster() {
         await db.insert(shipLuckGrowthEvents).values({
             userId: seededUser.id,
             rosterEntryId: seededRoster.id,
-            consumedShipTemplateId: fubukiTemplate.id,
+            consumedShipTemplateCode: fubukiTemplate.code,
             consumedRosterEntryId: null,
             previousLuckBonus: 0,
             newLuckBonus: 1,

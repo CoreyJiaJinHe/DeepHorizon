@@ -87,10 +87,10 @@ export const shipStatKeyEnum = pgEnum("ship_stat_key", [
 export const shipTemplates = pgTable(
     "ship_templates",
     {
-        id: serial("id").primaryKey(),
+        id: serial("id").unique(),
         templateType: templateTypeEnum("template_type").notNull().default("friendly"),
 
-        code: text("code").notNull(),
+        code: text("code").notNull().primaryKey(),
         //Code should be nationality_clean_name_launch_year. 
 
         name: text("name").notNull(),
@@ -107,7 +107,7 @@ export const shipTemplates = pgTable(
 
         shipClass: text("ship_class").notNull(),
         nationality: shipNationalityEnum("nationality").notNull(),
-
+        tier: integer("tier").notNull().default(1),
         firepower: integer("firepower").notNull(),
         torpedo: integer("torpedo").notNull(),
         aa: integer("aa").notNull(),
@@ -142,7 +142,7 @@ export const shipTemplates = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
-        uniqueIndex("ship_templates_code_idx").on(t.code),
+        // uniqueIndex("ship_templates_code_idx").on(t.code),
         index("ship_templates_ship_type_idx").on(t.shipType),
         index("ship_templates_template_type_idx").on(t.templateType),
 
@@ -154,11 +154,7 @@ export const shipTemplates = pgTable(
                   ${t.nationality} IS NOT NULL AND 
                   ${t.weight} IS NOT NULL AND
                   ${t.launchYear} IS NOT NULL) OR 
-                (${t.templateType} = 'abyssal_unit' AND 
-                  ${t.shipClass} IS NULL AND 
-                  ${t.nationality} IS NULL AND 
-                  ${t.weight} IS NULL AND
-                  ${t.launchYear} IS NULL)`
+                (${t.templateType} = 'abyssal_unit')`
         ),
         check("ship_templates_launch_year_bounds_chk", sql`${t.launchYear} between 1800 and 2100`),
 
@@ -241,17 +237,18 @@ export const shipEvolution = pgTable(
     "ship_evolution",
     {
         id: serial("id").primaryKey(),
-        fromTemplateId: integer("from_template_id")
+        fromTemplateCode: text("from_template_code")
             .notNull()
-            .references(() => shipTemplates.id, { onDelete: "cascade" }),
-        toTemplateId: integer("to_template_id")
+            .references(() => shipTemplates.code, { onDelete: "cascade" }),
+            
+        toTemplateCode: text("to_template_code")
             .notNull()
-            .references(() => shipTemplates.id, { onDelete: "cascade" }),
+            .references(() => shipTemplates.code, { onDelete: "cascade" }),
         
         requiredShipLevel: integer("required_ship_level").notNull().default(1),
     },
     (t) => [
-        uniqueIndex("ship_evolution_path_idx").on(t.fromTemplateId, t.toTemplateId),
+        uniqueIndex("ship_evolution_path_idx").on(t.fromTemplateCode, t.toTemplateCode),
         check("ship_evolution_level_positive_chk", sql`${t.requiredShipLevel} > 0`),
     ]
 );
