@@ -17,6 +17,12 @@
     { "toLevel": 4, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 12 }] },
     { "toLevel": 5, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 25 }] }
   ],
+  "shipyard":[
+    { "toLevel": 2, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 2 }] },
+    { "toLevel": 3, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 6 }] },
+    { "toLevel": 4, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 12 }] },
+    { "toLevel": 5, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 25 }] }
+  ],
   "dispatch_hub":[
     {"toLevel": 2, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 2 }] },
     { "toLevel": 3, "upgradeCosts": [{ "resourceType": "premium_material", "amount": 6 }] },

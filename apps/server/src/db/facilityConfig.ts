@@ -20,6 +20,10 @@ export interface DockyardLevel extends FacilityLevelBase {
     dockyardRepairBaseSlots: number;
 }
 
+export interface ShipyardLevel extends FacilityLevelBase {
+    shipyardBuildBaseSlots: number;
+}
+
 export interface WarehouseLevel extends FacilityLevelBase {
     coreResourceCapAmount: number; // Applies strictly to the core capped resources
 }
@@ -45,6 +49,7 @@ export interface GameFacilitiesConfig {
     hq: FacilityConfig<HQLevel>;
     armoury: FacilityConfig<ArmouryLevel>;
     dockyard: FacilityConfig<DockyardLevel>;
+    shipyard: FacilityConfig<ShipyardLevel>;
     warehouse: FacilityConfig<WarehouseLevel>;
     refinery: FacilityConfig<RefineryLevel>;
     dispatch_hub: FacilityConfig<DispatchHubLevel>;
@@ -87,6 +92,18 @@ export const FACILITY_CONFIG: GameFacilitiesConfig = {
             5: { dockyardRepairBaseSlots: 5, description: "Fleet-scale repair matrix finalized." }
         }
     },
+    shipyard: {
+        name: "Shipyard Build Hub",
+        description: "Manages the construction of new ship units.",
+        levels: {
+            1: { shipyardBuildBaseSlots: 1, description: "Standard Crane." },
+            2: { shipyardBuildBaseSlots: 2, description: "Secondary scaffolding and drydock added." },
+            3: { shipyardBuildBaseSlots: 3, description: "Automated hull assembly arms." },
+            4: { shipyardBuildBaseSlots: 4, description: "Parallel construction bays." },
+            5: { shipyardBuildBaseSlots: 5, description: "Fleet-scale construction matrix finalized." }
+        }
+    }
+    ,
     warehouse: {
         name: "Central Resource Warehouse",
         description: "Sets the maximum capacity limit for primary core resource reserves.",
