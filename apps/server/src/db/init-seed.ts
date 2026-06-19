@@ -57,11 +57,7 @@ async function main() {
   //await Seed.seedShipTemplateEquipmentSlots()
 
   // 5) Seed Enemies
-  await Seed.seedEnemyTemplates()
-  await Seed.seedEnemyTemplateEquipmentSlots()
-  await Seed.seedEnemyFleets()
-  await Seed.seedHostileEncounters()
-
+  await Seed.seedEnemiesDatabase()
   // 5) Seed one player and baseline account state.
   await Seed.seedUsers()
   await Seed.seedUserSession()
@@ -90,7 +86,7 @@ async function main() {
 
 
   // 11) Seed base-upgrade templates and costs.
-  await Seed.seedBase()
+  await Seed.seedBaseFacilityDatabase()
   
   
 

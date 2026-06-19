@@ -60,6 +60,7 @@ export const enemyTemplateEquipmentSlots = pgTable(
 
         slotIndex: integer("slot_index").notNull(),
         
+        planesAllocated: integer("planes_allocated").notNull().default(0),
         // This links the enemy slot to a hard-coded base equipment template item
         equipmentTemplateCode: text("equipment_template_code")
             .references(() => equipmentTemplates.code, { onDelete: "restrict" }),

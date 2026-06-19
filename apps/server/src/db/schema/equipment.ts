@@ -10,7 +10,8 @@ import {
     uniqueIndex,
     index,
     boolean,
-    real
+    real,
+    foreignKey
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { resourceTypes } from "./resources";
@@ -215,17 +216,32 @@ export const equipmentTemplateUpgradeFodderCosts = pgTable(
             .references(() => equipmentTemplates.code, { onDelete: "cascade" }),
         quantity: integer("quantity").notNull().default(1),
     },
-    (t) => ({
-        pk: primaryKey({ columns: [t.equipmentTemplateCode, t.upgradeLevel, t.fodderEquipmentTemplateCode] }),
-        upgradeLevelBounds: check(
-            "equipment_template_upgrade_fodder_level_bounds_chk",
+    (t) => [
+        primaryKey({name: "pk_eq_upgrade_fodder_costs",
+             columns: [t.equipmentTemplateCode, t.upgradeLevel, t.fodderEquipmentTemplateCode] }),
+        // 🛠️ Explicitly name the first foreign key
+        foreignKey({
+            name: "fk_eq_upgrade_main_code",
+            columns: [t.equipmentTemplateCode],
+            foreignColumns: [equipmentTemplates.code]
+        }).onDelete("cascade"),
+
+        // 🛠️ Explicitly name the second foreign key differently
+        foreignKey({
+            name: "fk_eq_upgrade_fodder_code",
+            columns: [t.fodderEquipmentTemplateCode],
+            foreignColumns: [equipmentTemplates.code]
+        }).onDelete("cascade"),
+        
+        check(
+            "eq_tm_upg_fod_lvl_bds_chk",
             sql`${t.upgradeLevel} between 1 and 10`
         ),
-        quantityPositive: check(
-            "equipment_template_upgrade_fodder_qty_positive_chk",
+        check(
+            "eq_tm_upg_fod_qty_positive_chk",
             sql`${t.quantity} > 0`
         ),
-    })
+    ]
 );
 
 

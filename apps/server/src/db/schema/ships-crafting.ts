@@ -32,9 +32,9 @@ export const shipyardSlot = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
-    (t) =>[ 
+    (t) => [
         // 1. A user can never have craft two ships in the exact same shipyard layout slot at once!
-        primaryKey({ columns:  [t.userId, t.shipyardIndex]}),
+        primaryKey({ columns: [t.userId, t.shipyardIndex] }),
         index("player_craft_runs_user_idx").on(t.userId),
         index("player_craft_runs_ends_at_idx").on(t.endsAt),
 
@@ -58,9 +58,7 @@ export const craftingPoolEnum = pgEnum("crafting_pool", [
 export const shipPoolAssignments = pgTable(
     "ship_pool_assignments",
     {
-        shipTemplateId: integer("ship_template_id")
-            .notNull()
-            .references(() => shipTemplates.id, { onDelete: "cascade" }),
+        shipTemplateCode: text("ship_template_code").references(() => shipTemplates.code, { onDelete: "cascade" }), // or "restrict" depending on the file
         pool: craftingPoolEnum("pool").notNull(),
         // Base weight/rarity factor within this pool before resource biases are applied
         // Since you mentioned a flat %, if all ships in a pool have a baseWeight of 100, 
@@ -69,7 +67,7 @@ export const shipPoolAssignments = pgTable(
         baseWeight: integer("base_weight").notNull().default(100),
     },
     (t) => [
-        primaryKey({ columns: [t.shipTemplateId, t.pool] })
+        primaryKey({ columns: [t.shipTemplateCode, t.pool] })
     ]
 );
 
@@ -78,9 +76,7 @@ export const shipPoolAssignments = pgTable(
 export const shipCraftingBiases = pgTable(
     "ship_crafting_biases",
     {
-        shipTemplateId: integer("ship_template_id")
-            .notNull()
-            .references(() => shipTemplates.id, { onDelete: "cascade" }),
+        shipTemplateCode: text("ship_template_code").references(() => shipTemplates.code, { onDelete: "cascade" }), // or "restrict" depending on the file
         resourceType: coreResourceTypes("resource_type").notNull(),
 
         // Threshold minimum required to activate this bias multiplier (e.g., 700 Steel)
@@ -93,7 +89,7 @@ export const shipCraftingBiases = pgTable(
         biasMultiplier: integer("bias_multiplier").notNull().default(100),
     },
     (t) => [
-        primaryKey({ columns: [t.shipTemplateId, t.resourceType, t.resourceThreshold] }),
+        primaryKey({ columns: [t.shipTemplateCode, t.resourceType, t.resourceThreshold] }),
         check("ship_crafting_biases_threshold_chk", sql`${t.resourceThreshold} >= 0`),
         check("ship_crafting_biases_multiplier_chk", sql`${t.biasMultiplier} >= 0`),
     ]

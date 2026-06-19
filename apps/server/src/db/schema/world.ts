@@ -75,8 +75,8 @@ export const worldStageNodes = pgTable(
         nodeIndex: integer("node_index").notNull(),
 
         //Enemy encounter pool
-        enemyEncounterPoolId: integer("enemy_encounter_pool_id")
-            .references(() => enemyEncounterPools.id, { onDelete: "set null" }),
+        enemyEncounterPoolName: text("enemy_encounter_pool_id")
+            .references(() => enemyEncounterPools.name, { onDelete: "set null" }),
 
         // NEW FEATURE: Phase Tracking for Map Splitting
         phase: integer("phase").notNull().default(1),
@@ -104,8 +104,8 @@ export const worldStageNodes = pgTable(
         // Updated rule: Boss nodes must point to a variations pool, start nodes never do
         check(
             "world_stage_nodes_pool_assignment_rules_chk",
-            sql`(${t.nodeType} = 'boss' and ${t.enemyEncounterPoolId} is not null) or 
-                (${t.nodeType} = 'start' and ${t.enemyEncounterPoolId} is null) or 
+            sql`(${t.nodeType} = 'boss' and ${t.enemyEncounterPoolName} is not null) or 
+                (${t.nodeType} = 'start' and ${t.enemyEncounterPoolName} is null) or 
                 (${t.nodeType} not in ('boss', 'start'))`
         ),
     ]

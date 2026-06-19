@@ -82,8 +82,8 @@ export const shipEquipmentPresets = pgTable(
         id: serial("id").primaryKey(),
         userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
         name: text("name").notNull(),
-        shipTemplateId: integer("ship_template_id")
-            .references(() => shipTemplates.id, { onDelete: "set null" }),
+        shipTemplateCode: text("ship_template_code")
+            .references(() => shipTemplates.code, { onDelete: "set null" }),
         sortOrder: integer("sort_order").notNull().default(0),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

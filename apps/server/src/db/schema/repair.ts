@@ -7,18 +7,19 @@ import {
     serial,
     text,
     timestamp,
-    uniqueIndex
+    uniqueIndex,
+    foreignKey
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { rosterEntries } from "./roster";
 import { users } from "./users";
 
-export const repairRunStatusEnum = pgEnum("repair_run_status", [
-    "running",
-    "completed",
-    "claimed",
-    "cancelled",
-]);
+// export const repairRunStatusEnum = pgEnum("repair_run_status", [
+//     "running",
+//     "completed",
+//     "claimed",
+//     "cancelled",
+// ]);
 
 // Runtime repair dock entries.
 // Snapshots are immutable once a repair run starts.
@@ -29,9 +30,7 @@ export const playerRepairRuns = pgTable(
         userId: integer("user_id")
             .notNull()
             .references(() => users.id, { onDelete: "cascade" }),
-        rosterEntryId: integer("roster_entry_id")
-            .notNull()
-            .references(() => rosterEntries.id, { onDelete: "restrict" }),
+        playerShipId: integer("player_ship_id").notNull(),
 
         dockIndex: integer("dock_index").notNull(),
 
@@ -46,7 +45,10 @@ export const playerRepairRuns = pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => ({
-        rosterEntryUnique: uniqueIndex("player_repair_runs_roster_entry_unique_idx").on(t.rosterEntryId),
+        rosterReference: foreignKey({
+            columns: [t.userId, t.playerShipId],
+            foreignColumns: [rosterEntries.userId, rosterEntries.playerShipId]
+        }).onDelete("cascade"),
 
         userIdx: index("player_repair_runs_user_idx").on(t.userId),
         endsAtIdx: index("player_repair_runs_ends_at_idx").on(t.endsAt),

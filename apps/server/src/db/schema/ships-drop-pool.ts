@@ -20,8 +20,7 @@ export const dropPoolItems = pgTable(
         targetType: dropTargetTypeEnum("target_type").notNull().default("single_ship"),
 
         // Nullable fields depending on targetType
-        shipTemplateId: integer("ship_template_id")
-            .references(() => shipTemplates.id, { onDelete: "restrict" }),
+        shipTemplateCode: text("ship_template_code").references(() => shipTemplates.code, { onDelete: "cascade" }), // or "restrict" depending on the file
         shipClass: text("ship_class"), // e.g., "Fletcher"
 
         weight: integer("weight").notNull().default(100),
@@ -34,14 +33,14 @@ export const dropPoolItems = pgTable(
         // Enforce that single_ship has a template ID, and ship_class has a class string.
         check(
             "drop_pool_items_target_exclusivity_chk",
-            sql`(${t.targetType} = 'single_ship' and ${t.shipTemplateId} is not null and ${t.shipClass} is null) or 
-                (${t.targetType} = 'ship_class' and ${t.shipTemplateId} is null and ${t.shipClass} is not null)`
+            sql`(${t.targetType} = 'single_ship' and ${t.shipTemplateCode} is not null and ${t.shipClass} is null) or 
+                (${t.targetType} = 'ship_class' and ${t.shipTemplateCode} is null and ${t.shipClass} is not null)`
         ),
 
         // 3. Prevent duplicate target configurations inside the exact same pool
         uniqueIndex("drop_pool_items_single_unique_idx")
-            .on(t.dropPoolId, t.shipTemplateId)
-            .where(sql`${t.shipTemplateId} is not null`),
+            .on(t.dropPoolId, t.shipTemplateCode)
+            .where(sql`${t.shipTemplateCode} is not null`),
             
         uniqueIndex("drop_pool_items_class_unique_idx")
             .on(t.dropPoolId, t.shipClass)

@@ -80,7 +80,7 @@ export const playerDiscoveredEquipment = pgTable(
     "player_discovered_equipment",
     {
         userId: integer("user_id").notNull(), // Points to your core user/profile table
-        equipmentTemplateCode: integer("equipment_template_code")
+        equipmentTemplateCode: text("equipment_template_code")
             .notNull()
             .references(() => equipmentTemplates.code, { onDelete: "cascade" }),
         discoveredAt: timestamp("discovered_at", { withTimezone: true }).defaultNow().notNull(),

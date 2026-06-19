@@ -10,6 +10,8 @@ import {
     text,
     timestamp,
     uniqueIndex,
+    primaryKey,
+    unique
 } from "drizzle-orm/pg-core";
 import { sql,relations } from "drizzle-orm";
 import {shipTemplates} from "./ships";
@@ -18,10 +20,10 @@ import {  users } from "./users";
 export const rosterEntries= pgTable(
     "roster_entries",
     {
-        id: serial("id").primaryKey(),
+        id: serial("id").notNull(),
         userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
         playerShipId: integer("player_ship_id").notNull(), // <--- THE NEW PER-USER ID
-        shipTemplateId: integer("ship_template_id").notNull().references(() => shipTemplates.id, { onDelete: "restrict" }),
+        shipTemplateCode: text("ship_template_code").notNull().references(() => shipTemplates.code, { onDelete: "restrict" }),
         level: integer("level").notNull().default(1),
         maxLevel: integer("max_level").notNull().default(100),
         limitBreakCount: integer("limit_break_count").notNull().default(0),
@@ -50,8 +52,9 @@ export const rosterEntries= pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
-        uniqueIndex("roster_entries_user_ship_id_unique_idx").on(t.userId, t.playerShipId),
-
+        primaryKey({ columns: [t.id] }),
+        unique("roster_entries_user_ship_id_unique_idx").on(t.userId, t.playerShipId),
+        
         check("roster_entries_level_positive_chk", sql`${t.level} >= 1`),
         check("roster_entries_max_level_bounds_chk", sql`${t.maxLevel} between 1 and 150`),
         check("roster_entries_limit_break_count_bounds_chk", sql`${t.limitBreakCount} between 0 and 5`),
@@ -73,7 +76,7 @@ export const rosterEntries= pgTable(
         check("roster_entries_current_fuel_non_negative_chk", sql`${t.currentFuel} >= 0`),
         check("roster_entries_current_ammo_non_negative_chk", sql`${t.currentAmmo} >= 0`),
         check("roster_entries_current_airplane_count_non_negative_chk", sql`${t.currentAirplaneCount} >= 0`),
-        check("roster_entries_morale_bounds_chk", sql`${t.limitBreakCount} between 0 and 100`),
+        check("roster_entries_morale_bounds_chk", sql`${t.currentMorale} between 0 and 100`),
     ]
 );
 
@@ -89,7 +92,7 @@ export const shipLimitBreakEvents = pgTable(
         rosterEntryId: integer("roster_entry_id")
             .notNull()
             .references(() => rosterEntries.id, { onDelete: "cascade" }),
-        consumedShipTemplateId: integer("consumed_ship_template_id").notNull(),
+        consumedShipTemplateCode: text("consumed_ship_template_code").notNull(),
         consumedRosterEntryId: integer("consumed_roster_entry_id"),
         previousLimitBreakCount: integer("previous_limit_break_count").notNull(),
         newLimitBreakCount: integer("new_limit_break_count").notNull(),
@@ -101,8 +104,8 @@ export const shipLimitBreakEvents = pgTable(
     (t) => [
         foreignKey({
             name: "slbe_cons_ship_fk",
-            columns: [t.consumedShipTemplateId],
-            foreignColumns: [shipTemplates.id],
+            columns: [t.consumedShipTemplateCode],
+            foreignColumns: [shipTemplates.code],
         }).onDelete("restrict"),
         foreignKey({
             name: "slbe_cons_roster_fk",
@@ -139,7 +142,7 @@ export const shipLuckGrowthEvents = pgTable(
         rosterEntryId: integer("roster_entry_id")
             .notNull()
             .references(() => rosterEntries.id, { onDelete: "cascade" }),
-        consumedShipTemplateId: integer("consumed_ship_template_id").notNull(),
+        consumedShipTemplateCode: text("consumed_ship_template_code").notNull(),
         consumedRosterEntryId: integer("consumed_roster_entry_id"),
         previousLuckBonus: integer("previous_luck_bonus").notNull(),
         newLuckBonus: integer("new_luck_bonus").notNull(),
@@ -149,8 +152,8 @@ export const shipLuckGrowthEvents = pgTable(
     (t) => [
         foreignKey({
             name: "slge_cons_ship_fk",
-            columns: [t.consumedShipTemplateId],
-            foreignColumns: [shipTemplates.id],
+            columns: [t.consumedShipTemplateCode],
+            foreignColumns: [shipTemplates.code],
         }).onDelete("restrict"),
         foreignKey({
             name: "slge_cons_roster_fk",

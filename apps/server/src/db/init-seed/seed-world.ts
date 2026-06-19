@@ -59,9 +59,9 @@ export async function seedWorld1Stage1(world: WorldTemplate) {
 
   // 2. Insert World Stage Nodes carrying the full context lineage down
   await db.insert(worldStageNodes).values([
-    { worldTemplateId: world.id, worldStageId: stage11.id, id: 1, nodeCode: "A", nodeType: "start", nodeIndex: 1, enemyEncounterPoolId: null },
-    { worldTemplateId: world.id, worldStageId: stage11.id, id: 2, nodeCode: "B", nodeType: "dead_end", nodeIndex: 2, enemyEncounterPoolId: null },
-    { worldTemplateId: world.id, worldStageId: stage11.id, id: 3, nodeCode: "C", nodeType: "boss", nodeIndex: 3, enemyEncounterPoolId: 1 },
+    { worldTemplateId: world.id, worldStageId: stage11.id, id: 1, nodeCode: "A", nodeType: "start", nodeIndex: 1, enemyEncounterPoolName: null },
+    { worldTemplateId: world.id, worldStageId: stage11.id, id: 2, nodeCode: "B", nodeType: "dead_end", nodeIndex: 2, enemyEncounterPoolName: null },
+    { worldTemplateId: world.id, worldStageId: stage11.id, id: 3, nodeCode: "C", nodeType: "boss", nodeIndex: 3, enemyEncounterPoolName: "Stage_1_1_Boss_Node" },
   ]).onConflictDoUpdate({
     target: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
     set: syncColumnsOnConflict(worldStageNodes, ["worldTemplateId", "worldStageId", "id"])
@@ -138,9 +138,9 @@ export async function seedWorld1Stage2(world: WorldTemplate) {
 
   // 3. Insert World Stage Nodes carrying the full context lineage down
   await db.insert(worldStageNodes).values([
-    { worldTemplateId: world.id, worldStageId: stage11.id, id: 1, nodeCode: "A", nodeType: "start", nodeIndex: 1, enemyEncounterPoolId: null },
-    { worldTemplateId: world.id, worldStageId: stage11.id, id: 2, nodeCode: "B", nodeType: "dead_end", nodeIndex: 2, enemyEncounterPoolId: null },
-    { worldTemplateId: world.id, worldStageId: stage11.id, id: 3, nodeCode: "C", nodeType: "boss", nodeIndex: 3, enemyEncounterPoolId: 1 },
+    { worldTemplateId: world.id, worldStageId: stage11.id, id: 1, nodeCode: "A", nodeType: "start", nodeIndex: 1, enemyEncounterPoolName: null },
+    { worldTemplateId: world.id, worldStageId: stage11.id, id: 2, nodeCode: "B", nodeType: "dead_end", nodeIndex: 2, enemyEncounterPoolName: null },
+    { worldTemplateId: world.id, worldStageId: stage11.id, id: 3, nodeCode: "C", nodeType: "boss", nodeIndex: 3, enemyEncounterPoolName: "Stage_1_1_Boss_Node" },
   ]).onConflictDoUpdate({
     // 1. Keep your target database keys matching the primary key
     target: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
