@@ -202,7 +202,7 @@ export const shipTemplateEquipmentSlots = pgTable(
             .notNull()
             .references(() => shipTemplates.code, { onDelete: "cascade" }),
         slotIndex: integer("slot_index").notNull(),
-
+        planesAllocated: integer("planes_allocated").notNull().default(0),
         defaultEquipmentTemplateCode: text("default_equipment_template_code")
             .references(() => equipmentTemplates.code, { onDelete: "restrict" }),
     },

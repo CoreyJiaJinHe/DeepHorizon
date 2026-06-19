@@ -54,8 +54,11 @@ export const rosterEquipmentAssignments = pgTable(
             .references(() => rosterEntries.id, { onDelete: "cascade" }),
         slotIndex: integer("slot_index").notNull(),
         playerEquipmentId: integer("player_equipment_id")
-            .notNull()
-            .references(() => playerEquipment.id, { onDelete: "cascade" }),
+            // .notNull()
+            .references(() => playerEquipment.id, { onDelete: "set null" }),
+        planesAllocated: integer("planes_allocated").notNull().default(0),
+
+
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
@@ -64,6 +67,7 @@ export const rosterEquipmentAssignments = pgTable(
         playerEquipmentUnique: uniqueIndex("roster_equipment_assignments_player_equipment_unique_idx").on(t.playerEquipmentId),
         rosterEntryIdx: index("roster_equipment_assignments_roster_entry_idx").on(t.rosterEntryId),
         slotIndexBounds: check("roster_equipment_assignments_slot_index_bounds_chk", sql`${t.slotIndex} between 0 and 5`),
+        planesAllocatedNonNegative: check("roster_equipment_assignments_planes_allocated_chk", sql`${t.planesAllocated} >= 0`),
     })
 );
 
