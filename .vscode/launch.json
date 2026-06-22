@@ -50,7 +50,7 @@
       "name": "Client: Open Browser",
       "type": "pwa-chrome",
       "request": "launch",
-      "url": "http://127.0.0.1:5173",
+      "url": "http://localhost:5173",
       "webRoot": "${workspaceFolder}/apps/client/src",
       "presentation": {
         "hidden": true

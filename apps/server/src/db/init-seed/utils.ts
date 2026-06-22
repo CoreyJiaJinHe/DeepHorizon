@@ -52,7 +52,11 @@ export function syncColumnsOnConflict<T extends Table>(
         // Map the JS property name to the raw SQL excluded counterpart
         updateSet[columnName] = sql.raw(`excluded.${dbColumnName}`);
     }
-
+    if (Object.keys(updateSet).length === 0 && conflictKeys.length > 0) {
+        const fallbackKey = String(conflictKeys[0]);
+        const dbColumnName = columns[fallbackKey].name;
+        updateSet[fallbackKey] = sql.raw(`excluded.${dbColumnName}`);
+    }
     return updateSet;
 }
 
