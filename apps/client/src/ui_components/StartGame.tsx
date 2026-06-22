@@ -2,7 +2,7 @@ import React from 'react';
 import styles from './StartGame.module.css';
 
 interface StartGameProps {
-    onStart: () => void;
+    onStart: () => void | Promise<void>;
 }
 
 export const StartGame: React.FC<StartGameProps> = ({ onStart }) => {

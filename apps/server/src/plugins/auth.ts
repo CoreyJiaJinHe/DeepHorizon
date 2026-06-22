@@ -10,6 +10,8 @@ export const authPlugin = fastifyPlugin(async function (fastify: FastifyInstance
     // Add the hook directly to the root scope
     fastify.decorate('authenticate', async (request: FastifyRequest, reply: FastifyReply) => {
         const sessionToken = request.cookies?.session;
+        // console.log("[AuthPlugin] RAW HTTP COOKIE HEADER:", request.headers.cookie);
+        // console.log("[AuthPlugin] request.cookies OBJECT:", request.cookies);
 
         if (!sessionToken) {
             const error = new Error('No session token');
@@ -18,6 +20,7 @@ export const authPlugin = fastifyPlugin(async function (fastify: FastifyInstance
         }
 
         const user = await AuthService.getCurrentUser(sessionToken);
+        //console.log("[AuthPlugin] Result from DB search for user session:", user);
         if (!user) {
             const error = new Error('Invalid or expired session');
             (error as any).statusCode = 401;

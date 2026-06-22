@@ -16,17 +16,44 @@ import {
 // Import the newly created auth modules
 import { authRoutes } from "./routes/auth.routes";
 import { authPlugin } from "./plugins/auth";
+import {playerRoutes} from "./routes/player.routes"
 
-const server = Fastify({ logger: true });
+
+const server = Fastify({ logger: process.env.NODE_ENV === 'development' 
+    ? {
+        transport: {
+          target: 'pino-pretty',
+          options: {
+            translateTime: 'HH:MM:ss Z',
+            ignore: 'pid,hostname', // Hides the annoying pid and hostname clutter
+            errorLikeObjectKeys: ['err', 'error'], // Formats your stack traces cleanly
+          },
+        },
+      }
+    : true, // Uses standard JSON in production
+});
 
 // Register sensible plugin
 await server.register(sensible);
 // 1. Register Core Plugins
 await server.register(cors, {
-  origin: 'http://localhost:5173',
-  credentials: true
+  origin: (origin, cb) => {
+    const allowedOrigins = [
+      "http://localhost:5173",
+      "http://127.0.0.1:5173"
+    ];
+    
+    if (!origin || allowedOrigins.includes(origin)) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error("Not allowed by CORS"), false);
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
 });
 await server.register(cookie);
+
 await server.register(rateLimit, { max: 100, timeWindow: "1 minute" });
 
 // 2. Register Swagger
@@ -70,7 +97,7 @@ await server.register(authPlugin);
 // This registers /user/register, /user/login, /user/logout, and /user/me
 await server.register(authRoutes);
 
-
+await server.register(playerRoutes);
 
 server.get("/health", async () => {
   return healthResponseSchema.parse({ ok: true, service: "server" });

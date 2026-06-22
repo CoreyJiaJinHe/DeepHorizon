@@ -78,8 +78,9 @@ export async function authRoutes(fastify: FastifyInstance) {
 
       // Set HTTP-only cookie
       reply.setCookie('session', sessionToken, {
+        path: "/",
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production', // True in prod
+        secure: process.env.NODE_ENV !== 'production', // False in prod
         sameSite: 'lax',
         maxAge: 60 * 60 * 24, // 24 hours
       });

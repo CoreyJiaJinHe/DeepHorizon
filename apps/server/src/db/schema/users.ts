@@ -32,12 +32,13 @@ export const activeUserSessions = pgTable("active_user_sessions", {
 export const userSessions = pgTable("user_sessions", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  sessionTokenHash: text("session_token_hash").notNull().unique(),
+  sessionTokenHash: text("session_token_hash").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
 }, (t) => ({
   userIdx: index("user_sessions_user_id_idx").on(t.userId),
+  tokenIdx: index("user_sessions_token_hash_idx").on(t.sessionTokenHash),
   expiresAtIdx: index("user_sessions_expires_at_idx").on(t.expiresAt),
 }));
 
@@ -76,7 +77,7 @@ export const activeGameSessions = pgTable("active_game_sessions", {
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(), // Strict 1 active game instance
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
-  userIdx: unique("active_game_sessions_user_id_unique").on(t.userId),
+  // userIdx: unique("active_game_sessions_user_id_unique").on(t.userId),
 }));
 
 export const gameSessions = pgTable("game_sessions", {

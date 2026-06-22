@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { users, userSessions, activeUserSessions } from '../db/schema';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 import argon2 from 'argon2';
-import { randomBytes } from 'crypto';
+import { randomBytes , createHash} from 'crypto';
 
 
 class AuthError extends Error {
@@ -13,6 +13,10 @@ class AuthError extends Error {
 }
 
 export class AuthService {
+    private static hashToken(token: string): string {
+        return createHash('sha256').update(token).digest('hex');
+    }
+
     static async register(username: string, password: string) {
         const existingUser = await db
             .select()
@@ -77,7 +81,7 @@ export class AuthService {
 
         // 2. Create new active session
         const sessionToken = randomBytes(32).toString('hex');
-        const sessionTokenHash = await argon2.hash(sessionToken);
+        const sessionTokenHash = this.hashToken(sessionToken);
 
         const expiresAt = new Date();
         expiresAt.setHours(expiresAt.getHours() + 24);
@@ -125,7 +129,7 @@ export class AuthService {
     }
 
     static async getCurrentUser(sessionToken: string) {
-        const sessionTokenHash = await argon2.hash(sessionToken);
+        const sessionTokenHash = this.hashToken(sessionToken);
 
         // 1. Check the ACTIVE table only
         const [activeSession] = await db
