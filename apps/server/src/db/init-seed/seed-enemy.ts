@@ -21,10 +21,11 @@ import { eq, inArray } from "drizzle-orm"
 // ==========================================
 // 1. FILE TYPE: ENEMIES DATA INTERFACES
 // ==========================================
-export interface JsonSlotAssignment {
-    slotIndex: number;
-    equipmentCode: string;
-}
+import {JsonSlotAssignment} from "./seed-ship"
+// export interface JsonSlotAssignment {
+//     slotIndex: number;
+//     equipmentCode: string;
+// }
 
 export interface JsonEnemyVariant {
     code: string; // unique identifier, e.g., "E_DD_I_CLASS_01"

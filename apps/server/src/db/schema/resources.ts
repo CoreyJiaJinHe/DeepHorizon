@@ -6,6 +6,7 @@ import {
     serial,
     timestamp,
     uniqueIndex,
+    unique
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { users } from "./users";
@@ -56,7 +57,7 @@ export const playerResources = pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => ({
-        userResourceIdx: uniqueIndex("player_resources_user_id_resource_type_idx").on(t.userId, t.resourceType),
+        userResourceIdx: unique("player_resources_user_id_resource_type").on(t.userId, t.resourceType),
         amountBounds: check("player_resources_amount_bounds_chk", sql`${t.amount} >= 0`),
     })
 );

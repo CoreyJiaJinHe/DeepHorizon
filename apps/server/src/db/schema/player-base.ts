@@ -9,6 +9,7 @@ import {
     text,
     timestamp,
     uniqueIndex,
+    unique
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { resourceTypes } from "./resources";
@@ -58,7 +59,7 @@ export const playerBaseFacilities = pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
-        uniqueIndex("player_facility_user_type_unique_idx").on(t.userId, t.facilityType),
+        unique("player_facility_user_type_unique").on(t.userId, t.facilityType),
         check("player_base_facilities_level_non_negative_chk", sql`${t.level} >= 0`),
     ]
 );

@@ -1,5 +1,5 @@
-import { GLOBAL_BASE_CAP, PLAYER_LEVEL_MULTIPLIER } from "../../db/gameConfig";
-import { FACILITY_CONFIG } from "../../db/facilityConfig";
+import { GLOBAL_BASE_CAP, PLAYER_LEVEL_MULTIPLIER } from "../db/gameConfig";
+import { FACILITY_CONFIG } from "../db/facilityConfig";
 import {
     UserSession,
     playerBase,
@@ -7,10 +7,10 @@ import {
     playerResources,
     resourceTypes,
     CORE_RESOURCE_TYPES,
-} from "../../db/schema"
+} from "../db/schema"
 
 import { and, eq, sql, getTableColumns, Table } from "drizzle-orm";
-import { db } from "../../db/client";
+import { db } from "../db/client";
 
 
 
@@ -23,13 +23,13 @@ interface CapCalculationParams {
     warehouseLevel: number;
 }
 
-/**
- * Extracts the valid level keys (e.g., 1 | 2 | 3) for a specific resource 
- * from a given configuration object.
- * * @template T - The configuration object type (e.g., typeof WAREHOUSE_CONFIG)
- *   @template R - The resource type key (e.g., 'fuel' | 'steel')
- */
-type ConfigLevel<T, R extends keyof T> = keyof T[R];
+// /**
+//  * Extracts the valid level keys (e.g., 1 | 2 | 3) for a specific resource 
+//  * from a given configuration object.
+//  * * @template T - The configuration object type (e.g., typeof WAREHOUSE_CONFIG)
+//  *   @template R - The resource type key (e.g., 'fuel' | 'steel')
+//  */
+// type ConfigLevel<T, R extends keyof T> = keyof T[R];
 
 /**
  * Calculates the absolute maximum capacity for core capped resources.
@@ -43,7 +43,7 @@ export function calculateMaxResourceCap({ playerLevel, warehouseLevel }: CapCalc
     return GLOBAL_BASE_CAP + (playerLevel * PLAYER_LEVEL_MULTIPLIER) + warehouseBonus;
 }
 
-export async function findResourceCap(user: UserSession): Promise<number> {
+export async function findResourceCap(user: { id: number }): Promise<number> {
     // Parallel lookup: Get player base metadata AND their warehouse facility status
     const [player, warehouseFacility] = await Promise.all([
         db.query.playerBase.findFirst({ where: eq(playerBase.userId, user.id) }),
@@ -71,7 +71,7 @@ export async function findResourceCap(user: UserSession): Promise<number> {
 // If player is lvl 12 and warehouse is lvl 1: 
 // 50,000 + (12 * 1000) + 0 = 62,000 max capacity!
 
-export async function regenResource(user: UserSession) {
+export async function regenResource(user: { id: number }, minutesPassed: number = 1) {
     // 3. Parallel fetch: Get industries, warehouse upgrades, and current resource balances
     // Refactored to fetch player base, unified refinery facility, wallet data, and the singular max cap threshold
     const [player, refineryFacility, currentBalances, maxCap] = await Promise.all([
@@ -105,10 +105,10 @@ export async function regenResource(user: UserSession) {
 
     // Array mapping standard resource types to their configuration-defined hourly passive generation throughput rates
     const targetRegenArray: { type: ResourceType; rate: number }[] = [
-        { type: "fuel", rate: config.fuelRegenPerHour },
-        { type: "ammo", rate: config.ammoRegenPerHour },
-        { type: "steel", rate: config.steelRegenPerHour },
-        { type: "bauxite", rate: config.bauxiteRegenPerHour }
+        { type: "fuel", rate: (config.fuelRegenPerHour / 60) * minutesPassed },
+        { type: "ammo", rate: (config.ammoRegenPerHour / 60) * minutesPassed },
+        { type: "steel", rate: (config.steelRegenPerHour / 60) * minutesPassed },
+        { type: "bauxite", rate: (config.bauxiteRegenPerHour / 60) * minutesPassed }
     ];
 
     // 3. Process each resource type to figure out how much can safely regenerate
@@ -118,7 +118,7 @@ export async function regenResource(user: UserSession) {
         const availableSpace = Math.max(0, maxCap - currentAmount);
 
         // Cap the gain to only what fits
-        const actualGain = Math.min(rate, availableSpace);
+        const actualGain = Math.floor(Math.min(rate, availableSpace));
 
         return {
             userId: player.userId,
@@ -188,7 +188,7 @@ export function accumulateColumnsOnConflict<T extends Table>(
 }
 // How to use the Accumulation Helper:
 // When a player earns loot or gathers resources, you pass the amount column into the accumulation array:
-export async function awardResource(resourceType: ResourceType, quantity: number, user: UserSession) {
+export async function awardResource(resourceType: ResourceType, quantity: number, user: { id: number }) {
     if (quantity <= 0) return;
 
     let finalAwardAmount = quantity;

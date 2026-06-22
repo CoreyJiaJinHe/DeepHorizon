@@ -20,100 +20,8 @@ import { db } from "../client"
 import { eq, notInArray, sql } from "drizzle-orm"
 
 
-
-// export async function seedEquipment() {
-
-//     // 3) Seed a small equipment template set.
-//     await db.insert(equipmentTemplates).values([
-//         {
-//             code: "aux_log_drum_canister",
-//             name: "Drum Canister",
-//             description: "Auxiliary logistics equipment",
-//             type: "auxiliary",
-//             rarity: 2,
-//             behaviorKey: "none",
-//             nationality: "Unknown",
-//             maxUpgradeLevel: 0,
-//             isAbyssalGear: false,
-//             isCraftable: true
-//         },
-//         {
-//             code: "aux_con_basic_repair_team",
-//             name: "Basic Repair Team",
-//             description: "Emergency repair consumable",
-//             type: "special",
-//             rarity: 3,
-//             behaviorKey: "none",
-//             nationality: "Unknown",
-//             maxUpgradeLevel: 0,
-//             isAbyssalGear: false,
-//             isCraftable: false
-//         },
-//         {
-//             //Old code is 127mm_twin_gun
-//             //New code:
-//             code: "wpn_dd_127mm_twin",
-//             name: "12.7cm Twin Gun Mount",
-//             description: "Upgradeable starter main gun",
-//             type: "main_gun_small",
-//             rarity: 2,
-//             behaviorKey: "none",
-//             nationality: "Japan",
-//             maxUpgradeLevel: 10,
-//             isAbyssalGear: false,
-//             isCraftable: true
-//         },
-//         {
-//             // 🌟 NEW MODEL: The upgraded variant of the gun above
-//             code: "wpn_dd_127mm_twin_mk2",
-//             name: "12.7cm Twin Gun Mount Mk2",
-//             description: "Advanced tracking anti-air dual purpose variant.",
-//             type: "main_gun_small",
-//             rarity: 3,
-//             behaviorKey: "none",
-//             nationality: "Japan",
-//             maxUpgradeLevel: 10,
-//             isAbyssalGear: false,
-//             isCraftable: false // 🌟 Cannot be directly crafted from components; must be evolved!
-//         },
-//         {
-//             code: "wpn_ac_type0_fighter",
-//             name: "Type Zero Fighter",
-//             description: "Basic Airplane Fighter",
-//             type: "fighter",
-//             rarity: 2,
-//             behaviorKey: "initial_air_battle",
-//             nationality: "Japan",
-//             maxUpgradeLevel: 10,
-//             isAbyssalGear: false,
-//             isCraftable: true
-//         },
-//         {
-//             code: "wpn_aby_127mm_single",
-//             name: "Abyssal 12.7cm Single Gun Mount",
-//             description: "A Basic Enemy main gun",
-//             type: "main_gun_small",
-//             rarity: 1,
-//             behaviorKey: "none",
-//             nationality: "Abyssal",
-//             maxUpgradeLevel: 10,
-//             isAbyssalGear: true,
-//             isCraftable: false
-//         }
-//     ]).onConflictDoUpdate({ 
-//         target: equipmentTemplates.code,
-//         set: syncColumnsOnConflict(equipmentTemplates, ['code', 'createdAt'])
-//     });
-// }
-
 export async function seedEquipmentEvolution() {
     // --- Link the Evolution Bridge ---
-    // const baseGun = await db.query.equipmentTemplates.findFirst({
-    //     where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin")
-    // });
-    // const mk2Gun = await db.query.equipmentTemplates.findFirst({
-    //     where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin_mk2")
-    // });
 
     await db.insert(equipmentEvolutions).values({
         sourceEquipmentTemplateCode: "wpn_dd_127mm_twin",
@@ -122,11 +30,6 @@ export async function seedEquipmentEvolution() {
 }
 
 export async function seedEquipmentTemplateStats() {
-    // const twinGun = await db.query.equipmentTemplates.findFirst({
-    //     where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin"),
-    // });
-    // if (!twinGun) throw new Error("Seed equipment template missing: wpn_dd_127mm_twin");
-
     await db.insert(equipmentTemplateStats).values([
         { equipmentTemplateCode: "wpn_dd_127mm_twin", statKey: "firepower", statValue: 2 },
         { equipmentTemplateCode: "wpn_dd_127mm_twin", statKey: "aa", statValue: 1 },
@@ -139,17 +42,6 @@ export async function seedEquipmentTemplateStats() {
 }
 
 export async function seedEquipmentImprovement() {
-    // const twinGun = await db.query.equipmentTemplates.findFirst({
-    //     where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin"),
-    // });
-    // const mk2Gun = await db.query.equipmentTemplates.findFirst({
-    //     where: eq(equipmentTemplates.code, "wpn_dd_127mm_twin_mk2"),
-    // });
-
-    // if (!twinGun || !mk2Gun) {
-    //     throw new Error("Seed components required for upgrade costs are missing!");
-    // }
-
     // 1. Seed standard material resource costs
     await db.insert(equipmentTemplateUpgradeCosts).values([
         { equipmentTemplateCode: "wpn_dd_127mm_twin", upgradeLevel: 1, resourceType: "fuel", amount: 30 },
@@ -176,8 +68,6 @@ export async function seedEquipmentImprovement() {
         quantity: 1
     }).onConflictDoNothing();
 }
-
-
 
 //JSON Importer
 export interface JsonCraftingRecipe {
