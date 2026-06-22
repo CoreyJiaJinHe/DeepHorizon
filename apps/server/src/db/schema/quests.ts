@@ -150,8 +150,8 @@ export const questRewards = pgTable(
             .references(() => questDefinitions.id, { onDelete: "cascade" }),
         rewardType: questRewardTypeEnum("reward_type").notNull(),
         resourceType: resourceTypes("resource_type"),
-        equipmentTemplateId: integer("equipment_template_id").references(() => equipmentTemplates.id, { onDelete: "restrict" }),
-        shipTemplateId: integer("ship_template_id").references(() => shipTemplates.id, { onDelete: "restrict" }),
+        equipmentTemplateCode: text("equipment_template_code").references(() => equipmentTemplates.code, { onDelete: "restrict" }),
+        shipTemplateCode: text("ship_template_code").references(() => shipTemplates.code, { onDelete: "restrict" }),
         amount: integer("amount").notNull().default(1),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
@@ -165,11 +165,11 @@ export const questRewards = pgTable(
         check(
             "quest_rewards_reward_shape_chk",
             sql`(
-                (${t.rewardType} = 'resource' and ${t.resourceType} is not null and ${t.equipmentTemplateId} is null and ${t.shipTemplateId} is null)
+                (${t.rewardType} = 'resource' and ${t.resourceType} is not null and ${t.equipmentTemplateCode} is null and ${t.shipTemplateCode} is null)
                 or
-                (${t.rewardType} = 'equipment' and ${t.resourceType} is null and ${t.equipmentTemplateId} is not null and ${t.shipTemplateId} is null)
+                (${t.rewardType} = 'equipment' and ${t.resourceType} is null and ${t.equipmentTemplateCode} is not null and ${t.shipTemplateCode} is null)
                 or
-                (${t.rewardType} = 'ship' and ${t.resourceType} is null and ${t.equipmentTemplateId} is null and ${t.shipTemplateId} is not null)
+                (${t.rewardType} = 'ship' and ${t.resourceType} is null and ${t.equipmentTemplateCode} is null and ${t.shipTemplateCode} is not null)
             )`
         ),
     ]

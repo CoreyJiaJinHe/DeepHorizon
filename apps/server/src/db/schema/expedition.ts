@@ -158,7 +158,11 @@ export const expeditionRewardModifiers = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => ({
-        expeditionTemplateIdx: index("expedition_reward_modifiers_template_idx").on(t.expeditionTemplateId),
+        modifierUnique: uniqueIndex("expedition_reward_modifiers_composite_uq_idx").on(
+            t.expeditionTemplateId,
+            t.triggerEquipmentTag,
+            t.resourceType),
+
         minimumTagCountPositive: check(
             "expedition_reward_modifiers_minimum_tag_count_positive_chk",
             sql`${t.minimumTagCount} > 0`
@@ -202,9 +206,13 @@ export const playerExpeditionRuns = pgTable(
     },
     (t) => ({
         userIdx: index("player_expedition_runs_user_idx").on(t.userId),
-        fleetIdx: index("player_expedition_runs_fleet_idx").on(t.fleetId),
+        fleetBusyUnique: uniqueIndex("player_expedition_runs_fleet_busy_uq_idx")
+        .on(t.fleetId)
+        .where(sql`status = 'running'`),    
         statusIdx: index("player_expedition_runs_status_idx").on(t.status),
-        claimKeyIdx: index("player_expedition_runs_claim_idempotency_key_idx").on(t.claimIdempotencyKey),
+        claimKeyUnique: uniqueIndex("player_expedition_runs_claim_key_uq_idx")
+            .on(t.claimIdempotencyKey)
+            .where(sql`claim_idempotency_key IS NOT NULL`),
         fuelCostSnapshotNonNegative: check(
             "player_expedition_runs_fuel_cost_snapshot_non_negative_chk",
             sql`${t.fuelCostSnapshot} >= 0`

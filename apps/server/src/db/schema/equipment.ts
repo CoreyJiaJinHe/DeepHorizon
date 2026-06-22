@@ -76,6 +76,7 @@ export const equipmentTagEnum = pgEnum("equipment_tag", [
     "aa_gun",
     "landing_craft",
     "auxiliary",
+    "auxiliary_resource",
     "drum",
     "special_ammo",
     "armor",

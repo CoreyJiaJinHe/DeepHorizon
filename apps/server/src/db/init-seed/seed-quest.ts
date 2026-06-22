@@ -7,6 +7,7 @@ import {
     questDefinitions,
     questObjectives,
     questRewards,
+    questRewardTypeEnum
 } from "../schema";
 import { db } from "../client"
 import { eq, and } from "drizzle-orm"
@@ -270,7 +271,7 @@ export async function seedQuestRewards() {
         {
             questDefinitionId: questByCode.get("monthly_clear_a_plus")!,
             rewardType: "equipment",
-            equipmentTemplateId: twinGun.id,
+            equipmentTemplateCode: twinGun.code,
             amount: 1,
         },
         {
@@ -282,7 +283,7 @@ export async function seedQuestRewards() {
         {
             questDefinitionId: questByCode.get("one_time_first_clear")!,
             rewardType: "ship",
-            shipTemplateId: fubukiTemplate.id,
+            shipTemplateCode: fubukiTemplate.code,
             amount: 1,
         },
         {
@@ -300,7 +301,7 @@ export async function seedQuestRewards() {
         {
             questDefinitionId: questByCode.get("chain_starter_3")!,
             rewardType: "equipment",
-            equipmentTemplateId: twinGun.id,
+            equipmentTemplateCode: twinGun.code,
             amount: 1,
         },
     ]).onConflictDoNothing();
