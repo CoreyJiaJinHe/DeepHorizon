@@ -1,0 +1,78 @@
+/* =========================================================
+   0. GLOBAL SYSTEM THEME TOKEN MATRIX
+   ========================================================= */
+
+/* DEFAULT baseline configuration (Light Mode) - Matches when no theme or light theme is set */
+:root, [data-theme="light"] {
+  --bg-main: #f8fafc;
+  --bg-ambient: radial-gradient(circle at center, #ffffff 0%, #cbd5e1 100%);
+  --bg-surface: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+  --bg-sub-bar: rgba(0, 0, 0, 0.05);
+  --bg-nav-btn: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  --bg-sidebar: rgba(241, 245, 249, 0.9);
+  --bg-sidebar-btn: linear-gradient(90deg, #f8fafc 0%, #e2e8f0 100%);
+  --bg-resource: rgba(226, 232, 240, 0.6);
+  
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
+  --color-username: #1d4ed8;
+  
+  --border-color: #cbd5e1;
+  --accent-color: #3b82f6;
+
+  /* --- FIXED: THEME PALETTE OVERLAY MATRIX ADDITIONS --- */
+  --bg-overlay: #f8fafc;
+  --bg-home-hub: radial-gradient(circle, #2563eb 0%, #1d4ed8 100%);
+  --border-home-hub: #3b82f6;
+  --shadow-home-hub: rgba(37, 99, 235, 0.4);
+}
+
+/* OVERRIDE PROFILE 01: Obsidian Canvas (Dark Mode) */
+[data-theme="dark"] {
+  --bg-main: #040714;
+  --bg-ambient: radial-gradient(circle at center, #111428 0%, #050711 100%);
+  --bg-surface: linear-gradient(180deg, rgba(12, 20, 39, 0.95) 0%, rgba(7, 11, 22, 0.9) 100%);
+  --bg-sub-bar: rgba(0, 0, 0, 0.2);
+  --bg-nav-btn: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  --bg-sidebar: rgba(10, 15, 30, 0.85);
+  --bg-sidebar-btn: linear-gradient(90deg, #111827 0%, #1f2937 100%);
+  --bg-resource: rgba(15, 23, 42, 0.6);
+  
+  --color-text: #f0f4f8;
+  --color-text-muted: #94a3b8;
+  --color-username: #93c5fd;
+  
+  --border-color: #1a2e5c;
+  --accent-color: #38bdf8;
+
+  /* --- FIXED: THEME PALETTE OVERLAY MATRIX ADDITIONS --- */
+  --bg-overlay: #0c1427;
+  --bg-home-hub: radial-gradient(circle, #2563eb 0%, #1d4ed8 100%);
+  --border-home-hub: #60a5fa;
+  --shadow-home-hub: rgba(56, 189, 248, 0.4);
+}
+
+/* OVERRIDE PROFILE 02: Tactical Paper Terminal (Beige Mode) */
+[data-theme="beige"] {
+  --bg-main: #f5f5dc;
+  --bg-ambient: radial-gradient(circle at center, #fafaf2 0%, #e5e5c7 100%);
+  --bg-surface: linear-gradient(180deg, #ededcf 0%, #deddb6 100%);
+  --bg-sub-bar: rgba(0, 0, 0, 0.06);
+  --bg-nav-btn: linear-gradient(180deg, #fbfbf4 0%, #ededcf 100%);
+  --bg-sidebar: rgba(237, 237, 207, 0.9);
+  --bg-sidebar-btn: linear-gradient(90deg, #f5f5dc 0%, #deddb6 100%);
+  --bg-resource: rgba(222, 221, 182, 0.6);
+  
+  --color-text: #2b2b24;
+  --color-text-muted: #70705a;
+  --color-username: #7c2d12;
+  
+  --border-color: #b5b48f;
+  --accent-color: #c2410c;
+
+  /* --- FIXED: THEME PALETTE OVERLAY MATRIX ADDITIONS --- */
+  --bg-overlay: #ededcf;
+  --bg-home-hub: radial-gradient(circle, #ea580c 0%, #c2410c 100%);
+  --border-home-hub: #f97316;
+  --shadow-home-hub: rgba(249, 115, 22, 0.4);
+}

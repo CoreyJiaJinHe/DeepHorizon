@@ -1,66 +1,8 @@
 /* =========================================================
-   0. GLOBAL SYSTEM THEME TOKEN MATRIX
+   COMPOSITE ENVIRONMENT ASSETS
    ========================================================= */
+@import "../themes/DeepHorizonTheme.css";
 
-/* DEFAULT baseline configuration bound exclusively to the frame wrapper (Light Mode) */
-.frameContainer {
-  /* Force the canvas to consume 100% of the viewport stream */
-  --bg-main: #f8fafc;
-  --bg-ambient: radial-gradient(circle at center, #ffffff 0%, #cbd5e1 100%);
-  --bg-surface: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
-  --bg-sub-bar: rgba(0, 0, 0, 0.05);
-  --bg-nav-btn: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
-  --bg-sidebar: rgba(241, 245, 249, 0.9);
-  --bg-sidebar-btn: linear-gradient(90deg, #f8fafc 0%, #e2e8f0 100%);
-  --bg-resource: rgba(226, 232, 240, 0.6);
-  
-  --color-text: #0f172a;
-  --color-text-muted: #475569;
-  --color-username: #1d4ed8;
-  
-  --border-color: #cbd5e1;
-  --accent-color: #3b82f6;
-}
-
-/* OVERRIDE PROFILE 01: Obsidian Canvas (Dark Mode) */
-.frameContainer[data-theme="dark"] {
-  /* Force the canvas to consume 100% of the viewport stream */
-  --bg-main: #040714;
-  --bg-ambient: radial-gradient(circle at center, #111428 0%, #050711 100%);
-  --bg-surface: linear-gradient(180deg, rgba(12, 20, 39, 0.95) 0%, rgba(7, 11, 22, 0.9) 100%);
-  --bg-sub-bar: rgba(0, 0, 0, 0.2);
-  --bg-nav-btn: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-  --bg-sidebar: rgba(10, 15, 30, 0.85);
-  --bg-sidebar-btn: linear-gradient(90deg, #111827 0%, #1f2937 100%);
-  --bg-resource: rgba(15, 23, 42, 0.6);
-  
-  --color-text: #f0f4f8;
-  --color-text-muted: #94a3b8;
-  --color-username: #93c5fd;
-  
-  --border-color: #1a2e5c;
-  --accent-color: #38bdf8;
-}
-
-/* OVERRIDE PROFILE 02: Tactical Paper Terminal (Beige Mode) */
-.frameContainer[data-theme="beige"] {
-  /* Force the canvas to consume 100% of the viewport stream */
-  --bg-main: #f5f5dc;
-  --bg-ambient: radial-gradient(circle at center, #fafaf2 0%, #e5e5c7 100%);
-  --bg-surface: linear-gradient(180deg, #ededcf 0%, #deddb6 100%);
-  --bg-sub-bar: rgba(0, 0, 0, 0.06);
-  --bg-nav-btn: linear-gradient(180deg, #fbfbf4 0%, #ededcf 100%);
-  --bg-sidebar: rgba(237, 237, 207, 0.9);
-  --bg-sidebar-btn: linear-gradient(90deg, #f5f5dc 0%, #deddb6 100%);
-  --bg-resource: rgba(222, 221, 182, 0.6);
-  
-  --color-text: #2b2b24;
-  --color-text-muted: #70705a;
-  --color-username: #7c2d12;
-  
-  --border-color: #b5b48f;
-  --accent-color: #c2410c;
-}
 
 /* =========================================================
    1. FIXED ASPECT RATIO CANVAS (Flex-Isolating Layout)
@@ -184,6 +126,18 @@
   color: #ffffff;
 }
 
+/* Theme cycler prototype interface style map */
+.themeToggleBtn {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  border: 1px solid #f87171;
+  color: #ffffff;
+  padding: 12px 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
 .resourceMatrix {
   display: grid;
   grid-template-columns: repeat(2, 120px);
@@ -241,29 +195,39 @@
   background: var(--accent-color);
 }
 
+/* Highlight style configuration for state tracing active side buttons */
+.activeSidebarBtn {
+  color: #ffffff;
+  border-color: var(--accent-color);
+  background: var(--accent-color);
+}
+
 .ambientViewport {
   flex: 1;
   position: relative;
   background: var(--bg-ambient);
-  /* Allow radial components to draw outside the viewport matrix box cleanly */
-  overflow: visible; 
+  overflow: hidden; 
+}
+
+.viewportContent {
+  padding: 30px;
+  color: var(--color-text);
 }
 
 /* =========================================================
-   4. THREE-PRONG CIRCUMFERENCE EXTENSION (Massive Corner Hub)
+   5. THREE-PRONG CIRCUMFERENCE EXTENSION (Massive Corner Hub)
    ========================================================= */
 .sortieControlHub {
   /* CRITICAL NOTE: Core box dimensions, tracking, and absolute screen boundaries
-     are handled COMPLETELY via dynamic Javascript injection in the TSX layout. 
-     Do not assign position, top, left, bottom, right, or transform variables here 
-     to prevent browser engine specificity overrides. */
+      are handled COMPLETELY via dynamic Javascript injection in the TSX layout. 
+      Do not assign position, top, left, bottom, right, or transform variables here 
+      to prevent browser engine specificity overrides. */
   z-index: 1000;
   overflow: visible; /* Required: Prevents projecting fan nodes from being masked by container box */
 }
 
 .circleSortieBtn {
-  /* THE FIX: Removed position: absolute. The main button fills the parent container
-     naturally so its position stays locked exactly where the TSX file puts it. */
+  /* The main button fills the parent container naturally so its position stays locked exactly where the TSX file puts it. */
   width: 100%;
   height: 100%;
   border-radius: 50%;
@@ -276,11 +240,18 @@
   cursor: pointer;
   z-index: 5; /* Baseline command plane depth layout */
   box-shadow: 0 0 35px rgba(239, 68, 68, 0.5);
-  transition: transform 0.2s ease;
+  transition: transform 0.2s ease, background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 /* Micro-interactions: Scale origin maps to true center layout */
 .circleSortieBtn:hover { transform: scale(1.04); }
 .circleSortieBtn.btnActive { transform: scale(0.96); }
+
+/* Requirement 2 Override: Distinct color framework applied when morphing into Home state */
+.circleHomeMode {
+  background: var(--bg-home-hub) !important;
+  border-color: var(--border-home-hub) !important;
+  box-shadow: 0 0 25px var(--shadow-home-hub) !important;
+}
 
 .sortieFanMenu {
   position: absolute;
@@ -290,8 +261,6 @@
   height: 100%;
   pointer-events: none; /* Stops dormant parent menu blocks from swallowing canvas mouse tracking */
 }
-/* Re-engage interaction mapping parameters exclusively when the fan array is active */
-.fanActive { pointer-events: auto; }
 
 .fanNode {
   position: absolute;
@@ -366,17 +335,17 @@
 /* 1. Node 1: Deploys straight LEFT (0° baseline horizontal ray) */
 .fanActive .nodeSortie {
   opacity: 1;
-  transform: translate(-50%, -50%) rotate(0deg) translateX(calc(-50% - 120px));
+  transform: translate(-50%, -50%) rotate(0deg) translateX(calc(-44% - var(--hub-offset)));
 }
 
 /* 2. Node 2: Deploys evenly split on the 30° diagonal ray */
 .fanActive .nodeExercise {
   opacity: 1;
-  transform: translate(-50%, -50%) rotate(30deg) translateX(calc(-50% - 120px));
+  transform: translate(-50%, -50%) rotate(30deg) translateX(calc(-44% - var(--hub-offset)));
 }
 
 /* 3. Node 3: Deploys at a clean 60° ray, angling nicely into the viewport canvas */
 .fanActive .nodeExpeditions {
   opacity: 1;
-  transform: translate(-50%, -50%) rotate(60deg) translateX(calc(-50% - 120px));
+  transform: translate(-50%, -50%) rotate(60deg) translateX(calc(-44% - var(--hub-offset)));
 }

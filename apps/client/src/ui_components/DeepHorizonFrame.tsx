@@ -1,6 +1,51 @@
-import React, { useState, useEffect, useRef } from 'react';
-// 1. Import the CSS module
+import React, { useReducer, useRef, useEffect, useState } from 'react';
+// Import the CSS module
 import styles from './DeepHorizonFrame.module.css';
+import { useClickOutside } from '../hooks/useClickOutside'
+import { DefaultOverlay } from './DefaultOverlay';
+
+// ============================================================================
+// REDUCER & STATE DEFINITIONS
+// ============================================================================
+type ViewType = 'home' | 'base' | 'fleet' | 'resupply' | 'refit' | 'repair' | 'build' | 'improve';
+
+interface UIState {
+    currentView: ViewType;
+    isSortieFanOpen: boolean;
+}
+
+type UIAction =
+    | { type: 'SET_VIEW'; payload: ViewType }
+    | { type: 'TOGGLE_SORTIE_FAN' }
+    | { type: 'CLOSE_SORTIE_FAN' };
+
+const initialUIState: UIState = {
+    currentView: 'home',
+    isSortieFanOpen: false,
+};
+
+function uiReducer(state: UIState, action: UIAction): UIState {
+    switch (action.type) {
+        case 'SET_VIEW':
+            return {
+                ...state,
+                currentView: action.payload,
+                isSortieFanOpen: false, // Auto-close fan menu on navigation
+            };
+        case 'TOGGLE_SORTIE_FAN':
+            return {
+                ...state,
+                isSortieFanOpen: !state.isSortieFanOpen,
+            };
+        case 'CLOSE_SORTIE_FAN':
+            return {
+                ...state,
+                isSortieFanOpen: false,
+            };
+        default:
+            return state;
+    }
+}
 
 interface PlayerData {
     level: number;
@@ -34,13 +79,67 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     const [currentTheme, setCurrentTheme] = useState<StageTheme>('dark');
 
     const handleCycleTheme = () => {
-    const currentIndex = STAGE_THEMES.indexOf(currentTheme);
-    const nextIndex = (currentIndex + 1) % STAGE_THEMES.length;
-    setCurrentTheme(STAGE_THEMES[nextIndex]);
+        const currentIndex = STAGE_THEMES.indexOf(currentTheme);
+        const nextIndex = (currentIndex + 1) % STAGE_THEMES.length;
+        setCurrentTheme(STAGE_THEMES[nextIndex]);
     };
 
     // Sortie Menu Expansion State
-    const [isSortieOpen, setIsSortieOpen] = useState(false);
+    // const [isSortieOpen, setIsSortieOpen] = useState(false);
+    // const sortieRef = useRef<HTMLDivElement>(null)
+    // useClickOutside(sortieRef, () => {
+    //     if (isSortieOpen) setIsSortieOpen(false);
+    // });
+    // FIXED: Click-outside hook now accurately dispatches to the central UI state tracking matrix
+    const sortieRef = useRef<HTMLDivElement>(null)
+    useClickOutside(sortieRef, () => {
+        if (state.isSortieFanOpen) {
+            dispatch({ type: 'CLOSE_SORTIE_FAN' });
+        }
+    });
+
+
+
+    const lastCheckTimeRef = useRef<number>(Date.now());
+    const [state, dispatch] = useReducer(uiReducer, initialUIState);
+    // --- Core Action Coordinator ---
+    const handleNavigation = async (targetView: ViewType) => {
+        dispatch({ type: 'SET_VIEW', payload: targetView });
+
+        // Lazy resource catch-up checker when returning Home
+        if (targetView === 'home') {
+            const now = Date.now();
+            const sixtySeconds = 60 * 1000;
+
+            if (now - lastCheckTimeRef.current >= sixtySeconds) {
+                console.log("[Resource Sync] 1 minute elapsed. Triggering catch-up passive generation...");
+                try {
+                    const response = await fetch(`${apiUrl}/api/player/sync-base`, { method: 'POST' });
+                    //The above route does not exist yet. It's a work in progress.
+                    const data = await response.json();
+                    if (data.success) {
+                        // Global resource context refresh logic will go here
+                        lastCheckTimeRef.current = Date.now();
+                    }
+                } catch (err) {
+                    console.error("Resource background sync failed:", err);
+                }
+            }
+        }
+    };
+
+    // --- Dynamic Control Hub Action ---
+    const handleMainHubClick = (e: React.MouseEvent) => {
+        if (state.currentView !== 'home') {
+            // If an overlay is open, this button morphs into 'Home' and resets the view
+            handleNavigation('home');
+        } else {
+            // Default behavior on base screen: Toggles the fan-out options
+                dispatch({ type: 'TOGGLE_SORTIE_FAN' });
+        }
+    };
+
+
 
     // --- STUBS: Navigation Handlers ---
     const handleNavClick = (view: string) => {
@@ -56,11 +155,10 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     // --- STUBS: Sortie Action Handlers ---
     const handleSortieAction = (mode: string) => {
         console.log(`Launching operational mode: ${mode}`);
-        setIsSortieOpen(false); // Close menu after choice
     };
 
     // Easily extendable Left Sidebar button configuration array
-    const sidebarButtons = [
+    const sidebarButtons: { id: ViewType; label: string }[] = [
         { id: 'fleet', label: 'Fleet' },
         { id: 'resupply', label: 'Resupply' },
         { id: 'refit', label: 'Refit' },
@@ -81,14 +179,8 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
 
     // Track viewport scale to dynamically calculate button dimensions
     const [windowWidth, setWindowWidth] = useState(window.innerWidth);
-    const [windowHeight, setWindowHeight] = useState(window.innerHeight);
-
     useEffect(() => {
-        const handleResize = () => {
-            setWindowWidth(window.innerWidth);
-            setWindowHeight(window.innerHeight);
-        }
-
+        const handleResize = () => setWindowWidth(window.innerWidth);
         window.addEventListener('resize', handleResize);
         return () => window.removeEventListener('resize', handleResize);
     }, []);
@@ -96,10 +188,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     // MATHEMATICAL BASIS FOR THE HUBS RADIUS:
     // Dynamically scales between 180px and 260px based on screen size (14% of width)
     const hubSize = Math.max(180, Math.min(260, windowWidth * 0.14));
-
-    // Set the precise distance from the screen edge (almost touching the corner)
-    const edgeMargin = 12;
-
+    const hubRadius = hubSize / 2;
 
 
 
@@ -128,14 +217,15 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                 {/* Row B: Navigation & Resource Hub */}
                 <div className={styles.gameNavBar}>
                     <div className={styles.navButtonsGroup}>
-                        <button onClick={() => handleNavClick('shop')} className={styles.navBtn}>Item Shop</button>
                         <button onClick={() => handleNavClick('glossary')} className={styles.navBtn}>Glossary</button>
                         <button onClick={() => handleNavClick('info')} className={styles.navBtn}>Player Info</button>
-                        <button onClick={() => handleNavClick('quest')} className={styles.navBtn}>Quest</button>
-                        <button 
+                        <button onClick={() => handleNavClick('quest')} className={styles.navBtn}>Missions</button>
+                        <button onClick={() => handleNavClick('item')} className={styles.navBtn}>Items</button>
+                        <button onClick={() => handleNavClick('shop')} className={styles.navBtn}>Item Shop</button>
+                        <button
                             onClick={handleCycleTheme}
                             className={styles.themeToggleBtn}
-                            >
+                        >
                             Current Console Mode: {currentTheme.toUpperCase()}
                         </button>
                     </div>
@@ -159,63 +249,87 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                     {sidebarButtons.map((btn) => (
                         <button
                             key={btn.id}
-                            onClick={() => handleCommandClick(btn.id)}
-                            className={styles.sidebarBtn}
+                            onClick={() => handleNavigation(btn.id)}
+                            className={`${styles.sidebarBtn} ${state.currentView === btn.id ? styles.activeSidebarBtn : ''}`}
                         >
                             {btn.label}
                         </button>
                     ))}
                 </aside>
 
-                {/* Dynamic Background Viewport (Base Layer Canvas) */}
+                {/* Main Viewport Workspace Container */}
                 <main className={styles.ambientViewport}>
+                    {/* The Background Base Layer Context */}
                     <div className={styles.viewportContent}>
-                        {/* Standard base graphics or scene renders inside here */}
+                        <h2>Main Base Viewport Layer</h2>
+                        <p>This background layer remains active behind sliding command nodes.</p>
                     </div>
 
                     {/* =========================================================
-              3. LOWER RIGHT HUB: RADIAL SORTIE SLIDEOUT (Dynamic Engine)
-              ========================================================= */}
-                    {(() => {
-                        // Read the exact rendered positions of the game container
-                        const rect = frameRef.current?.getBoundingClientRect();
-
-                        // Fallback to viewport defaults if ref hasn't rendered on initial tick
-                        const targetTop = rect ? rect.bottom : windowHeight;
-                        const targetLeft = rect ? rect.right : windowWidth;
-
-                        return (
-                            <div
-                                className={styles.sortieControlHub}
-                                style={{
-                                    position: 'fixed',
-                                    bottom: '12px',     /* Absolute distance from the bottom window edge */
-                                    right: '12px',      /* Absolute distance from the right window edge */
-                                    width: `${hubSize}px`,
-                                    height: `${hubSize}px`,
-                                    overflow: 'visible'
-                                }}
-                            >
-
-                                {/* Core Circular Trigger Toggle */}
-                                <button
-                                    onClick={() => setIsSortieOpen(!isSortieOpen)}
-                                    className={`${styles.circleSortieBtn} ${isSortieOpen ? styles.btnActive : ''}`}
-                                >
-                                    Sortie
-                                </button>
-                                {/* Fan-out menu nodes */}
-                                <div className={`${styles.sortieFanMenu} ${isSortieOpen ? styles.fanActive : ''}`}>
-                                    <button onClick={() => handleSortieAction('sortie')} className={`${styles.fanNode} ${styles.nodeSortie}`}>Sortie</button>
-                                    <button onClick={() => handleNavClick('exercise')} className={`${styles.fanNode} ${styles.nodeExercise}`}>Exercise</button>
-                                    <button onClick={() => handleNavClick('expeditions')} className={`${styles.fanNode} ${styles.nodeExpeditions}`}>Expeditions</button>
-                                </div>
-
-                            </div>
-                        );
-                    })()}
+                      DYNAMIC OVERLAY ENGINE (Using our new Shell Component)
+                      ========================================================= */}
+                    {sidebarButtons.filter(b => b.id !== 'home').map((button) => (
+                        <DefaultOverlay
+                            key={button.id}
+                            isOpen={state.currentView === button.id}
+                            headerText={`${button.label.toUpperCase()} COMMAND OVERLAY MODULE`}
+                            onClose={() => handleNavigation('home')}
+                        >
+                            {/* FUTURE SPECIALIZED CONTENT GOES HERE:
+                                
+                            */}
+                            <p>Custom content specialized for the {button.label} module will load directly inside this section.</p>
+                        </DefaultOverlay>
+                    ))}
                 </main>
             </div>
+
+            {/* Dynamic Background Viewport (Base Layer Canvas)
+                <main className={styles.ambientViewport}>
+                    <div className={styles.viewportContent}>
+                        {/* Standard base graphics or scene renders inside here 
+                    </div>
+                */}
+
+            {/* =========================================================
+              3. LOWER RIGHT HUB: RADIAL SORTIE SLIDEOUT (Dynamic Engine)
+              ========================================================= */}
+            {(() => {
+                return (
+                    <div
+                        className={styles.sortieControlHub}
+                        ref={sortieRef}
+                        style={{
+                            position: 'fixed',
+                            bottom: '12px',     /* Absolute distance from the bottom window edge */
+                            right: '12px',      /* Absolute distance from the right window edge */
+                            width: `${hubSize}px`,
+                            height: `${hubSize}px`,
+                            overflow: 'visible',
+                            /*Dynamically exposes the exact circle boundary limit to the CSS engine */
+                            '--hub-offset': `${hubRadius}px`
+                        } as React.CSSProperties
+                        }
+                    >
+
+                        {/* Core Circular Trigger Toggle */}
+                        <button
+                            onClick={handleMainHubClick}
+                            className={`${styles.circleSortieBtn} ${state.currentView !== 'home' ? styles.circleHomeMode : ''
+                                } ${state.isSortieFanOpen ? styles.btnActive : ''}`}
+                        >
+                            {state.currentView === 'home' ? 'Sortie' : 'Home'}
+                        </button>
+                        {/* Fan-out menu nodes */}
+                        <div className={`${styles.sortieFanMenu} ${state.isSortieFanOpen ? styles.fanActive : ''}`}>
+                            <button onClick={() => handleNavClick('sortie')} className={`${styles.fanNode} ${styles.nodeSortie}`}>Sortie</button>
+                            <button onClick={() => handleNavClick('exercise')} className={`${styles.fanNode} ${styles.nodeExercise}`}>Exercise</button>
+                            <button onClick={() => handleNavClick('expeditions')} className={`${styles.fanNode} ${styles.nodeExpeditions}`}>Expeditions</button>
+                        </div>
+
+                    </div>
+                );
+            })()}
 
             {/* --- FUTURE OVERLAY LAYER TARGET --- */}
             {/* Overlays like <InventoryModal /> will be conditionally mounted here 
