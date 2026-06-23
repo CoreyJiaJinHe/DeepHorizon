@@ -3,17 +3,14 @@ import { useAuth } from './hooks/useAuth';
 import { LoginForm } from './ui_components/LoginForm';
 import { RegisterForm } from './ui_components/RegisterForm';
 import { StartGame } from './ui_components/StartGame'; // Imported StartGame component
+import { DeepHorizonFrame } from './ui_components/DeepHorizonFrame';
 
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
 import './App.css'
 
 // Define the API base URL
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
 function App() {
-  const [count, setCount] = useState(0)
   // 1. Use the custom hook for all auth logic
   const {
     isLoggedIn,
@@ -44,7 +41,7 @@ function App() {
     if (isLoggedIn) {
       // Reset states just in case logging back in
       setIsRedirected(false);
-      setRedirectCountdown(5);
+      setRedirectCountdown(0.1);
 
       const timer = setInterval(() => {
         setRedirectCountdown((prev) => {
@@ -98,7 +95,7 @@ function App() {
     setGameLoading(true);
     setGameError(null);
     console.log("Contacting gateway server to initialize game session...");
-    
+
     try {
       // Ensure credentials/cookies pass through if your fastify backend uses session cookies
       const response = await fetch(`${API_URL}/player/play`, {
@@ -128,41 +125,25 @@ function App() {
   };
 
 
-  // Condition 1: If redirected after successful login, show an empty page (with navbar)
-  if (isLoggedIn && isRedirected) {
-    return (
-      <>
-        <nav className="navbar">
-          <div className="nav-logo">MyApp</div>
-          <ul className="nav-links">
-            <li>
-              <button onClick={handleLogout} className="nav-btn logout-variant">Logout</button>
-            </li>
-          </ul>
-        </nav>
-        <div className="empty-page-container">
-          {isPlaying ? (
-            // --- MAIN GAME FRAME WORKSPACE ---
-            <div className="game-frame-placeholder">
-              <h2>Main Game Window Loaded!</h2>
-              <p>Welcome Commander, Level: {playerData?.level}</p>
-              {/* <MainGameFrame playerData={playerData} /> */}
-            </div>
-          ) : (
-            // --- START GAME LAUNCHPAD SCREEN ---
-            <div style={{ textAlign: 'center' }}>
-              {gameError && <p className="error-message" style={{ color: 'red' }}>{gameError}</p>}
-              <StartGame onStart={handleStartGame} />
-              {gameLoading && <p>Loading fleet protocols and calculating offline passive generation...</p>}
-            </div>
-          )}
-        </div>
-      </>
-    );
-  }
+useEffect(() => {
+    const rootEl = document.getElementById('root');
+    if (!rootEl) return;
 
+    if (isLoggedIn && isRedirected && isPlaying) {
+      rootEl.style.width = '100vw';
+      rootEl.style.maxWidth = '100%';
+      rootEl.style.margin = '0';
+      rootEl.style.borderInline = 'none';
+    } else {
+      // Revert completely back to original App.css values when not playing
+      rootEl.style.width = '';
+      rootEl.style.maxWidth = '';
+      rootEl.style.margin = '';
+      rootEl.style.borderInline = '';
+    }
+  }, [isLoggedIn, isRedirected, isPlaying]);
 
-  return (
+return (
     <>
       {/* --- Fixed Navbar Layout --- */}
       <nav className="navbar">
@@ -187,130 +168,71 @@ function App() {
       </nav>
 
       {/* --- Auth Section --- */}
-      {isLoggedIn ? (
-        <div className="login-success-message" style={{ textAlign: 'center', marginTop: '100px' }}>
-          <h2>Login successful!</h2>
-          <p>You are now logged in as <strong>{userName}</strong></p>
-          <p>Redirecting in {redirectCountdown} second{redirectCountdown !== 1 ? "s" : ""}...</p>
-          <button onClick={handleLogout} className="nav-btn logout-variant" style={{ marginTop: '20px' }}>Cancel / Logout</button>
-        </div>
-      ) : (
-        loginUIState && (
-          <div className="login-container">
-            {showRegister ? (
-              <RegisterForm
-                onRegister={handleRegister}
-                onSwitchToLogin={() => setShowRegister(false)}
-                error={error}
-                isLoading={isLoading}
-              />
-            ) : (
-              <LoginForm
-                onLogin={handleLogin}
-                onSwitchToRegister={() => setShowRegister(true)}
-                error={error}
-                isLoading={isLoading}
-              />
-            )}
+      {isLoggedIn && isRedirected ? (
+        isPlaying ? (
+          // --- MAIN GAME FRAME WORKSPACE ---
+          /* Position fixed breaks out of the 1126px global #root container constraints completely */
+          <div className="game-frame-placeholder" style={{ 
+            position: 'fixed',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            top: '60px', /* Matches the height of your navbar */
+            width: '100vw',
+            margin: 0,
+            padding: 0,
+            zIndex: 10
+          }}>
+            <DeepHorizonFrame
+              initialPlayerData={playerData}
+              apiUrl={API_URL}
+              userName={userName}
+              onLogout={handleLogout} />
+          </div>
+        ) : (
+          // --- START GAME LAUNCHPAD SCREEN ---
+          <div className="empty-page-container">
+            <div style={{ textAlign: 'center' }}>
+              {gameError && <p className="error-message" style={{ color: 'red' }}>{gameError}</p>}
+              <StartGame onStart={handleStartGame} />
+              {gameLoading && <p>Loading fleet protocols and calculating offline passive generation...</p>}
+            </div>
           </div>
         )
-      )}
-      {/* --- Vite Default Content (Only show if NOT logged in and NOT viewing login screen) --- */}
-      {!isLoggedIn && !loginUIState && (
-        <div className="vite-default" style={{ marginTop: '80px' }}>
-          <section id="center">
-            <div className="hero">
-              <img src={heroImg} className="base" width="170" height="179" alt="" />
-              <img src={reactLogo} className="framework" alt="React logo" />
-              <img src={viteLogo} className="vite" alt="Vite logo" />
+      ) : (
+        <>
+          {isLoggedIn ? (
+            <div className="login-success-message" style={{ textAlign: 'center', marginTop: '100px' }}>
+              <h2>Login successful!</h2>
+              <p>You are now logged in as <strong>{userName}</strong></p>
+              <p>Redirecting in {redirectCountdown} second{redirectCountdown !== 1 ? "s" : ""}...</p>
+              <button onClick={handleLogout} className="nav-btn logout-variant" style={{ marginTop: '20px' }}>Cancel / Logout</button>
             </div>
-            <div>
-              <h1>Get started</h1>
-              <p>
-                Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-              </p>
-            </div>
-            <button
-              type="button"
-              className="counter"
-              onClick={() => setCount((count) => count + 1)}
-            >
-              Count is {count}
-            </button>
-          </section>
-
-          <div className="ticks"></div>
-
-          <section id="next-steps">
-            <div id="docs">
-              <svg className="icon" role="presentation" aria-hidden="true">
-                <use href="/icons.svg#documentation-icon"></use>
-              </svg>
-              <h2>Documentation</h2>
-              <p>Your questions, answered</p>
-              <ul>
-                <li>
-                  <a href="https://vite.dev/" target="_blank">
-                    <img className="logo" src={viteLogo} alt="" />
-                    Explore Vite
-                  </a>
-                </li>
-                <li>
-                  <a href="https://react.dev/" target="_blank">
-                    <img className="button-icon" src={reactLogo} alt="" />
-                    Learn more
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div id="social">
-              <svg className="icon" role="presentation" aria-hidden="true">
-                <use href="/icons.svg#social-icon"></use>
-              </svg>
-              <h2>Connect with us</h2>
-              <p>Join the Vite community</p>
-              <ul>
-                <li>
-                  <a href="https://github.com/vitejs/vite" target="_blank">
-                    <svg className="button-icon" role="presentation" aria-hidden="true">
-                      <use href="/icons.svg#github-icon"></use>
-                    </svg>
-                    GitHub
-                  </a>
-                </li>
-                <li>
-                  <a href="https://chat.vite.dev/" target="_blank">
-                    <svg className="button-icon" role="presentation" aria-hidden="true">
-                      <use href="/icons.svg#discord-icon"></use>
-                    </svg>
-                    Discord
-                  </a>
-                </li>
-                <li>
-                  <a href="https://x.com/vite_js" target="_blank">
-                    <svg className="button-icon" role="presentation" aria-hidden="true">
-                      <use href="/icons.svg#x-icon"></use>
-                    </svg>
-                    X.com
-                  </a>
-                </li>
-                <li>
-                  <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                    <svg className="button-icon" role="presentation" aria-hidden="true">
-                      <use href="/icons.svg#bluesky-icon"></use>
-                    </svg>
-                    Bluesky
-                  </a>
-                </li>
-              </ul>
-            </div>
-          </section>
-          <div className="ticks"></div>
-          <section id="spacer"></section>
-        </div>
+          ) : (
+            loginUIState && (
+              <div className="login-container">
+                {showRegister ? (
+                  <RegisterForm
+                    onRegister={handleRegister}
+                    onSwitchToLogin={() => setShowRegister(false)}
+                    error={error}
+                    isLoading={isLoading}
+                  />
+                ) : (
+                  <LoginForm
+                    onLogin={handleLogin}
+                    onSwitchToRegister={() => setShowRegister(true)}
+                    error={error}
+                    isLoading={isLoading}
+                  />
+                )}
+              </div>
+            )
+          )}
+        </>
       )}
     </>
   );
 }
 
-export default App
+export default App;

@@ -1,0 +1,382 @@
+/* =========================================================
+   0. GLOBAL SYSTEM THEME TOKEN MATRIX
+   ========================================================= */
+
+/* DEFAULT baseline configuration bound exclusively to the frame wrapper (Light Mode) */
+.frameContainer {
+  /* Force the canvas to consume 100% of the viewport stream */
+  --bg-main: #f8fafc;
+  --bg-ambient: radial-gradient(circle at center, #ffffff 0%, #cbd5e1 100%);
+  --bg-surface: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+  --bg-sub-bar: rgba(0, 0, 0, 0.05);
+  --bg-nav-btn: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  --bg-sidebar: rgba(241, 245, 249, 0.9);
+  --bg-sidebar-btn: linear-gradient(90deg, #f8fafc 0%, #e2e8f0 100%);
+  --bg-resource: rgba(226, 232, 240, 0.6);
+  
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
+  --color-username: #1d4ed8;
+  
+  --border-color: #cbd5e1;
+  --accent-color: #3b82f6;
+}
+
+/* OVERRIDE PROFILE 01: Obsidian Canvas (Dark Mode) */
+.frameContainer[data-theme="dark"] {
+  /* Force the canvas to consume 100% of the viewport stream */
+  --bg-main: #040714;
+  --bg-ambient: radial-gradient(circle at center, #111428 0%, #050711 100%);
+  --bg-surface: linear-gradient(180deg, rgba(12, 20, 39, 0.95) 0%, rgba(7, 11, 22, 0.9) 100%);
+  --bg-sub-bar: rgba(0, 0, 0, 0.2);
+  --bg-nav-btn: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  --bg-sidebar: rgba(10, 15, 30, 0.85);
+  --bg-sidebar-btn: linear-gradient(90deg, #111827 0%, #1f2937 100%);
+  --bg-resource: rgba(15, 23, 42, 0.6);
+  
+  --color-text: #f0f4f8;
+  --color-text-muted: #94a3b8;
+  --color-username: #93c5fd;
+  
+  --border-color: #1a2e5c;
+  --accent-color: #38bdf8;
+}
+
+/* OVERRIDE PROFILE 02: Tactical Paper Terminal (Beige Mode) */
+.frameContainer[data-theme="beige"] {
+  /* Force the canvas to consume 100% of the viewport stream */
+  --bg-main: #f5f5dc;
+  --bg-ambient: radial-gradient(circle at center, #fafaf2 0%, #e5e5c7 100%);
+  --bg-surface: linear-gradient(180deg, #ededcf 0%, #deddb6 100%);
+  --bg-sub-bar: rgba(0, 0, 0, 0.06);
+  --bg-nav-btn: linear-gradient(180deg, #fbfbf4 0%, #ededcf 100%);
+  --bg-sidebar: rgba(237, 237, 207, 0.9);
+  --bg-sidebar-btn: linear-gradient(90deg, #f5f5dc 0%, #deddb6 100%);
+  --bg-resource: rgba(222, 221, 182, 0.6);
+  
+  --color-text: #2b2b24;
+  --color-text-muted: #70705a;
+  --color-username: #7c2d12;
+  
+  --border-color: #b5b48f;
+  --accent-color: #c2410c;
+}
+
+/* =========================================================
+   1. FIXED ASPECT RATIO CANVAS (Flex-Isolating Layout)
+   ========================================================= */
+.frameContainer {
+  display: flex;
+  flex-direction: column;
+  
+  /* Force the canvas to consume 100% of the viewport stream */
+  width: 100vw;
+  height: calc(100vh - 60px); /* Subtracts your exact navbar height */
+  
+  margin: 0; 
+  padding: 0;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden; 
+
+  /* Keeps the safety bounds functional without crushing the layout */
+  min-width: 1024px;
+  min-height: 576px;
+
+  background-color: var(--bg-main);
+  color: var(--color-text);
+  font-family: 'Segoe UI', Roboto, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* =========================================================
+   2. STRETCHED GAME NAVIGATION & MATRICES
+   ========================================================= */
+.topBarArea {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border-bottom: 2px solid var(--border-color);
+  z-index: 10;
+  flex-shrink: 0;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.metaProfileBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 20px;
+  background: var(--bg-sub-bar);
+}
+
+.profileMeta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.username { 
+  font-weight: bold; 
+  color: var(--color-username); 
+}
+
+.levelBadge {
+  background: #1d4ed8;
+  border: 1px solid #3b82f6;
+  color: #ffffff;
+  padding: 1px 6px;
+  font-size: 0.8rem;
+  border-radius: 4px;
+}
+
+.metaPlaceholders { display: flex; gap: 15px; }
+.metaPlaceholder {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  padding: 2px 10px;
+  border-radius: 3px;
+  border: 1px dashed var(--border-color);
+}
+
+.abortBtn {
+  background: rgba(153, 27, 27, 0.8);
+  border: 1px solid #ef4444;
+  color: #ffffff;
+  padding: 3px 10px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+/* Row B: Navigation and Resources */
+.gameNavBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 20px;
+  gap: 30px;
+}
+
+/* Stretches to fill all remaining horizontal void space */
+.navButtonsGroup {
+  display: flex;
+  flex: 1; 
+  gap: 10px;
+}
+
+.navBtn {
+  flex: 1; /* Forces buttons to evenly scale up and stretch horizontally together */
+  background: var(--bg-nav-btn);
+  border: 1px solid var(--border-color);
+  color: var(--color-text);
+  padding: 12px 10px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 4px;
+  text-align: center;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.navBtn:hover { 
+  border-color: var(--accent-color); 
+  background: var(--accent-color);
+  color: #ffffff;
+}
+
+.resourceMatrix {
+  display: grid;
+  grid-template-columns: repeat(2, 120px);
+  grid-template-rows: repeat(2, auto);
+  gap: 4px 12px;
+  background: var(--bg-resource);
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+}
+.resourceCell {
+  font-size: 0.85rem;
+  font-family: monospace;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-text);
+}
+
+/* =========================================================
+   3. SPACED SIDEBAR & INNER CANVAS
+   ========================================================= */
+.mainLayoutContent {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.leftSidebar {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between; 
+  padding: 20px 12px;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-color);
+  width: 140px;
+  flex-shrink: 0;
+}
+
+.sidebarBtn {
+  background: var(--bg-sidebar-btn);
+  border: 1px solid var(--border-color);
+  color: var(--color-text-muted);
+  width: 100%;
+  padding: 14px 0;
+  text-align: center;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+}
+.sidebarBtn:hover {
+  color: #fff;
+  border-color: var(--accent-color);
+  background: var(--accent-color);
+}
+
+.ambientViewport {
+  flex: 1;
+  position: relative;
+  background: var(--bg-ambient);
+  /* Allow radial components to draw outside the viewport matrix box cleanly */
+  overflow: visible; 
+}
+
+/* =========================================================
+   4. THREE-PRONG CIRCUMFERENCE EXTENSION (Massive Corner Hub)
+   ========================================================= */
+.sortieControlHub {
+  /* CRITICAL NOTE: Core box dimensions, tracking, and absolute screen boundaries
+     are handled COMPLETELY via dynamic Javascript injection in the TSX layout. 
+     Do not assign position, top, left, bottom, right, or transform variables here 
+     to prevent browser engine specificity overrides. */
+  z-index: 1000;
+  overflow: visible; /* Required: Prevents projecting fan nodes from being masked by container box */
+}
+
+.circleSortieBtn {
+  /* THE FIX: Removed position: absolute. The main button fills the parent container
+     naturally so its position stays locked exactly where the TSX file puts it. */
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #dc2626 0%, #991b1b 100%);
+  border: calc(2px + 0.3vw) solid #ef4444; /* High-visibility mechanical border matrix */
+  color: white;
+  font-size: clamp(1.4rem, 2vw, 2.2rem); /* Dynamic typography matching console presence */
+  font-weight: bold;
+  text-transform: uppercase;
+  cursor: pointer;
+  z-index: 5; /* Baseline command plane depth layout */
+  box-shadow: 0 0 35px rgba(239, 68, 68, 0.5);
+  transition: transform 0.2s ease;
+}
+/* Micro-interactions: Scale origin maps to true center layout */
+.circleSortieBtn:hover { transform: scale(1.04); }
+.circleSortieBtn.btnActive { transform: scale(0.96); }
+
+.sortieFanMenu {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none; /* Stops dormant parent menu blocks from swallowing canvas mouse tracking */
+}
+/* Re-engage interaction mapping parameters exclusively when the fan array is active */
+.fanActive { pointer-events: auto; }
+
+.fanNode {
+  position: absolute;
+  color: #ffffff;
+  padding: calc(6px + 0.5vw) 0; /* Fluid operational padding matrix */
+  font-weight: bold;
+  border-radius: 4px;
+  cursor: pointer;
+  
+  /* Sized uniformly to maintain mechanical symmetry on the radial sweep path */
+  width: clamp(110px, 8vw, 160px);
+  font-size: clamp(0.85rem, 1.1vw, 1.3rem);
+  text-align: center;
+  z-index: 2; /* Renders above base deck but below active modal layers */
+  
+  /* Initial layout vectors: Pinned directly to the exact geometric center of the master circle */
+  top: 50%;
+  left: 50%;
+  
+  opacity: 0;
+  pointer-events: none; /* Keep nodes non-interactive while compressed under master button layer */
+  
+  /* Pivots from the dead center so the entire blade spins cleanly into its geometric track */
+  transform-origin: center center;
+  
+  /* Cubic-bezier curve guarantees a strict, snappy mechanical pop-out mechanical feel */
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, background 0.2s ease;
+}
+.fanActive .fanNode { pointer-events: auto; }
+
+/* =========================================================
+   INDIVIDUAL COMMAND NODE PALETTES (Maintains System Identities)
+   ========================================================= */
+
+/* 1. Sortie: Tactical Red Scheme */
+.nodeSortie {
+  background: linear-gradient(135deg, #4c0519 0%, #1e1b4b 100%);
+  border: 2px solid #ef4444;
+}
+.nodeSortie:hover { 
+  background: #dc2626; 
+  box-shadow: 0 0 15px rgba(220, 38, 38, 0.5);
+}
+
+/* 2. Exercise: Combat Training Green Scheme */
+.nodeExercise {
+  background: linear-gradient(135deg, #062f4f 0%, #064e3b 100%);
+  border: 2px solid #10b981;
+}
+.nodeExercise:hover { 
+  background: #059669; 
+  box-shadow: 0 0 15px rgba(16, 185, 129, 0.5);
+}
+
+/* 3. Expeditions: Logistics Blue Scheme */
+.nodeExpeditions {
+  background: linear-gradient(135deg, #0c4a6e 0%, #0f172a 100%);
+  border: 2px solid #38bdf8;
+}
+.nodeExpeditions:hover { 
+  background: #0284c7; 
+  box-shadow: 0 0 15px rgba(56, 189, 248, 0.5);
+}
+
+/* =========================================================
+   REVERSED POLAR VECTOR MATRIX (Right Edge Lead - 0°, 30°, 60°)
+   By rotating to standard right-side-up angles and pushing 
+   BACKWARD via negative translateX, the right edge points inward 
+   toward the hub while keeping the text un-flipped and perfectly readable.
+   ========================================================= */
+
+/* 1. Node 1: Deploys straight LEFT (0° baseline horizontal ray) */
+.fanActive .nodeSortie {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(0deg) translateX(calc(-50% - 120px));
+}
+
+/* 2. Node 2: Deploys evenly split on the 30° diagonal ray */
+.fanActive .nodeExercise {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(30deg) translateX(calc(-50% - 120px));
+}
+
+/* 3. Node 3: Deploys at a clean 60° ray, angling nicely into the viewport canvas */
+.fanActive .nodeExpeditions {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(60deg) translateX(calc(-50% - 120px));
+}
