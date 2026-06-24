@@ -42,32 +42,6 @@ export const userSessions = pgTable("user_sessions", {
   expiresAtIdx: index("user_sessions_expires_at_idx").on(t.expiresAt),
 }));
 
-// // --- NEW TABLE: Active Sessions ---
-// // This table holds ONLY the currently valid session for each user.
-// export const activeUserSessions = pgTable("active_user_sessions", {
-//   id: serial("id").primaryKey(),
-//   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(), // Enforces 1:1
-//   sessionTokenHash: text("session_token_hash").notNull(),
-//   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-//   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-// }, (t) => ({
-//   userIdx: unique("active_sessions_user_id_unique").on(t.userId), // Explicit unique constraint
-// }));
-
-
-// export const userSessions = pgTable("user_sessions", {
-//   id: serial("id").primaryKey(),
-//   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-//   sessionTokenHash: text("session_token_hash").notNull().unique(),
-//   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-//   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-//   revokedAt: timestamp("revoked_at", { withTimezone: true }),
-// }, (t) => ({
-//   userIdx: index("user_sessions_user_id_idx").on(t.userId),
-//   expiresAtIdx: index("user_sessions_expires_at_idx").on(t.expiresAt),
-// }));
-
-
 // ==========================================
 // 2. GAMEPLAY SESSIONS LAYER (In-Game Activity)
 // ==========================================
@@ -76,6 +50,7 @@ export const activeGameSessions = pgTable("active_game_sessions", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(), // Strict 1 active game instance
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   // userIdx: unique("active_game_sessions_user_id_unique").on(t.userId),
 }));
@@ -115,6 +90,7 @@ export interface ActiveGameSession {
   id: number;
   userId: number;
   createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface GameSession {

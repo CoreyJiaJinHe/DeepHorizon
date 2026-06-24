@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
-import { useAuth } from './hooks/useAuth';
+// import { useAuth } from './hooks/useAuth';
 import { LoginForm } from './ui_components/LoginForm';
 import { RegisterForm } from './ui_components/RegisterForm';
 import { StartGame } from './ui_components/StartGame'; // Imported StartGame component
 import { DeepHorizonFrame } from './ui_components/DeepHorizonFrame';
+import { useGameExitSync } from './hooks/useGameExitSync';
+import { useUser } from './context/UserContext'; // <-- ADD THIS
 
 import './App.css'
 
@@ -12,6 +14,15 @@ const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
 function App() {
   // 1. Use the custom hook for all auth logic
+  // const {
+  //   isLoggedIn,
+  //   userName,
+  //   isLoading,
+  //   error,
+  //   login,
+  //   register,
+  //   logout
+  // } = useAuth(API_URL);
   const {
     isLoggedIn,
     userName,
@@ -20,7 +31,7 @@ function App() {
     login,
     register,
     logout
-  } = useAuth(API_URL);
+  } = useUser();
 
   // 2. UI State for toggling between Login and Register views
   const [showRegister, setShowRegister] = useState(false);
@@ -56,6 +67,9 @@ function App() {
       return () => clearInterval(timer);
     }
   }, [isLoggedIn]);
+  //Window/Game close hook to update gameSessions
+  useGameExitSync({ isPlaying, apiUrl: API_URL });
+
 
   // Handlers passed to components
   const handleLogin = async (username: string, password: string) => {
@@ -74,7 +88,7 @@ function App() {
     // If user log out, we need to explicitly notify the backend to close the gameplay session cleanly
     if (isPlaying) {
       try {
-        await fetch(`${API_URL}/player/exit`, {
+        await fetch(`${API_URL}/api/player/exit`, {
           method: "POST",
           credentials: "include"
         }); // Assuming credentials/cookies travel automatically
@@ -98,7 +112,7 @@ function App() {
 
     try {
       // Ensure credentials/cookies pass through if your fastify backend uses session cookies
-      const response = await fetch(`${API_URL}/player/play`, {
+      const response = await fetch(`${API_URL}/api/player/play`, {
         method: "POST",
         credentials: "include"
       });
@@ -111,8 +125,17 @@ function App() {
 
       console.log("Game state synchronized cleanly:", result.data);
 
+      // 1. Destructure the tuple array into its explicit database sub-parts
+      const [playerProfile, playerResources] = result.data;
+
+      // 2. Flatten them completely into a unified object shape
+      const flattenedPlayerData = {
+        ...playerProfile,
+        ...playerResources
+      };
       // Save your resources/base configurations into main state context
-      setPlayerData(result.data);
+      setPlayerData(flattenedPlayerData);
+      
       // Swap out the component wrapper to render the main game frame
       setIsPlaying(true);
 
@@ -125,7 +148,7 @@ function App() {
   };
 
 
-useEffect(() => {
+  useEffect(() => {
     const rootEl = document.getElementById('root');
     if (!rootEl) return;
 
@@ -143,7 +166,7 @@ useEffect(() => {
     }
   }, [isLoggedIn, isRedirected, isPlaying]);
 
-return (
+  return (
     <>
       {/* --- Fixed Navbar Layout --- */}
       <nav className="navbar">
@@ -172,7 +195,7 @@ return (
         isPlaying ? (
           // --- MAIN GAME FRAME WORKSPACE ---
           /* Position fixed breaks out of the 1126px global #root container constraints completely */
-          <div className="game-frame-placeholder" style={{ 
+          <div className="game-frame-placeholder" style={{
             position: 'fixed',
             left: 0,
             right: 0,

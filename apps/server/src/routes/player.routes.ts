@@ -7,7 +7,7 @@ export async function playerRoutes(fastify: FastifyInstance) {
     // POST /player/play
     // Triggered when hitting "Play" or "New Game" from the main menu/dashboard
     fastify.post(
-        "/player/play",
+        "/api/player/play",
         { preHandler: [fastify.authenticate] },
         async (request, reply) => {
             const userId = request.user.id;
@@ -20,7 +20,7 @@ export async function playerRoutes(fastify: FastifyInstance) {
                     message: gameSession.isNewPlayer
                         ? "New game profile established successfully!"
                         : "Welcome back. Game session synchronized.",
-                    data: gameSession.playerData,
+                    data: [gameSession.playerData, gameSession.resourceData]
                 });
             } catch (error: any) {
                 fastify.log.error(error, `Failed to launch game engine session for user ${userId}`);
@@ -32,7 +32,7 @@ export async function playerRoutes(fastify: FastifyInstance) {
         }
     );
     fastify.post(
-        "/player/exit",
+        "/api/player/exit",
         { preHandler: [fastify.authenticate] },
         async (request, reply) => {
             const userId = request.user.id;

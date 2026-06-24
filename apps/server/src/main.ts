@@ -17,9 +17,10 @@ import {
 import { authRoutes } from "./routes/auth.routes";
 import { authPlugin } from "./plugins/auth";
 import {playerRoutes} from "./routes/player.routes"
+import {resourceRoutes} from "./routes/resource.routes";
 
 
-const server = Fastify({ logger: process.env.NODE_ENV === 'development' 
+const server = Fastify({ logger: process.env.NODE_ENV === 'development'
     ? {
         transport: {
           target: 'pino-pretty',
@@ -98,6 +99,8 @@ await server.register(authPlugin);
 await server.register(authRoutes);
 
 await server.register(playerRoutes);
+
+await server.register(resourceRoutes);
 
 server.get("/health", async () => {
   return healthResponseSchema.parse({ ok: true, service: "server" });

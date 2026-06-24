@@ -4,6 +4,7 @@ import styles from './DeepHorizonFrame.module.css';
 import { useClickOutside } from '../hooks/useClickOutside'
 import { DefaultOverlay } from './DefaultOverlay';
 
+
 // ============================================================================
 // REDUCER & STATE DEFINITIONS
 // ============================================================================
@@ -56,6 +57,11 @@ interface PlayerData {
     bauxite?: number;
 
     fleetSize?: number;
+    instant_construction?: number;
+    instant_repair?:number;
+    
+    development_material?: number;
+    improvement_material?: number;
     // Expand this interface as your backend structure grows
 }
 interface DeepHorizonFrameProps {
@@ -85,11 +91,6 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     };
 
     // Sortie Menu Expansion State
-    // const [isSortieOpen, setIsSortieOpen] = useState(false);
-    // const sortieRef = useRef<HTMLDivElement>(null)
-    // useClickOutside(sortieRef, () => {
-    //     if (isSortieOpen) setIsSortieOpen(false);
-    // });
     // FIXED: Click-outside hook now accurately dispatches to the central UI state tracking matrix
     const sortieRef = useRef<HTMLDivElement>(null)
     useClickOutside(sortieRef, () => {
@@ -97,8 +98,6 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
             dispatch({ type: 'CLOSE_SORTIE_FAN' });
         }
     });
-
-
 
     const lastCheckTimeRef = useRef<number>(Date.now());
     const [state, dispatch] = useReducer(uiReducer, initialUIState);
@@ -114,11 +113,25 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
             if (now - lastCheckTimeRef.current >= sixtySeconds) {
                 console.log("[Resource Sync] 1 minute elapsed. Triggering catch-up passive generation...");
                 try {
-                    const response = await fetch(`${apiUrl}/api/player/sync-base`, { method: 'POST' });
-                    //The above route does not exist yet. It's a work in progress.
+                    // Note: Ensure credentials pass correctly through for Fastify session validation
+                    const response = await fetch(`${apiUrl}/api/player/sync-resources`, { 
+                        method: 'POST',
+                        credentials: 'include' 
+                    });
                     const data = await response.json();
-                    if (data.success) {
-                        // Global resource context refresh logic will go here
+                    
+                    if (response.ok && data.success) {
+                        console.log("[Resource Sync] Live catch-up complete:", data.data);
+                        
+                        // Dynamically update state using data matching the backend's resource data payload
+                        setResources((prev)=>({
+                            ...prev,
+                            fuel: data.data.fuel ?? resources.fuel,
+                            ammo: data.data.ammo ?? resources.ammo,
+                            steel: data.data.steel ?? resources.steel,
+                            bauxite: data.data.bauxite ?? resources.bauxite,
+                        }));
+                        
                         lastCheckTimeRef.current = Date.now();
                     }
                 } catch (err) {
@@ -138,8 +151,39 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                 dispatch({ type: 'TOGGLE_SORTIE_FAN' });
         }
     };
+    // --- Core State Tracking for Live Resources ---
+    const [resources, setResources] = useState({
+        fuel: initialPlayerData?.fuel ?? 0,
+        ammo: initialPlayerData?.ammo ?? 0,
+        steel: initialPlayerData?.steel ?? 0,
+        bauxite: initialPlayerData?.bauxite ?? 0,
 
+        instant_construction: initialPlayerData?.instant_construction ?? 0,
+        instant_repair: initialPlayerData?.instant_repair ?? 0,
+        development_material: initialPlayerData?.development_material ?? 0,
+        improvement_material: initialPlayerData?.improvement_material ?? 0,
+    });
 
+    const [profile, setProfile] = useState({
+        level: initialPlayerData?.level ?? 1,
+        fleetSize: initialPlayerData?.fleetSize ?? 1,
+    });
+    // Synchronize local resource state if initialPlayerData changes externally
+    useEffect(() => {
+        if (initialPlayerData) {
+            setProfile({
+                level: initialPlayerData.level ?? 1,
+                fleetSize: initialPlayerData.fleetSize ?? 1,
+            });
+            setResources((prev)=>({
+                ...prev, // Keep existing construction/material values intact!
+                fuel: initialPlayerData.fuel ?? 0,
+                ammo: initialPlayerData.ammo ?? 0,
+                steel: initialPlayerData.steel ?? 0,
+                bauxite: initialPlayerData.bauxite ?? 0,
+            }));
+        }
+    }, [initialPlayerData]);
 
     // --- STUBS: Navigation Handlers ---
     const handleNavClick = (view: string) => {
@@ -204,12 +248,19 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                 <div className={styles.metaProfileBar}>
                     <div className={styles.profileMeta}>
                         <span className={styles.username}>{userName}</span>
-                        <span className={styles.levelBadge}>LVL {initialPlayerData?.level || 1}</span>
+                        <span className={styles.levelBadge}>LVL {profile.level || 1}</span>
+                        <div className={styles.metaPlaceholder}>Fleet Size: {profile.fleetSize}</div>
                     </div>
                     <div className={styles.metaPlaceholders}>
                         <div className={styles.metaPlaceholder}>Placeholder 1</div>
                         <div className={styles.metaPlaceholder}>Placeholder 2</div>
                         <div className={styles.metaPlaceholder}>Placeholder 3</div>
+                        <div>IR Materials: {resources.instant_construction.toLocaleString()}</div>
+                        <div>IC Materials: {resources.instant_repair.toLocaleString()}</div>
+                        <div>Development Materials: {resources.development_material.toLocaleString()}</div>
+                        <div>Improvement Materials: {resources.improvement_material.toLocaleString()}</div>
+
+                        
                     </div>
                     <button onClick={onLogout} className={styles.abortBtn}>Abort Session</button>
                 </div>
@@ -232,10 +283,18 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
 
                     {/* 2x2 Resource Matrix Block */}
                     <div className={styles.resourceMatrix}>
-                        <div className={styles.resourceCell}><span>🪙</span> 12,500</div>
-                        <div className={styles.resourceCell}><span>💎</span> 4,800</div>
-                        <div className={styles.resourceCell}><span>⚡</span> 350/500</div>
-                        <div className={styles.resourceCell}><span>📦</span> 89</div>
+                        <div className={styles.resourceCell} title="Fuel">
+                            <span></span> {resources.fuel.toLocaleString()}
+                        </div>
+                        <div className={styles.resourceCell} title="Ammo">
+                            <span></span> {resources.ammo.toLocaleString()}
+                        </div>
+                        <div className={styles.resourceCell} title="Steel">
+                            <span></span> {resources.steel.toLocaleString()}
+                        </div>
+                        <div className={styles.resourceCell} title="Bauxite">
+                            <span></span> {resources.bauxite.toLocaleString()}
+                        </div>
                     </div>
                 </div>
             </header>

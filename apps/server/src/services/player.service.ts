@@ -17,7 +17,7 @@ import { type InferSelectModel } from 'drizzle-orm';
 export type User = InferSelectModel<typeof users>;
 
 
-import { regenResource } from "./resource.service";
+import { ResourceService } from "./resource.service";
 const INITIAL_RESOURCES = [
     { resourceType: "fuel", amount: 3000 },
     { resourceType: "ammo", amount: 3000 },
@@ -59,10 +59,12 @@ export class PlayerService {
 
             // Fetch and return the newly generated base state
             await this.startGameSession(userId);
+            const resources = await ResourceService.getPlayerResources(userId)
 
             return {
                 isNewPlayer: true,
                 playerData: newPlayer,
+                resourceData: resources,
             };
         }
         const [lastGameSession] = await db
@@ -80,7 +82,7 @@ export class PlayerService {
             // Only calculate if at least 1 minute has ticked by
             if (minutesPassed >= 1) {
                 console.log(`[PlayerService] Catching up passive generation: ${minutesPassed.toFixed(2)} minutes offline.`);
-                await regenResource({ id: userId }, minutesPassed);
+                await ResourceService.regenResource({ id: userId }, minutesPassed);
             }
         }
         await this.startGameSession(userId);
@@ -92,10 +94,11 @@ export class PlayerService {
             .from(playerBase)
             .where(eq(playerBase.userId, userId))
             .limit(1);
-
+        const resources = await ResourceService.getPlayerResources(userId)
         return {
             isNewPlayer: false,
             playerData: updatedPlayer,
+            resourceData: resources,
         };
     }
 
