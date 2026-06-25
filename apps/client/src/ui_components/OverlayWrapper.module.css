@@ -27,7 +27,7 @@
 }
 
 /* FIXED: Consumes full dimensions and links directly to system themes */
-.defaultOverlay {
+.overlayWrapper {
   background-color: var(--bg-overlay);
   padding: 40px;
   height: 100%;
@@ -44,26 +44,19 @@
   transition: color 0.2s ease;
 }
 
+.overlayDivider {
+  border: 0;
+  border-top: 1px solid var(--border-color);
+  margin: 20px 0;
+  width: 100%;
+}
+
 .overlayContent {
   font-size: 1rem;
   line-height: 1.6;
   color: var(--color-text);
   transition: color 0.2s ease;
 }
-
-.overlayButton {
-  margin-top: 20px;
-  padding: 10px 20px;
-  background-color: var(--bg-nav-btn);
-  border: 1px solid var(--border-color);
-  color: var(--color-text);
-  font-weight: 600;
-  cursor: pointer;
-  border-radius: 4px;
-  transition: all 0.15s ease;
-}
-.overlayButton:hover {
-  border-color: var(--accent-color);
-  background-color: var(--accent-color);
-  color: #ffffff;
+.overlayCanvasModule:global(.highPriorityLayer) {
+  z-index: 1100; 
 }

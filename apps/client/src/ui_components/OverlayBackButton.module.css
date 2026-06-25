@@ -1,0 +1,41 @@
+.tacticalBackBtn {
+    position: fixed;
+    /* Placed directly at the lower-right margin line of the screen overlay
+    bottom: 30px;
+    right: 40px; */
+    /* Pinned out of the way in the bottom-left corner */
+    bottom: 30px;
+    left: 40px; 
+    right: auto; /* Explicitly clear the previous right-side anchoring */
+
+    width: 200px;
+    height: 60px;
+
+    background: rgba(20, 20, 28, 0.85);
+    border: 1px solid #555566;
+    color: #a0a0b0;
+    padding: 10px 20px;
+    font-family: monospace;
+    font-size: 30px;
+    font-weight: bold;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.2s ease;
+    z-index: 9999; /* Higher layer priority than structural dividers */
+    border-radius: 2px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+    z-index: 999999 !important;  /* Forces item to float above all invisible absolute overlay blocks */
+    pointer-events: auto !important; /* Overrides any parent layout structures blocking active click capture */
+}
+
+
+:global([data-theme="dark"]) .tacticalBackBtn {
+    color: #ff5555;
+}
+
+.tacticalBackBtn:hover {
+    background: #ff3333;
+    color: #ffffff !important;
+    box-shadow: 0 0 12px rgba(255, 51, 51, 0.5);
+}

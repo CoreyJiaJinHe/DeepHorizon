@@ -2,17 +2,18 @@ import React, { useReducer, useRef, useEffect, useState } from 'react';
 // Import the CSS module
 import styles from './DeepHorizonFrame.module.css';
 import { useClickOutside } from '../hooks/useClickOutside'
-import { DefaultOverlay } from './DefaultOverlay';
+import { OverlayWrapper } from './OverlayWrapper';
 import fuelIcon from '../assets/icons/fuel.png';
 import ammoIcon from '../assets/icons/ammo.png';
 import steelIcon from '../assets/icons/steel.png';
 import bauxiteIcon from '../assets/icons/bauxite.png';
-
+import { InventoryShelf } from './InventoryOverlay';
+import { useGameInventoryData } from '../context/InventoryDataContext';
 
 // ============================================================================
 // REDUCER & STATE DEFINITIONS
 // ============================================================================
-type ViewType = 'home' | 'base' | 'fleet' | 'resupply' | 'refit' | 'repair' | 'build' | 'improve';
+type ViewType = 'home' | 'base' | 'fleet' | 'resupply' | 'refit' | 'repair' | 'build' | 'improve' | 'item';
 
 interface UIState {
     currentView: ViewType;
@@ -62,8 +63,8 @@ interface PlayerData {
 
     fleetSize?: number;
     instant_construction?: number;
-    instant_repair?:number;
-    
+    instant_repair?: number;
+
     development_material?: number;
     improvement_material?: number;
     // Expand this interface as your backend structure grows
@@ -94,6 +95,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
         setCurrentTheme(STAGE_THEMES[nextIndex]);
     };
 
+
     // Sortie Menu Expansion State
     // FIXED: Click-outside hook now accurately dispatches to the central UI state tracking matrix
     const sortieRef = useRef<HTMLDivElement>(null)
@@ -118,24 +120,24 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                 console.log("[Resource Sync] 1 minute elapsed. Triggering catch-up passive generation...");
                 try {
                     // Note: Ensure credentials pass correctly through for Fastify session validation
-                    const response = await fetch(`${apiUrl}/api/player/sync-resources`, { 
+                    const response = await fetch(`${apiUrl}/api/player/sync-resources`, {
                         method: 'POST',
-                        credentials: 'include' 
+                        credentials: 'include'
                     });
                     const data = await response.json();
-                    
+
                     if (response.ok && data.success) {
                         console.log("[Resource Sync] Live catch-up complete:", data.data);
-                        
+
                         // Dynamically update state using data matching the backend's resource data payload
-                        setResources((prev)=>({
+                        setResources((prev) => ({
                             ...prev,
                             fuel: data.data.fuel ?? resources.fuel,
                             ammo: data.data.ammo ?? resources.ammo,
                             steel: data.data.steel ?? resources.steel,
                             bauxite: data.data.bauxite ?? resources.bauxite,
                         }));
-                        
+
                         lastCheckTimeRef.current = Date.now();
                     }
                 } catch (err) {
@@ -145,6 +147,17 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
         }
     };
 
+
+
+    const { fetchInventory } = useGameInventoryData()
+    // Lazy load or refresh data through Context state dynamically on navigation
+    useEffect(() => {
+        if (state.currentView === 'item') {
+            fetchInventory(apiUrl);
+        }
+    }, [state.currentView, apiUrl, fetchInventory]);
+
+
     // --- Dynamic Control Hub Action ---
     const handleMainHubClick = (e: React.MouseEvent) => {
         if (state.currentView !== 'home') {
@@ -152,7 +165,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
             handleNavigation('home');
         } else {
             // Default behavior on base screen: Toggles the fan-out options
-                dispatch({ type: 'TOGGLE_SORTIE_FAN' });
+            dispatch({ type: 'TOGGLE_SORTIE_FAN' });
         }
     };
     // --- Core State Tracking for Live Resources ---
@@ -179,7 +192,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                 level: initialPlayerData.level ?? 1,
                 fleetSize: initialPlayerData.fleetSize ?? 1,
             });
-            setResources((prev)=>({
+            setResources((prev) => ({
                 ...prev, // Keep existing construction/material values intact!
                 fuel: initialPlayerData.fuel ?? 0,
                 ammo: initialPlayerData.ammo ?? 0,
@@ -238,7 +251,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     const hubSize = Math.max(180, Math.min(260, windowWidth * 0.14));
     const hubRadius = hubSize / 2;
 
-
+    const isTopOverlayOpen = state.currentView === 'item';
 
 
     // Map theme values to data attributes for CSS targeting
@@ -273,7 +286,10 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                         <button onClick={() => handleNavClick('glossary')} className={styles.navBtn}>Glossary</button>
                         <button onClick={() => handleNavClick('info')} className={styles.navBtn}>Player Info</button>
                         <button onClick={() => handleNavClick('quest')} className={styles.navBtn}>Missions</button>
-                        <button onClick={() => handleNavClick('item')} className={styles.navBtn}>Items</button>
+                        <button onClick={() => handleNavigation('item')}
+                            className={`${styles.navBtn} ${state.currentView === 'item' ? styles.activeNavBtn : ''}`}>
+                            Items
+                        </button>
                         <button onClick={() => handleNavClick('shop')} className={styles.navBtn}>Item Shop</button>
                         <button
                             onClick={handleCycleTheme}
@@ -305,8 +321,8 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
           2. CORE LAYOUT: SIDEBAR & CENTRAL CANVAS
           ========================================================= */}
             <div className={styles.mainLayoutContent}>
-                {/* Left Side Menu - Dynamically scaleable */}
-                <aside className={styles.leftSidebar}>
+                {/* Left Side Menu - Dynamically scaleable and dynamic visibility toggled*/}
+                <aside className={`${styles.leftSidebar} ${isTopOverlayOpen ? styles.sidebarHidden : ''}`}>
                     {sidebarButtons.map((btn) => (
                         <button
                             key={btn.id}
@@ -330,59 +346,69 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                       DYNAMIC OVERLAY ENGINE (Using our new Shell Component)
                       ========================================================= */}
                     {sidebarButtons.filter(b => b.id !== 'home').map((button) => (
-                        <DefaultOverlay
+                        <OverlayWrapper
                             key={button.id}
                             isOpen={state.currentView === button.id}
                             headerText={`${button.label.toUpperCase()} COMMAND OVERLAY MODULE`}
                             onClose={() => handleNavigation('home')}
+                            showBackButton= {false}
                         >
                             {/* FUTURE SPECIALIZED CONTENT GOES HERE:
                                 
                             */}
                             <p>Custom content specialized for the {button.label} module will load directly inside this section.</p>
-                        </DefaultOverlay>
+                        </OverlayWrapper>
                     ))}
+
+                    {/* Encapsulated Item View Overlay */}
+                    <OverlayWrapper
+                        isOpen={state.currentView === 'item'}
+                        headerText="QUARTERMASTER STORAGE & INVENTORY PROFILE"
+                        onClose={() => handleNavigation('home')}
+                        className={'highPriorityLayer'}
+                    >
+                        <InventoryShelf onBack={() => handleNavigation('home')} />
+                    </OverlayWrapper>
                 </main>
             </div>
+
+
+
             {/* =========================================================
               3. LOWER RIGHT HUB: RADIAL SORTIE SLIDEOUT (Dynamic Engine)
               ========================================================= */}
-            {(() => {
-                return (
-                    <div
-                        className={styles.sortieControlHub}
-                        ref={sortieRef}
-                        style={{
-                            position: 'fixed',
-                            bottom: '12px',     /* Absolute distance from the bottom window edge */
-                            right: '12px',      /* Absolute distance from the right window edge */
-                            width: `${hubSize}px`,
-                            height: `${hubSize}px`,
-                            overflow: 'visible',
-                            /*Dynamically exposes the exact circle boundary limit to the CSS engine */
-                            '--hub-offset': `${hubRadius}px`
-                        } as React.CSSProperties
-                        }
-                    >
+            <div
+                className={styles.sortieControlHub}
+                ref={sortieRef}
+                style={{
+                    position: 'fixed',
+                    bottom: '12px',
+                    right: '12px',
+                    width: `${hubSize}px`,
+                    height: `${hubSize}px`,
+                    overflow: 'visible',
+                    '--hub-offset': `${hubRadius}px`
+                } as React.CSSProperties}
+            >
+                {/* Core Circular Trigger Toggle - Safely hidden during active overlay checks */}
+                <button
+                    onClick={handleMainHubClick}
+                    disabled={state.currentView === 'item'} /* Instantly disables clicks/hovers when overlay opens */
+                    className={`${styles.circleSortieBtn} ${
+                        state.currentView !== 'home' ? styles.circleHomeMode : ''
+                    } ${state.isSortieFanOpen ? styles.btnActive : ''}`}
+                >
+                    {state.currentView === 'home' ? 'Sortie' : 'Home'}
+                </button>
 
-                        {/* Core Circular Trigger Toggle */}
-                        <button
-                            onClick={handleMainHubClick}
-                            className={`${styles.circleSortieBtn} ${state.currentView !== 'home' ? styles.circleHomeMode : ''
-                                } ${state.isSortieFanOpen ? styles.btnActive : ''}`}
-                        >
-                            {state.currentView === 'home' ? 'Sortie' : 'Home'}
-                        </button>
-                        {/* Fan-out menu nodes */}
-                        <div className={`${styles.sortieFanMenu} ${state.isSortieFanOpen ? styles.fanActive : ''}`}>
-                            <button onClick={() => handleNavClick('sortie')} className={`${styles.fanNode} ${styles.nodeSortie}`}>Sortie</button>
-                            <button onClick={() => handleNavClick('exercise')} className={`${styles.fanNode} ${styles.nodeExercise}`}>Exercise</button>
-                            <button onClick={() => handleNavClick('expeditions')} className={`${styles.fanNode} ${styles.nodeExpeditions}`}>Expeditions</button>
-                        </div>
-
-                    </div>
-                );
-            })()}
+                {/* Fan-out menu nodes */}
+                <div className={`${styles.sortieFanMenu} ${state.isSortieFanOpen ? styles.fanActive : ''}`}>
+                    <button onClick={() => handleNavClick('sortie')} className={`${styles.fanNode} ${styles.nodeSortie}`}>Sortie</button>
+                    <button onClick={() => handleNavClick('exercise')} className={`${styles.fanNode} ${styles.nodeExercise}`}>Exercise</button>
+                    <button onClick={() => handleNavClick('expeditions')} className={`${styles.fanNode} ${styles.nodeExpeditions}`}>Expeditions</button>
+                </div>
+            </div>
+                        
 
             {/* --- FUTURE OVERLAY LAYER TARGET --- */}
             {/* Overlays like <InventoryModal /> will be conditionally mounted here 

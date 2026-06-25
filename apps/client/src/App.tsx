@@ -8,21 +8,13 @@ import { useGameExitSync } from './hooks/useGameExitSync';
 import { useUser } from './context/UserContext'; // <-- ADD THIS
 
 import './App.css'
+import { InventoryDataProvider } from './context/InventoryDataContext';
 
 // Define the API base URL
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
 function App() {
   // 1. Use the custom hook for all auth logic
-  // const {
-  //   isLoggedIn,
-  //   userName,
-  //   isLoading,
-  //   error,
-  //   login,
-  //   register,
-  //   logout
-  // } = useAuth(API_URL);
   const {
     isLoggedIn,
     userName,
@@ -206,11 +198,13 @@ function App() {
             padding: 0,
             zIndex: 10
           }}>
-            <DeepHorizonFrame
-              initialPlayerData={playerData}
-              apiUrl={API_URL}
-              userName={userName}
-              onLogout={handleLogout} />
+            <InventoryDataProvider>
+              <DeepHorizonFrame
+                initialPlayerData={playerData}
+                apiUrl={API_URL}
+                userName={userName}
+                onLogout={handleLogout} />
+              </InventoryDataProvider>
           </div>
         ) : (
           // --- START GAME LAUNCHPAD SCREEN ---

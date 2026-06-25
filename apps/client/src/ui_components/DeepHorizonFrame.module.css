@@ -192,8 +192,29 @@
   padding: 20px 12px;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border-color);
+  /* --- CHANGED/ADDED FOR SMOOTH FLEX RESIZING --- */
   width: 140px;
+  max-width: 140px; /* Force a maximum boundary for the flex layout */
   flex-shrink: 0;
+  
+  /* Animate transform, max-width, padding, and border simultaneously */
+  transition: 
+    transform 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+    max-width 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+    padding 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Slide completely out to the left when a top-nav overlay takes over context AND collapse layout footprint seamlessly */
+.sidebarHidden {
+  transform: translateX(-100%);
+  pointer-events: none;
+  
+  /* --- ADDED TO COLLAPSE FLEX LAYOUT SPACE --- */
+  max-width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  border-color: transparent; /* Stops the 1px border from sticking around */
 }
 
 .sidebarBtn {

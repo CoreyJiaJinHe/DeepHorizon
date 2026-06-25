@@ -1,0 +1,195 @@
+/* ============================================================================
+   INVENTORY THEMATIC CSS VARIABLES (Inherits Parent Frame Themes)
+   ============================================================================ */
+:global([data-theme="dark"]) {
+    --inv-bg-container: #0e0e14;
+    --inv-border-main: #242430;
+    --inv-slot-bg: #14141c;
+    --inv-slot-border: #2c2c3a;
+    --inv-shelf-beam: #464658; /* Metallic steel structural shelf */
+    --inv-text-primary: #00ffcc;
+    --inv-tooltip-bg: #07070a;
+    --inv-tooltip-text: #e0e0e5;
+    --inv-tooltip-border: #3a3a4a;
+    --inv-silhouette-inner: #252530;
+}
+
+:global([data-theme="light"]) {
+    --inv-bg-container: #f0f0f5;
+    --inv-border-main: #c0c0d0;
+    --inv-slot-bg: #ffffff;
+    --inv-slot-border: #a8a8b8;
+    --inv-shelf-beam: #686878; /* Clean iron shelf lines */
+    --inv-text-primary: #007766;
+    --inv-tooltip-bg: #ffffff;
+    --inv-tooltip-text: #1a1a22;
+    --inv-tooltip-border: #9090a0;
+    --inv-silhouette-inner: #c0c0d0;
+}
+
+:global([data-theme="beige"]) {
+    --inv-bg-container: #d9c39e; /* Cardboard/wooden crate background */
+    --inv-border-main: #8c7653;
+    --inv-slot-bg: #ebd9be;      /* Light wood panel storage slots */
+    --inv-slot-border: #a8926d;
+    --inv-shelf-beam: #5c472a;   /* Rich timber beam accents */
+    --inv-text-primary: #4a2f0f;  /* Deep wood-burned text branding */
+    --inv-tooltip-bg: #2d1e10;
+    --inv-tooltip-text: #f5ecd8;
+    --inv-tooltip-border: #5c472a;
+    --inv-silhouette-inner: #baaa90;
+}
+
+/* ============================================================================
+   SHELF LAYOUT ARCHITECTURE
+   ============================================================================ */
+
+.inventoryOverlayBody {
+    position: relative; /* Context parent for the pinned floating back button */
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    /* Forces layout container to take up entire footprint area */
+    min-height: 480px;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1001;
+}
+
+.inventoryLoader {
+    text-align: center;
+    padding: 60px;
+    font-family: monospace;
+    font-size: 14px;
+    color: var(--inv-text-primary);
+    letter-spacing: 2px;
+}
+
+.inventoryShelfContainer {
+    background: var(--inv-bg-container);
+    border: 1px solid var(--inv-border-main);
+    padding: 24px;
+    border-radius: 3px;
+    /* Restricts structural sprawl to clean, compact card alignment width */
+    max-width: 900px;
+    margin: 0 auto;
+    width: 100%;
+    pointer-events: auto;
+}
+
+.inventoryGridShelf {
+    display: grid;
+    /* High density setup: shrunk from 110px down to 80px items, closely packed */
+    grid-template-columns: repeat(10, 1fr);
+    grid-auto-rows: 92px;
+    gap: 16px 10px; /* Minimal horizontal gaps, items stand together */
+    align-items: end; /* Sits items physically ON the shelf */
+    position: relative;
+}
+/* Heavy structural horizontal shelf beams running smoothly through rows */
+.inventoryGridShelf::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+    background-image: linear-gradient(to bottom, transparent 88px, var(--inv-shelf-beam) 88px, var(--inv-shelf-beam) 92px, transparent 92px);
+    background-size: 100% 112px; /* Lock height scale tracking precisely to rows */
+}
+
+.shelfSlot {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    margin: 0 auto;
+    background: var(--inv-slot-bg);
+    border: 1px solid var(--inv-slot-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2; 
+    margin-bottom: 4px; /* Rests securely on top of the structural beam link */
+    transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.itemActive {
+    cursor: pointer;
+}
+
+.itemActive:hover {
+    border-color: var(--inv-text-primary);
+    transform: translateY(-2px); /* Tight mechanical focus bump */
+}
+
+.emptySilhouette {
+    border: 1px dashed var(--inv-slot-border);
+    opacity: 0.5;
+}
+
+.silhouetteInner {
+    font-size: 18px;
+    color: var(--inv-silhouette-inner);
+    font-family: monospace;
+    font-weight: bold;
+}
+
+.itemImageWrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.itemImageWrapper img {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+}
+
+.fallbackTextDisplay {
+    font-family: monospace;
+    font-size: 10px;
+    color: var(--inv-text-primary);
+    font-weight: bold;
+    text-align: center;
+    user-select: none;
+}
+
+.badgeCount {
+    position: absolute;
+    bottom: -4px;
+    right: -4px;
+    background: var(--inv-tooltip-bg);
+    border: 1px solid var(--inv-slot-border);
+    color: var(--inv-text-primary);
+    padding: 1px 4px;
+    font-size: 10px;
+    font-family: monospace;
+    font-weight: bold;
+    border-radius: 2px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    z-index: 5;
+}
+
+/* ============================================================================
+   TOOLTIPS
+   ============================================================================ */
+.tooltipText {
+    visibility: hidden;
+    position: absolute;
+    bottom: 115%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--inv-tooltip-bg);
+    color: var(--inv-tooltip-text);
+    border: 1px solid var(--inv-tooltip-border);
+    padding: 4px 8px;
+    font-size: 10px;
+    font-family: monospace;
+    white-space: nowrap;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+
+.shelfSlot:hover .tooltipText {
+    visibility: visible;
+}
