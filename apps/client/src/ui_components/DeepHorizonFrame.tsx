@@ -3,6 +3,10 @@ import React, { useReducer, useRef, useEffect, useState } from 'react';
 import styles from './DeepHorizonFrame.module.css';
 import { useClickOutside } from '../hooks/useClickOutside'
 import { DefaultOverlay } from './DefaultOverlay';
+import fuelIcon from '../assets/icons/fuel.png';
+import ammoIcon from '../assets/icons/ammo.png';
+import steelIcon from '../assets/icons/steel.png';
+import bauxiteIcon from '../assets/icons/bauxite.png';
 
 
 // ============================================================================
@@ -251,18 +255,16 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                         <span className={styles.levelBadge}>LVL {profile.level || 1}</span>
                         <div className={styles.metaPlaceholder}>Fleet Size: {profile.fleetSize}</div>
                     </div>
-                    <div className={styles.metaPlaceholders}>
-                        <div className={styles.metaPlaceholder}>Placeholder 1</div>
-                        <div className={styles.metaPlaceholder}>Placeholder 2</div>
-                        <div className={styles.metaPlaceholder}>Placeholder 3</div>
-                        <div>IR Materials: {resources.instant_construction.toLocaleString()}</div>
-                        <div>IC Materials: {resources.instant_repair.toLocaleString()}</div>
-                        <div>Development Materials: {resources.development_material.toLocaleString()}</div>
-                        <div>Improvement Materials: {resources.improvement_material.toLocaleString()}</div>
-
-                        
+                    <div className={styles.rightGroup}>
+                        <div className={styles.metaPlaceholders}>
+                            <div className={styles.metaPlaceholder}>Placeholder 1</div>
+                            <div>IR Materials: {resources.instant_construction.toLocaleString()}</div>
+                            <div>IC Materials: {resources.instant_repair.toLocaleString()}</div>
+                            <div>Development Materials: {resources.development_material.toLocaleString()}</div>
+                            <div>Improvement Materials: {resources.improvement_material.toLocaleString()}</div>
+                        </div>
+                        <button onClick={onLogout} className={styles.abortBtn}>Abort Session</button>
                     </div>
-                    <button onClick={onLogout} className={styles.abortBtn}>Abort Session</button>
                 </div>
 
                 {/* Row B: Navigation & Resource Hub */}
@@ -277,23 +279,23 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                             onClick={handleCycleTheme}
                             className={styles.themeToggleBtn}
                         >
-                            Current Console Mode: {currentTheme.toUpperCase()}
+                            Theme: {currentTheme.toUpperCase()}
                         </button>
                     </div>
 
                     {/* 2x2 Resource Matrix Block */}
                     <div className={styles.resourceMatrix}>
                         <div className={styles.resourceCell} title="Fuel">
-                            <span></span> {resources.fuel.toLocaleString()}
-                        </div>
-                        <div className={styles.resourceCell} title="Ammo">
-                            <span></span> {resources.ammo.toLocaleString()}
+                            <span><img src={fuelIcon} alt="Fuel" /></span> {resources.fuel.toLocaleString()}
                         </div>
                         <div className={styles.resourceCell} title="Steel">
-                            <span></span> {resources.steel.toLocaleString()}
+                            <span><img src={steelIcon} alt="Steel" /></span> {resources.steel.toLocaleString()}
+                        </div>
+                        <div className={styles.resourceCell} title="Ammo">
+                            <span><img src={ammoIcon} alt="Ammo" /></span> {resources.ammo.toLocaleString()}
                         </div>
                         <div className={styles.resourceCell} title="Bauxite">
-                            <span></span> {resources.bauxite.toLocaleString()}
+                            <span><img src={bauxiteIcon} alt="Bauxite" /></span> {resources.bauxite.toLocaleString()}
                         </div>
                     </div>
                 </div>
@@ -342,14 +344,6 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                     ))}
                 </main>
             </div>
-
-            {/* Dynamic Background Viewport (Base Layer Canvas)
-                <main className={styles.ambientViewport}>
-                    <div className={styles.viewportContent}>
-                        {/* Standard base graphics or scene renders inside here 
-                    </div>
-                */}
-
             {/* =========================================================
               3. LOWER RIGHT HUB: RADIAL SORTIE SLIDEOUT (Dynamic Engine)
               ========================================================= */}
