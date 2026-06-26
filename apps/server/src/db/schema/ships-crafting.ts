@@ -58,13 +58,14 @@ export const craftingPoolEnum = pgEnum("crafting_pool", [
 export const shipPoolAssignments = pgTable(
     "ship_pool_assignments",
     {
-        shipTemplateCode: text("ship_template_code").references(() => shipTemplates.code, { onDelete: "cascade" }), // or "restrict" depending on the file
+        shipTemplateCode: text("ship_template_code").notNull().references(() => shipTemplates.code, { onDelete: "cascade" }), // or "restrict" depending on the file
         pool: craftingPoolEnum("pool").notNull(),
         // Base weight/rarity factor within this pool before resource biases are applied
         // Since you mentioned a flat %, if all ships in a pool have a baseWeight of 100, 
         // they all share an equal slice of the pie. If you want a specific ship to be rarer 
         // within that pool, you can lower this value (e.g., to 10).
         baseWeight: integer("base_weight").notNull().default(100),
+        craftDurationSeconds: integer("craft_duration_seconds").notNull().default(0),
     },
     (t) => [
         primaryKey({ columns: [t.shipTemplateCode, t.pool] })

@@ -42,15 +42,25 @@ export const resourceTypes = pgEnum("resource_types", [
 
     "advanced_material",
     "premium_material",
-
+    
     "blueprints",
+    "action_report",
     "skilled_crew",
+    "skilled_air_crew",
+    "skilled_engineer",
     "catapult",
     "prototype_gun_equipment",
-    "prototype_aerial_equipment",
+    "advanced_gun_material",
+    "prototype_aviation_equipment",
+    "advanced_aviation_material",
     "prototype_engine",
+    "advanced_engine_material",
     "prototype_rocket",
+    "advanced_rocket_material",
     "prototype_armaments",
+    "advanced_armament_material",
+    "hangar_expansion_material",
+    "slot_expansion_material"
 ]);
 
 export const playerResources = pgTable(

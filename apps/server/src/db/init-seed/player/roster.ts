@@ -53,6 +53,8 @@ export async function seedPlayerRoster() {
                 currentFuel: fubuki.totalFuel,
                 currentAmmo: fubuki.totalAmmo,
                 currentAirplaneCount: fubuki.airplaneCount,
+                maxAirplaneCount: fubuki.airplaneCount,
+                
                 isLocked: false,
             })
             .onConflictDoUpdate({
@@ -84,6 +86,7 @@ export async function seedPlayerRoster() {
             currentFuel: fubuki.totalFuel,
             currentAmmo: fubuki.totalAmmo,
             currentAirplaneCount: fubuki.airplaneCount,
+            maxAirplaneCount: fubuki.airplaneCount,
             isLocked: false,
         });
 

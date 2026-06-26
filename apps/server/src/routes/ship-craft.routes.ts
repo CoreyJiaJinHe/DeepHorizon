@@ -1,0 +1,131 @@
+import { FastifyInstance } from "fastify";
+import { db } from "../db/client";
+import { shipyardSlot } from "../db/schema";
+import { eq } from "drizzle-orm";
+import { ShipCraftService } from "../services/ship-craft.service";
+
+interface CraftShipBody {
+    fuel: number;
+    ammo: number;
+    steel: number;
+    bauxite: number;
+    shipyardIndex: number;
+}
+
+interface ClaimShipBody {
+    shipyardIndex: number;
+}
+
+export async function shipCraftRoutes(fastify: FastifyInstance) {
+    const craftService = new ShipCraftService();
+
+    /**
+     * POST /api/player/craft-ship
+     * Initiates construction. Passes request elements down to the service validation pipeline.
+     */
+    fastify.post(
+        "/api/player/craft-ship",
+        { preHandler: [fastify.authenticate] },
+        async (request, reply) => {
+            const userId = request.user.id;
+            const { fuel, ammo, steel, bauxite, shipyardIndex } = request.body as CraftShipBody;
+
+            // Enforce layout constraints before continuing processing operations
+            if (shipyardIndex < 0 || shipyardIndex > 9) {
+                return reply.status(400).send({ 
+                    error: "Bad Request", 
+                    message: "Shipyard index must be between 0 and 10 active dock limits (0-9)." 
+                });
+            }
+
+            try {
+                const constructionState = await craftService.startShipConstruction(userId, {
+                    fuel, ammo, steel, bauxite, shipyardIndex
+                });
+
+                return reply.status(200).send({
+                    success: true,
+                    message: "Construction initialized successfully.",
+                    data: constructionState
+                });
+            } catch (error: any) {
+                fastify.log.error(error, `Failed to initialize crafting run for user ${userId}`);
+                return reply.status(400).send({ 
+                    error: "Crafting Order Denied", 
+                    message: error.message || "Unable to complete building setup operation context." 
+                });
+            }
+        }
+    );
+
+    /**
+     * GET /api/player/shipyard-slots
+     * Pulls active ship operations underway, calculating runtime time offsets dynamically.
+     */
+    fastify.get(
+        "/api/player/shipyard-slots",
+        { preHandler: [fastify.authenticate] },
+        async (request, reply) => {
+            const userId = request.user.id;
+
+            try {
+                const activeSlots = await db.query.shipyardSlot.findMany({
+                    where: eq(shipyardSlot.userId, userId)
+                });
+
+                const now = Date.now();
+                const mappedSlots = activeSlots.map(slot => {
+                    const remainingMs = slot.endsAt.getTime() - now;
+                    return {
+                        shipyardIndex: slot.shipyardIndex,
+                        shipTemplateCode: slot.shipTemplateCode,
+                        startedAt: slot.startedAt,
+                        endsAt: slot.endsAt,
+                        isComplete: remainingMs <= 0,
+                        remainingSeconds: remainingMs > 0 ? Math.floor(remainingMs / 1000) : 0
+                    };
+                });
+
+                return reply.status(200).send({ 
+                    success: true, 
+                    slots: mappedSlots 
+                });
+            } catch (error: any) {
+                fastify.log.error(error, `Failed to fetch shipyard profile for user ${userId}`);
+                return reply.status(500).send({ 
+                    error: "Internal Server Error", 
+                    message: "Unable to retrieve current dock layout tracker details." 
+                });
+            }
+        }
+    );
+
+    /**
+     * POST /api/player/claim-ship
+     * Claims a finished vessel, moving it out of the queue table into the user's operational grid list.
+     */
+    fastify.post(
+        "/api/player/claim-ship",
+        { preHandler: [fastify.authenticate] },
+        async (request, reply) => {
+            const userId = request.user.id;
+            const { shipyardIndex } = request.body as ClaimShipBody;
+
+            try {
+                const claimedShip = await craftService.claimCompletedVessel(userId, shipyardIndex);
+
+                return reply.status(200).send({
+                    success: true,
+                    message: "New vessel successfully added to fleet operations ledger.",
+                    ship: claimedShip
+                });
+            } catch (error: any) {
+                fastify.log.error(error, `Failed to claim ship asset inside slot ${shipyardIndex} for user ${userId}`);
+                return reply.status(400).send({ 
+                    error: "Claim Order Denied", 
+                    message: error.message || "Failed to process target fleet transfer request." 
+                });
+            }
+        }
+    );
+}
