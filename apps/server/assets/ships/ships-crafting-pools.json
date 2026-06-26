@@ -1,0 +1,31 @@
+{
+    "light": [
+        {
+            "nationality": "Japan",
+            "targetName": "Fubuki",
+            "useClassName": true
+        },
+        {
+            "nationality": "United States",
+            "targetName": "Fletcher",
+            "additionalDurationMinutes": 15,
+            "useClassName": true
+        },
+        {
+            "nationality": "Japan",
+            "targetName": "Shimakaze",
+            "useClassName": false,
+            "biases": [
+                {
+                    "resourceType": "fuel",
+                    "resourceThreshold": 70,
+                    "biasMultiplier": 150
+                }
+            ]
+        }
+    ],
+    "heavy": [],
+    "aviation": [],
+    "capital": [],
+    "misc": []
+}
