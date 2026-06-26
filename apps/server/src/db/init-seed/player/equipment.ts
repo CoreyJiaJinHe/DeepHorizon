@@ -65,7 +65,8 @@ export async function seedPlayerEquipment() {
     }
 
     await db.insert(rosterEquipmentAssignments).values({
-        rosterEntryId: seededRoster.id,
+        userId: seededRoster.userId,
+        playerShipId: seededRoster.playerShipId, // Composite block component 2 (or nextPlayerShipID)
         slotIndex: 0,
         playerEquipmentId: targetEquipmentId, // Guarantees the correct ID is passed downstream
     }).onConflictDoNothing();

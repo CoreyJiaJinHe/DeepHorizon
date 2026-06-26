@@ -1,4 +1,4 @@
-import { shipPoolAssignments, rosterEntries, shipTemplates, craftingPoolEnum, shipyardSlot } from '../db/schema';
+import { shipPoolAssignments, rosterEntries, shipTemplates, craftingPoolEnum, shipyardSlot, shipTemplateEquipmentSlots, playerEquipment, rosterEquipmentAssignments } from '../db/schema';
 import { eq, max, and, sql } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 
@@ -232,6 +232,11 @@ export class ShipCraftService {
             throw new Error(`Target ship template code "${shipTemplateCode}" does not exist.`);
         }
 
+        // Fetch the corresponding configured default slots from your junction table
+        const defaultSlots = await tx.query.shipTemplateEquipmentSlots.findMany({
+            where: eq(shipTemplateEquipmentSlots.shipTemplateCode, shipTemplateCode)
+        });
+
         // 2. Compute the next sequential human-readable identifier for this player's fleet profile
         const nextPlayerShipID = await this.calculateHighestPlayerShipID(tx, userId);
 
@@ -277,7 +282,38 @@ export class ShipCraftService {
                 isLocked: false,
             })
             .returning();
+        // 4. Loop through the slots and mint default items if configured
+        for (const slot of defaultSlots) {
+            // Some slots might be structurally open but empty by default
+            if (!slot.defaultEquipmentTemplateCode) {
+                continue;
+            }
 
+            // Step A: Materialize the weapon/item instance inside the player's warehouse tracking table
+            const [newGearInstance] = await tx
+                .insert(playerEquipment)
+                .values({
+                    userId: userId,
+                    equipmentTemplateCode: slot.defaultEquipmentTemplateCode,
+                    upgradeLevel: 1,
+                    isLocked: false,
+                })
+                .returning({ id: playerEquipment.id });
+
+            if (!newGearInstance) {
+                throw new Error(`Failed to instantiate starting gear '${slot.defaultEquipmentTemplateCode}' during ship acquisition context.`);
+            }
+
+            // Step B: Bind the newly minted physical item instance directly to the ship's assigned slot index
+            await tx
+                .insert(rosterEquipmentAssignments)
+                .values({
+                    rosterEntryId: insertedShip.id, // Direct DB primary key pointer references
+                    playerShipId: insertedShip.playerShipId, // Composite block component 2 (or nextPlayerShipID)
+                    slotIndex: slot.slotIndex,       // Preserves the historical index layout (0, 1, 2, etc.)
+                    playerEquipmentId: newGearInstance.id
+                });
+        }
         return insertedShip;
     };
 }

@@ -49,16 +49,10 @@ export async function seedPresets() {
     await db.insert(fleetPresetMembers).values(insertPayload).onConflictDoNothing();
     }
 
-
-    // await db.insert(fleetPresetMembers).values([
-    //     { fleetPresetId: seededFleetPreset.id, slotIndex: 0, rosterEntryId: fubuki.id },
-    //     { fleetPresetId: seededFleetPreset.id, slotIndex: 1, rosterEntryId: akagi.id },
-    // ]).onConflictDoNothing();
-
     await db.insert(shipEquipmentPresets).values({
         userId: seededUser.id,
         name: "Starter DD Gun Preset",
-        shipTemplateId: fubukiTemplate.id,
+        shipTemplateCode: fubukiTemplate.code,
         sortOrder: 0,
     }).onConflictDoNothing();
 
