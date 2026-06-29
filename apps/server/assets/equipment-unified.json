@@ -108,6 +108,31 @@
                 ]
             },
             {
+                "code": "wpn_dd_32in_pounder_mk2",
+                "name": "32-Inch Dahlgren Pounder Cannon Mk2",
+                "description": "Slightly upgraded gun vintage 1866.",
+                "rarity": 1,
+                "isCraftable": false,
+                "stats": {
+                    "firepower": 3
+                },
+                "upgrades": [
+                    {
+                        "levels": "1-10",
+                        "costs": {
+                            "ammo": 10,
+                            "steel": 10
+                        }
+                    },
+                    {
+                        "levels": "10",
+                        "stats": {
+                            "firepower": 2
+                        }
+                    }
+                ]
+            },
+            {
                 "code": "wpn_dd_8in_pounder",
                 "name": "IX-inch Dahlgren Shell Gun",
                 "description": "The more popular Dahlgren of the time period.",
@@ -140,7 +165,12 @@
                 ]
             }
         ],
-        "evolutionLinks": []
+        "evolutionLinks": [
+            {
+                "from": "wpn_dd_32in_pounder",
+                "to": "wpn_dd_32in_pounder_mk2"
+            }
+        ]
     },
     {
         "groupCode": "logistics_drums",

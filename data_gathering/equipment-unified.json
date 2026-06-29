@@ -95,7 +95,7 @@
                     {
                         "levels": "1-10",
                         "costs": {
-                            "ammo":10,
+                            "ammo": 10,
                             "steel": 10
                         }
                     },
@@ -127,7 +127,7 @@
                     {
                         "levels": "1-10",
                         "costs": {
-                            "ammo":10,
+                            "ammo": 10,
                             "steel": 10
                         }
                     },
@@ -210,7 +210,7 @@
         ]
     },
     {
-        "groupCode": "abyssal_standard_guns",
+        "groupCode": "abyssal_destroyer_guns_127mm",
         "type": "main_gun_small",
         "serviceYear": 1941,
         "nationality": "Abyssal",
@@ -226,6 +226,51 @@
                 "stats": {
                     "firepower": 1
                 }
+            }
+        ]
+    },
+    {
+        "groupCode": "abyssal_heavy_guns_410mm",
+        "type": "main_gun_large",
+        "behaviorKey": "none",
+        "range": "long",
+        "serviceYear": 1941,
+        "nationality": "Abyssal",
+        "items": [
+            {
+                "code": "wpn_aby_410mm_twin",
+                "name": "Abyssal 41cm Twin Gun Mount",
+                "description": "Heavy caliber main battery utilized by Abyssal capital ships.",
+                "rarity": 4,
+                "maxUpgradeLevel": 10,
+                "isAbyssalGear": true,
+                "isCraftable": false,
+                "stats": {
+                    "firepower": 20,
+                    "aa": 4,
+                    "los": 1
+                }
+            },
+            {
+                "code": "wpn_aby_410mm_twin_kai",
+                "name": "Abyssal 41cm Twin Gun Mount Kai",
+                "description": "An ominous, deep-sea modification of the capital battery with enhanced fire control.",
+                "rarity": 5,
+                "maxUpgradeLevel": 10,
+                "isAbyssalGear": true,
+                "isCraftable": false,
+                "stats": {
+                    "firepower": 26,
+                    "aa": 6,
+                    "los": 3,
+                    "luck": 2
+                }
+            }
+        ],
+        "evolutionLinks": [
+            {
+                "from": "wpn_aby_410mm_twin",
+                "to": "wpn_aby_410mm_twin_kai"
             }
         ]
     },

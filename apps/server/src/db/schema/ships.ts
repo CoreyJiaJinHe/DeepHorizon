@@ -105,8 +105,8 @@ export const shipTemplates = pgTable(
             .notNull(),
             // .references(() => shipTypeSlotRules.shipType, { onDelete: "restrict" }),
 
-        shipClass: text("ship_class").notNull(),
-        nationality: shipNationalityEnum("nationality").notNull(),
+        shipClass: text("ship_class"),
+        nationality: shipNationalityEnum("nationality"),
         tier: integer("tier").notNull().default(1),
         firepower: integer("firepower").notNull(),
         torpedo: integer("torpedo").notNull(),
@@ -232,49 +232,105 @@ export const shipLevelExpThresholds = pgTable(
     ]
 );
 
+//I need to revisit this. Our seed-ship.ts works and inserts tiers, but we do not touch this table.
+// export const shipEvolution = pgTable(
+//     "ship_evolution",
+//     {
+//         id: serial("id").primaryKey(),
+//         fromTemplateCode: text("from_template_code")
+//             .notNull()
+//             .references(() => shipTemplates.code, { onDelete: "cascade" }),
+            
+//         toTemplateCode: text("to_template_code")
+//             .notNull()
+//             .references(() => shipTemplates.code, { onDelete: "cascade" }),
+        
+//         requiredShipLevel: integer("required_ship_level").notNull().default(1),
+//     },
+//     (t) => [
+//         uniqueIndex("ship_evolution_path_idx").on(t.fromTemplateCode, t.toTemplateCode),
+//         check("ship_evolution_level_positive_chk", sql`${t.requiredShipLevel} > 0`),
+//     ]
+// );
 
-export const shipEvolution = pgTable(
-    "ship_evolution",
+// export const shipEvolutionUpgradeCosts = pgTable(
+//     "ship_evolution_upgrade_costs",
+//     {
+//         shipEvolutionId: integer("ship_evolution_id")
+//             .notNull()
+//             .references(() => shipEvolution.id, { onDelete: "cascade" }),
+//         resourceType: resourceTypes("resource_type").notNull(),
+//         amount: integer("amount").notNull(),
+//     },
+//     (t) => [
+//         // Composite PK: An evolution path can require multiple different resources, but only one entry per resource type
+//         primaryKey({ columns: [t.shipEvolutionId, t.resourceType] }),
+        
+//         check(
+//             "ship_evolution_upgrade_costs_amount_positive_chk",
+//             sql`${t.amount} > 0`
+//         ),
+//     ]
+// );
+
+import { resourceTypes } from "./resources";
+// =========================================================================
+// SYSTEM A: THE CLASS PROGRESSION MATRIX (Saves hundreds of Fletcher rows)
+// =========================================================================
+export const classEvolutionRules = pgTable(
+    "class_evolution_rules",
     {
         id: serial("id").primaryKey(),
-        fromTemplateCode: text("from_template_code")
-            .notNull()
-            .references(() => shipTemplates.code, { onDelete: "cascade" }),
-            
-        toTemplateCode: text("to_template_code")
-            .notNull()
-            .references(() => shipTemplates.code, { onDelete: "cascade" }),
-        
+        shipClass: text("ship_class").notNull(), 
+        fromTier: integer("from_tier").notNull(),
+        toTier: integer("to_tier").notNull(),
+        requiredShipLevel: integer("required_ship_level").notNull().default(1),
+
+        toSuffix: text("to_suffix").notNull(),
+        toLaunchYearFallback: integer("to_launch_year_fallback").notNull(),
+    },
+    (t) => [
+        uniqueIndex("class_tier_idx").on(t.shipClass, t.fromTier, t.toTier)
+    ]
+);
+
+export const classEvolutionCosts = pgTable(
+    "class_evolution_costs",
+    {
+        id: serial("id").primaryKey(),
+        ruleId: integer("rule_id").notNull().references(() => classEvolutionRules.id, { onDelete: "cascade" }),
+        resourceType: resourceTypes("resource_type").notNull(),
+        amount: integer("amount").notNull(),
+    }
+);
+
+// =========================================================================
+// SYSTEM B: THE TEMPLATE EXCEPTION GRAPH (Precision Mutations / Overrides)
+// =========================================================================
+export const templateEvolutionRules = pgTable(
+    "template_evolution_rules",
+    {
+        id: serial("id").primaryKey(),
+        fromTemplateCode: text("from_template_code").notNull().references(() => shipTemplates.code, { onDelete: "cascade" }),
+        toTemplateCode: text("to_template_code").notNull().references(() => shipTemplates.code, { onDelete: "cascade" }),
         requiredShipLevel: integer("required_ship_level").notNull().default(1),
     },
     (t) => [
-        uniqueIndex("ship_evolution_path_idx").on(t.fromTemplateCode, t.toTemplateCode),
-        check("ship_evolution_level_positive_chk", sql`${t.requiredShipLevel} > 0`),
+        uniqueIndex("template_link_idx").on(t.fromTemplateCode, t.toTemplateCode)
     ]
 );
 
-
-import { resourceTypes } from "./resources";
-
-export const shipEvolutionUpgradeCosts = pgTable(
-    "ship_evolution_upgrade_costs",
+export const templateEvolutionCosts = pgTable(
+    "template_evolution_costs",
     {
-        shipEvolutionId: integer("ship_evolution_id")
-            .notNull()
-            .references(() => shipEvolution.id, { onDelete: "cascade" }),
+        id: serial("id").primaryKey(),
+        ruleId: integer("rule_id").notNull().references(() => templateEvolutionRules.id, { onDelete: "cascade" }),
         resourceType: resourceTypes("resource_type").notNull(),
         amount: integer("amount").notNull(),
-    },
-    (t) => [
-        // Composite PK: An evolution path can require multiple different resources, but only one entry per resource type
-        primaryKey({ columns: [t.shipEvolutionId, t.resourceType] }),
-        
-        check(
-            "ship_evolution_upgrade_costs_amount_positive_chk",
-            sql`${t.amount} > 0`
-        ),
-    ]
+    }
 );
+
+
 
 
 export const shipEquipmentRestrictions = pgTable("ship_equipment_restrictions", {
