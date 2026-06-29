@@ -226,7 +226,14 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): Fla
 
             for (const currentTierIndex of allTierIndices) {
                 // Historical Filter Guard: Skip generation if this specific unit explicitly skipped this upgrade path
-                if (variant.disabledTiers?.includes(currentTierIndex)) continue; 
+                // --- Cascades Upward ---
+                // Find the lowest disabled tier for this variant
+                const cutOffTier = variant.disabledTiers && variant.disabledTiers.length > 0
+                    ? Math.min(...variant.disabledTiers)
+                    : null;
+
+                // Skip generation if the current tier is at or above the cutoff point
+                if (cutOffTier !== null && currentTierIndex >= cutOffTier) continue;
 
                 // Locate structural components to map values against the hierarchical waterfall chain
                 const globalTier = activeTiers.find(t => t.tierIndex === currentTierIndex);
