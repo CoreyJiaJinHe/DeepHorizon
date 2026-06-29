@@ -1,0 +1,91 @@
+[
+  {
+    "shipClass": "City",
+    "shipType": "ironclad",
+    "nationality": "United States",
+    "launchYear": 1862,
+    "rarity": 1,
+    "slotCount": 2,
+    "speed": "slowest",
+    "range": "shortest",
+    "totalFuel": 5,
+    "totalAmmo": 5,
+    "weight": 5,
+    "hp": 8,
+    "firepower": 5,
+    "torpedo": 0,
+    "aa": 0,
+    "armor": 2,
+    "evasion": 2,
+    "asw": 0,
+    "los": 3,
+    "luck": 2,
+    "capFirepower": 15,
+    "capTorpedo": 0,
+    "capAA": 0,
+    "capArmor": 10,
+    "capEvasion": 10,
+    "capASW": 0,
+    "capLOS": 5,
+    "capLuck": 10,
+    "airplaneCount": 0,
+    "allowedEquipmentTypes": [
+      "main_gun_small",
+      "torpedo",
+      "aa_gun"
+    ],
+    "defaultEquipmentSlots": [
+      {
+        "slotIndex": 0,
+        "equipmentCode": "wpn_dd_32in_pounder"
+      },
+      {
+        "slotIndex": 1,
+        "equipmentCode": "wpn_dd_8in_pounder"
+      }
+    ],
+    "tiers": [
+      {
+        "tierIndex": 1,
+        "suffix": "",
+        "launchYearFallback": 1862,
+        "statOverrides": {}
+      },
+      {
+        "tierIndex": 2,
+        "suffix": " Refit",
+        "launchYearFallback": 1864,
+        "statOverrides": {
+         "rarity": 2,
+          "hp": 14,
+          "firepower": 8,
+          "aa": 2,
+          "armor": 4,
+          "evasion": 4,
+          "los": 4,
+          "capFirepower": 25,
+          "capAA": 10,
+          "capArmor": 18,
+          "capEvasion": 15,
+          "capLOS": 10,
+          "capLuck": 15
+        },
+        "defaultEquipmentSlots": [
+          {
+            "slotIndex": 0,
+            "equipmentCode": "wpn_dd_32in_pounder_mk2"
+          }
+        ]
+      }
+    ],
+    "variants": [
+      { "name": "Carondelet", "launchYear": 1861 },
+      { "name": "Louisville", "launchYear": 1862 },
+      { "name": "Cincinnati", "launchYear": 1861 },
+      { "name": "Mound City", "launchYear": 1862 },
+      { "name": "Cairo", "launchYear": 1861 },
+      { "name": "Pittsburgh", "launchYear": 1862 },
+      { "name": "Baron DeKalb", "launchYear": 1861 }
+    ]
+  }
+]

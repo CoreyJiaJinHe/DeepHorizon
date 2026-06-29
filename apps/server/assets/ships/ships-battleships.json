@@ -1,0 +1,101 @@
+[
+    {
+        "shipClass": "Courageous",
+        "shipType": "battlecruiser",
+        "nationality": "United Kingdoms",
+        "launchYear": 1916,
+        "rarity": 4,
+        "slotCount": 4,
+        "speed": "fast",
+        "range": "long",
+        "totalFuel": 50,
+        "totalAmmo": 60,
+        "weight": 30,
+        "hp": 55,
+        "firepower": 64,
+        "torpedo": 10,
+        "aa": 20,
+        "armor": 45,
+        "evasion": 22,
+        "asw": 0,
+        "los": 15,
+        "luck": 12,
+        "capFirepower": 90,
+        "capTorpedo": 40,
+        "capAA": 70,
+        "capArmor": 75,
+        "capEvasion": 50,
+        "capASW": 0,
+        "capLOS": 60,
+        "capLuck": 50,
+        "airplaneCount": 0,
+        "allowedEquipmentTypes": [
+            "main_gun_large",
+            "aa_gun",
+            "radar",
+            "auxiliary"
+        ],
+        "tiers": [
+            {
+                "tierIndex": 1,
+                "suffix": ""
+            },
+            {
+                "tierIndex": 2,
+                "suffix": "Mk2",
+                "comment": "Gameplay-only Branch: Stays a battlecruiser, just gets what-if layout suffix modifications",
+                "toLaunchYear": 1939,
+                "statOverrides": {
+                    "hp": 62,
+                    "firepower": 72,
+                    "capFirepower": 100
+                },
+                "requiredShipLevel": 50,
+                "evolutionCosts": [
+                    {
+                        "resourceType": "steel",
+                        "amount": 1500
+                    },
+                    {
+                        "resourceType": "ammo",
+                        "amount": 3000
+                    }
+                ]
+            }
+        ],
+        "globalCustomEvolutions": [
+            {
+                "tierIndex": 2,
+                "toClassName": "Courageous Carrier",
+                "toSuffix": "",
+                "toLaunchYear": 1925,
+                "comment": "Historical Branch: Morphs into a Carrier layout managed in another JSON class setup",
+                "requiredShipLevel": 50,
+                "evolutionCosts": [
+                    {
+                        "resourceType": "steel",
+                        "amount": 3000
+                    },
+                    {
+                        "resourceType": "prototype_aviation_equipment",
+                        "amount": 1
+                    }
+                ]
+            }
+        ],
+        "variants": [
+            {
+                "name": "Furious",
+                "launchYear": 1916
+            },
+            {
+                "name": "Courageous",
+                "launchYear": 1916
+            },
+            {
+                "name": "Glorious",
+                "launchYear": 1916
+            }
+        ]
+    }
+]

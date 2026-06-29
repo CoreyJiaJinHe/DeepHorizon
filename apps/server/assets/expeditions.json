@@ -1,0 +1,152 @@
+[
+    {
+        "code": "expedition_001",
+        "name": "Coastal Patrol",
+        "description": "Short logistics patrol with basic returns",
+        "durationMinutes": 30,
+        "minFleetSize": 1,
+        "maxFleetSize": 6,
+        "baseShipExp": 10,
+        "fuelCost": 20,
+        "ammoCost": 20,
+        "isSpecial": false,
+        "rewards": [
+            {
+                "resourceType": "fuel",
+                "baseAmount": 50
+            },
+            {
+                "resourceType": "ammo",
+                "baseAmount": 50
+            }
+        ],
+        "shipTypeRequirements": [
+            {
+                "shipType": "destroyer",
+                "minimumCount": 1
+            }
+        ],
+        "statRequirements": [
+            {
+                "statKey": "los",
+                "minimumValue": 5
+            }
+        ],
+        "equipmentRequirements": [],
+        "rewardModifiers": [
+            {
+                "triggerEquipmentTag": "auxiliary_resource",
+                "minimumTagCount": 1,
+                "resourceType": "fuel",
+                "bonusPercentBps": 100,
+                "maxBonusPercentBps": 500
+            }
+        ]
+    },
+    {
+        "code": "expedition_002",
+        "name": "Coastal Reconnaissance",
+        "description": "Routine scouting mission along the immediate defensive perimeter.",
+        "durationMinutes": 45,
+        "minFleetSize": 2,
+        "maxFleetSize": 6,
+        "baseShipExp": 15,
+        "fuelCost": 30,
+        "ammoCost": 15,
+        "isSpecial": false,
+        "rewards": [
+            {
+                "resourceType": "fuel",
+                "baseAmount": 80
+            },
+            {
+                "resourceType": "steel",
+                "baseAmount": 20
+            }
+        ],
+        "shipTypeRequirements": [
+            {
+                "shipType": "destroyer",
+                "minimumCount": 1
+            }
+        ],
+        "statRequirements": [],
+        "equipmentRequirements": [],
+        "rewardModifiers": []
+    },
+    {
+        "code": "expedition_003",
+        "name": "Forward Line Picket",
+        "description": "Establish a screening line in contested waters to intercept scout waves.",
+        "durationMinutes": 120,
+        "minFleetSize": 3,
+        "maxFleetSize": 6,
+        "baseShipExp": 40,
+        "fuelCost": 50,
+        "ammoCost": 60,
+        "isSpecial": false,
+        "rewards": [
+            {
+                "resourceType": "ammo",
+                "baseAmount": 150
+            },
+            {
+                "resourceType": "bauxite",
+                "baseAmount": 40
+            },
+            {
+                "resourceType": "instant_construction",
+                "baseAmount": 1
+            }
+        ],
+        "shipTypeRequirements": [
+            {
+                "shipType": "destroyer",
+                "minimumCount": 2
+            }
+        ],
+        "statRequirements": [],
+        "equipmentRequirements": [
+            {
+                "equipmentTag": "drum",
+                "minimumCount": 2
+            }
+        ],
+        "rewardModifiers": []
+    },
+    {
+        "code": "expedition_004",
+        "name": "Deep Sea Intel Gathering",
+        "description": "High-altitude radar sweep and radar mapping of distant hostile deployment zones.",
+        "durationMinutes": 240,
+        "minFleetSize": 4,
+        "maxFleetSize": 6,
+        "baseShipExp": 110,
+        "fuelCost": 100,
+        "ammoCost": 80,
+        "isSpecial": true,
+        "rewards": [
+            {
+                "resourceType": "fuel",
+                "baseAmount": 300
+            },
+            {
+                "resourceType": "bauxite",
+                "baseAmount": 180
+            },
+            {
+                "resourceType": "development_material",
+                "baseAmount": 2
+            }
+        ],
+        "shipTypeRequirements": [],
+        "statRequirements": [
+            {
+                "statKey": "los",
+                "minimumValue": 20
+            }
+        ],
+        "equipmentRequirements": [],
+        "rewardModifiers": []
+    }
+]

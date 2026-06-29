@@ -1,0 +1,177 @@
+[
+    {
+        "shipClass": "Akagi",
+        "shipType": "aircraft_carrier",
+        "nationality": "Japan",
+        "launchYear": 1925,
+        "rarity": 4,
+        "slotCount": 3,
+        "speed": "fast",
+        "range": "long",
+        "totalFuel": 40,
+        "totalAmmo": 45,
+        "weight": 36,
+        "hp": 48,
+        "firepower": 18,
+        "torpedo": 0,
+        "aa": 28,
+        "armor": 25,
+        "evasion": 14,
+        "asw": 0,
+        "los": 32,
+        "luck": 12,
+        "capFirepower": 45,
+        "capTorpedo": 0,
+        "capAA": 78,
+        "capArmor": 74,
+        "capEvasion": 49,
+        "capASW": 0,
+        "capLOS": 89,
+        "capLuck": 49,
+        "airplaneCount": 60,
+        "allowedEquipmentTypes": [
+            "fighter",
+            "dive_bomber",
+            "recon",
+            "airborne",
+            "aa_gun",
+            "secondary_gun_small"
+        ],
+        "defaultEquipmentSlots": [
+            {
+                "slotIndex": 0,
+                "equipmentCode": "pln_ftr_type96"
+            },
+            {
+                "slotIndex": 1,
+                "equipmentCode": "pln_bmr_type96"
+            }
+        ],
+        "tiers": [
+            {
+                "tierIndex": 1,
+                "suffix": "",
+                "launchYearFallback": 1925,
+                "statOverrides": {}
+            },
+            {
+                "tierIndex": 2,
+                "suffix": "Kai",
+                "launchYearFallback": 1938,
+                "statOverrides": {
+                    "rarity": 5,
+                    "slotCount": 4,
+                    "hp": 65,
+                    "firepower": 22,
+                    "aa": 52,
+                    "armor": 38,
+                    "evasion": 22,
+                    "los": 44,
+                    "capFirepower": 55,
+                    "capAA": 92,
+                    "capArmor": 85,
+                    "capEvasion": 58,
+                    "capLOS": 98,
+                    "capLuck": 59,
+                    "airplaneCount": 91
+                },
+                "defaultEquipmentSlots": [
+                    {
+                        "slotIndex": 0,
+                        "equipmentCode": "pln_ftr_zero_t21"
+                    },
+                    {
+                        "slotIndex": 1,
+                        "equipmentCode": "pln_bmr_val_t11"
+                    },
+                    {
+                        "slotIndex": 2,
+                        "equipmentCode": "pln_torp_kate_t97"
+                    }
+                ]
+            }
+        ],
+        "variants": []
+    },
+    {
+        "shipClass": "Courageous Carrier",
+        "shipType": "aircraft_carrier",
+        "nationality": "United Kingdoms",
+        "launchYear": 1925,
+        "rarity": 4,
+        "slotCount": 4,
+        "speed": "fast",
+        "range": "long",
+        "totalFuel": 35,
+        "totalAmmo": 35,
+        "weight": 7,
+        "hp": 58,
+        "firepower": 12,
+        "torpedo": 0,
+        "aa": 45,
+        "armor": 30,
+        "evasion": 22,
+        "asw": 0,
+        "los": 75,
+        "luck": 15,
+        "capFirepower": 30,
+        "capTorpedo": 0,
+        "capAA": 75,
+        "capArmor": 55,
+        "capEvasion": 45,
+        "capASW": 0,
+        "capLOS": 95,
+        "capLuck": 80,
+        "airplaneCount": 36,
+        "allowedEquipmentTypes": [
+            "fighter",
+            "dive_bomber",
+            "torpedo_bomber",
+            "aa_gun"
+        ],
+        "tiers": [
+            {
+                "tierIndex": 1,
+                "suffix": "",
+                "launchYearFallback": 1925,
+                "statOverrides": {}
+            },
+            {
+                "tierIndex": 2,
+                "suffix": " Refit",
+                "launchYearFallback": 1936,
+                "statOverrides": {
+                    "rarity": 5,
+                    "hp": 66,
+                    "firepower": 16,
+                    "aa": 58,
+                    "armor": 36,
+                    "evasion": 28,
+                    "los": 82,
+                    "capFirepower": 38,
+                    "capAA": 90,
+                    "capArmor": 68,
+                    "capEvasion": 56,
+                    "capLOS": 105,
+                    "capLuck": 85,
+                    "airplaneCount": 48
+                },
+                "defaultEquipmentSlots": []
+            }
+        ],
+        "variants": [
+            {
+                "name": "Furious",
+                "launchYear": 1925
+            },
+            {
+                "name": "Courageous",
+                "launchYear": 1928
+            },
+            {
+                "name": "Glorious",
+                "launchYear": 1928
+            }
+        ]
+    }
+]

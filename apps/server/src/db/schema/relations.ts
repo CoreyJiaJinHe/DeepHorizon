@@ -1,6 +1,11 @@
 import { relations } from "drizzle-orm";
 import { users } from "./users"; // Adjust paths to your actual files
-import { shipTemplates, shipEvolution,shipEvolutionUpgradeCosts } from "./ships";
+import { shipTemplates,
+    classEvolutionRules,
+    classEvolutionCosts,
+    templateEvolutionRules,
+    templateEvolutionCosts
+} from "./ships";
 import { fleets, fleetMembers } from "./fleets";
 import { rosterEntries, shipLimitBreakEvents, shipLuckGrowthEvents } from "./roster";
 import { fleetPresetMembers, fleetPresets } from "./presets"
@@ -179,45 +184,60 @@ export const enemyEncounterPoolFleetsRelations = relations(enemyEncounterPoolFle
     }),
 }));
 
-
-// Ship Remodel/Evolution Relations
+// =========================================================================
+// 1. SHIP TEMPLATE RELATIONS
+// =========================================================================
 export const shipTemplatesRelations = relations(shipTemplates, ({ many }) => ({
-    // A single ship template can evolve into multiple different ships (branching paths)
-    evolutions: many(shipEvolution, { relationName: "from_template" }),
-    // A single ship template could be the result of multiple different paths
-    demotions: many(shipEvolution, { relationName: "to_template" }),
+    // Connects template to its explicit outbound mutation rules (System B)
+    templateEvolutions: many(templateEvolutionRules, { relationName: "from_template" }),
+    
+    // Connects template to its explicit inbound mutation rules (System B)
+    templateDemotions: many(templateEvolutionRules, { relationName: "to_template" }),
 }));
 
-// 2. Relations for the Evolution Table
-export const shipEvolutionRelations = relations(shipEvolution, ({ one, many }) => ({
-    // Links back to the source ship template
+// =========================================================================
+// 2. SYSTEM A: CLASS EVOLUTION RELATIONS
+// =========================================================================
+export const classEvolutionRulesRelations = relations(classEvolutionRules, ({ many }) => ({
+    // Relates a class progression rule to its multi-resource costs
+    costs: many(classEvolutionCosts),
+}));
+
+export const classEvolutionCostsRelations = relations(classEvolutionCosts, ({ one }) => ({
+    // Links the specific cost line item back to its parent class rule
+    rule: one(classEvolutionRules, {
+        fields: [classEvolutionCosts.ruleId],
+        references: [classEvolutionRules.id],
+    }),
+}));
+
+// =========================================================================
+// 3. SYSTEM B: TEMPLATE EXCEPTION GRAPH RELATIONS
+// =========================================================================
+export const templateEvolutionRulesRelations = relations(templateEvolutionRules, ({ one, many }) => ({
+    // Links back to the source ship template node
     fromTemplate: one(shipTemplates, {
-        fields: [shipEvolution.fromTemplateCode],
+        fields: [templateEvolutionRules.fromTemplateCode],
         references: [shipTemplates.code],
         relationName: "from_template",
     }),
-    // Links back to the target upgraded ship template
+    
+    // Links back to the target destination template node
     toTemplate: one(shipTemplates, {
-        fields: [shipEvolution.toTemplateCode],
+        fields: [templateEvolutionRules.toTemplateCode],
         references: [shipTemplates.code],
         relationName: "to_template",
     }),
-    // Links to the multi-resource costs required for this specific evolution
-    costs: many(shipEvolutionUpgradeCosts),
-
-    // Ships that can evolve INTO this ship
-    preEvolutions: many(shipEvolution, { relationName: "to_template" }),
     
-    // Ships that this ship can evolve INTO
-    upgrades: many(shipEvolution, { relationName: "from_template" }),
+    // Relates an exception mutation rule to its specific costs
+    costs: many(templateEvolutionCosts),
 }));
 
-// 3. Relations for the Upgrade Costs Table
-export const shipEvolutionUpgradeCostsRelations = relations(shipEvolutionUpgradeCosts, ({ one }) => ({
-    // Many cost entries point back to a single evolution action
-    evolution: one(shipEvolution, {
-        fields: [shipEvolutionUpgradeCosts.shipEvolutionId],
-        references: [shipEvolution.id],
+export const templateEvolutionCostsRelations = relations(templateEvolutionCosts, ({ one }) => ({
+    // Links the specific cost line item back to its parent template rule
+    rule: one(templateEvolutionRules, {
+        fields: [templateEvolutionCosts.ruleId],
+        references: [templateEvolutionRules.id],
     }),
 }));
 

@@ -1,0 +1,298 @@
+[
+  {
+    "shipClass": "Fubuki",
+    "shipType": "destroyer",
+    "nationality": "Japan",
+    "launchYear": 1927,
+    "rarity": 2,
+    "slotCount": 3,
+    "speed": "fast",
+    "range": "short",
+    "totalFuel": 15,
+    "totalAmmo": 15,
+    "weight": 8,
+    "hp": 15,
+    "firepower": 12,
+    "torpedo": 24,
+    "aa": 10,
+    "armor": 9,
+    "evasion": 18,
+    "asw": 20,
+    "los": 7,
+    "luck": 10,
+    "capFirepower": 69,
+    "capTorpedo": 89,
+    "capAA": 59,
+    "capArmor": 49,
+    "capEvasion": 89,
+    "capASW": 79,
+    "capLOS": 49,
+    "capLuck": 49,
+    "airplaneCount": 0,
+    "allowedEquipmentTypes": [
+      "main_gun_small",
+      "torpedo",
+      "aa_gun",
+      "radar",
+      "anti_sub",
+      "auxiliary"
+    ],
+    "defaultEquipmentSlots": [
+      {
+        "slotIndex": 0,
+        "equipmentCode": "wpn_dd_127mm_twin"
+      }
+    ],
+    "tiers": [
+      {
+        "tierIndex": 1,
+        "suffix": "",
+        "launchYearFallback": 1927,
+        "statOverrides": {}
+      },
+      {
+        "tierIndex": 2,
+        "suffix": " Kai",
+        "launchYearFallback": 1934,
+        "statOverrides": {
+          "totalFuel": 30, "totalAmmo": 30, "weight": 8, "rarity": 3,
+          "hp": 24, "firepower": 20, "torpedo": 30, "aa": 22, "armor": 18, "evasion": 44,"asw": 20, "los": 10, "luck": 15,
+          "capFirepower": 79, "capTorpedo": 94, "capAA": 76, "capArmor": 55, "capEvasion": 95, "capASW": 82, "capLOS": 60, "capLuck": 55
+        },
+        "requiredShipLevel": 30,
+        "evolutionCosts": [
+            {"resourceType":"steel", "amount": 200},
+            {"resourceType":"ammo", "amount": 200}
+        ]
+      },
+        { "tierIndex": 3,
+        "suffix": " Kai Ni",
+        "launchYearFallback": 1941,
+        "statOverrides": {}}
+    ],
+    "variants": [
+      {
+        "name": "Fubuki",
+        "launchYear": 1927,
+        "customEvolutions": [
+          {
+            "tierIndex": 4,
+            "comment": "Rule breaker: Only the nameship Fubuki can go to the next tier!",
+            "toSuffix": " Kai San",
+            "toLaunchYear": 1945,
+            "requiredShipLevel": 85,
+            "evolutionCosts": [
+              {"resourceType":"steel", "amount": 2500},
+              {"resourceType":"ammo", "amount": 2500}
+            ],
+            "statOverrides": {
+              "rarity": 5
+            },
+            "defaultEquipmentSlots": [
+              {
+                "slotIndex": 0,
+                "equipmentCode": "wpn_dd_127mm_twin_mk2"
+              },
+              {
+                "slotIndex": 1,
+                "equipmentCode": "wpn_dd_127mm_twin_mk2"
+              }
+            ]
+
+          }
+        ]
+      },
+      {
+        "name": "Shirayuki",
+        "launchYear":1928
+      },
+      {
+        "name":"Hatsuyuki",
+        "launchYear":1928
+      },
+      {
+        "name":"Miyuki",
+        "launchYear":1928
+      }
+    ]
+  },
+  {
+    "shipClass": "Shimakaze",
+    "shipType": "destroyer",
+    "nationality": "Japan",
+    "launchYear": 1942,
+    "rarity": 4,
+    "slotCount": 3,
+    "speed": "fastest",
+    "range": "short",
+    "totalFuel": 20,
+    "totalAmmo": 30,
+    "weight": 12,
+    "hp": 22,
+    "firepower": 17,
+    "torpedo": 54,
+    "aa": 14,
+    "armor": 11,
+    "evasion": 42,
+    "asw": 22,
+    "los": 9,
+    "luck": 15,
+    "capFirepower": 75,
+    "capTorpedo": 119,
+    "capAA": 62,
+    "capArmor": 54,
+    "capEvasion": 109,
+    "capASW": 82,
+    "capLOS": 54,
+    "capLuck": 69,
+    "airplaneCount": 0,
+    "allowedEquipmentTypes": [
+      "main_gun_small",
+      "torpedo",
+      "aa_gun",
+      "radar",
+      "anti_sub",
+      "drum",
+      "auxiliary"
+    ],
+    "defaultEquipmentSlots": [
+      {
+        "slotIndex": 0,
+        "equipmentCode": "wpn_dd_127mm_twin"
+      },
+      {
+        "slotIndex": 1,
+        "equipmentCode": "aux_log_drum_canister"
+      }
+    ],
+    "tiers": [
+      {
+        "tierIndex": 1,
+        "suffix": "",
+        "launchYearFallback": 1942,
+        "statOverrides": {}
+      },
+      {
+        "tierIndex": 2,
+        "suffix": " Kai",
+        "launchYearFallback": 1944,
+        "statOverrides": {
+          "rarity": 5,
+          "hp": 30,
+          "torpedo": 70,
+          "aa": 38
+        },
+        "requiredShipLevel": 30,
+        "evolutionCosts": [
+            {"resourceType":"steel", "amount": 300},
+            {"resourceType":"ammo", "amount": 300}
+        ]
+      }
+    ],
+    "variants": []
+  },
+  {
+    "shipClass": "Fletcher",
+    "shipType": "destroyer",
+    "nationality": "United States",
+    "launchYear": 1942,
+    "rarity": 3,
+    "slotCount": 3,
+    "speed": "fast",
+    "range": "short",
+    "totalFuel": 15,
+    "totalAmmo": 20,
+    "weight": 8,
+    "hp": 17,
+    "firepower": 14,
+    "torpedo": 28,
+    "aa": 15,
+    "armor": 10,
+    "evasion": 22,
+    "asw": 24,
+    "los": 8,
+    "luck": 12,
+    "capFirepower": 72,
+    "capTorpedo": 92,
+    "capAA": 64,
+    "capArmor": 52,
+    "capEvasion": 92,
+    "capASW": 84,
+    "capLOS": 52,
+    "capLuck": 59,
+    "airplaneCount": 0,
+    "allowedEquipmentTypes": [
+      "main_gun_small",
+      "torpedo",
+      "aa_gun",
+      "radar",
+      "anti_sub",
+      "auxiliary"
+    ],
+    "defaultEquipmentSlots": [
+      {
+        "slotIndex": 0,
+        "equipmentCode": "wpn_dd_127mm_twin"
+      }
+    ],
+    "tiers": [
+      {
+        "tierIndex": 1,
+        "suffix": "",
+        "launchYearFallback": 1942,
+        "statOverrides": {}
+      },
+      {
+        "tierIndex": 2,
+        "suffix": " Mk 2",
+        "launchYearFallback": 1944,
+        "statOverrides": {
+          "totalFuel": 30, "totalAmmo": 30, "weight": 8, "rarity": 5,
+          "hp": 30, "firepower": 20, "torpedo": 70, "aa": 38, "armor": 18, "evasion": 44,"asw": 20, "los": 10, "luck": 15,
+          "capFirepower": 75, "capTorpedo": 96, "capAA": 70, "capArmor": 62, "capEvasion": 102, "capASW": 90, "capLOS": 62, "capLuck": 63
+        },
+        "requiredShipLevel": 30,
+        "evolutionCosts": [
+            {"resourceType":"steel", "amount": 300},
+            {"resourceType":"ammo", "amount": 300}
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "name": "Fletcher",
+        "launchYear": 1942
+      },
+      {
+        "name": "Radford",
+        "launchYear": 1942,
+        "tierLaunchYears": { "2": 1945 }
+      },
+      {
+        "name": "Johnston",
+        "launchYear": 1943,
+        "luck": 40,
+        "capLuck": 89,
+        "disabledTiers": [2],
+        "defaultEquipmentSlots": [
+          {
+            "slotIndex": 0,
+            "equipmentCode": "wpn_dd_127mm_twin_mk2"
+          },
+          {
+            "slotIndex": 1,
+            "equipmentCode": "aux_con_basic_repair_team"
+          }
+        ],
+        "tierLaunchYears": {
+          "2": 1945
+        }
+      },
+      {
+        "name": "Hoel",
+        "launchYear": 1943,
+        "disabledTiers": [2]
+      }
+    ]
+  }
+]

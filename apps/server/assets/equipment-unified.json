@@ -333,7 +333,7 @@
     },
     {
         "groupCode": "aichi_d1a_family",
-        "type": "bomber",
+        "type": "dive_bomber",
         "behaviorKey": "surface_strike",
         "serviceYear": 1934,
         "nationality": "Japan",

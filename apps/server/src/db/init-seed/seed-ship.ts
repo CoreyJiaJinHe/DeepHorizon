@@ -55,6 +55,19 @@ export interface JsonEvolutionCost {
     amount: number;
 }
 
+export interface StatBlock {
+    rarity?: number;
+    slotCount?: number;
+    speed?: typeof shipSpeedEnum.enumValues[number];
+    range?: typeof shipRangeEnum.enumValues[number];
+    totalFuel?: number;
+    totalAmmo?: number;
+    weight?: number;
+    hp?: number; firepower?: number; torpedo?: number; aa?: number; armor?: number; evasion?: number; asw?: number; los?: number; luck?: number;
+    capFirepower?: number; capTorpedo?: number; capAA?: number; capArmor?: number; capEvasion?: number; capASW?: number; capLOS?: number; capLuck?: number;
+    airplaneCount?: number;
+}
+
 //Define a lean type representing only what you actually want to type into your JSON file
 export interface UnifiedJsonClass {
     shipClass: string;
@@ -88,19 +101,9 @@ export interface UnifiedJsonClass {
         launchYearFallback: number;
         requiredShipLevel?: number;
         evolutionCosts?: JsonEvolutionCost[];
-        statOverrides: {
-            rarity?: number;
-            slotCount?: number;
-            speed?: typeof shipSpeedEnum.enumValues[number];
-            range?: typeof shipRangeEnum.enumValues[number];
-            totalFuel?: number;
-            totalAmmo?: number;
-            weight?: number;
-            hp?: number; firepower?: number; torpedo?: number; aa?: number; armor?: number; evasion?: number; asw?: number; los?: number; luck?: number;
-            capFirepower?: number; capTorpedo?: number; capAA?: number; capArmor?: number; capEvasion?: number; capASW?: number; capLOS?: number; capLuck?: number;
-            airplaneCount?: number;
-        };
+        statOverrides: StatBlock;
         defaultEquipmentSlots?: JsonSlotAssignment[];
+        allowedEquipmentTypes?: typeof equipmentTagEnum.enumValues[number][];
     }[];
 
     globalCustomEvolutions?: {
@@ -112,18 +115,7 @@ export interface UnifiedJsonClass {
         requiredShipLevel?: number;
         evolutionCosts?: JsonEvolutionCost[];
 
-        statOverrides?: {
-            rarity?: number;
-            slotCount?: number;
-            speed?: typeof shipSpeedEnum.enumValues[number];
-            range?: typeof shipRangeEnum.enumValues[number];
-            totalFuel?: number;
-            totalAmmo?: number;
-            weight?: number;
-            hp?: number; firepower?: number; torpedo?: number; aa?: number; armor?: number; evasion?: number; asw?: number; los?: number; luck?: number;
-            capFirepower?: number; capTorpedo?: number; capAA?: number; capArmor?: number; capEvasion?: number; capASW?: number; capLOS?: number; capLuck?: number;
-            airplaneCount?: number;
-        };
+        statOverrides: StatBlock;
         defaultEquipmentSlots?: JsonSlotAssignment[];
     }[];
 
@@ -158,20 +150,9 @@ export interface UnifiedJsonClass {
             toLaunchYear?: number;  // Precise target timeline year overwrite
             requiredShipLevel?: number;
             evolutionCosts?: JsonEvolutionCost[];
-
-            statOverrides?: {
-                rarity?: number;
-                slotCount?: number;
-                speed?: typeof shipSpeedEnum.enumValues[number];
-                range?: typeof shipRangeEnum.enumValues[number];
-                totalFuel?: number;
-                totalAmmo?: number;
-                weight?: number;
-                hp?: number; firepower?: number; torpedo?: number; aa?: number; armor?: number; evasion?: number; asw?: number; los?: number; luck?: number;
-                capFirepower?: number; capTorpedo?: number; capAA?: number; capArmor?: number; capEvasion?: number; capASW?: number; capLOS?: number; capLuck?: number;
-                airplaneCount?: number;
-            };
+            statOverrides: StatBlock;
             defaultEquipmentSlots?: JsonSlotAssignment[];
+            allowedEquipmentTypes?: typeof equipmentTagEnum.enumValues[number][];
         }[];
         // Sister-Specific Filters
         disabledTiers?: number[];
@@ -200,31 +181,43 @@ export function deriveDbCode(nation: string, rawName: string, year: number, suff
         : "base";
     return `${slugNation}_${slugName}_${year}_${cleanSuffix}`;
 }
+/**
+ * Dynamic Waterfall Resolver: Walks down the priority chain array from highest priority to lowest
+ * and returns the first defined value for any specified stat key.
+ */
+function resolveStat<K extends keyof StatBlock>(sources: any[], key: K, fallback: any): any {
+    for (const src of sources) {
+        if (src && src[key] !== undefined) return src[key];
+    }
+    return fallback;
+}
+// Grouped keys to loop dynamically out of your waterfall chains
+const STAT_KEYS = ['hp', 'firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'] as const;
+const CAP_KEYS = ['capFirepower', 'capTorpedo', 'capAA', 'capArmor', 'capEvasion', 'capASW', 'capLOS', 'capLuck'] as const;
+const BASE_KEYS = ['totalFuel', 'totalAmmo', 'weight', 'rarity', 'slotCount', 'speed', 'range'] as const;
 
 export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): FlatShipExtraction[] {
     const extractions: FlatShipExtraction[] = [];
 
     for (const classNode of classesList) {
         // Step A: Resolve Tiers blueprint. Defaults to base Tier 1 if tiers array is empty/missing.
-        const activeTiers = classNode.tiers && classNode.tiers.length > 0 
+        const activeTiers = classNode.tiers?.length 
             ? classNode.tiers 
             : [{ tierIndex: 1, suffix: "", launchYearFallback: classNode.launchYear, statOverrides: {} }];
 
         // Step B: Resolve Variants baseline. Lone wolves (empty variants) auto-generate their base array here.
-        const activeVariants = classNode.variants && classNode.variants.length > 0
+        const activeVariants = classNode.variants?.length
             ? classNode.variants
             : [{ name: classNode.shipClass, launchYear: classNode.launchYear }];
 
         // Step C: Execute Uniform Matrix generation loop
         for (const variant of activeVariants) {
-            
-            // Extract any custom rules to dynamically append exception tiers to our loop matrix
+            // Extract variant-specific localized evolution tiers
             const localCustomTierIndices = variant.customEvolutions?.map(e => e.tierIndex) || [];
-            
+            // Extract class-wide global custom evolution tiers
             const globalCustomTierIndices = classNode.globalCustomEvolutions?.map(e => e.tierIndex) || [];
-
-
-            // Unify global and localized variant tier indices to establish complete traversal coordinates
+            
+            // Unify all sets: regular blueprints, global overrides, and localized mutations to establish complete coordinates
             const allTierIndices = Array.from(new Set([
                 ...activeTiers.map(t => t.tierIndex),
                 ...globalCustomTierIndices,
@@ -232,18 +225,26 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): Fla
             ])).sort((a, b) => a - b);
 
             for (const currentTierIndex of allTierIndices) {
-                
                 // Historical Filter Guard: Skip generation if this specific unit explicitly skipped this upgrade path
-                if (variant.disabledTiers?.includes(currentTierIndex)) {
-                    continue; 
-                }
+                if (variant.disabledTiers?.includes(currentTierIndex)) continue; 
 
                 // Locate structural components to map values against the hierarchical waterfall chain
                 const globalTier = activeTiers.find(t => t.tierIndex === currentTierIndex);
                 const globalCustomMutation = classNode.globalCustomEvolutions?.find(e => e.tierIndex === currentTierIndex);
                 const specificMutation = variant.customEvolutions?.find(e => e.tierIndex === currentTierIndex);
 
+                // Priority Hierarchy Array: Leftmost elements override rightmost elements
+                // Core stat assignment hierarchy (Mutation Overrides > Global Custom Overrides > Global Tier Overrides > Variant Quirks > Base Class Stats)
+                const dynamicChain = [
+                    specificMutation?.statOverrides, 
+                    globalCustomMutation?.statOverrides, 
+                    globalTier?.statOverrides, 
+                    variant, 
+                    classNode
+                ];
+
                 const finalNation = variant.nationality ?? classNode.nationality;
+                // Suffix waterfall: Variant Mutation > Global Mutation > Standard Tier > Base
                 const finalSuffix = specificMutation?.toSuffix 
                 ?? globalCustomMutation?.toSuffix 
                 ?? globalTier?.suffix 
@@ -254,54 +255,22 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): Fla
                     : variant.name;
 
                 // Handle timeline resolution
-                let computedLaunchYear = currentTierIndex === 1 ? (variant.launchYear ?? classNode.launchYear) : (globalTier?.launchYearFallback ?? classNode.launchYear);
-                if (globalCustomMutation?.toLaunchYear) {
-                    computedLaunchYear = globalCustomMutation.toLaunchYear;
-                }
-                if (specificMutation?.toLaunchYear) {
-                    computedLaunchYear = specificMutation.toLaunchYear;
-                }
-                if (variant.tierLaunchYears && variant.tierLaunchYears[String(currentTierIndex)]) {
-                    computedLaunchYear = variant.tierLaunchYears[String(currentTierIndex)];
-                }
+                let computedLaunchYear = currentTierIndex === 1 
+                    ? (variant.launchYear ?? classNode.launchYear) 
+                    : (globalTier?.launchYearFallback ?? classNode.launchYear);
+                
+                computedLaunchYear = specificMutation?.toLaunchYear 
+                    ?? globalCustomMutation?.toLaunchYear 
+                    ?? variant.tierLaunchYears?.[String(currentTierIndex)] 
+                    ?? computedLaunchYear;
 
-                // Core stat assignment hierarchy (Mutation Overrides > Global Tier Overrides > Variant Quirks > Base Class Stats)
-                const hybridData: Omit<UnifiedJsonClass, 'variants' | 'tiers'> = {
-                    shipClass: classNode.shipClass,
-                    shipType: classNode.shipType,
-                    nationality: finalNation,
-                    launchYear: computedLaunchYear,
-                    speed: classNode.speed,
-                    range: classNode.range,
-                    
-                    totalFuel: specificMutation?.statOverrides?.totalFuel ?? globalCustomMutation?.statOverrides?.totalFuel ?? globalTier?.statOverrides?.totalFuel ?? variant.totalFuel ?? classNode.totalFuel,
-                    totalAmmo: specificMutation?.statOverrides?.totalAmmo ?? globalCustomMutation?.statOverrides?.totalAmmo ?? globalTier?.statOverrides?.totalAmmo ?? variant.totalAmmo ?? classNode.totalAmmo,
-                    weight: specificMutation?.statOverrides?.weight ?? globalCustomMutation?.statOverrides?.weight ?? globalTier?.statOverrides?.weight ?? variant.weight ?? classNode.weight,
-                    
-                    rarity: specificMutation?.statOverrides?.rarity ?? globalCustomMutation?.statOverrides?.rarity ?? globalTier?.statOverrides?.rarity ?? variant.rarity ?? classNode.rarity,
-                    slotCount: specificMutation?.statOverrides?.slotCount ?? globalCustomMutation?.statOverrides?.slotCount ?? globalTier?.statOverrides?.slotCount ?? variant.slotCount ?? classNode.slotCount,
-                    
-                    hp: specificMutation?.statOverrides?.hp ?? globalCustomMutation?.statOverrides?.hp ?? globalTier?.statOverrides?.hp ?? variant.hp ?? classNode.hp,
-                    firepower: specificMutation?.statOverrides?.firepower ?? globalCustomMutation?.statOverrides?.firepower ?? globalTier?.statOverrides?.firepower ?? variant.firepower ?? classNode.firepower,
-                    torpedo: specificMutation?.statOverrides?.torpedo ?? globalCustomMutation?.statOverrides?.torpedo ?? globalTier?.statOverrides?.torpedo ?? variant.torpedo ?? classNode.torpedo,
-                    aa: specificMutation?.statOverrides?.aa ?? globalCustomMutation?.statOverrides?.aa ?? globalTier?.statOverrides?.aa ?? variant.aa ?? classNode.aa,
-                    armor: specificMutation?.statOverrides?.armor ?? globalCustomMutation?.statOverrides?.armor ?? globalTier?.statOverrides?.armor ?? variant.armor ?? classNode.armor,
-                    evasion: specificMutation?.statOverrides?.evasion ?? globalCustomMutation?.statOverrides?.evasion ?? globalTier?.statOverrides?.evasion ?? variant.evasion ?? classNode.evasion,
-                    asw: specificMutation?.statOverrides?.asw ?? globalCustomMutation?.statOverrides?.asw ?? globalTier?.statOverrides?.asw ?? variant.asw ?? classNode.asw,
-                    los: specificMutation?.statOverrides?.los ?? globalCustomMutation?.statOverrides?.los ?? globalTier?.statOverrides?.los ?? variant.los ?? classNode.los,
-                    luck: specificMutation?.statOverrides?.luck ?? globalCustomMutation?.statOverrides?.luck ?? globalTier?.statOverrides?.luck ?? variant.luck ?? classNode.luck,
-                    
-                    capFirepower: specificMutation?.statOverrides?.capFirepower ?? globalCustomMutation?.statOverrides?.capFirepower ?? globalTier?.statOverrides?.capFirepower ?? variant.capFirepower ?? classNode.capFirepower,
-                    capTorpedo: specificMutation?.statOverrides?.capTorpedo ?? globalCustomMutation?.statOverrides?.capTorpedo ?? globalTier?.statOverrides?.capTorpedo ?? variant.capTorpedo ?? classNode.capTorpedo,
-                    capAA: specificMutation?.statOverrides?.capAA ?? globalCustomMutation?.statOverrides?.capAA ?? globalTier?.statOverrides?.capAA ?? variant.capAA ?? classNode.capAA,
-                    capArmor: specificMutation?.statOverrides?.capArmor ?? globalCustomMutation?.statOverrides?.capArmor ?? globalTier?.statOverrides?.capArmor ?? variant.capArmor ?? classNode.capArmor,
-                    capEvasion: specificMutation?.statOverrides?.capEvasion ?? globalCustomMutation?.statOverrides?.capEvasion ?? globalTier?.statOverrides?.capEvasion ?? variant.capEvasion ?? classNode.capEvasion,
-                    capASW: specificMutation?.statOverrides?.capASW ?? globalCustomMutation?.statOverrides?.capASW ?? globalTier?.statOverrides?.capASW ?? variant.capASW ?? classNode.capASW,
-                    capLOS: specificMutation?.statOverrides?.capLOS ?? globalCustomMutation?.statOverrides?.capLOS ?? globalTier?.statOverrides?.capLOS ?? variant.capLOS ?? classNode.capLOS,
-                    capLuck: specificMutation?.statOverrides?.capLuck ?? globalCustomMutation?.statOverrides?.capLuck ?? globalTier?.statOverrides?.capLuck ?? variant.capLuck ?? classNode.capLuck,
-                    airplaneCount: specificMutation?.statOverrides?.airplaneCount ?? globalCustomMutation?.statOverrides?.airplaneCount ?? globalTier?.statOverrides?.airplaneCount ?? variant.airplaneCount ?? classNode.airplaneCount,
-                    allowedEquipmentTypes: variant.allowedEquipmentTypes ?? classNode.allowedEquipmentTypes ?? []
-                };
+                // Build mapping dictionaries dynamically using the waterfall compiler helper
+                const resolvedStats: any = {};
+                [...BASE_KEYS, ...STAT_KEYS, ...CAP_KEYS].forEach(key => {
+                    resolvedStats[key] = resolveStat(dynamicChain, key, (classNode as any)[key]);
+                });
+
+                resolvedStats.airplaneCount = resolveStat([specificMutation?.statOverrides, globalCustomMutation?.statOverrides, globalTier?.statOverrides, variant], 'airplaneCount', classNode.airplaneCount);
 
                 const computedSlots = variant.defaultEquipmentSlots 
                     ?? specificMutation?.defaultEquipmentSlots
@@ -311,84 +280,49 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): Fla
                     ?? [];
 
                 extractions.push({
-                    modelRow: buildModelRow(computedName, variant.name, computedLaunchYear, finalNation, hybridData, finalSuffix, currentTierIndex),
+                    modelRow: buildModelRow(computedName, variant.name, computedLaunchYear, finalNation, classNode.shipClass, classNode.shipType, resolvedStats, finalSuffix, currentTierIndex),
                     equipmentSlots: computedSlots,
-                    allowedEquipmentTypes: hybridData.allowedEquipmentTypes
+                    allowedEquipmentTypes: specificMutation?.allowedEquipmentTypes
+                        ?? globalTier?.allowedEquipmentTypes
+                        ?? variant.allowedEquipmentTypes 
+                        ?? classNode.allowedEquipmentTypes 
+                        ?? []
                 });
             }
         }
     }
-
     return extractions;
 }
 
 // Internal compiler helper to format a single row accurately for Drizzle
 function buildModelRow(
-    displayName: string, 
-    rawName: string, 
-    year: number, 
-    nation: typeof shipNationalityEnum.enumValues[number], 
-    source: Omit<UnifiedJsonClass, 'variants'>,
-    suffix?: string,
-    tierIndex: number = 1
+    displayName: string, rawName: string, year: number, nation: any, shipClass: string, shipType: string, stats: any, suffix: string, tierIndex: number
 ): typeof shipTemplates.$inferInsert {
-    // // Clean strings: strip spaces, dashes, and special punctuation
-    // const slugName = rawName.toLowerCase().replace(/[\s-]/g, "_");
-    // const slugNation = nation.toLowerCase().replace(/[\s-]/g, "_");
-    // const cleanSuffix = suffix && suffix.trim() !== "" 
-    //     ? suffix.trim().toLowerCase().replace(/[\s-]/g, "_") 
-    //     : "base";
-
-    // // Example Output for Fletcher Mk2: us_fletcher_1944_mk2
-    // const permanentDbCode = `${slugNation}_${slugName}_${year}_${cleanSuffix}`;
-    return {
+    const row: any = {
         templateType: "friendly",
         code: deriveDbCode(nation, rawName, year, suffix),
         name: displayName, // Saved cleanly as "Fletcher Mk2" for the game UI
         launchYear: year,
         tier: tierIndex,
         nationality: nation,
-        shipClass: source.shipClass,
-        shipType: source.shipType,
-        rarity: source.rarity,
-        slotCount: source.slotCount,
-        speed: source.speed,
-        range: source.range,
-        totalFuel: source.totalFuel,
-        totalAmmo: source.totalAmmo,
-        weight: source.weight,
-        description: `The historical ${source.shipClass}-class ${source.shipType}, ${displayName}.`,
-
-        hp: source.hp,
-        firepower: source.firepower,
-        torpedo: source.torpedo,
-        aa: source.aa,
-        armor: source.armor,
-        evasion: source.evasion,
-        asw: source.asw,
-        los: source.los,
-        luck: source.luck,
-        airplaneCount: source.shipType === "aircraft_carrier" ? source.airplaneCount ?? 60 : 0,
-
-        capFirepower: source.capFirepower,
-        capTorpedo: source.capTorpedo,
-        capAA: source.capAA,
-        capArmor: source.capArmor,
-        capEvasion: source.capEvasion,
-        capASW: source.capASW,
-        capLOS: source.capLOS,
-        capLuck: source.capLuck,
+        shipClass,
+        shipType,
+        description: `The historical ${shipClass}-class ${shipType}, ${displayName}.`,
+        airplaneCount: shipType === "aircraft_carrier" ? stats.airplaneCount ?? 60 : 0,
     };
+
+    // Automatically apply collected stat blocks into the output Drizzle record row
+    [...BASE_KEYS, ...STAT_KEYS, ...CAP_KEYS].forEach(key => { row[key] = stats[key]; });
+    return row;
 }
 
 export async function seedShipFromJSON(fileContent: string) {
     const masterJsonList = JSON.parse(fileContent) as UnifiedJsonClass[];
-
     console.log(`⚓ Compiling unified ship ledger...`);
 
     // 1. Flatten the JSON data into rows and extract slot settings out-of-band
     const extractions = flattenUnifiedJsonToModels(masterJsonList);
-
+    
     // 2. Fetch all equipment templates from the DB to instantly map string codes
     const gearRows = await db.select({ code: equipmentTemplates.code }).from(equipmentTemplates);
     const validGearCodes = new Set<string>(gearRows.map(r => r.code));
@@ -408,7 +342,6 @@ export async function seedShipFromJSON(fileContent: string) {
     }> = [];
 
     console.log(`🚀 Executing sync for ${extractions.length} generated database records...`);
-    
     const dynamicUpdateSet = syncColumnsOnConflict(shipTemplates, ["id", "code"]);
     for (const item of extractions) {
         // 3. Insert or update the ship template row. 
@@ -425,18 +358,30 @@ export async function seedShipFromJSON(fileContent: string) {
                 shipType: shipTemplates.shipType 
         });
 
+        interface ManualAssignment {
+            equipmentCode: string;
+        }
+
+        // 2. Explicitly type the helper function parameters
+        const getMappedGearCode = (
+            manualAssignment: ManualAssignment | null | undefined, 
+            validGearCodes: Set<string>, 
+            slotIndex: number
+        ): string | null => {
+            if (!manualAssignment) return null;
+            
+            const { equipmentCode } = manualAssignment;
+            if (validGearCodes.has(equipmentCode)) {
+                return equipmentCode;
+            }
+            
+            console.warn(`⚠️ Equipment alignment mismatch: Hardware key '${equipmentCode}' not found in database registry. Leaving slot ${slotIndex} empty.`);
+            return null;
+        };
         // 4. Generate the database rows for each slot up to the ship's absolute capacity bound
         for (let i = 0; i < insertedShip.slotCount; i++) {
             const manualAssignment = item.equipmentSlots.find(s => s.slotIndex === i);
-            let mappedGearCode: string | null = null;
-
-            if (manualAssignment) {
-                if (validGearCodes.has(manualAssignment.equipmentCode)) {
-                    mappedGearCode = manualAssignment.equipmentCode;
-                } else {
-                    console.warn(`⚠️  Equipment alignment mismatch: Hardware key '${manualAssignment.equipmentCode}' not found in database registry. Leaving slot ${i} empty.`);
-                }
-            }
+            const mappedGearCode = getMappedGearCode(manualAssignment, validGearCodes, i);
 
             pendingSlotInserts.push({
                 shipTemplateCode: insertedShip.code, 
@@ -447,24 +392,51 @@ export async function seedShipFromJSON(fileContent: string) {
 
         // Process dynamic equipment restriction configurations for this specific framework execution
         for (const tag of item.allowedEquipmentTypes) {
-            pendingRestrictionInserts.push({
-                shipTemplateCode: insertedShip.code, 
-                shipType: insertedShip.shipType,
-                allowedEquipmentType: tag
-            });
+            pendingRestrictionInserts.push({ shipTemplateCode: insertedShip.code, shipType: insertedShip.shipType, allowedEquipmentType: tag });
         }
     }
 
     // 5. Bulk write the relational slots configurations to the database
     if (pendingSlotInserts.length > 0) {
         console.log(`🔧 Bulk synchronization executing for ${pendingSlotInserts.length} loadout slots...`);
+        // ========================================================================
+        // PERFORMANCE & CONSTRAINT GUARD: PAYLOAD DEDUPLICATION
+        // ========================================================================
+        // PITFALL: If the same [shipTemplateCode, slotIndex] composite key appears
+        // multiple times in a single batch array passed to Drizzle's .values(), 
+        // Postgres throws a hard exception: 
+        // "ON CONFLICT DO UPDATE command cannot affect row a second time"
+        //
+        // SOLUTION: We process the raw array through a Map in a single linear pass.
+        // This achieves an optimal O(N) runtime performance footprint (compared to
+        // a nested O(N^2) upstream array scan) and cleanly guarantees uniqueness.
+        //
+        // BEHAVIORAL NOTE: map.set() naturally ensures the LAST discovered slot configuration
+        // wins. Because our extraction flow cascades down hierarchically:
+        //   [Base Class Defaults] -> [Variant Overrides] -> [Surgical Tier Upgrades]
+        // The most specific data tier will automatically overwrite generic defaults, 
+        // preserving systemic data integrity during data-merges.
+        // ========================================================================
+        
+        
+        // Deduplicate the batch array using a Map to prevent Postgres payload collision
+        const uniqueSlotsMap = new Map<string, typeof pendingSlotInserts[number]>();
+
+        for (const slot of pendingSlotInserts) {
+            const key = `${slot.shipTemplateCode}_${slot.slotIndex}`;
+            // Keeps the LAST discovered slot configuration if a duplicate exists
+            uniqueSlotsMap.set(key, slot);
+        }
+
+        const cleanSlotsToInsert = Array.from(uniqueSlotsMap.values());
+        
+        console.log(`📊 Cleaned payload down to ${cleanSlotsToInsert.length} unique database slot rows.`);
+
         await db.insert(shipTemplateEquipmentSlots)
-            .values(pendingSlotInserts)
+            .values(cleanSlotsToInsert)
             .onConflictDoUpdate({
                 target: [shipTemplateEquipmentSlots.shipTemplateCode, shipTemplateEquipmentSlots.slotIndex],
-                set: {
-                    defaultEquipmentTemplateCode: sql`EXCLUDED.default_equipment_template_code`
-                }
+                set: { defaultEquipmentTemplateCode: sql`EXCLUDED.default_equipment_template_code` }
             });
     }
 
@@ -506,22 +478,19 @@ export async function seedShipFromJSON(fileContent: string) {
 
     // Parse the data structures out of the master configuration tree layout
     for (const classNode of masterJsonList) {
-        const activeTiers = classNode.tiers && classNode.tiers.length > 0 
-            ? classNode.tiers 
+        const activeTiers = classNode.tiers && classNode.tiers.length > 0
+            ? classNode.tiers
             : [{ tierIndex: 1, suffix: "", launchYearFallback: classNode.launchYear, statOverrides: {} }];
 
         const activeVariants = classNode.variants && classNode.variants.length > 0
             ? classNode.variants
-            : [{ name: classNode.shipClass, launchYear: classNode.launchYear }];
-
-        const sortedTiers = [...activeTiers].sort((a, b) => a.tierIndex - b.tierIndex);
+            : [{ name: classNode.shipClass, launchYear: classNode.launchYear }];        const sortedTiers = [...activeTiers].sort((a, b) => a.tierIndex - b.tierIndex);
 
         // 1. EXTRACT CLASS MATRIX SETTINGS (Runs ONCE per Class structural setup)
         // Eliminates duplication across massive sister classes (e.g. Fletcher, Fubuki, etc.)
         for (let i = 0; i < sortedTiers.length - 1; i++) {
             const currentTier = sortedTiers[i];
             const nextTier = sortedTiers[i + 1];
-            
             // Prioritize tier level costs, fall back to global class definition costs
             const thresholdCosts = nextTier.evolutionCosts ?? classNode.evolutionCosts ?? [];
 
@@ -532,7 +501,8 @@ export async function seedShipFromJSON(fileContent: string) {
                     toTier: nextTier.tierIndex,
                     requiredLevel: currentTier.requiredShipLevel ?? 1,
                     toSuffix: nextTier.suffix ?? "",
-                    toLaunchYearFallback: nextTier.launchYearFallback,
+                    // Fixed: Cascades directly back to base class data to prevent db constraint crash
+                    toLaunchYearFallback: nextTier.launchYearFallback ?? classNode.launchYear,
                     costs: thresholdCosts
                 });
             }
@@ -540,19 +510,12 @@ export async function seedShipFromJSON(fileContent: string) {
 
         // 2. EXTRACT SURGICAL EXCEPTION PATHWAYS (HMS Furious mutations, specific target caps)
         for (const variant of activeVariants) {
-            // Standard linear sisters without variance blocks pass through untouched
-            if (!variant.customEvolutions) continue;
-
-            const classGlobalBranches = classNode.globalCustomEvolutions ?? [];
-            const variantLocalBranches = variant.customEvolutions ?? [];
-
-            // Combine both arrays so your existing System B logic handles them in one pass
-            const activeCustomRules = [...classGlobalBranches, ...variantLocalBranches];
+            // Combine variant-local custom evolutions and class-wide global custom branches
+            // This allows the router pass to parse cross-file redirects effortlessly
+            const activeCustomRules = [...(classNode.globalCustomEvolutions ?? []), ...(variant.customEvolutions ?? [])];
 
             for (const override of activeCustomRules) {
-                for (let idx = 0; idx < sortedTiers.length; idx++) {
-                    const currentTier = sortedTiers[idx];
-                    
+                for (const currentTier of sortedTiers) {
                     // Identify the starting structural coordinates matching this execution mutation tier
                     if (currentTier.tierIndex !== override.tierIndex - 1) continue;
 
@@ -564,18 +527,15 @@ export async function seedShipFromJSON(fileContent: string) {
                     // Compute specific destination mutation target criteria
                     const targetVariant = override.toVariantName ?? variant.name;
                     const targetSuffix = override.toSuffix ?? '';
-                    
                     let targetYear = override.toLaunchYear;
                     if (!targetYear) {
                         const targetTierObj = sortedTiers.find(t => t.tierIndex === override.tierIndex);
                         targetYear = targetTierObj ? targetTierObj.launchYearFallback : currentSlugYear;
                     }
-
                     const targetCode = deriveDbCode(classNode.nationality, targetVariant, targetYear, targetSuffix);
 
                     pendingTemplateRules.push({
-                        fromCode: currentCode,
-                        toCode: targetCode,
+                        fromCode: currentCode, toCode: targetCode,
                         requiredLevel: override.requiredShipLevel ?? currentTier.requiredShipLevel ?? 1,
                         costs: override.evolutionCosts ?? variant.evolutionCosts ?? []
                     });
@@ -588,41 +548,25 @@ export async function seedShipFromJSON(fileContent: string) {
     if (pendingClassRules.length > 0) {
         console.log(`📉 Committing ${pendingClassRules.length} shared class matrix upgrade blueprints...`);
         for (const rule of pendingClassRules) {
-            const [insertedRule] = await db.insert(classEvolutionRules)
-                .values({
-                    shipClass: rule.shipClass,
-                    fromTier: rule.fromTier,
-                    toTier: rule.toTier,
-                    requiredShipLevel: rule.requiredLevel,
-                    toSuffix: rule.toSuffix,
-                    toLaunchYearFallback: rule.toLaunchYearFallback
-                })
-                .onConflictDoUpdate({
-                    target: [classEvolutionRules.shipClass, classEvolutionRules.fromTier, classEvolutionRules.toTier],
-                    set: {
-                    requiredShipLevel: rule.requiredLevel,
-                    toSuffix: rule.toSuffix,
-                    toLaunchYearFallback: rule.toLaunchYearFallback
-                }
-                })
-                .returning({ id: classEvolutionRules.id });
+            //console.log(rule)
+
+            const [insertedRule] = await db.insert(classEvolutionRules).values({
+                shipClass: rule.shipClass, fromTier: rule.fromTier, toTier: rule.toTier,
+                requiredShipLevel: rule.requiredLevel, toSuffix: rule.toSuffix, toLaunchYearFallback: rule.toLaunchYearFallback
+            }).onConflictDoUpdate({
+                target: [classEvolutionRules.shipClass, classEvolutionRules.fromTier, classEvolutionRules.toTier],
+                set: { requiredShipLevel: rule.requiredLevel, toSuffix: rule.toSuffix, toLaunchYearFallback: rule.toLaunchYearFallback }
+            }).returning({ id: classEvolutionRules.id });
 
             // Clear historical cost mappings and insert the fresh normalized resource lines
             await db.delete(classEvolutionCosts).where(eq(classEvolutionCosts.ruleId, insertedRule.id));
-            await db.insert(classEvolutionCosts).values(
-                rule.costs.map(c => ({
-                    ruleId: insertedRule.id,
-                    resourceType: c.resourceType,
-                    amount: c.amount
-                }))
-            );
+            await db.insert(classEvolutionCosts).values(rule.costs.map((c: any) => ({ ruleId: insertedRule.id, resourceType: c.resourceType, amount: c.amount })));
         }
     }
 
     // --- WRITE ACTIONS SYSTEM B: SURGICAL EXCEPTION EDGE MAPPINGS ---
     if (pendingTemplateRules.length > 0) {
         console.log(`🔗 Linking ${pendingTemplateRules.length} explicit mutation exception pathways...`);
-
         const generatedShips = await db.select({ code: shipTemplates.code }).from(shipTemplates);
         const existingShipCodes = new Set(generatedShips.map(s => s.code));
 
@@ -633,32 +577,20 @@ export async function seedShipFromJSON(fileContent: string) {
                 continue;
             }
 
-            const [insertedRule] = await db.insert(templateEvolutionRules)
-                .values({
-                    fromTemplateCode: rule.fromCode,
-                    toTemplateCode: rule.toCode,
-                    requiredShipLevel: rule.requiredLevel
-                })
-                .onConflictDoUpdate({
-                    target: [templateEvolutionRules.fromTemplateCode, templateEvolutionRules.toTemplateCode],
-                    set: { requiredShipLevel: rule.requiredLevel }
-                })
-                .returning({ id: templateEvolutionRules.id });
+            const [insertedRule] = await db.insert(templateEvolutionRules).values({
+                fromTemplateCode: rule.fromCode, toTemplateCode: rule.toCode, requiredShipLevel: rule.requiredLevel
+            }).onConflictDoUpdate({
+                target: [templateEvolutionRules.fromTemplateCode, templateEvolutionRules.toTemplateCode],
+                set: { requiredShipLevel: rule.requiredLevel }
+            }).returning({ id: templateEvolutionRules.id });
 
             // Flush old records and append specific overrides mapped to the target identifier
             await db.delete(templateEvolutionCosts).where(eq(templateEvolutionCosts.ruleId, insertedRule.id));
             if (rule.costs.length > 0) {
-                await db.insert(templateEvolutionCosts).values(
-                    rule.costs.map(c => ({
-                        ruleId: insertedRule.id,
-                        resourceType: c.resourceType,
-                        amount: c.amount
-                    }))
-                );
+                await db.insert(templateEvolutionCosts).values(rule.costs.map((c: any) => ({ ruleId: insertedRule.id, resourceType: c.resourceType, amount: c.amount })));
             }
         }
     }
-
     console.log('✅ Entire fleet and loadout database ledger successfully synchronized!');
 }
 
