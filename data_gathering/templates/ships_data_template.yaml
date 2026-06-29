@@ -1,77 +1,129 @@
 [
   {
-    "shipClass": "String (Name of the class, e.g., 'Fletcher')",
-    "shipType": "String (e.g., 'destroyer', 'aircraft_carrier', etc.)",
-    "nationality": "String (e.g., 'Japan', 'United States', 'Abyssal')",
-    "launchYear": 0, // Number (Used as fallback for base tier calculations)
-    "rarity": 0, // Number (1 to 5)
-    "slotCount": 0, // Number (Total active hardware slots available)
-    "speed": "String (e.g., 'slow', 'fast', 'fastest')",
-    "range": "String (e.g., 'short', 'medium', 'long')",
-    "totalFuel": 0, // Number (Operations resource expenditure)
-    "totalAmmo": 0, // Number (Operations resource expenditure)
-    "weight": 0, // Number (Hull tonnage scale)
+    // =========================================================================
+    // BASE CLASS PARAMETERS & FALLBACK CONTEXT
+    // =========================================================================
+    // Core identity definitions used as the layout anchor for all variants.
     
-    // Core Initial Stats Block
-    "hp": 0, "firepower": 0, "torpedo": 0, "aa": 0, "armor": 0, "evasion": 0, "asw": 0, "los": 0, "luck": 0,
+    "shipClass": "String (Name of the hull class)",
+    "shipType": "ShipTypeEnum (The baseline hull classification designation)", 
+    "nationality": "ShipNationalityEnum (The alignment or nation group)",
+    "launchYear": "Number (Used as fallback baseline for tier calculations)", 
+    "rarity": "Number (Baseline numeric rarity scale bound)", 
+    "slotCount": "Number (Total active hardware layout slots available)", 
+    "speed": "ShipSpeedEnum (Class mobility rating)",
+    "range": "ShipRangeEnum (Class firing range rating)",
     
-    // Hard Maximum Cap Limits
-    "capFirepower": 0, "capTorpedo": 0, "capAA": 0, "capArmor": 0, "capEvasion": 0, "capASW": 0, "capLOS": 0, "capLuck": 0,
-    "airplaneCount": 0, // Number (Hangar ceiling limit, set to 0 for surface hulls)
+    // --- Hull Scale Expenditure Metrics ---
+    "totalFuel": "Number (Operations resource expenditure baseline)", 
+    "totalAmmo": "Number (Operations resource expenditure baseline)", 
+    "weight": "Number (Hull displacement tonnage scale)", 
     
-    // Array of string equipment tags valid for placement on this chassis
+    // --- Core Initial Performance Matrix ---
+    "hp": "Number", "firepower": "Number", "torpedo": "Number", "aa": "Number", "armor": "Number", "evasion": "Number", "asw": "Number", "los": "Number", "luck": "Number",
+    
+    // --- Hard Performance Cap Ceiling Limits ---
+    "capFirepower": "Number", "capTorpedo": "Number", "capAA": "Number", "capArmor": "Number", "capEvasion": "Number", "capASW": "Number", "capLOS": "Number", "capLuck": "Number",
+    "airplaneCount": "Number (Hangar ceiling capacity constraint)", 
+    
+    // --- Deployment & Layout Configurations ---
     "allowedEquipmentTypes": [
-      "main_gun_small",
-      "torpedo",
-      "auxiliary"
+      "EquipmentTypeEnum (Array of valid category tags permitted on this chassis)"
     ],
-    
-    // OPTIONAL: Standard equipment assignments on initial construction
-    "defaultEquipmentSlots": [
+    "defaultEquipmentSlots": [ 
       {
-        "slotIndex": 0,
-        "equipmentCode": "String (Valid code from your equipment file)"
+        "slotIndex": "Number (0-indexed asset layout position)", 
+        "equipmentCode": "String (Valid matching template identification code)"
+      }
+    ],
+    "evolutionCosts": [ 
+      {
+        "resourceType": "ResourceTypesEnum (The target ledger currency code)", 
+        "amount": "Number (Quantity required to fulfill)" 
       }
     ],
     
-    // OPTIONAL: Global upgrade blueprint layers applied to the entire sister matrix
+    // =========================================================================
+    // SYSTEM A: GLOBAL MODIFICATION BLUEPRINTS (LINEAR MATRIX)
+    // =========================================================================
+    // Maps standard, linear progressions that apply uniformly to all sister hulls 
+    // inside this class unless explicitly bypassed or disabled by a variant.
+    
     "tiers": [
       {
-        "tierIndex": 1, // Number (Base model must always be tierIndex: 1)
-        "suffix": "", // String (Blank for initial launch state)
-        "launchYearFallback": 0, // Number (Default timeline key if variant doesn't override)
-        "statOverrides": {} // Object (Kept empty for baseline model tracking)
+        "tierIndex": "Number (The structural root framework index; must always equal 1)", 
+        "suffix": "String (Blank or empty for baseline configuration states)", 
+        "launchYearFallback": "Number (Default target calendar year marker if variant omits one)", 
+        "statOverrides": "Partial<BaseStatsObject> (Kept empty for baseline tracking)" 
       },
       {
-        "tierIndex": 2, // Number (Subsequent refit tracking indexes)
-        "suffix": " Kai", // String (Trailing suffix appended to sister unit display name)
-        "launchYearFallback": 0, // Number (Global target timeline year for modernization)
-        "statOverrides": {
-          "rarity": 0, // Optional stat bumps overlayed directly onto the base unit
-          "hp": 0,
-          "aa": 0
-        },
-        "defaultEquipmentSlots": [ // Optional: Modernized loadout layout swaps
-          { "slotIndex": 0, "equipmentCode": "upgraded_weapon_code" }
+        "tierIndex": "Number (Subsequent linear refit coordination tracking indices)", 
+        "suffix": "String (Trailing modifier text appended directly to unit asset names)", 
+        "launchYearFallback": "Number (Global modernization target year placement coordinate)", 
+        "requiredShipLevel": "Number (Minimum level standard required to unlock progression)", 
+        "evolutionCosts": [ 
+          {
+            "resourceType": "ResourceTypesEnum",
+            "amount": "Number"
+          }
+        ],
+        "statOverrides": "Partial<BaseStatsObject> (Flat adjustments injected directly onto base traits)",
+        "defaultEquipmentSlots": [ 
+          { 
+            "slotIndex": "Number", 
+            "equipmentCode": "String (Modernized weapon system upgrade override mapping)" 
+          }
         ]
       }
     ],
     
-    // OPTIONAL: Active listing of individual real-world ships under this architecture
+    // =========================================================================
+    // SYSTEM B: VARIATIONS / SISTER VESSELS (SURGICAL EXCEPTION PATHWAYS)
+    // =========================================================================
+    // Maps independent unique units. Captures individual historical quirks and 
+    // contains localized graph rules to execute surgical redirects out of System A.
+    
     "variants": [
       {
-        "name": "String (The ship's distinct name, e.g., 'Radford')",
-        "launchYear": 0, // Number (The specific historical date this hull floated)
+        "name": "String (The specific ship unit's distinct identity name)",
+        "launchYear": "Number (The explicit historical date this unique hull floated)", 
         
-        // --- Optional Customization Variables Per Sister Ship ---
-        "luck": 0, // Optional: Individual historical luck overrides
-        "capLuck": 0,
-        "disabledTiers": [2], // Optional: Array of tierIndexes this specific unit skips
+        // --- Sister-Specific Flat Performance Quirks ---
+        "luck": "Number (Optional localized adjustment variance mapping)", 
+        "capLuck": "Number",
+        
+        // --- Structural Routing Overrides ---
+        "disabledTiers": [
+          "Number (Array of specific linear tierIndexes this specific hull skips/ignores)"
+        ], 
         "tierLaunchYears": {
-          "2": 1945 // Optional: Map specific tierIndexes to unique historical dates
-        }
+          "string_tierIndex": "Number (Key-value overwrite providing explicit dates per refit tier state)" 
+        },
+        
+        "customEvolutions": [ 
+          {
+            "tierIndex": "Number (The target tier tracking state this specific rule replaces)", 
+            "toClassName": "String (Cross-class redirection target to shift layout anchors completely)",
+            "toVariantName": "String (Cross-sister identity swap target)",
+            "toSuffix": "String (Custom morph naming modifier; drops standard naming rules if left blank)", 
+            "toLaunchYear": "Number (Precise chronology timeline adjustment year overwrite)", 
+            "requiredShipLevel": "Number",
+            "evolutionCosts": [
+              { 
+                "resourceType": "ResourceTypesEnum", 
+                "amount": "Number" 
+              }
+            ],
+            "statOverrides": "Partial<BaseStatsObject> (Morph variance transformations applied to new chassis baseline)",
+            "defaultEquipmentSlots": [
+              { 
+                "slotIndex": "Number", 
+                "equipmentCode": "String" 
+              }
+            ]
+          }
+        ]
       }
     ]
-  },
-  
+  }
 ]
