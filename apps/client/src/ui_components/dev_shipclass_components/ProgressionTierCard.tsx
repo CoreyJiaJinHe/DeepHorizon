@@ -1,0 +1,306 @@
+import React from 'react';
+
+// Reusing components we built previously
+import { OperationalCapabilitiesForm } from './OperationalCapabilitiesForm';
+import { BaseStatsMatrix } from './BaseStatsMatrix';
+import { HardpointLayoutManager } from './HardpointLayoutManager';
+import { AllowedEquipmentManager } from './AllowedEquipmentManager';
+
+export interface EvolutionCost {
+    resourceType: string;
+    amount: number;
+}
+
+export interface ClassTierDefinition {
+    tierIndex: number;
+    evolutionCosts: EvolutionCost[];
+    statOverrides?: Record<string, any>;
+    allowedEquipmentTypes?: string[];
+    defaultEquipmentSlots?: Array<{ slotIndex: number; equipmentCode: string }>;
+    requiredShipLevel?: number;
+    suffix?: string;
+}
+
+interface ProgressionTierCardProps {
+    tier: ClassTierDefinition;
+    tIdx: number;
+    fallbackSlotCount: number;
+    isBlockedByLaterTier: boolean;
+    shipData: Record<string, any>;
+    schema: {
+        resourceTypes: string[];
+        equipmentTypes: string[];
+        equipmentTemplates: string[];
+        speeds: string[];
+        ranges: string[];
+    };
+    onUpdateTier: (updatedTier: ClassTierDefinition) => void;
+    onRemoveTier: () => void;
+}
+
+export function ProgressionTierCard({
+    tier,
+    fallbackSlotCount,
+    isBlockedByLaterTier,
+    shipData,
+    schema,
+    onUpdateTier,
+    onRemoveTier
+}: ProgressionTierCardProps) {
+
+    const selectedResources = tier.evolutionCosts.map(c => c.resourceType);
+    const availableResources = schema.resourceTypes.filter(res => !selectedResources.includes(res));
+    const activeSlotCount = tier.statOverrides?.slotCount || fallbackSlotCount || 3;
+
+    const updateOverrides = (key: string, value: any) => {
+        const overrides = { ...(tier.statOverrides || {}) };
+        if (value === '') {
+            delete overrides[key];
+        } else {
+            overrides[key] = value;
+        }
+        onUpdateTier({ ...tier, statOverrides: overrides });
+    };
+
+    const computedStatsMatrixValues = React.useMemo(() => {
+        const currentOverrides = tier.statOverrides || {};
+        const mirror: Record<string, any> = {};
+
+        // Scan all keys from the root shipData to act as our baseline placeholders
+        Object.keys(shipData).forEach((key) => {
+            // Skip the nested tiers array or metadata to avoid loops
+            if (key === 'progressionTiers' || key === 'variants') return;
+
+            mirror[key] = currentOverrides[key] !== undefined && currentOverrides[key] !== ''
+                ? currentOverrides[key]
+                : shipData[key] ?? 0;
+        });
+        return mirror;
+    }, [tier.statOverrides, shipData]);
+
+    return (
+        <div style={{ background: '#161622', padding: '12px', borderRadius: '4px', marginBottom: '8px', border: '1px solid #2d3748' }}>
+
+            {/* Header Pipeline controls */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                    <span style={{ fontSize: '12px', color: '#4fd1c5', fontWeight: 'bold' }}>Tier {tier.tierIndex} Upgrade Target Configuration</span>
+                    <button
+                        type="button"
+                        disabled={isBlockedByLaterTier}
+                        onClick={onRemoveTier}
+                        style={{
+                            background: isBlockedByLaterTier ? '#2d3748' : '#e53e3e',
+                            color: isBlockedByLaterTier ? '#718096' : '#fff',
+                            border: 'none',
+                            padding: '2px 8px',
+                            fontSize: '11px',
+                            borderRadius: '3px',
+                            cursor: isBlockedByLaterTier ? 'not-allowed' : 'pointer'
+                        }}
+                        title={isBlockedByLaterTier ? "Must remove higher tiers first" : "Delete this tier progression"}
+                    >
+                        ✕ Remove Tier
+                    </button>
+                </div>
+                <button
+                    type="button"
+                    disabled={availableResources.length === 0}
+                    onClick={() => {
+                        const evolutionCosts = [...tier.evolutionCosts, { resourceType: availableResources[0] || '', amount: 0 }];
+                        onUpdateTier({ ...tier, evolutionCosts });
+                    }}
+                    style={{ background: availableResources.length === 0 ? '#4a5568' : '#2c7a7b', color: '#fff', border: 'none', padding: '4px 12px', fontSize: '11px', borderRadius: '3px', cursor: availableResources.length === 0 ? 'not-allowed' : 'pointer' }}
+                >
+                    + Add Cost Requirement
+                </button>
+            </div>
+
+            {/* Constraints Matrix */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#20202e', padding: '6px 10px', borderRadius: '3px', marginBottom: '10px' }}>
+                <span style={{ fontSize: '11px', color: '#cbd5e0' }}>Required Hull/Ship Level for Progression:</span>
+                <input
+                    type="number"
+                    min="1"
+                    value={tier.requiredShipLevel ?? ''}
+                    onChange={(e) => {
+                        const nextTier = { ...tier };
+                        if (e.target.value === '') delete nextTier.requiredShipLevel;
+                        else nextTier.requiredShipLevel = Number(e.target.value);
+                        onUpdateTier(nextTier);
+                    }}
+                    placeholder="e.g. 30"
+                    style={{ width: '70px', padding: '3px', background: '#0f0f13', color: '#fff', border: '1px solid #4a5568', fontSize: '11px', textAlign: 'center' }}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginRight: "0px", justifyContent: 'flex-end', flexGrow: 1 }}>
+                    <span style={{ fontSize: '11px', color: '#cbd5e0' }}>Hull Name Suffix:</span>
+                    <input
+                        type="text"
+                        value={tier.suffix ?? ''}
+                        onChange={(e) => onUpdateTier({ ...tier, suffix: e.target.value })}
+                        placeholder="e.g. Kai, 改, MkII (Optional)"
+                        style={{ flexGrow: 1, maxWidth: '200px', padding: '3px 6px', background: '#0f0f13', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }}
+                    />
+                </div>
+            </div>
+
+            {/* 1. Resource Requirement Tokens Loops */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+                {tier.evolutionCosts.map((cost, cIdx) => (
+                    <div key={cIdx} style={{ display: 'flex', gap: '6px', alignItems: 'center', background: '#0f0f13', padding: '4px', borderRadius: '3px' }}>
+                        <select
+                            value={cost.resourceType}
+                            onChange={(e) => {
+                                const evolutionCosts = [...tier.evolutionCosts];
+                                evolutionCosts[cIdx].resourceType = e.target.value;
+                                onUpdateTier({ ...tier, evolutionCosts });
+                            }}
+                            style={{ padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }}
+                        >
+                            {schema.resourceTypes.filter(r => r === cost.resourceType || !selectedResources.includes(r)).map(res => (
+                                <option key={res} value={res}>{res}</option>
+                            ))}
+                        </select>
+                        <input
+                            type="number"
+                            value={cost.amount}
+                            onChange={(e) => {
+                                const evolutionCosts = [...tier.evolutionCosts];
+                                evolutionCosts[cIdx].amount = Number(e.target.value);
+                                onUpdateTier({ ...tier, evolutionCosts });
+                            }}
+                            style={{ width: '70px', padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }}
+                        />
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const evolutionCosts = tier.evolutionCosts.filter((_, idx) => idx !== cIdx);
+                                onUpdateTier({ ...tier, evolutionCosts });
+                            }}
+                            style={{ background: 'transparent', border: 'none', color: '#fc8181', cursor: 'pointer', fontSize: '11px' }}
+                        >
+                            ✕
+                        </button>
+                    </div>
+                ))}
+                {tier.evolutionCosts.length === 0 && <span style={{ fontSize: '11px', color: '#718096', alignSelf: 'center' }}>No resource requirements set for this blueprint phase.</span>}
+            </div>
+
+            {/* 2. Overhaul Stat Overrides Performance Layout Matrix Grid */}
+            {/* 2. REUSED OPERATIONAL CAPABILITIES MANAGER FORM */}
+            <div style={{ background: '#0f0f13', padding: '10px', borderRadius: '4px', borderLeft: '3px solid #dd6b20', marginBottom: '10px' }}>
+                <OperationalCapabilitiesForm
+                    values={{
+                        launchYear: computedStatsMatrixValues.launchYear,
+                        weight: computedStatsMatrixValues.weight,
+                        rarity: computedStatsMatrixValues.rarity,
+                        totalFuel: computedStatsMatrixValues.totalFuel,
+                        totalAmmo: computedStatsMatrixValues.totalAmmo,
+                        airplaneCount: computedStatsMatrixValues.airplaneCount,
+                        slotCount: computedStatsMatrixValues.slotCount,
+                        speed: computedStatsMatrixValues.speed,
+                        range: computedStatsMatrixValues.fireRange || computedStatsMatrixValues.range, 
+                    }}
+                    schema={{
+                        speeds: schema.speeds,
+                        ranges: schema.ranges,
+                    }}
+                    onChange={(name, value) => {
+                        // Remap visual component target names if necessary to align back to blueprint scheme
+                        const modelKey = name === 'range' ? 'fireRange' : name;
+                        updateOverrides(modelKey, value);
+                    }}
+                />
+            </div>
+
+            {/* REUSED COMPONENTIZED MATRICES ROW */}
+            <div style={{ display: "flex", justifyContent: "space-between", gap: '12px', alignItems: 'stretch', marginBottom: '10px' }}>
+
+                {/* 3. REUSED BASE STATS MATRIX LAYOUT */}
+                <div style={{ flex: 1, background: '#0f0f13', padding: '10px', borderRadius: '4px', borderLeft: '3px solid #3182ce', }}>
+                    <BaseStatsMatrix
+                        stats={computedStatsMatrixValues || {}}
+                        title={`⚡ Tier ${tier.tierIndex} Base Stats Overrides`}
+                        onChange={(name, value) => updateOverrides(name, value)}
+                    />
+                </div>
+
+                {/* 4. REUSED HARDPOINT SLOTS MATRIX LAYOUT MANAGER */}
+                <div style={{ flex: 1, background: '#0f0f13', padding: '10px', borderRadius: '4px', borderLeft: '3px solid #553c9a', borderBottom: '1px solid #2d3748', }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                        <h5 style={{ margin: '25px 0 10px 0', color: '#9f7aea', fontWeight: 'bold' }}>
+                            🛠️ Tier Loadout Configuration
+                        </h5>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                onUpdateTier({
+                                    ...tier,
+                                    defaultEquipmentSlots: tier.defaultEquipmentSlots ? undefined : []
+                                });
+                            }}
+                            style={{ background: '#2d3748', color: '#cbd5e0', border: 'none', padding: '2px 8px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
+                        >
+                            {tier.defaultEquipmentSlots ? "Reset to Baseline Gear" : "⚙️ Customize Tier Loadout"}
+                        </button>
+                    </div>
+
+                    {tier.defaultEquipmentSlots ? (
+                        <HardpointLayoutManager
+                            slotCount={activeSlotCount}
+                            equipmentSlots={tier.defaultEquipmentSlots}
+                            equipmentTemplates={schema.equipmentTemplates}
+                            title=""
+                            onSlotChange={(slotIndex, equipmentCode) => {
+                                const currentSlots = tier.defaultEquipmentSlots || [];
+                                const filtered = currentSlots.filter(s => s.slotIndex !== slotIndex);
+
+                                const defaultEquipmentSlots = equipmentCode
+                                    ? [...filtered, { slotIndex, equipmentCode }].sort((a, b) => a.slotIndex - b.slotIndex)
+                                    : filtered;
+
+                                onUpdateTier({ ...tier, defaultEquipmentSlots });
+                            }}
+                        />
+                    ) : (
+                        <span style={{ fontSize: '11px', color: '#718096', fontStyle: 'italic', display: 'block', marginTop: '12px' }}>
+                            Inheriting standard inventory loadout parameters configured on the baseline shell.
+                        </span>
+                    )}
+                </div>
+
+            </div>
+
+            {/* 5. Reusing our Allowed Equipment Framework */}
+            <div style={{ background: '#0f0f13', padding: '10px', borderRadius: '4px', borderLeft: '3px solid #2c7a7b' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '11px', color: '#4fd1c5', fontWeight: 'bold' }}>🧳 Tier {tier.tierIndex} Permitted Equipment Type Expansion</span>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onUpdateTier({
+                                ...tier,
+                                allowedEquipmentTypes: tier.allowedEquipmentTypes ? undefined : []
+                            });
+                        }}
+                        style={{ background: '#2d3748', color: '#cbd5e0', border: 'none', padding: '2px 8px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
+                    >
+                        {tier.allowedEquipmentTypes ? "Reset to Baseline Selections" : "⚙️ Customize Slot Categories"}
+                    </button>
+                </div>
+
+                {tier.allowedEquipmentTypes ? (
+                    <AllowedEquipmentManager
+                        title=""
+                        equipmentTypes={schema.equipmentTypes}
+                        selectedTypes={tier.allowedEquipmentTypes}
+                        onChange={(updatedTypes) => onUpdateTier({ ...tier, allowedEquipmentTypes: updatedTypes })}
+                    />
+                ) : (
+                    <span style={{ fontSize: '11px', color: '#718096', fontStyle: 'italic' }}>Inheriting base hull mounting categories setup.</span>
+                )}
+            </div>
+
+        </div>
+    );
+}
