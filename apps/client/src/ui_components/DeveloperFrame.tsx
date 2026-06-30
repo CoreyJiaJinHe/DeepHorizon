@@ -955,132 +955,132 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
                     </div>
                   )}
 
-              {/* LEVEL 2: Variant-Wide Progression Tiers Override Drawer ("Insert Variant Evolution?") */}
-              {v.hasVariantEvolutions && v.variantEvolutions && (
-                <div style={{ marginTop: '12px', background: '#0f0f13', padding: '12px', borderRadius: '4px', borderLeft: '3px solid #2c7a7b' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '12px', color: '#4fd1c5', fontWeight: 'bold' }}>Custom Variant Progression Array (Overrides standard class tier costs)</span>
-                    <button type="button" onClick={() => {
-                      const nextTier = (v.variantEvolutions?.length || 0) + 2;
-                      handleVariantChange(vIdx, 'variantEvolutions', [...v.variantEvolutions!, { tierIndex: nextTier, evolutionCosts: [] }]);
-                    }} style={{ background: '#2c7a7b', border: 'none', color: '#fff', padding: '4px 12px', fontSize: '11px', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}>+ Add Custom Variant Progression Tier</button>
-                  </div>
-
-                  {v.variantEvolutions.map((tier, tIdx) => {
-                    const selectedResources = tier.evolutionCosts.map(c => c.resourceType);
-                    const availableResources = schema.resourceTypes.filter(res => !selectedResources.includes(res));
-
-                    return (
-                      <div key={tIdx} style={{ background: '#1a1a24', padding: '10px', borderRadius: '4px', marginBottom: '6px', border: '1px solid #4a5568' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                          <span style={{ fontSize: '11px', color: '#cbd5e0' }}>Tier {tier.tierIndex} Custom Resource Overrides</span>
-                          <button type="button" disabled={availableResources.length === 0} onClick={() => {
-                            const updated = [...v.variantEvolutions!];
-                            updated[tIdx].evolutionCosts.push({ resourceType: availableResources[0] || '', amount: 0 });
-                            handleVariantChange(vIdx, 'variantEvolutions', updated);
-                          }} style={{ background: availableResources.length === 0 ? '#4a5568' : '#2c7a7b', color: '#fff', border: 'none', padding: '4px 10px', fontSize: '11px', borderRadius: '3px', cursor: availableResources.length === 0 ? 'not-allowed' : 'pointer' }}>+ Add Cost Modifier</button>
-                        </div>
-
-                        {tier.evolutionCosts.map((cost, cIdx) => (
-                          <div key={cIdx} style={{ display: 'flex', gap: '8px', marginTop: '4px', alignItems: 'center' }}>
-                            <select value={cost.resourceType} onChange={(e) => {
-                              const updated = [...v.variantEvolutions!];
-                              updated[tIdx].evolutionCosts[cIdx].resourceType = e.target.value;
-                              handleVariantChange(vIdx, 'variantEvolutions', updated);
-                            }} style={{ padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }}>
-                              {schema.resourceTypes.filter(r => r === cost.resourceType || !selectedResources.includes(r)).map(res => (
-                                <option key={res} value={res}>{res}</option>
-                              ))}
-                            </select>
-                            <input type="number" value={cost.amount} onChange={(e) => {
-                              const updated = [...v.variantEvolutions!];
-                              updated[tIdx].evolutionCosts[cIdx].amount = Number(e.target.value);
-                              handleVariantChange(vIdx, 'variantEvolutions', updated);
-                            }} style={{ width: '80px', padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }} />
-                            <button type="button" onClick={() => {
-                              const updated = [...v.variantEvolutions!];
-                              updated[tIdx].evolutionCosts = updated[tIdx].evolutionCosts.filter((_, idx) => idx !== cIdx);
-                              handleVariantChange(vIdx, 'variantEvolutions', updated);
-                            }} style={{ background: 'transparent', border: 'none', color: '#fc8181', cursor: 'pointer' }}>✕</button>
-                          </div>
-                        ))}
+                  {/* LEVEL 2: Variant-Wide Progression Tiers Override Drawer ("Insert Variant Evolution?") */}
+                  {v.hasVariantEvolutions && v.variantEvolutions && (
+                    <div style={{ marginTop: '12px', background: '#0f0f13', padding: '12px', borderRadius: '4px', borderLeft: '3px solid #2c7a7b' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <span style={{ fontSize: '12px', color: '#4fd1c5', fontWeight: 'bold' }}>Custom Variant Progression Array (Overrides standard class tier costs)</span>
+                        <button type="button" onClick={() => {
+                          const nextTier = (v.variantEvolutions?.length || 0) + 2;
+                          handleVariantChange(vIdx, 'variantEvolutions', [...v.variantEvolutions!, { tierIndex: nextTier, evolutionCosts: [] }]);
+                        }} style={{ background: '#2c7a7b', border: 'none', color: '#fff', padding: '4px 12px', fontSize: '11px', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}>+ Add Custom Variant Progression Tier</button>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
 
-              {/* LEVEL 3: Explicit Custom Evolution Targets & Branch-Specific Costs */}
-              {v.hasCustomEvolutions && v.customEvolutions && (
-                <div style={{ marginTop: '12px', background: '#0f0f13', padding: '12px', borderRadius: '4px', borderLeft: '3px solid #b83280' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '12px', color: '#fbb6ce', fontWeight: 'bold' }}>Cross Class Mutation Paths (Custom Evolution)</span>
-                    <button type="button" onClick={() => handleVariantChange(vIdx, 'customEvolutions', [...(v.customEvolutions || []), { tierIndex: 2, statOverrides: {}, evolutionCosts: [] }])} style={{ background: '#b83280', border: 'none', color: '#fff', padding: '2px 8px', fontSize: '11px', borderRadius: '2px', cursor: 'pointer' }}>+ Append Fork Edge Step</button>
-                  </div>
+                      {v.variantEvolutions.map((tier, tIdx) => {
+                        const selectedResources = tier.evolutionCosts.map(c => c.resourceType);
+                        const availableResources = schema.resourceTypes.filter(res => !selectedResources.includes(res));
 
-                  {v.customEvolutions.map((evo, evoIdx) => {
-                    const selectedResources = (evo.evolutionCosts || []).map(c => c.resourceType);
-                    const availableResources = schema.resourceTypes.filter(res => !selectedResources.includes(res));
-
-                    return (
-                      <div key={evoIdx} style={{ background: '#1a1a24', padding: '12px', borderRadius: '4px', border: '1px solid #4a5568', marginBottom: '10px' }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr 2fr 1fr', gap: '8px', marginBottom: '10px' }}>
-                          <label style={{ fontSize: '11px' }}>To Tier:<input type="number" value={evo.tierIndex} onChange={(e) => handleCustomEvolutionChange(vIdx, evoIdx, 'tierIndex', Number(e.target.value))} style={{ width: '100%', padding: '4px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568' }} /></label>
-                          <label style={{ fontSize: '11px' }}>Cross Class Layout:<input type="text" placeholder="e.g. Furious_Carrier" value={evo.toClassName || ''} onChange={(e) => handleCustomEvolutionChange(vIdx, evoIdx, 'toClassName', e.target.value)} style={{ width: '100%', padding: '4px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568' }} /></label>
-                          <label style={{ fontSize: '11px' }}>Cross Sister Name:<input type="text" placeholder="e.g. Courageous" value={evo.toVariantName || ''} onChange={(e) => handleCustomEvolutionChange(vIdx, evoIdx, 'toVariantName', e.target.value)} style={{ width: '100%', padding: '4px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568' }} /></label>
-                          <label style={{ fontSize: '11px' }}>Morph Suffix:<input type="text" placeholder="Kai" value={evo.toSuffix || ''} onChange={(e) => handleCustomEvolutionChange(vIdx, evoIdx, 'toSuffix', e.target.value)} style={{ width: '100%', padding: '4px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568' }} /></label>
-                        </div>
-
-                        {/* Nested Path-Specific Evolution Costs sub-array */}
-                        <div style={{ background: '#0f0f13', padding: '8px', borderRadius: '4px', border: '1px solid #2d3748' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                            <span style={{ fontSize: '11px', color: '#a0aec0', fontWeight: 'bold' }}>💰 Path Specific Requirements</span>
-                            <button type="button" disabled={availableResources.length === 0} onClick={() => {
-                              const currentCosts = evo.evolutionCosts || [];
-                              handleCustomEvolutionChange(vIdx, evoIdx, 'evolutionCosts', [...currentCosts, { resourceType: availableResources[0] || '', amount: 0 }]);
-                            }} style={{ background: availableResources.length === 0 ? '#4a5568' : '#2c7a7b', border: 'none', color: '#fff', padding: '4px 12px', fontSize: '10px', borderRadius: '3px', cursor: availableResources.length === 0 ? 'not-allowed' : 'pointer' }}>+ Add Cost Requirement</button>
-                          </div>
-
-                          {(evo.evolutionCosts || []).map((cost, cIdx) => (
-                            /* Fix: Use a deterministic string combination for the key instead of a raw sequence index */
-                            <div key={`cost-${vIdx}-${evoIdx}-${cost.resourceType || cIdx}`} style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '4px' }}>
-                              <select value={cost.resourceType} onChange={(e) => {
-                                const updatedCosts = [...(evo.evolutionCosts || [])];
-                                updatedCosts[cIdx].resourceType = e.target.value;
-                                handleCustomEvolutionChange(vIdx, evoIdx, 'evolutionCosts', updatedCosts);
-                              }} style={{ padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }}>
-                                {schema.resourceTypes.filter(r => r === cost.resourceType || !selectedResources.includes(r)).map(res => (
-                                  <option key={res} value={res}>{res}</option>
-                                ))}
-                              </select>
-                              <input type="number" value={cost.amount} onChange={(e) => {
-                                const updatedCosts = [...(evo.evolutionCosts || [])];
-                                updatedCosts[cIdx].amount = Number(e.target.value);
-                                handleCustomEvolutionChange(vIdx, evoIdx, 'evolutionCosts', updatedCosts);
-                              }} style={{ width: '80px', padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }} />
-                              <button type="button" onClick={() => {
-                                const updatedCosts = (evo.evolutionCosts || []).filter((_, idx) => idx !== cIdx);
-                                handleCustomEvolutionChange(vIdx, evoIdx, 'evolutionCosts', updatedCosts);
-                              }} style={{ background: 'transparent', border: 'none', color: '#fc8181', cursor: 'pointer' }}>✕</button>
+                        return (
+                          <div key={tIdx} style={{ background: '#1a1a24', padding: '10px', borderRadius: '4px', marginBottom: '6px', border: '1px solid #4a5568' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                              <span style={{ fontSize: '11px', color: '#cbd5e0' }}>Tier {tier.tierIndex} Custom Resource Overrides</span>
+                              <button type="button" disabled={availableResources.length === 0} onClick={() => {
+                                const updated = [...v.variantEvolutions!];
+                                updated[tIdx].evolutionCosts.push({ resourceType: availableResources[0] || '', amount: 0 });
+                                handleVariantChange(vIdx, 'variantEvolutions', updated);
+                              }} style={{ background: availableResources.length === 0 ? '#4a5568' : '#2c7a7b', color: '#fff', border: 'none', padding: '4px 10px', fontSize: '11px', borderRadius: '3px', cursor: availableResources.length === 0 ? 'not-allowed' : 'pointer' }}>+ Add Cost Modifier</button>
                             </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
 
-        {/* Footer Submissions Panel */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', borderTop: '2px solid #2d3748', paddingTop: '15px', gap: '20px' }}>
-          <span style={{ color: '#ecc94b', fontWeight: 'bold' }}>{statusMsg}</span>
-          <button type="submit" style={{ padding: '12px 35px', background: '#319795', color: '#fff', fontWeight: 'bold', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '15px' }}>Assemble & Write Unified Class configuration</button>
+                            {tier.evolutionCosts.map((cost, cIdx) => (
+                              <div key={cIdx} style={{ display: 'flex', gap: '8px', marginTop: '4px', alignItems: 'center' }}>
+                                <select value={cost.resourceType} onChange={(e) => {
+                                  const updated = [...v.variantEvolutions!];
+                                  updated[tIdx].evolutionCosts[cIdx].resourceType = e.target.value;
+                                  handleVariantChange(vIdx, 'variantEvolutions', updated);
+                                }} style={{ padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }}>
+                                  {schema.resourceTypes.filter(r => r === cost.resourceType || !selectedResources.includes(r)).map(res => (
+                                    <option key={res} value={res}>{res}</option>
+                                  ))}
+                                </select>
+                                <input type="number" value={cost.amount} onChange={(e) => {
+                                  const updated = [...v.variantEvolutions!];
+                                  updated[tIdx].evolutionCosts[cIdx].amount = Number(e.target.value);
+                                  handleVariantChange(vIdx, 'variantEvolutions', updated);
+                                }} style={{ width: '80px', padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }} />
+                                <button type="button" onClick={() => {
+                                  const updated = [...v.variantEvolutions!];
+                                  updated[tIdx].evolutionCosts = updated[tIdx].evolutionCosts.filter((_, idx) => idx !== cIdx);
+                                  handleVariantChange(vIdx, 'variantEvolutions', updated);
+                                }} style={{ background: 'transparent', border: 'none', color: '#fc8181', cursor: 'pointer' }}>✕</button>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* LEVEL 3: Explicit Custom Evolution Targets & Branch-Specific Costs */}
+                  {v.hasCustomEvolutions && v.customEvolutions && (
+                    <div style={{ marginTop: '12px', background: '#0f0f13', padding: '12px', borderRadius: '4px', borderLeft: '3px solid #b83280' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <span style={{ fontSize: '12px', color: '#fbb6ce', fontWeight: 'bold' }}>Cross Class Mutation Paths (Custom Evolution)</span>
+                        <button type="button" onClick={() => handleVariantChange(vIdx, 'customEvolutions', [...(v.customEvolutions || []), { tierIndex: 2, statOverrides: {}, evolutionCosts: [] }])} style={{ background: '#b83280', border: 'none', color: '#fff', padding: '2px 8px', fontSize: '11px', borderRadius: '2px', cursor: 'pointer' }}>+ Append Fork Edge Step</button>
+                      </div>
+
+                      {v.customEvolutions.map((evo, evoIdx) => {
+                        const selectedResources = (evo.evolutionCosts || []).map(c => c.resourceType);
+                        const availableResources = schema.resourceTypes.filter(res => !selectedResources.includes(res));
+
+                        return (
+                          <div key={evoIdx} style={{ background: '#1a1a24', padding: '12px', borderRadius: '4px', border: '1px solid #4a5568', marginBottom: '10px' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr 2fr 1fr', gap: '8px', marginBottom: '10px' }}>
+                              <label style={{ fontSize: '11px' }}>To Tier:<input type="number" value={evo.tierIndex} onChange={(e) => handleCustomEvolutionChange(vIdx, evoIdx, 'tierIndex', Number(e.target.value))} style={{ width: '100%', padding: '4px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568' }} /></label>
+                              <label style={{ fontSize: '11px' }}>Cross Class Layout:<input type="text" placeholder="e.g. Furious_Carrier" value={evo.toClassName || ''} onChange={(e) => handleCustomEvolutionChange(vIdx, evoIdx, 'toClassName', e.target.value)} style={{ width: '100%', padding: '4px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568' }} /></label>
+                              <label style={{ fontSize: '11px' }}>Cross Sister Name:<input type="text" placeholder="e.g. Courageous" value={evo.toVariantName || ''} onChange={(e) => handleCustomEvolutionChange(vIdx, evoIdx, 'toVariantName', e.target.value)} style={{ width: '100%', padding: '4px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568' }} /></label>
+                              <label style={{ fontSize: '11px' }}>Morph Suffix:<input type="text" placeholder="Kai" value={evo.toSuffix || ''} onChange={(e) => handleCustomEvolutionChange(vIdx, evoIdx, 'toSuffix', e.target.value)} style={{ width: '100%', padding: '4px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568' }} /></label>
+                            </div>
+
+                            {/* Nested Path-Specific Evolution Costs sub-array */}
+                            <div style={{ background: '#0f0f13', padding: '8px', borderRadius: '4px', border: '1px solid #2d3748' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                                <span style={{ fontSize: '11px', color: '#a0aec0', fontWeight: 'bold' }}>💰 Path Specific Requirements</span>
+                                <button type="button" disabled={availableResources.length === 0} onClick={() => {
+                                  const currentCosts = evo.evolutionCosts || [];
+                                  handleCustomEvolutionChange(vIdx, evoIdx, 'evolutionCosts', [...currentCosts, { resourceType: availableResources[0] || '', amount: 0 }]);
+                                }} style={{ background: availableResources.length === 0 ? '#4a5568' : '#2c7a7b', border: 'none', color: '#fff', padding: '4px 12px', fontSize: '10px', borderRadius: '3px', cursor: availableResources.length === 0 ? 'not-allowed' : 'pointer' }}>+ Add Cost Requirement</button>
+                              </div>
+
+                              {(evo.evolutionCosts || []).map((cost, cIdx) => (
+                                /* Fix: Use a deterministic string combination for the key instead of a raw sequence index */
+                                <div key={`cost-${vIdx}-${evoIdx}-${cost.resourceType || cIdx}`} style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '4px' }}>
+                                  <select value={cost.resourceType} onChange={(e) => {
+                                    const updatedCosts = [...(evo.evolutionCosts || [])];
+                                    updatedCosts[cIdx].resourceType = e.target.value;
+                                    handleCustomEvolutionChange(vIdx, evoIdx, 'evolutionCosts', updatedCosts);
+                                  }} style={{ padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }}>
+                                    {schema.resourceTypes.filter(r => r === cost.resourceType || !selectedResources.includes(r)).map(res => (
+                                      <option key={res} value={res}>{res}</option>
+                                    ))}
+                                  </select>
+                                  <input type="number" value={cost.amount} onChange={(e) => {
+                                    const updatedCosts = [...(evo.evolutionCosts || [])];
+                                    updatedCosts[cIdx].amount = Number(e.target.value);
+                                    handleCustomEvolutionChange(vIdx, evoIdx, 'evolutionCosts', updatedCosts);
+                                  }} style={{ width: '80px', padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }} />
+                                  <button type="button" onClick={() => {
+                                    const updatedCosts = (evo.evolutionCosts || []).filter((_, idx) => idx !== cIdx);
+                                    handleCustomEvolutionChange(vIdx, evoIdx, 'evolutionCosts', updatedCosts);
+                                  }} style={{ background: 'transparent', border: 'none', color: '#fc8181', cursor: 'pointer' }}>✕</button>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Footer Submissions Panel */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', borderTop: '2px solid #2d3748', paddingTop: '15px', gap: '20px' }}>
+              <span style={{ color: '#ecc94b', fontWeight: 'bold' }}>{statusMsg}</span>
+              <button type="submit" style={{ padding: '12px 35px', background: '#319795', color: '#fff', fontWeight: 'bold', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '15px' }}>Assemble & Write Unified Class configuration</button>
+            </div>
+          </form>
         </div>
-      </form>
-    </div>
 
   );
 }
