@@ -4,6 +4,9 @@ import { LoginForm } from './ui_components/LoginForm';
 import { RegisterForm } from './ui_components/RegisterForm';
 import { StartGame } from './ui_components/StartGame'; // Imported StartGame component
 import { DeepHorizonFrame } from './ui_components/DeepHorizonFrame';
+
+import { DeveloperFrame } from './ui_components/DeveloperFrame';
+
 import { useGameExitSync } from './hooks/useGameExitSync';
 import { useUser } from './context/UserContext'; // <-- ADD THIS
 
@@ -38,6 +41,9 @@ function App() {
   const [playerData, setPlayerData] = useState<any>(null);
   const [gameLoading, setGameLoading] = useState(false);
   const [gameError, setGameError] = useState<string | null>(null);
+
+  // --- NEW: Developer State Switch ---
+  const [isDevMode, setIsDevMode] = useState(false);
 
   // Redirect countdown logic
   useEffect(() => {
@@ -164,6 +170,18 @@ function App() {
       <nav className="navbar">
         <div className="nav-logo" onClick={() => setLoginUIState(false)}>MyApp</div>
         <ul className="nav-links">
+          {/* --- NEW: Developer Toggle Entry Point --- */}
+          {isLoggedIn && isRedirected && !isPlaying && (
+            <li>
+              <button 
+                onClick={() => setIsDevMode(prev => !prev)} 
+                className="nav-btn" 
+                style={{ background: '#f4a261', color: '#000' }}
+              >
+                {isDevMode ? "Exit Dev View" : "Dev Database Panel"}
+              </button>
+            </li>
+          )}
           <li>
             {isLoggedIn ? (
               <button onClick={handleLogout} className="nav-btn logout-variant">Logout</button>
@@ -181,10 +199,19 @@ function App() {
           </li>
         </ul>
       </nav>
-
+      {/* --- Main View Router Section --- */}
+      
       {/* --- Auth Section --- */}
       {isLoggedIn && isRedirected ? (
-        isPlaying ? (
+        isDevMode ? ( 
+          // --- NEW: RENDER DEVELOPER OVERRIDE VIEW --- 
+          /* --- Main View Router Section --- */
+          <div className="game-frame-placeholder" style={{
+            position: 'fixed', left: 0, right: 0, bottom: 0, top: '60px', width: '100vw', zIndex: 10
+          }}>
+            <DeveloperFrame apiUrl={API_URL} onClose={() => setIsDevMode(false)} />
+          </div>
+        ) : isPlaying ? (
           // --- MAIN GAME FRAME WORKSPACE ---
           /* Position fixed breaks out of the 1126px global #root container constraints completely */
           <div className="game-frame-placeholder" style={{
@@ -220,7 +247,7 @@ function App() {
         <>
           {isLoggedIn ? (
             <div className="login-success-message" style={{ textAlign: 'center', marginTop: '100px' }}>
-              <h2>Login successful!</h2>
+              <h1>Login successful!</h1>
               <p>You are now logged in as <strong>{userName}</strong></p>
               <p>Redirecting in {redirectCountdown} second{redirectCountdown !== 1 ? "s" : ""}...</p>
               <button onClick={handleLogout} className="nav-btn logout-variant" style={{ marginTop: '20px' }}>Cancel / Logout</button>
