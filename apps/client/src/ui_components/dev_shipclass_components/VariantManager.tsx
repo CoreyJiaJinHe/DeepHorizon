@@ -8,13 +8,15 @@ interface VariantManagerProps {
         resourceTypes: string[];
         equipmentTypes: string[];
         equipmentTemplates: string[];
+        speeds: string[];
+        ranges: string[];
     };
     setVariants: React.Dispatch<React.SetStateAction<Variant[]>>;
     handleVariantChange: (vIdx: number, field: keyof Variant, value: any) => void; // Fixed
     handleRemoveVariant: (vIdx: number) => void;
     toggleVariantDisabledTier: (vIdx: number, tierIndex: number) => void;
     toggleVariantOverrideType: (vIdx: number, type: 'stats' | 'allowedEquipmentTypes' | 'equipment' | 'variantEvolutions' | 'customEvolutions') => void;
-    handleCustomEvolutionChange: (vIdx: number, evoIdx: number, field: keyof CustomEvolution, value: any) => void; // Fixed
+    // handleCustomEvolutionChange: (vIdx: number, evoIdx: number, field: keyof CustomEvolution, value: any) => void; // Fixed
 }
 
 export function VariantManager({
@@ -26,7 +28,7 @@ export function VariantManager({
     handleRemoveVariant,
     toggleVariantDisabledTier,
     toggleVariantOverrideType,
-    handleCustomEvolutionChange
+    // handleCustomEvolutionChange
 }: VariantManagerProps) {
     return (
         <div style={{ background: '#161622', padding: '20px', borderRadius: '6px', border: '1px solid #2d3748' }}>
@@ -48,15 +50,17 @@ export function VariantManager({
                     vIdx={vIdx}
                     shipData={shipData}
                     schema={schema}
-                    onUpdateVariant={(updatedFields) => {
-                        Object.entries(updatedFields).forEach(([field, val]) => {
-                            handleVariantChange(vIdx, field as keyof Variant, val);
-                        });
+                    onUpdateVariant={(updatedFields: Partial<Variant>) => {
+                    (Object.keys(updatedFields) as Array<keyof Variant>).forEach((field) => {
+                        const val = updatedFields[field];
+                        // TypeScript now perfectly matches 'val' to its specific 'field' type!
+                        handleVariantChange(vIdx, field, val);
+                    });
                     }}
                     onRemoveVariant={() => handleRemoveVariant(vIdx)}
                     onToggleDisabledTier={(tierIndex) => toggleVariantDisabledTier(vIdx, tierIndex)}
                     onToggleOverrideType={(type) => toggleVariantOverrideType(vIdx, type)}
-                    onCustomEvolutionChange={(evoIdx, field, value) => handleCustomEvolutionChange(vIdx, evoIdx, field as keyof CustomEvolution, value)}
+                    // onCustomEvolutionChange={(evoIdx, field, value) => handleCustomEvolutionChange(vIdx, evoIdx, field, value)}
                 />
             ))}
         </div>
