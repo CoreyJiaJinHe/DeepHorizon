@@ -23,7 +23,7 @@ export function OperationalCapabilitiesForm({ values, schema, onChange }: Operat
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, max-content)', gap: '20px 24px', marginTop: '15px' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <span>Launch Fallback Yr:</span>
+        <span>Launch Yr:</span>
         <input 
           type="number" 
           value={values.launchYear} 

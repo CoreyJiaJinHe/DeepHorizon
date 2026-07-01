@@ -5,6 +5,7 @@ interface BaseStatsMatrixProps {
     stats: Record<string, number>;
     onChange: (name: string, value: number) => void;
     title?: string;
+    baselineStats?: Record<string, number>;
 }
 const MATRIX_STYLES = {
     card: {
@@ -21,7 +22,8 @@ const MATRIX_STYLES = {
         background: '#0f0f13',
         color: '#fff',
         border: '1px solid #4a5568',
-        textAlign: 'right'
+        textAlign: 'right',
+        transition: 'background-color 0.2s ease'
     } as React.CSSProperties,
     
     label: {
@@ -36,7 +38,26 @@ const MATRIX_STYLES = {
     } as React.CSSProperties
 };
 
-export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix" }: BaseStatsMatrixProps) {
+export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix",baselineStats }: BaseStatsMatrixProps) {
+    // Helper function to calculate background styling dynamically
+    const getInputStyle = (key: string, baseStyle: React.CSSProperties) => {
+        if (!baselineStats || baselineStats[key] === undefined) {
+            return baseStyle; // Fallback to normal behavior if no baseline provided
+        }
+
+        const currentValue = stats[key] ?? 0;
+        const baseValue = baselineStats[key] ?? 0;
+
+        if (currentValue > baseValue) {
+        // Vibrant Green for upgrades
+            return { ...baseStyle, background: '#15803d', border: '1px solid #22c55e' }; 
+        } else if (currentValue < baseValue) {
+            // Vibrant Red for downgrades
+            return { ...baseStyle, background: '#991b1b', border: '1px solid #ef4444' }; 
+        }
+        return baseStyle; // Neutral if equal
+    };
+
     return (
         <div style={{ width: '100%' }}>
             <h5 style={{ margin: '25px 0 10px 0', color: '#63b3ed', borderBottom: '1px solid #2d3748', paddingBottom: '5px' }}>
@@ -50,7 +71,7 @@ export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix" }: Bas
                     type="number"
                     value={stats.hp ?? 0}
                     onChange={(e) => onChange('hp', Number(e.target.value))}
-                    style={{ ...MATRIX_STYLES.input, background: '#2d3748' }} // Overrides background specifically for HP if wanted
+                    style={getInputStyle('hp', { ...MATRIX_STYLES.input, background: '#2d3748' })} // Overrides background specifically for HP if wanted
                 />
             </label>
 
@@ -59,18 +80,20 @@ export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix" }: Bas
                     <div key={baseKey} style={MATRIX_STYLES.card}>
                         <span style={MATRIX_STYLES.label}>{label}:</span>
                         <div>
+                            {/* Base Stat Input */}
                             <input
                                 type="number"
                                 value={stats[baseKey] ?? 0}
                                 onChange={(e) => onChange(baseKey, Number(e.target.value))}
-                                style={MATRIX_STYLES.input}
+                                style={getInputStyle(baseKey, MATRIX_STYLES.input)}
                             />
                             <span style={MATRIX_STYLES.capDivider}>/ Cap:</span>
+                            {/* Cap Stat Input */}
                             <input
                                 type="number"
                                 value={stats[capKey] ?? 0}
                                 onChange={(e) => onChange(capKey, Number(e.target.value))}
-                                style={MATRIX_STYLES.input}
+                                style={getInputStyle(capKey, MATRIX_STYLES.input)}
                             />
                         </div>
                     </div>

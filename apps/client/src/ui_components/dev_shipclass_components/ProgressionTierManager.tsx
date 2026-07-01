@@ -28,12 +28,37 @@ export function ProgressionTierManager({
   const handleAddTier = () => {
     // If no tiers exist, the next upgrade target is Tier 2 (since Tier 1 is the base)
     const maxTier = Math.max(...tiers.map(t => t.tierIndex), 1);
+
+    const baseStats = ['hp', 'firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'];
+    const capStats = ['capFirepower', 'capTorpedo', 'capAA', 'capArmor', 'capEvasion', 'capASW', 'capLOS', 'capLuck'];
+
+    const defaultStatOverrides: Record<string, number> = {};
+
+    // Hydrate runtime defaults
+    baseStats.forEach(stat => {
+      const currentBase = Number(shipData?.[stat] || 0);
+      defaultStatOverrides[stat] = currentBase + 2; 
+    });
+
+    capStats.forEach(cap => {
+      const currentCap = Number(shipData?.[cap] || 0);
+      defaultStatOverrides[cap] = currentCap + 4; 
+    });
+
     const newTier: ClassTierDefinition = {
       tierIndex: maxTier + 1,
-      evolutionCosts: [],
-      statOverrides: {},
-      allowedEquipmentTypes: undefined
+      requiredShipLevel: (maxTier+1)*10,
+      suffix: 'Refit',
+      evolutionCosts: [
+        { resourceType: 'fuel', amount: 100 },
+        { resourceType: 'ammo', amount: 100 }
+      ],
+      statOverrides: defaultStatOverrides,
+      allowedEquipmentTypes: shipData?.allowedEquipmentTypes && shipData.allowedEquipmentTypes.length > 0 
+      ? [...shipData.allowedEquipmentTypes]
+      : undefined
     };
+    console.log (newTier)
     onChange([...tiers, newTier]);
   };
 

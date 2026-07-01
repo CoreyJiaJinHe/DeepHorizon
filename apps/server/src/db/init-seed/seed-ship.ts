@@ -112,6 +112,7 @@ export interface UnifiedJsonClass {
         toVariantName?: string; 
         toSuffix?: string;      
         toLaunchYear?: number;  
+        toNationality?: typeof shipNationalityEnum.enumValues[number];
         requiredShipLevel?: number;
         evolutionCosts?: JsonEvolutionCost[];
 
@@ -148,6 +149,7 @@ export interface UnifiedJsonClass {
             toVariantName?: string; // Cross-sister naming anchor
             toSuffix?: string;      // Morph target suffix modifier
             toLaunchYear?: number;  // Precise target timeline year overwrite
+            toNationality?: typeof shipNationalityEnum.enumValues[number];
             requiredShipLevel?: number;
             evolutionCosts?: JsonEvolutionCost[];
             statOverrides: StatBlock;
@@ -539,8 +541,12 @@ export async function seedShipFromJSON(fileContent: string) {
                         const targetTierObj = sortedTiers.find(t => t.tierIndex === override.tierIndex);
                         targetYear = targetTierObj ? targetTierObj.launchYearFallback : currentSlugYear;
                     }
-                    const targetCode = deriveDbCode(classNode.nationality, targetVariant, targetYear, targetSuffix);
-
+                    // Fall back to the cross-class target's nation if provided in your JSON
+                    const targetNation = (override as any).toNationality ?? classNode.nationality; 
+                    
+                    // Updated to use targetNation instead of hardcoded classNode.nationality
+                    const targetCode = deriveDbCode(targetNation, targetVariant, targetYear, targetSuffix);
+                    
                     pendingTemplateRules.push({
                         fromCode: currentCode, toCode: targetCode,
                         requiredLevel: override.requiredShipLevel ?? currentTier.requiredShipLevel ?? 1,

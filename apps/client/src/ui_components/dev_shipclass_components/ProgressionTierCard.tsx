@@ -17,8 +17,8 @@ export interface ClassTierDefinition {
     statOverrides?: Record<string, any>;
     allowedEquipmentTypes?: string[];
     defaultEquipmentSlots?: Array<{ slotIndex: number; equipmentCode: string }>;
-    requiredShipLevel?: number;
-    suffix?: string;
+    requiredShipLevel: number;
+    suffix: string;
 }
 
 interface ProgressionTierCardProps {
@@ -125,7 +125,7 @@ export function ProgressionTierCard({
                     value={tier.requiredShipLevel ?? ''}
                     onChange={(e) => {
                         const nextTier = { ...tier };
-                        if (e.target.value === '') delete nextTier.requiredShipLevel;
+                        if (e.target.value === '') nextTier.requiredShipLevel = 1;
                         else nextTier.requiredShipLevel = Number(e.target.value);
                         onUpdateTier(nextTier);
                     }}
@@ -220,6 +220,7 @@ export function ProgressionTierCard({
                 <div style={{ flex: 1, background: '#0f0f13', padding: '10px', borderRadius: '4px', borderLeft: '3px solid #3182ce', }}>
                     <BaseStatsMatrix
                         stats={computedStatsMatrixValues || {}}
+                        baselineStats={shipData}
                         title={`⚡ Tier ${tier.tierIndex} Base Stats Overrides`}
                         onChange={(name, value) => updateOverrides(name, value)}
                     />

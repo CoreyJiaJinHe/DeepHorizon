@@ -8,13 +8,14 @@ import {
     equipmentTemplates,
     resourceTypes,
     shipTemplates,
+    
     shipTemplateEquipmentSlots
 } from '../db/schema';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 
 import fs from 'fs/promises';
 import path from 'path';
-import { UnifiedJsonClass } from '../db/init-seed/seed-ship';
+import { UnifiedJsonClass, StatBlock } from '../db/init-seed/seed-ship';
 
 export async function getMetaData() {
     const shipTypes = (shipTypeEnum as any).enumValues || [];
@@ -26,7 +27,6 @@ export async function getMetaData() {
         code: equipmentTemplates.code
     }).from(equipmentTemplates);
     const resourceValues = (resourceTypes as any).enumValues || [];
-
     // Extract the direct weapon codes array safely
     const availableTemplates = rawTemplates.map(item => item.code);
     return {
@@ -40,13 +40,54 @@ export async function getMetaData() {
     };
 }
 
-export async function appendShipJsonSeed(formData: any): Promise<{ success: boolean; filePath: string }> {
+export async function appendShipJsonSeed(formData: any): Promise<{ success: boolean; filePath?: string; error?: string }> {
     const envPath = process.env.SHIP_DATA_PATH;
     if (!envPath) {
         throw new Error('Missing target execution environment key: SHIP_DATA_PATH');
     }
 
-    // 1. Structure the flat frontend form object into your rigorous UnifiedJsonClass contract shape
+    // 1. Core Structural Validation
+    const requiredFields = ['shipClass', 'shipType', 'nationality', 'launchYear', 'rarity', 'slotCount'];
+    for (const field of requiredFields) {
+        if (formData[field] === undefined || formData[field] === null || formData[field] === '') {
+            return { success: false, error: `Validation Failed: Missing required core value '${field}'.` };
+        }
+    }
+
+    // Explicit validation guardrail for HP
+    if (formData.hp === undefined || formData.hp === null || Number(formData.hp) <= 0) {
+        return { success: false, error: `Validation Failed: 'hp' must be provided and must be a value greater than 0.` };
+    }
+    // 2. Comprehensive Stat Cap Validation (Including HP)
+    const cappedStats = ['firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'];
+    
+    for (const stat of cappedStats) {
+        const baseValue = formData[stat];
+        const capKey = `cap${stat === 'aa' || stat === 'los' || stat === 'asw' ? stat.toUpperCase() : stat.charAt(0).toUpperCase() + stat.slice(1)}`;
+        const capValue = formData[capKey];
+
+        if (baseValue === undefined || baseValue === null || capValue === undefined || capValue === null) {
+            return { success: false, error: `Validation Failed: Missing stat or cap value for '${stat}'.` };
+        }
+
+        if (Number(baseValue) > Number(capValue)) {
+            return { 
+                success: false, 
+                error: `Validation Failed: Base stat '${stat}' (${baseValue}) cannot be greater than its cap '${capKey}' (${capValue}).` 
+            };
+        }
+    }
+    // 3. Tier Upgrade Path Validation
+    const evolutions = formData.classEvolutions || [];
+    for (const evo of evolutions) {
+        if (evo.requiredShipLevel === undefined || evo.requiredShipLevel === null || Number(evo.requiredShipLevel) <= 0) {
+            return { 
+                success: false, 
+                error: `Validation Failed: Tier index ${evo.tierIndex} is missing a valid 'requiredShipLevel'. Every tier upgrade must specify a required level greater than 0.` 
+            };
+        }
+    }
+
     const unifiedClassPayload: UnifiedJsonClass = {
         shipClass: formData.shipClass,
         shipType: formData.shipType,
@@ -55,13 +96,13 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
         rarity: Number(formData.rarity),
         slotCount: Number(formData.slotCount),
         speed: formData.speed,
-        range: formData.range,
-        totalFuel: Number(formData.totalFuel),
-        totalAmmo: Number(formData.totalAmmo),
-        weight: Number(formData.weight),
-        airplaneCount: Number(formData.airplaneCount),
+        range: formData.range || formData.fireRange,
+        totalFuel: Number(formData.totalFuel || 0),
+        totalAmmo: Number(formData.totalAmmo || 0),
+        weight: Number(formData.weight || 0),
+        airplaneCount: Number(formData.airplaneCount || 0),
 
-        // Core stats block mapping
+        // Base Stats
         hp: Number(formData.hp),
         firepower: Number(formData.firepower),
         torpedo: Number(formData.torpedo),
@@ -72,6 +113,7 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
         los: Number(formData.los),
         luck: Number(formData.luck),
 
+        // Caps
         capFirepower: Number(formData.capFirepower),
         capTorpedo: Number(formData.capTorpedo),
         capAA: Number(formData.capAA),
@@ -90,24 +132,77 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
                 slotIndex: Number(slot.slotIndex),
                 equipmentCode: slot.equipmentCode
             })),
-
+        
+        globalCustomEvolutions: (formData.globalCustomEvolutions || []),
+            
         // Reconstruct clean progression steps if built dynamically inside form workflows
         tiers: (formData.tiers || []).map((t: any) => ({
             tierIndex: Number(t.tierIndex),
             suffix: t.suffix || "",
             launchYearFallback: Number(t.launchYearFallback || formData.launchYear),
             requiredShipLevel: t.requiredShipLevel ? Number(t.requiredShipLevel) : undefined,
+            evolutionCosts: (t.evolutionCosts || []).map((cost: any) => ({
+                resourceType: cost.resourceType,
+                amount: Number(cost.amount)
+            })),
+            allowedEquipmentTypes: t.allowedEquipmentTypes || undefined,
             statOverrides: t.statOverrides || {}
         })),
 
-        variants: (formData.variants || []).map((v: any) => ({
-            name: v.name,
-            launchYear: Number(v.launchYear),
-            statOverrides: v.statOverrides || {}
-        }))
+        variants: (formData.variants || []).map((v: any) => {
+            const allowedEquipmentTypes = v.allowedEquipmentTypes || [];
+            const disabledTiers = v.disabledTiers || [];
+            const defaultEquipmentSlots = v.defaultEquipmentSlots || [];
+            const statOverrides = v.statOverrides || {};
+
+            return {
+                name: v.name,
+                launchYear: Number(v.launchYear),
+                
+                // Only save if array has items, otherwise mark undefined to drop the key
+                allowedEquipmentTypes: allowedEquipmentTypes.length > 0 ? allowedEquipmentTypes : undefined,
+                disabledTiers: disabledTiers.length > 0 ? disabledTiers.map((tier: any) => Number(tier)) : undefined,
+                defaultEquipmentSlots: defaultEquipmentSlots.length > 0 
+                    ? defaultEquipmentSlots.map((slot: any) => ({
+                        slotIndex: Number(slot.slotIndex),
+                        equipmentCode: slot.equipmentCode
+                    }))
+                    : undefined,
+                
+                // Only save if the object actually has override properties
+                statOverrides: Object.keys(statOverrides).length > 0 ? statOverrides : undefined,
+                
+                // Map custom evolutions using the exact same rule
+                customEvolutions: v.customEvolutions && v.customEvolutions.length > 0
+                    ? v.customEvolutions.map((evo: any) => {
+                        const { suffix, tierIndex, requiredShipLevel, evolutionCosts, toLaunchYear, ...restEvo } = evo;
+                        const evoStatOverrides = evo.statOverrides || {};
+                        const evoEquipmentSlots = evo.defaultEquipmentSlots || [];
+
+                        return {
+                            ...restEvo,
+                            tierIndex: Number(tierIndex),
+                            requiredShipLevel: requiredShipLevel !== undefined && requiredShipLevel !== null ? Number(requiredShipLevel) : 1,
+                            toSuffix: evo.toSuffix !== undefined ? evo.toSuffix : undefined,
+                            toLaunchYear: toLaunchYear !== undefined && toLaunchYear !== null ? Number(toLaunchYear) : undefined,
+                            
+                            statOverrides: Object.keys(evoStatOverrides).length > 0 ? evoStatOverrides : undefined,
+                            defaultEquipmentSlots: evoEquipmentSlots.length > 0 ? evoEquipmentSlots : undefined,
+                            evolutionCosts: (evolutionCosts || []).length > 0 
+                                ? (evolutionCosts || []).map((cost: any) => ({
+                                    resourceType: cost.resourceType,
+                                    amount: Number(cost.amount)
+                                }))
+                                : undefined
+                        };
+                    })
+                    : undefined
+            };
+        })
     };
 
-    // 2. Resolve safe target paths using your design layout configuration parameters
+    // 4. Persistence Block
+    // Resolve safe target paths using your design layout configuration parameters
     const targetFolder = path.resolve(envPath);
     const safeFileName = `${formData.shipClass.toLowerCase().replace(/[\s-]/g, '_')}_generation.json`;
     const targetFilePath = path.join(targetFolder, safeFileName);
@@ -122,8 +217,13 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
         // Falls back seamlessly to clean instance container initialization if file is missing
         outputCollection = [];
     }
-
-    outputCollection.push(unifiedClassPayload);
+    // Upsert tracking
+    const existingIndex = outputCollection.findIndex(item => item.shipClass === unifiedClassPayload.shipClass);
+    if (existingIndex !== -1) {
+        outputCollection[existingIndex] = unifiedClassPayload;
+    } else {
+        outputCollection.push(unifiedClassPayload);
+    }
 
     // 3. Commit beautiful human-readable JSON onto your drive storage block
     await fs.writeFile(targetFilePath, JSON.stringify(outputCollection, null, 4), 'utf8');

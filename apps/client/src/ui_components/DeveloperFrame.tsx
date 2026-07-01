@@ -170,24 +170,32 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
     }));
   };
 
-  const handleVariantSlotChange = (vIdx: number, slotIdx: number, code: string) => {
-    setVariants(prev => prev.map((v, idx) => {
-      if (idx !== vIdx) return v;
-      const currentSlots = v.defaultEquipmentSlots || [];
-      const filtered = currentSlots.filter(s => s.slotIndex !== slotIdx);
-      const updated = code ? [...filtered, { slotIndex: slotIdx, equipmentCode: code }] : filtered;
-      return { ...v, defaultEquipmentSlots: updated.sort((a, b) => a.slotIndex - b.slotIndex) };
+  // const handleVariantSlotChange = (vIdx: number, slotIdx: number, code: string) => {
+  //   setVariants(prev => prev.map((v, idx) => {
+  //     if (idx !== vIdx) return v;
+  //     const currentSlots = v.defaultEquipmentSlots || [];
+  //     const filtered = currentSlots.filter(s => s.slotIndex !== slotIdx);
+  //     const updated = code ? [...filtered, { slotIndex: slotIdx, equipmentCode: code }] : filtered;
+  //     return { ...v, defaultEquipmentSlots: updated.sort((a, b) => a.slotIndex - b.slotIndex) };
+  //   }));
+  // };
+
+  // const handleVariantCustomEvolutionChange = (vIdx: number, evoIdx: number, field: keyof CustomEvolution, value: any) => {
+  //   setVariants(prev => prev.map((v, idx) => {
+  //     if (idx !== vIdx) return v;
+  //     const evos = [...(v.customEvolutions || [])];
+  //     evos[evoIdx] = { ...evos[evoIdx], [field]: value };
+  //     return { ...v, customEvolutions: evos };
+  //   }));
+  // };
+
+  const updateShipClassState = (key: string, value: any) => {
+    setShipData((prev: any) => ({
+      ...prev,
+      [key]: value
     }));
   };
 
-  const handleCustomEvolutionChange = (vIdx: number, evoIdx: number, field: keyof CustomEvolution, value: any) => {
-    setVariants(prev => prev.map((v, idx) => {
-      if (idx !== vIdx) return v;
-      const evos = [...(v.customEvolutions || [])];
-      evos[evoIdx] = { ...evos[evoIdx], [field]: value };
-      return { ...v, customEvolutions: evos };
-    }));
-  };
   const handleRemoveVariant = (vIdx: number) => {
     setVariants(prev => prev.filter((_, idx) => idx !== vIdx));
   };
@@ -220,28 +228,71 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatusMsg('Compiling layout to UnifiedJsonClass target mapping...');
+    // 1. Process variants using your original clean logic
+    const processedVariants = variants.map(({ 
+    hasStats, 
+    hasEquipment, 
+    hasVariantEvolutions, 
+    hasCustomEvolutions, 
+    hasAllowedEquipmentTypes,
+    variantEvolutions,  // Intercept here
+    customEvolutions,   // Intercept here
+    ...v 
+  }) => {
+    // Collect paths only if their respective UI block is enabled
+    const activeLinearEvos = hasVariantEvolutions ? (variantEvolutions || []) : [];
+    const activeCrossEvos = hasCustomEvolutions ? (customEvolutions || []) : [];
 
-    const processedVariants = variants.map(({ hasStats, hasEquipment, hasVariantEvolutions, hasCustomEvolutions, ...v }) => ({
+    // Combine sequential steps and cross-class forks together
+    const unifiedEvolutions = [...activeLinearEvos, ...activeCrossEvos].map(evo => {
+    const { suffix, ...sterileEvo } = evo as any; // Destructure and explicitly throw away 'suffix'
+    return sterileEvo;
+  });
+
+    return {
       ...v,
       statOverrides: hasStats ? v.statOverrides : undefined,
       disabledTiers: v.disabledTiers && v.disabledTiers.length > 0 ? v.disabledTiers : undefined,
       defaultEquipmentSlots: hasEquipment ? v.defaultEquipmentSlots : undefined,
-      variantEvolutions: hasVariantEvolutions ? v.variantEvolutions : undefined,
-      customEvolutions: hasCustomEvolutions ? v.customEvolutions : undefined
-    }));
-
-    const payload = {
-      ...shipData,
-      allowedEquipmentTypes: allowedEquipment,
-      defaultEquipmentSlots: baseEquipmentSlots.filter(s => s.slotIndex < shipData.slotCount),
-      variants: processedVariants
+      
+      // Store the unified collection under customEvolutions, completely omitting the extra fields
+      customEvolutions: unifiedEvolutions.length > 0 ? unifiedEvolutions : undefined
     };
+  });
+    
 
+  // 2. Combine into the baseline payload structure
+  const rawPayload = {
+    ...shipData,
+    allowedEquipmentTypes: allowedEquipment,
+    defaultEquipmentSlots: baseEquipmentSlots.filter(s => s.slotIndex < shipData.slotCount),
+    variants: processedVariants
+  };
+
+  // 3. Dynamic UI Flag Filter: Strip out transient UI flags across the whole object safely
+  const cleanPayload = JSON.parse(
+    JSON.stringify(rawPayload, (key, value) => {
+      // If the key matches any of our UI toggles, omit it from the final JSON output
+      if ([
+        'hasStats', 
+        'hasEquipment', 
+        'hasVariantEvolutions', 
+        'hasCustomEvolutions', 
+        'hasAllowedEquipmentTypes',
+        'variantEvolutions' // Added to cleanup stringifier as an extra safety measure
+      ].includes(key)) {
+        return undefined; 
+      }
+      return value;
+    })
+  );
+    
+    console.log(cleanPayload)
     try {
       const response = await fetch(`${apiUrl}/dev/api/ships`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(cleanPayload)
       });
       if (response.ok) {
         setStatusMsg('✅ Configuration generated and written successfully.');
@@ -384,7 +435,7 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
                   }}
                 />
                 {/* CLASS WIDE GLOBAL EVOLUTIONS SYSTEM LAYER */}
-                {/* <CustomEvolutionManager
+                <CustomEvolutionManager
                   title="🌍 Global Class-Wide Custom Evolutions (Inherited Mutation Pipeline)"
                   buttonText="+ Append Global Fork Edge"
                   customEvolutions={shipData.globalCustomEvolutions || []}
@@ -393,7 +444,7 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
                     // Treat it like any root-level state update function for your seed engine
                     updateShipClassState('globalCustomEvolutions', updatedGlobalEvos);
                   }}
-                /> */}
+                />
               </div>
               </div>
 
@@ -408,7 +459,7 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
                 handleRemoveVariant={handleRemoveVariant}
                 toggleVariantDisabledTier={toggleVariantDisabledTier}
                 toggleVariantOverrideType={toggleVariantOverrideType}
-                handleCustomEvolutionChange={handleCustomEvolutionChange}
+                // handleCustomEvolutionChange={handleVariantCustomEvolutionChange}
               />
 
               {/* Footer Submissions Panel */}
