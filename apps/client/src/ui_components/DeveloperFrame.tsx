@@ -3,10 +3,10 @@ import React, { useState, useEffect } from 'react';
 import { BaseStatsMatrix } from './dev_shipclass_components/BaseStatsMatrix';
 import { HardpointLayoutManager } from './dev_shipclass_components/HardpointLayoutManager';
 import { OperationalCapabilitiesForm } from './dev_shipclass_components/OperationalCapabilitiesForm';
-import { AllowedEquipmentManager } from './dev_shipclass_components/AllowedEquipmentManager'
-import { ProgressionTierManager } from './dev_shipclass_components/ProgressionTierManager'
+import { AllowedEquipmentManager } from './dev_shipclass_components/AllowedEquipmentManager';
+import { ProgressionTierManager } from './dev_shipclass_components/ProgressionTierManager';
 import { VariantManager } from './dev_shipclass_components/VariantManager';
-import {CustomEvolutionManager, type CustomEvolution} from './dev_shipclass_components/CustomEvolutionManager'
+import { CustomEvolutionManager, type CustomEvolution } from './dev_shipclass_components/CustomEvolutionManager';
 
 interface DeveloperFrameProps {
   apiUrl: string;
@@ -32,18 +32,6 @@ interface ClassTierDefinition {
   defaultEquipmentSlots?: JsonSlotAssignment[];
   evolutionCosts: JsonEvolutionCost[];
 }
-
-// interface CustomEvolution {
-//   tierIndex: number;
-//   toClassName?: string;
-//   toVariantName?: string;
-//   toSuffix?: string;
-//   toLaunchYear?: number;
-//   requiredShipLevel?: number;
-//   evolutionCosts?: JsonEvolutionCost[];
-//   statOverrides: Record<string, number>;
-//   defaultEquipmentSlots?: JsonSlotAssignment[];
-// }
 
 interface Variant {
   name: string;
@@ -82,12 +70,15 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
     speed: '', range: '', totalFuel: 15, totalAmmo: 15, weight: 8, airplaneCount: 0,
     hp: 15, firepower: 12, torpedo: 24, aa: 10, armor: 9, evasion: 18, asw: 20, los: 7, luck: 10,
     capFirepower: 69, capTorpedo: 89, capAA: 59, capArmor: 49, capEvasion: 89, capASW: 79, capLOS: 49, capLuck: 49,
-    tiers: []
+    tiers: [],
+    globalCustomEvolutions: [],
+    allowedEquipmentTypes: [],
+    baseEquipmentSlots: [],
+    variants: [],
   });
 
-  const [allowedEquipment, setAllowedEquipment] = useState<string[]>([]);
+  // const [allowedEquipment, setAllowedEquipment] = useState<string[]>([]);
   const [baseEquipmentSlots, setBaseEquipmentSlots] = useState<JsonSlotAssignment[]>([]);
-  const [variants, setVariants] = useState<Variant[]>([]);
 
   useEffect(() => {
     const fetchSchemaData = async () => {
@@ -126,47 +117,54 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
   };
 
   const handleVariantChange = (index: number, field: keyof Variant, value: any) => {
-    setVariants(prev => prev.map((v, idx) => idx === index ? { ...v, [field]: value } : v));
+    setShipData((prev: any) => ({
+      ...prev,
+      variants: prev.variants.map((v: Variant, idx: number) => idx === index ? { ...v, [field]: value } : v)
+    }));
   };
 
   const toggleVariantOverrideType = (
     vIdx: number,
     type: 'stats' | 'allowedEquipmentTypes' | 'equipment' | 'variantEvolutions' | 'customEvolutions'
   ) => {
-    setVariants(prev => prev.map((v, idx) => {
-      if (idx !== vIdx) return v;
+    setShipData((prev: any) => ({
+      ...prev,
+      variants: prev.variants.map((v: Variant, idx: number) => {
+        if (idx !== vIdx) return v;
 
-      if (type === 'stats') {
-        const active = !v.hasStats;
-        return { ...v, hasStats: active, statOverrides: active ? { hp: shipData.hp } : undefined };
-      }
+        if (type === 'stats') {
+          const active = !v.hasStats;
+          return { ...v, hasStats: active, statOverrides: active ? { hp: prev.hp } : undefined };
+        }
 
-      // Fixed: Now cleanly maps against `v` and returns the new state object safely
-      if (type === 'allowedEquipmentTypes') {
-        const active = !v.hasAllowedEquipmentTypes;
-        return {
-          ...v,
-          hasAllowedEquipmentTypes: active,
-          allowedEquipmentTypes: active ? [...allowedEquipment] : undefined
-        };
-      }
+        // Fixed: Now cleanly maps against `v` and returns the new state object safely
+        if (type === 'allowedEquipmentTypes') {
+          const active = !v.hasAllowedEquipmentTypes;
+          return {
+            ...v,
+            hasAllowedEquipmentTypes: active,
+            allowedEquipmentTypes: active ? [...prev.allowedEquipmentTypes] : undefined
+          };
+        }
 
-      if (type === 'equipment') {
-        const active = !v.hasEquipment;
-        return { ...v, hasEquipment: active, defaultEquipmentSlots: active ? [] : undefined };
-      }
+        if (type === 'equipment') {
+          const active = !v.hasEquipment;
+          return { ...v, hasEquipment: active, defaultEquipmentSlots: active ? [] : undefined };
+        }
 
-      if (type === 'variantEvolutions') {
-        const active = !v.hasVariantEvolutions;
-        return {
-          ...v, hasVariantEvolutions: active,
-          variantEvolutions: active ? [{ tierIndex: 2, requiredShipLevel: 1, suffix: "", evolutionCosts: [], statOverrides: {}, allowedEquipmentTypes: [] }] : undefined
-        };
-      }
+        if (type === 'variantEvolutions') {
+          const active = !v.hasVariantEvolutions;
+          return {
+            ...v, hasVariantEvolutions: active,
+            // FIXED: Initialize as an empty array so it starts empty and utilizes the local inheritance creation engine
+            variantEvolutions: active ? [] : undefined
+          };
+        }
 
-      // type === 'customEvolutions'
-      const active = !v.hasCustomEvolutions;
-      return { ...v, hasCustomEvolutions: active, requiredShipLevel: 1, customEvolutions: active ? [{ tierIndex: 2, statOverrides: {}, evolutionCosts: [] }] : undefined };
+        // type === 'customEvolutions'
+        const active = !v.hasCustomEvolutions;
+        return { ...v, hasCustomEvolutions: active, requiredShipLevel: 1, customEvolutions: active ? [{ tierIndex: 2, statOverrides: {}, evolutionCosts: [] }] : undefined };
+      })
     }));
   };
 
@@ -197,31 +195,37 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
   };
 
   const handleRemoveVariant = (vIdx: number) => {
-    setVariants(prev => prev.filter((_, idx) => idx !== vIdx));
+    setShipData((prev: any) => ({
+      ...prev,
+      variants: prev.variants.filter((_: any, idx: number) => idx !== vIdx)
+    }));
   };
 
   const toggleVariantDisabledTier = (vIdx: number, tierIndex: number) => {
-    setVariants(prev => prev.map((v, idx) => {
-      if (idx !== vIdx) return v;
+    setShipData((prev: any) => ({
+      ...prev,
+      variants: prev.variants.map((v: Variant, idx: number) => {
+        if (idx !== vIdx) return v;
 
-      const currentDisabled = v.disabledTiers || [];
-      const isCurrentlyDisabled = currentDisabled.includes(tierIndex);
+        const currentDisabled = v.disabledTiers || [];
+        const isCurrentlyDisabled = currentDisabled.includes(tierIndex);
 
-      // Get all tier indexes currently available in the class specifications
-      const allTiers = (shipData.tiers || []).map((t: any) => t.tierIndex);
+        // Get all tier indexes currently available in the class specifications
+        const allTiers = (prev.tiers || []).map((t: any) => t.tierIndex);
 
-      let updatedDisabled: number[];
+        let updatedDisabled: number[];
 
-      if (!isCurrentlyDisabled) {
-        // Cascading Check: If disabling this tier, disable this one AND all higher ones
-        const tiersToDisable = allTiers.filter((t: number) => t >= tierIndex);
-        updatedDisabled = Array.from(new Set([...currentDisabled, ...tiersToDisable]));
-      } else {
-        // Cascading Uncheck: If enabling this tier, we must also enable all lower tiers down to it
-        updatedDisabled = currentDisabled.filter((t: number) => t > tierIndex);
-      }
+        if (!isCurrentlyDisabled) {
+          // Cascading Check: If disabling this tier, disable this one AND all higher ones
+          const tiersToDisable = allTiers.filter((t: number) => t >= tierIndex);
+          updatedDisabled = Array.from(new Set([...currentDisabled, ...tiersToDisable]));
+        } else {
+          // Cascading Uncheck: If enabling this tier, we must also enable all lower tiers down to it
+          updatedDisabled = currentDisabled.filter((t: number) => t > tierIndex);
+        }
 
-      return { ...v, disabledTiers: updatedDisabled.sort((a, b) => a - b) };
+        return { ...v, disabledTiers: updatedDisabled.sort((a, b) => a - b) };
+      })
     }));
   };
 
@@ -229,65 +233,66 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
     e.preventDefault();
     setStatusMsg('Compiling layout to UnifiedJsonClass target mapping...');
     // 1. Process variants using your original clean logic
-    const processedVariants = variants.map(({ 
-    hasStats, 
-    hasEquipment, 
-    hasVariantEvolutions, 
-    hasCustomEvolutions, 
-    hasAllowedEquipmentTypes,
-    variantEvolutions,  // Intercept here
-    customEvolutions,   // Intercept here
-    ...v 
-  }) => {
-    // Collect paths only if their respective UI block is enabled
-    const activeLinearEvos = hasVariantEvolutions ? (variantEvolutions || []) : [];
-    const activeCrossEvos = hasCustomEvolutions ? (customEvolutions || []) : [];
+    const processedVariants = shipData.variants.map(({
+      hasStats,
+      hasEquipment,
+      hasVariantEvolutions,
+      hasCustomEvolutions,
+      hasAllowedEquipmentTypes,
+      variantEvolutions,  // Intercept here
+      customEvolutions,   // Intercept here
+      ...v
+    }: any) => {
+      // Collect paths only if their respective UI block is enabled
+      const activeLinearEvos = hasVariantEvolutions ? (variantEvolutions || []) : [];
+      const activeCrossEvos = hasCustomEvolutions ? (customEvolutions || []) : [];
 
-    // Combine sequential steps and cross-class forks together
-    const unifiedEvolutions = [...activeLinearEvos, ...activeCrossEvos].map(evo => {
-    const { suffix, ...sterileEvo } = evo as any; // Destructure and explicitly throw away 'suffix'
-    return sterileEvo;
-  });
+      // Combine sequential steps and cross-class forks together
+      const unifiedEvolutions = [...activeLinearEvos, ...activeCrossEvos].map(evo => {
+        const { suffix, ...sterileEvo } = evo as any; // Destructure and explicitly throw away 'suffix'
+        return sterileEvo;
+      });
 
-    return {
-      ...v,
-      statOverrides: hasStats ? v.statOverrides : undefined,
-      disabledTiers: v.disabledTiers && v.disabledTiers.length > 0 ? v.disabledTiers : undefined,
-      defaultEquipmentSlots: hasEquipment ? v.defaultEquipmentSlots : undefined,
-      
-      // Store the unified collection under customEvolutions, completely omitting the extra fields
-      customEvolutions: unifiedEvolutions.length > 0 ? unifiedEvolutions : undefined
+      return {
+        ...v,
+        statOverrides: hasStats ? v.statOverrides : undefined,
+        allowedEquipmentTypes: hasAllowedEquipmentTypes ? v.allowedEquipmentTypes : undefined,
+        disabledTiers: v.disabledTiers && v.disabledTiers.length > 0 ? v.disabledTiers : undefined,
+        defaultEquipmentSlots: hasEquipment ? v.defaultEquipmentSlots : undefined,
+
+        // Store the unified collection under customEvolutions, completely omitting the extra fields
+        customEvolutions: unifiedEvolutions.length > 0 ? unifiedEvolutions : undefined
+      };
+    });
+
+
+    // 2. Combine into the baseline payload structure
+    const rawPayload = {
+      ...shipData,
+      // allowedEquipmentTypes: allowedEquipment,
+      defaultEquipmentSlots: baseEquipmentSlots.filter(s => s.slotIndex < shipData.slotCount),
+      variants: processedVariants
     };
-  });
-    
 
-  // 2. Combine into the baseline payload structure
-  const rawPayload = {
-    ...shipData,
-    allowedEquipmentTypes: allowedEquipment,
-    defaultEquipmentSlots: baseEquipmentSlots.filter(s => s.slotIndex < shipData.slotCount),
-    variants: processedVariants
-  };
+    // 3. Dynamic UI Flag Filter: Strip out transient UI flags across the whole object safely
+    const cleanPayload = JSON.parse(
+      JSON.stringify(rawPayload, (key, value) => {
+        // If the key matches any of our UI toggles, omit it from the final JSON output
+        if ([
+          'hasStats',
+          'hasEquipment',
+          'hasVariantEvolutions',
+          'hasCustomEvolutions',
+          'hasAllowedEquipmentTypes',
+          'variantEvolutions' // Added to cleanup stringifier as an extra safety measure
+        ].includes(key)) {
+          return undefined;
+        }
+        return value;
+      })
+    );
 
-  // 3. Dynamic UI Flag Filter: Strip out transient UI flags across the whole object safely
-  const cleanPayload = JSON.parse(
-    JSON.stringify(rawPayload, (key, value) => {
-      // If the key matches any of our UI toggles, omit it from the final JSON output
-      if ([
-        'hasStats', 
-        'hasEquipment', 
-        'hasVariantEvolutions', 
-        'hasCustomEvolutions', 
-        'hasAllowedEquipmentTypes',
-        'variantEvolutions' // Added to cleanup stringifier as an extra safety measure
-      ].includes(key)) {
-        return undefined; 
-      }
-      return value;
-    })
-  );
-    
-    console.log(cleanPayload)
+    console.log(cleanPayload);
     try {
       const response = await fetch(`${apiUrl}/dev/api/ships`, {
         method: 'POST',
@@ -303,11 +308,12 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
       setStatusMsg('❌ Local connection failure.');
     }
   };
+
   const inputStyle = { width: '180px', padding: '6px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', boxSizing: 'border-box' } as const;
   const selectStyle = { ...inputStyle, height: '31px' } as const;
 
   return (
-    <div className="dev-frame-container" style={{ height: '100%', overflowY: 'auto', }}>
+    <div className="dev-frame-container" style={{ height: '100%', overflowY: 'auto' }}>
       {/* Global Navigation Bar */}
       <nav className="navbar" style={{ height: '60px', position: "sticky" }}>
         <div className="nav-logo">Developer Tools</div>
@@ -333,18 +339,22 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
           </div>
 
           {/* Core Submission Pipeline Form */}
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', }}>
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
             <div className="main-container-inner-row" style={{ display: "flex", justifyContent: "space-between", gap: '10px', width: '100%' }}>
               {/* Global Allowed Gear Categories Options Dashboard Component */}
               <div style={{ order: 2 }}>
                 <AllowedEquipmentManager
                   equipmentTypes={schema.equipmentTypes}
-                  selectedTypes={allowedEquipment}
+                  selectedTypes={shipData.allowedEquipmentTypes}
                   title="Class-Wide Allowed Equipment Slots"
                   onChange={(updatedTypes) => {
-                    setAllowedEquipment(updatedTypes);
+                    setShipData((prev: any) => ({
+                      ...prev,
+                      allowedEquipmentTypes: updatedTypes // Update nested state
+                    }));
                   }}
-                /></div>
+                />
+              </div>
               <div className="core-settings-panel" style={{ order: 1, background: '#161622', padding: '0 20px 20px 20px', borderRadius: '6px', border: '1px solid #2d3748', width: '100%' }}>
                 <h2 style={{ margin: '30px 0 15px 0', color: '#4fd1c5', borderBottom: '2px solid #2d3748', paddingBottom: '10px' }}>
                   Class Base Specifications
@@ -446,27 +456,32 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
                   }}
                 />
               </div>
-              </div>
+            </div>
 
-              {/* Sister Vessel Variants Layer Panel */}
-              {/* REFACTORED SISTER VESSEL VARIANTS LAYER ARCHITECTURE */}
-              <VariantManager
-                variants={variants}
-                shipData={shipData}
-                schema={schema}
-                setVariants={setVariants}
-                handleVariantChange={handleVariantChange}
-                handleRemoveVariant={handleRemoveVariant}
-                toggleVariantDisabledTier={toggleVariantDisabledTier}
-                toggleVariantOverrideType={toggleVariantOverrideType}
-                // handleCustomEvolutionChange={handleVariantCustomEvolutionChange}
-              />
+            {/* Sister Vessel Variants Layer Panel */}
+            {/* REFACTORED SISTER VESSEL VARIANTS LAYER ARCHITECTURE */}
+            <VariantManager
+              variants={shipData.variants}
+              shipData={shipData}
+              schema={schema}
+              setVariants={(updater: any) => {
+                setShipData((prev: any) => ({
+                  ...prev,
+                  variants: typeof updater === 'function' ? updater(prev.variants) : updater
+                }));
+              }}
+              handleVariantChange={handleVariantChange}
+              handleRemoveVariant={handleRemoveVariant}
+              toggleVariantDisabledTier={toggleVariantDisabledTier}
+              toggleVariantOverrideType={toggleVariantOverrideType}
+            // handleCustomEvolutionChange={handleVariantCustomEvolutionChange}
+            />
 
-              {/* Footer Submissions Panel */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', borderTop: '2px solid #2d3748', paddingTop: '15px', gap: '20px' }}>
-                <span style={{ color: '#ecc94b', fontWeight: 'bold' }}>{statusMsg}</span>
-                <button type="submit" style={{ padding: '12px 35px', background: '#319795', color: '#fff', fontWeight: 'bold', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '15px' }}>Assemble & Write Unified Class configuration</button>
-              </div>
+            {/* Footer Submissions Panel */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', borderTop: '2px solid #2d3748', paddingTop: '15px', gap: '20px' }}>
+              <span style={{ color: '#ecc94b', fontWeight: 'bold' }}>{statusMsg}</span>
+              <button type="submit" style={{ padding: '12px 35px', background: '#319795', color: '#fff', fontWeight: 'bold', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '15px' }}>Assemble & Write Unified Class configuration</button>
+            </div>
           </form>
         </div>
 

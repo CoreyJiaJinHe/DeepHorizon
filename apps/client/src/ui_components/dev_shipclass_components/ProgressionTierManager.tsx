@@ -24,7 +24,8 @@ export function ProgressionTierManager({
   schema,
   onChange
 }: ProgressionTierManagerProps) {
-
+  
+  //console.log(shipData)
   const handleAddTier = () => {
     // If no tiers exist, the next upgrade target is Tier 2 (since Tier 1 is the base)
     const maxTier = Math.max(...tiers.map(t => t.tierIndex), 1);
@@ -54,11 +55,12 @@ export function ProgressionTierManager({
         { resourceType: 'ammo', amount: 100 }
       ],
       statOverrides: defaultStatOverrides,
-      allowedEquipmentTypes: shipData?.allowedEquipmentTypes && shipData.allowedEquipmentTypes.length > 0 
-      ? [...shipData.allowedEquipmentTypes]
-      : undefined
+      // CRITICAL UPDATE: Always initialize as undefined.
+      // This forces the ProgressionTierCard to treat inheritance as TRUE and hide the configuration manager on mount.
+      allowedEquipmentTypes: undefined
     };
-    console.log (newTier)
+    // console.log("This is the Tier Data")
+    // console.log (newTier)
     onChange([...tiers, newTier]);
   };
 

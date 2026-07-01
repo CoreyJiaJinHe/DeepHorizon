@@ -1,6 +1,4 @@
-import React from 'react';
 import { VariantCard, type Variant, } from './VariantCard';
-import { type CustomEvolution } from './CustomEvolutionManager'
 interface VariantManagerProps {
     variants: Variant[];
     shipData: any;
@@ -11,7 +9,7 @@ interface VariantManagerProps {
         speeds: string[];
         ranges: string[];
     };
-    setVariants: React.Dispatch<React.SetStateAction<Variant[]>>;
+    setVariants: (updater: (prevVariants: Variant[]) => Variant[]) => void;
     handleVariantChange: (vIdx: number, field: keyof Variant, value: any) => void; // Fixed
     handleRemoveVariant: (vIdx: number) => void;
     toggleVariantDisabledTier: (vIdx: number, tierIndex: number) => void;
@@ -36,7 +34,7 @@ export function VariantManager({
                 <h4 style={{ margin: 0, color: '#fc8181' }}>Sister Vessel Variants Layer Architecture</h4>
                 <button
                     type="button"
-                    onClick={() => setVariants([...variants, { name: '', launchYear: shipData.launchYear }])}
+                    onClick={() => setVariants((prev) => [...prev, { name: '', launchYear: shipData.launchYear }])}
                     style={{ background: '#3182ce', color: '#fff', border: 'none', padding: '6px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
                 >
                     + Add Sister Variant
@@ -60,7 +58,6 @@ export function VariantManager({
                     onRemoveVariant={() => handleRemoveVariant(vIdx)}
                     onToggleDisabledTier={(tierIndex) => toggleVariantDisabledTier(vIdx, tierIndex)}
                     onToggleOverrideType={(type) => toggleVariantOverrideType(vIdx, type)}
-                    // onCustomEvolutionChange={(evoIdx, field, value) => handleCustomEvolutionChange(vIdx, evoIdx, field, value)}
                 />
             ))}
         </div>

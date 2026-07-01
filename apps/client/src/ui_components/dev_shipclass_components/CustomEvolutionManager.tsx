@@ -1,8 +1,12 @@
-import React from 'react';
 
 export interface JsonEvolutionCost {
     resourceType: string;
     amount: number;
+}
+
+interface JsonSlotAssignment {
+    slotIndex: number;
+    equipmentCode: string;
 }
 
 export interface CustomEvolution {
@@ -16,6 +20,7 @@ export interface CustomEvolution {
     evolutionCosts?: JsonEvolutionCost[];
     statOverrides: Record<string, number>;
     defaultEquipmentSlots?: any[];
+    allowedEquipmentTypes?: string[];
 }
 
 interface CustomEvolutionManagerProps {

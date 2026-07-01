@@ -1,6 +1,5 @@
-import React from 'react';
 
-interface JsonSlotAssignment {
+export interface JsonSlotAssignment {
     slotIndex: number;
     equipmentCode: string;
 }

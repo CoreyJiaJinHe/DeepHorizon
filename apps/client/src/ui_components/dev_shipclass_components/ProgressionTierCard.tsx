@@ -47,6 +47,16 @@ export function ProgressionTierCard({
     onUpdateTier,
     onRemoveTier
 }: ProgressionTierCardProps) {
+    //console.log(shipData)
+    // Local UI state forces the manager to ALWAYS start closed (inheritance = true) on mount,
+    // regardless of what data structure currently exists in the tier prop.
+    const [isCustomizing, setIsCustomizing] = React.useState(false);
+
+    // 2. Session UI state: Allows collapsing the manager to save space while preserving overrides
+    const [isCollapsed, setIsCollapsed] = React.useState(false);
+    
+    // 3. Local Card UI state: Collapses the ENTIRE tier module interface when the user is done modifying it
+    const [isCardCollapsed, setIsCardCollapsed] = React.useState(false);
 
     const selectedResources = tier.evolutionCosts.map(c => c.resourceType);
     const availableResources = schema.resourceTypes.filter(res => !selectedResources.includes(res));
@@ -78,12 +88,51 @@ export function ProgressionTierCard({
         return mirror;
     }, [tier.statOverrides, shipData]);
 
+    // COMPACT CONTEXT VIEW (Rendered when the user collapses the module after completion)
+    if (isCardCollapsed) {
+        return (
+            <div style={{ background: '#1a1a26', padding: '8px 12px', borderRadius: '4px', marginBottom: '8px', border: '1px solid #4a5568', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <button
+                        type="button"
+                        onClick={() => setIsCardCollapsed(false)}
+                        style={{ background: 'transparent', border: 'none', color: '#ecc94b', cursor: 'pointer', fontSize: '14px', padding: 0 }}
+                    >
+                        ▶
+                    </button>
+                    <span style={{ fontSize: '12px', color: '#ecc94b', fontWeight: 'bold' }}>
+                        Tier {tier.tierIndex} Configuration {tier.requiredShipLevel ? `— Level ${tier.requiredShipLevel}`: ''} {tier.suffix ? `— (${tier.suffix})` : ''}
+                    </span>
+                    <span style={{ fontSize: '11px', color: '#718096', fontStyle: 'italic' }}>
+                        (Modifications hidden to save workspace space)
+                    </span>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setIsCardCollapsed(false)}
+                    style={{ background: '#2d3748', color: '#cbd5e0', border: '1px solid #4a5568', padding: '3px 10px', fontSize: '11px', borderRadius: '3px', cursor: 'pointer' }}
+                >
+                    ⚙️ Expand/Modify
+                </button>
+            </div>
+        );
+    }
+
+    // FULL CONFIGURATION VIEW
     return (
         <div style={{ background: '#161622', padding: '12px', borderRadius: '4px', marginBottom: '8px', border: '1px solid #2d3748' }}>
 
             {/* Header Pipeline controls */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                 <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                    <button
+                        type="button"
+                        onClick={() => setIsCardCollapsed(true)}
+                        style={{ background: 'transparent', border: 'none', color: '#4fd1c5', cursor: 'pointer', fontSize: '14px', padding: 0 }}
+                        title="Collapse this entire layout element"
+                    >
+                        ▼
+                    </button>
                     <span style={{ fontSize: '12px', color: '#4fd1c5', fontWeight: 'bold' }}>Tier {tier.tierIndex} Upgrade Target Configuration</span>
                     <button
                         type="button"
@@ -103,17 +152,26 @@ export function ProgressionTierCard({
                         ✕ Remove Tier
                     </button>
                 </div>
-                <button
-                    type="button"
-                    disabled={availableResources.length === 0}
-                    onClick={() => {
-                        const evolutionCosts = [...tier.evolutionCosts, { resourceType: availableResources[0] || '', amount: 0 }];
-                        onUpdateTier({ ...tier, evolutionCosts });
-                    }}
-                    style={{ background: availableResources.length === 0 ? '#4a5568' : '#2c7a7b', color: '#fff', border: 'none', padding: '4px 12px', fontSize: '11px', borderRadius: '3px', cursor: availableResources.length === 0 ? 'not-allowed' : 'pointer' }}
-                >
-                    + Add Cost Requirement
-                </button>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                    <button
+                        type="button"
+                        disabled={availableResources.length === 0}
+                        onClick={() => {
+                            const evolutionCosts = [...tier.evolutionCosts, { resourceType: availableResources[0] || '', amount: 0 }];
+                            onUpdateTier({ ...tier, evolutionCosts });
+                        }}
+                        style={{ background: availableResources.length === 0 ? '#4a5568' : '#2c7a7b', color: '#fff', border: 'none', padding: '4px 12px', fontSize: '11px', borderRadius: '3px', cursor: availableResources.length === 0 ? 'not-allowed' : 'pointer' }}
+                    >
+                        + Add Cost Requirement
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setIsCardCollapsed(true)}
+                        style={{ background: '#4a5568', color: '#fff', border: 'none', padding: '4px 12px', fontSize: '11px', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
+                    >
+                        ✓ Done Editing
+                    </button>
+                </div>
             </div>
 
             {/* Constraints Matrix */}
@@ -199,7 +257,7 @@ export function ProgressionTierCard({
                         airplaneCount: computedStatsMatrixValues.airplaneCount,
                         slotCount: computedStatsMatrixValues.slotCount,
                         speed: computedStatsMatrixValues.speed,
-                        range: computedStatsMatrixValues.fireRange || computedStatsMatrixValues.range, 
+                        range: computedStatsMatrixValues.fireRange || computedStatsMatrixValues.range,
                     }}
                     schema={{
                         speeds: schema.speeds,
@@ -215,7 +273,6 @@ export function ProgressionTierCard({
 
             {/* REUSED COMPONENTIZED MATRICES ROW */}
             <div style={{ display: "flex", justifyContent: "space-between", gap: '12px', alignItems: 'stretch', marginBottom: '10px' }}>
-
                 {/* 3. REUSED BASE STATS MATRIX LAYOUT */}
                 <div style={{ flex: 1, background: '#0f0f13', padding: '10px', borderRadius: '4px', borderLeft: '3px solid #3182ce', }}>
                     <BaseStatsMatrix
@@ -275,33 +332,64 @@ export function ProgressionTierCard({
             {/* 5. Reusing our Allowed Equipment Framework */}
             <div style={{ background: '#0f0f13', padding: '10px', borderRadius: '4px', borderLeft: '3px solid #2c7a7b' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '11px', color: '#4fd1c5', fontWeight: 'bold' }}>🧳 Tier {tier.tierIndex} Permitted Equipment Type Expansion</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        {/* Collapse Arrow Toggle (Only visible if we have active customization overrides layer active) */}
+                        {isCustomizing && (
+                            <button
+                                type="button"
+                                onClick={() => setIsCollapsed(!isCollapsed)}
+                                style={{ background: 'transparent', border: 'none', color: '#4fd1c5', cursor: 'pointer', fontSize: '12px', padding: 0 }}
+                            >
+                                {isCollapsed ? '▶' : '▼'}
+                            </button>
+                        )}
+
+                        <span style={{ fontSize: '11px', color: '#4fd1c5', fontWeight: 'bold' }}>
+                            🧳 Tier {tier.tierIndex} Permitted Equipment Type Expansion
+                            {isCustomizing && isCollapsed && <span style={{ color: '#a0aec0', fontWeight: 'normal', fontSize: '10px' }}> (Customized Overrides Active)</span>}
+                        </span>
+                    </div>
                     <button
                         type="button"
                         onClick={() => {
+                            const willBeCustomizing = !isCustomizing;
+                            setIsCustomizing(willBeCustomizing);
+                            if (!willBeCustomizing) {
+                                setIsCollapsed(false); // Reset collapse if clearing custom state completely
+                            }
                             onUpdateTier({
                                 ...tier,
-                                allowedEquipmentTypes: tier.allowedEquipmentTypes ? undefined : []
+                                // If turning customization OFF, completely clear to undefined to guarantee inheritance downstream.
+                                // If turning customization ON, initialize with baseline selections copy.
+                                allowedEquipmentTypes: willBeCustomizing
+                                    ? [...(tier.allowedEquipmentTypes || shipData.allowedEquipmentTypes || [])]
+                                    : undefined
                             });
                         }}
                         style={{ background: '#2d3748', color: '#cbd5e0', border: 'none', padding: '2px 8px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
                     >
-                        {tier.allowedEquipmentTypes ? "Reset to Baseline Selections" : "⚙️ Customize Slot Categories"}
+                        {isCustomizing ? "Reset to Baseline Selections" : "⚙️ Customize Slot Categories"}
                     </button>
                 </div>
 
-                {tier.allowedEquipmentTypes ? (
-                    <AllowedEquipmentManager
-                        title=""
-                        equipmentTypes={schema.equipmentTypes}
-                        selectedTypes={tier.allowedEquipmentTypes}
-                        onChange={(updatedTypes) => onUpdateTier({ ...tier, allowedEquipmentTypes: updatedTypes })}
-                    />
+                {isCustomizing ? (
+                    // Hide the layout view layout container entirely if collapsed state is active
+                    !isCollapsed && (
+                        <div style={{ marginTop: '6px' }}>
+                            <AllowedEquipmentManager
+                                title=""
+                                equipmentTypes={schema.equipmentTypes}
+                                selectedTypes={tier.allowedEquipmentTypes || []}
+                                onChange={(updatedTypes) => onUpdateTier({ ...tier, allowedEquipmentTypes: updatedTypes })}
+                            />
+                        </div>
+                    )
                 ) : (
-                    <span style={{ fontSize: '11px', color: '#718096', fontStyle: 'italic' }}>Inheriting base hull mounting categories setup.</span>
+                    <span style={{ fontSize: '11px', color: '#718096', fontStyle: 'italic' }}>
+                        Inheriting base hull mounting categories setup.
+                    </span>
                 )}
             </div>
-
         </div>
     );
 }
