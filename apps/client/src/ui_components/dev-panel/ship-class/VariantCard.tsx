@@ -1,34 +1,13 @@
 import { useState } from 'react';
-import { ProgressionTierCard, type ClassTierDefinition } from './ProgressionTierCard';
+import { ProgressionTierCard,  } from './ProgressionTierCard';
 import { BaseStatsMatrix } from './BaseStatsMatrix';
 import { AllowedEquipmentManager } from './AllowedEquipmentManager';
-import { HardpointLayoutManager, type JsonSlotAssignment } from './HardpointLayoutManager';
-import { CustomEvolutionManager, type CustomEvolution } from './CustomEvolutionManager';
+import { HardpointLayoutManager,  } from './HardpointLayoutManager';
+import { CustomEvolutionManager,  } from './CustomEvolutionManager';
+
+import {type CustomEvolution , type Variant, type ClassTierDefinition} from "../types"
 
 // --- Types & Constants ---
-export interface JsonEvolutionCost {
-    resourceType: string;
-    amount: number;
-}
-
-export interface Variant {
-    name: string;
-    launchYear: number;
-    suffix?: string;
-    hasStats?: boolean;
-    hasAllowedEquipmentTypes?: boolean;
-    hasEquipment?: boolean;
-    hasVariantEvolutions?: boolean;
-    hasCustomEvolutions?: boolean;
-    statOverrides?: Record<string, number>;
-    allowedEquipmentTypes?: string[];
-    defaultEquipmentSlots?: JsonSlotAssignment[];
-
-    variantEvolutions?: any[]; // Array of ClassTierDefinition matching ProgressionTierCard
-    customEvolutions?: CustomEvolution[];
-    disabledTiers?: number[];
-}
-
 interface VariantCardProps {
     variant: Variant;
     vIdx: number;
@@ -46,12 +25,10 @@ interface VariantCardProps {
     onToggleOverrideType: (type: 'stats' | 'allowedEquipmentTypes' | 'equipment' | 'variantEvolutions' | 'customEvolutions') => void;
     // onCustomEvolutionChange: (evoIdx: number, field: keyof CustomEvolution, value: any) => void;
 }
-
 const BASE_STATS = ['hp', 'firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'];
 const CAP_STATS = ['capFirepower', 'capTorpedo', 'capAA', 'capArmor', 'capEvasion', 'capASW', 'capLOS', 'capLuck'];
 
 // --- Pure Transformer Helpers ---
-
 /** Maps CustomEvolution schemas into UI layout expectations (ClassTierDefinition) */
 function mapToUIAdapter(customEvo: CustomEvolution, tIdx: number, baselineYear: number): ClassTierDefinition {
     return {
@@ -178,6 +155,8 @@ export function VariantCard({
         onUpdateVariant({ variantEvolutions: updatedEvos });
     };
 
+
+    
     const handleUpdateTierComment = (tIdx: number, customEvo: CustomEvolution, value: string) => {
         const updatedEvos = [...(variant.variantEvolutions || [])];
         updatedEvos[tIdx] = { ...customEvo, comment: value };

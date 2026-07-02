@@ -6,20 +6,22 @@ import { BaseStatsMatrix } from './BaseStatsMatrix';
 import { HardpointLayoutManager } from './HardpointLayoutManager';
 import { AllowedEquipmentManager } from './AllowedEquipmentManager';
 
-export interface EvolutionCost {
-    resourceType: string;
-    amount: number;
-}
+import {type ClassTierDefinition} from "../types"
 
-export interface ClassTierDefinition {
-    tierIndex: number;
-    evolutionCosts: EvolutionCost[];
-    statOverrides?: Record<string, any>;
-    allowedEquipmentTypes?: string[];
-    defaultEquipmentSlots?: Array<{ slotIndex: number; equipmentCode: string }>;
-    requiredShipLevel: number;
-    suffix: string;
-}
+// export interface EvolutionCost {
+//     resourceType: string;
+//     amount: number;
+// }
+
+// export interface ClassTierDefinition {
+//     tierIndex: number;
+//     evolutionCosts: EvolutionCost[];
+//     statOverrides?: Record<string, any>;
+//     allowedEquipmentTypes?: string[];
+//     defaultEquipmentSlots?: Array<{ slotIndex: number; equipmentCode: string }>;
+//     requiredShipLevel: number;
+//     suffix: string;
+// }
 
 interface ProgressionTierCardProps {
     tier: ClassTierDefinition;
@@ -81,7 +83,7 @@ export function ProgressionTierCard({
             // Skip the nested tiers array or metadata to avoid loops
             if (key === 'progressionTiers' || key === 'variants') return;
 
-            mirror[key] = currentOverrides[key] !== undefined && currentOverrides[key] !== ''
+            mirror[key] = typeof currentOverrides[key] === 'number'
                 ? currentOverrides[key]
                 : shipData[key] ?? 0;
         });

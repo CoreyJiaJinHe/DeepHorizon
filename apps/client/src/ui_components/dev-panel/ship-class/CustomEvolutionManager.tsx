@@ -1,23 +1,4 @@
-
-export interface JsonEvolutionCost {
-    resourceType: string;
-    amount: number;
-}
-
-
-export interface CustomEvolution {
-    tierIndex: number;
-    toClassName?: string;
-    toVariantName?: string;
-    toSuffix?: string;
-    toLaunchYear?: number;
-    requiredShipLevel?: number;
-    comment?: string; // Mapped from your structural JSON blueprint
-    evolutionCosts?: JsonEvolutionCost[];
-    statOverrides: Record<string, number>;
-    defaultEquipmentSlots?: any[];
-    allowedEquipmentTypes?: string[];
-}
+import {type CustomEvolution} from "../types"
 
 interface CustomEvolutionManagerProps {
     title?: string;

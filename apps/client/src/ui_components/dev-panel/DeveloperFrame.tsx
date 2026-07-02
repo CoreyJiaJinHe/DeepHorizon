@@ -1,53 +1,18 @@
-// src/ui_components/DeveloperFrame.tsx
+
 import React, { useState, useEffect } from 'react';
-import { BaseStatsMatrix } from './dev_shipclass_components/BaseStatsMatrix';
-import { HardpointLayoutManager } from './dev_shipclass_components/HardpointLayoutManager';
-import { OperationalCapabilitiesForm } from './dev_shipclass_components/OperationalCapabilitiesForm';
-import { AllowedEquipmentManager } from './dev_shipclass_components/AllowedEquipmentManager';
-import { ProgressionTierManager } from './dev_shipclass_components/ProgressionTierManager';
-import { VariantManager } from './dev_shipclass_components/VariantManager';
-import { CustomEvolutionManager, type CustomEvolution } from './dev_shipclass_components/CustomEvolutionManager';
+import { BaseStatsMatrix } from './ship-class/BaseStatsMatrix';
+import { HardpointLayoutManager } from './ship-class/HardpointLayoutManager';
+import { OperationalCapabilitiesForm } from './ship-class/OperationalCapabilitiesForm';
+import { AllowedEquipmentManager } from './ship-class/AllowedEquipmentManager';
+import { ProgressionTierManager } from './ship-class/ProgressionTierManager';
+import { VariantManager } from './ship-class/VariantManager';
+import { CustomEvolutionManager } from './ship-class/CustomEvolutionManager';
+
+import {type Variant, type JsonSlotAssignment, type ClassTierDefinition} from "./types"
 
 interface DeveloperFrameProps {
   apiUrl: string;
   onClose: () => void;
-}
-
-interface JsonSlotAssignment {
-  slotIndex: number;
-  equipmentCode: string;
-}
-
-interface JsonEvolutionCost {
-  resourceType: string;
-  amount: number;
-}
-
-interface ClassTierDefinition {
-  tierIndex: number;
-  statOverrides: Record<string, number>;
-  suffix: string;
-  allowedEquipmentTypes: string[];
-  requiredShipLevel: number;
-  defaultEquipmentSlots?: JsonSlotAssignment[];
-  evolutionCosts: JsonEvolutionCost[];
-}
-
-interface Variant {
-  name: string;
-  launchYear: number;
-  suffix?: string;
-  hasStats?: boolean;
-  hasAllowedEquipmentTypes?: boolean;
-  hasEquipment?: boolean;
-  hasVariantEvolutions?: boolean;
-  hasCustomEvolutions?: boolean;
-  statOverrides?: Record<string, number>;
-  allowedEquipmentTypes?: string[];
-  defaultEquipmentSlots?: JsonSlotAssignment[];
-  variantEvolutions?: ClassTierDefinition[];
-  customEvolutions?: CustomEvolution[];
-  disabledTiers?: number[];
 }
 
 export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {

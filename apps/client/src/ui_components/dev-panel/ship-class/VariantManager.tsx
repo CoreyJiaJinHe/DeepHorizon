@@ -1,4 +1,5 @@
-import { VariantCard, type Variant, } from './VariantCard';
+import { VariantCard } from './VariantCard';
+import {type Variant} from "../types"
 interface VariantManagerProps {
     variants: Variant[];
     shipData: any;

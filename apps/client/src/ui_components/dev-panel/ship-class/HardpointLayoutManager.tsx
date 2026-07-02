@@ -1,8 +1,4 @@
-
-export interface JsonSlotAssignment {
-    slotIndex: number;
-    equipmentCode: string;
-}
+import {type JsonSlotAssignment} from "../types"
 
 interface HardpointLayoutManagerProps {
     slotCount: number;

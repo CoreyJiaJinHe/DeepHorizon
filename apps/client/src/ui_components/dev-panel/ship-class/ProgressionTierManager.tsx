@@ -1,4 +1,5 @@
-import { ProgressionTierCard, type ClassTierDefinition } from './ProgressionTierCard';
+import { ProgressionTierCard,  } from './ProgressionTierCard';
+import {type ClassTierDefinition} from "../types"
 
 interface ProgressionTierManagerProps {
   tiers: ClassTierDefinition[];
