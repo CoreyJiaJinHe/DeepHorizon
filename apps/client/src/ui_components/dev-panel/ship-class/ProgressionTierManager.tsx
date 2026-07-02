@@ -1,5 +1,5 @@
-import { ProgressionTierCard,  } from './ProgressionTierCard';
-import {type ClassTierDefinition} from "../types"
+import { ProgressionTierCard, } from './ProgressionTierCard';
+import { type ClassTierDefinition } from "../types"
 
 interface ProgressionTierManagerProps {
   tiers: ClassTierDefinition[];
@@ -24,35 +24,49 @@ export function ProgressionTierManager({
   schema,
   onChange
 }: ProgressionTierManagerProps) {
-  
+
   //console.log(shipData)
   const handleAddTier = () => {
     // If no tiers exist, the next upgrade target is Tier 2 (since Tier 1 is the base)
     const maxTier = Math.max(...tiers.map(t => t.tierIndex), 1);
+    const nextTierIndex = maxTier + 1;
 
     const baseStats = ['hp', 'firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'];
     const capStats = ['capFirepower', 'capTorpedo', 'capAA', 'capArmor', 'capEvasion', 'capASW', 'capLOS', 'capLuck'];
+
+    // Find the immediate previous tier if it exists
+    // We sort them just in case they aren't ordered sequentially in state
+    const sortedTiers = [...tiers].sort((a, b) => a.tierIndex - b.tierIndex);
+    const previousTier = sortedTiers[sortedTiers.length - 1];
 
     const defaultStatOverrides: Record<string, number> = {};
 
     // Hydrate runtime defaults
     baseStats.forEach(stat => {
-      const currentBase = Number(shipData?.[stat] || 0);
-      defaultStatOverrides[stat] = currentBase + 2; 
+      // Check if the previous tier has an override; if not, fall back to base shipData
+      const baselineValue = previousTier?.statOverrides?.[stat] !== undefined
+        ? Number(previousTier.statOverrides[stat])
+        : Number(shipData?.[stat] || 0);
+
+      defaultStatOverrides[stat] = baselineValue > 0 ? baselineValue + 2 : 0;
     });
 
     capStats.forEach(cap => {
-      const currentCap = Number(shipData?.[cap] || 0);
-      defaultStatOverrides[cap] = currentCap + 4; 
+      // Check if the previous tier has a cap override; if not, fall back to base shipData
+      const baselineCapValue = previousTier?.statOverrides?.[cap] !== undefined
+        ? Number(previousTier.statOverrides[cap])
+        : Number(shipData?.[cap] || 0);
+
+      defaultStatOverrides[cap] = baselineCapValue > 0 ? baselineCapValue + 4 : 0;
     });
 
     const newTier: ClassTierDefinition = {
-      tierIndex: maxTier + 1,
-      requiredShipLevel: (maxTier+1)*10,
+      tierIndex: nextTierIndex,
+      requiredShipLevel: nextTierIndex * 10,
       suffix: 'Refit',
       evolutionCosts: [
-        { resourceType: 'fuel', amount: 100 },
-        { resourceType: 'ammo', amount: 100 }
+        { resourceType: 'fuel', amount: 100 * (maxTier + 1) },
+        { resourceType: 'ammo', amount: 100 * (maxTier + 1) }
       ],
       statOverrides: defaultStatOverrides,
       // CRITICAL UPDATE: Always initialize as undefined.
@@ -96,7 +110,7 @@ export function ProgressionTierManager({
           tIdx={tIdx}
           fallbackSlotCount={fallbackSlotCount}
           isBlockedByLaterTier={tier.tierIndex < maxActiveTier}
-          shipData= {shipData}
+          shipData={shipData}
           schema={schema}
           onUpdateTier={(updated) => handleUpdateTier(tIdx, updated)}
           onRemoveTier={() => handleRemoveTier(tier.tierIndex)}

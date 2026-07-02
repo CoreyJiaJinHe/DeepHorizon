@@ -23,7 +23,6 @@ interface VariantCardProps {
     onRemoveVariant: () => void;
     onToggleDisabledTier: (tierIndex: number) => void;
     onToggleOverrideType: (type: 'stats' | 'allowedEquipmentTypes' | 'equipment' | 'variantEvolutions' | 'customEvolutions') => void;
-    // onCustomEvolutionChange: (evoIdx: number, field: keyof CustomEvolution, value: any) => void;
 }
 const BASE_STATS = ['hp', 'firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'];
 const CAP_STATS = ['capFirepower', 'capTorpedo', 'capAA', 'capArmor', 'capEvasion', 'capASW', 'capLOS', 'capLuck'];

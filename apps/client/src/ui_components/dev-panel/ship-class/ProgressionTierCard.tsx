@@ -37,9 +37,8 @@ export function ProgressionTierCard({
     console.log(shipData)
     // Local UI state forces the manager to ALWAYS start closed (inheritance = true) on mount,
     // regardless of what data structure currently exists in the tier prop.
-    const [isCustomizing, setIsCustomizing] = React.useState(
-        () => tier.allowedEquipmentTypes !== undefined && tier.allowedEquipmentTypes !== null
-    );
+    const [isCustomizing, setIsCustomizing] = React.useState(false);
+
     // 2. Session UI state: Allows collapsing the manager to save space while preserving overrides
     const [isCollapsed, setIsCollapsed] = React.useState(false);
 
@@ -59,6 +58,7 @@ export function ProgressionTierCard({
         } else {
             // ACTION: User hit "Customize Slot Categories"
             setIsCustomizing(true);
+            setIsCollapsed(false);
 
             // Pre-populate the custom array with whatever the ship currently inherits
             const inheritedSelections = [...(shipData.allowedEquipmentTypes || [])];
@@ -74,14 +74,35 @@ export function ProgressionTierCard({
     const selectedResources = activeEvolutionCosts.map(c => c.resourceType);
     const availableResources = schema.resourceTypes.filter(res => !selectedResources.includes(res));
     const activeSlotCount = tier.statOverrides?.slotCount || fallbackSlotCount || 3;
+
+    // 1. Create a ref to act as your high-speed scratchpad
+    const tierRef = React.useRef(tier);
+
+    // 2. Keep the ref perfectly synced whenever the parent data genuinely changes
+        React.useEffect(() => {
+        tierRef.current = tier;
+    }, [tier]);
     const updateOverrides = (key: string, value: any) => {
-        const overrides = { ...(tier.statOverrides || {}) };
+        // Read from the ref to ensure we get the absolute latest mutation in this frame
+        const currentTier = tierRef.current;
+        // If your parent component updates via a master state hook,
+        // we bridge rapid calls by mutating the local scope execution context.
+        const overrides = { ...(currentTier.statOverrides || {}) };
         if (value === '') {
             delete overrides[key];
         } else {
             overrides[key] = value;
         }
-        onUpdateTier({ ...tier, statOverrides: overrides });
+        
+        // Mutate the tier inline so the very next loop iteration in the same frame 
+        // reads the updated object if it references it.
+        // tier.statOverrides = overrides;
+
+        // Update our scratchpad instantly so the next call in this event loop sees it
+        const updatedTier = { ...currentTier, statOverrides: overrides };
+        tierRef.current = updatedTier;
+        // Dispatch to the parent component's master state
+        onUpdateTier(updatedTier);
     };
 
     const computedStatsMatrixValues = React.useMemo(() => {
