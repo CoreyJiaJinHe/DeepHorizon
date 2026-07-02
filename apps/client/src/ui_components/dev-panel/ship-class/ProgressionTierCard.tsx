@@ -6,7 +6,7 @@ import { BaseStatsMatrix } from './BaseStatsMatrix';
 import { HardpointLayoutManager } from './HardpointLayoutManager';
 import { AllowedEquipmentManager } from './AllowedEquipmentManager';
 
-import {type ClassTierDefinition} from "../types"
+import { type ClassTierDefinition } from "../types"
 
 interface ProgressionTierCardProps {
     tier: ClassTierDefinition;
@@ -34,45 +34,46 @@ export function ProgressionTierCard({
     onUpdateTier,
     onRemoveTier
 }: ProgressionTierCardProps) {
-    //console.log(shipData)
+    console.log(shipData)
     // Local UI state forces the manager to ALWAYS start closed (inheritance = true) on mount,
     // regardless of what data structure currently exists in the tier prop.
     const [isCustomizing, setIsCustomizing] = React.useState(
-    () => tier.allowedEquipmentTypes !== undefined && tier.allowedEquipmentTypes !== null
+        () => tier.allowedEquipmentTypes !== undefined && tier.allowedEquipmentTypes !== null
     );
     // 2. Session UI state: Allows collapsing the manager to save space while preserving overrides
     const [isCollapsed, setIsCollapsed] = React.useState(false);
-    
+
     // 3. Local Card UI state: Collapses the ENTIRE tier module interface when the user is done modifying it
     const [isCardCollapsed, setIsCardCollapsed] = React.useState(false);
 
     // 2. Handle the visibility toggle and data cleaning in one explicit block
-const toggleCustomization = () => {
-    if (isCustomizing) {
-        // ACTION: User hit "Reset to Baseline Selections"
-        setIsCustomizing(false);
-        setIsCollapsed(false);
+    const toggleCustomization = () => {
+        if (isCustomizing) {
+            // ACTION: User hit "Reset to Baseline Selections"
+            setIsCustomizing(false);
+            setIsCollapsed(false);
 
-        // Strip the property away entirely in a clean new object reference
-        const { allowedEquipmentTypes, ...cleanedTier } = tier;
-        onUpdateTier(cleanedTier as ClassTierDefinition);
-    } else {
-        // ACTION: User hit "Customize Slot Categories"
-        setIsCustomizing(true);
+            // Strip the property away entirely in a clean new object reference
+            const { allowedEquipmentTypes, ...cleanedTier } = tier;
+            onUpdateTier(cleanedTier as ClassTierDefinition);
+        } else {
+            // ACTION: User hit "Customize Slot Categories"
+            setIsCustomizing(true);
 
-        // Pre-populate the custom array with whatever the ship currently inherits
-        const inheritedSelections = [...(shipData.allowedEquipmentTypes || [])];
-        onUpdateTier({
-            ...tier,
-            allowedEquipmentTypes: inheritedSelections
-        });
-    }
-};
+            // Pre-populate the custom array with whatever the ship currently inherits
+            const inheritedSelections = [...(shipData.allowedEquipmentTypes || [])];
+            onUpdateTier({
+                ...tier,
+                allowedEquipmentTypes: inheritedSelections
+            });
+        }
+    };
+    // --- Safely extract evolutionCosts or default to an empty array ---
+    const activeEvolutionCosts = tier.evolutionCosts || [];
 
-    const selectedResources = tier.evolutionCosts.map(c => c.resourceType);
+    const selectedResources = activeEvolutionCosts.map(c => c.resourceType);
     const availableResources = schema.resourceTypes.filter(res => !selectedResources.includes(res));
     const activeSlotCount = tier.statOverrides?.slotCount || fallbackSlotCount || 3;
-
     const updateOverrides = (key: string, value: any) => {
         const overrides = { ...(tier.statOverrides || {}) };
         if (value === '') {
@@ -112,7 +113,7 @@ const toggleCustomization = () => {
                         ▶
                     </button>
                     <span style={{ fontSize: '12px', color: '#ecc94b', fontWeight: 'bold' }}>
-                        Tier {tier.tierIndex} Configuration {tier.requiredShipLevel ? `— Level ${tier.requiredShipLevel}`: ''} {tier.suffix ? `— (${tier.suffix})` : ''}
+                        Tier {tier.tierIndex} Configuration {tier.requiredShipLevel ? `— Level ${tier.requiredShipLevel}` : ''} {tier.suffix ? `— (${tier.suffix})` : ''}
                     </span>
                     <span style={{ fontSize: '11px', color: '#718096', fontStyle: 'italic' }}>
                         (Modifications hidden to save workspace space)
@@ -168,8 +169,8 @@ const toggleCustomization = () => {
                         type="button"
                         disabled={availableResources.length === 0}
                         onClick={() => {
-                            const evolutionCosts = [...tier.evolutionCosts, { resourceType: availableResources[0] || '', amount: 0 }];
-                            onUpdateTier({ ...tier, evolutionCosts });
+                            const newEvolutionCosts = [...activeEvolutionCosts, { resourceType: availableResources[0] || '', amount: 0 }];
+                            onUpdateTier({ ...tier, evolutionCosts: newEvolutionCosts });
                         }}
                         style={{ background: availableResources.length === 0 ? '#4a5568' : '#2c7a7b', color: '#fff', border: 'none', padding: '4px 12px', fontSize: '11px', borderRadius: '3px', cursor: availableResources.length === 0 ? 'not-allowed' : 'pointer' }}
                     >
@@ -215,14 +216,14 @@ const toggleCustomization = () => {
 
             {/* 1. Resource Requirement Tokens Loops */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
-                {tier.evolutionCosts.map((cost, cIdx) => (
+                {activeEvolutionCosts.map((cost, cIdx) => (
                     <div key={cIdx} style={{ display: 'flex', gap: '6px', alignItems: 'center', background: '#0f0f13', padding: '4px', borderRadius: '3px' }}>
                         <select
                             value={cost.resourceType}
                             onChange={(e) => {
-                                const evolutionCosts = [...tier.evolutionCosts];
-                                evolutionCosts[cIdx].resourceType = e.target.value;
-                                onUpdateTier({ ...tier, evolutionCosts });
+                                const updatedCosts = [...activeEvolutionCosts];
+                                updatedCosts[cIdx].resourceType = e.target.value;
+                                onUpdateTier({ ...tier, evolutionCosts: updatedCosts });
                             }}
                             style={{ padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }}
                         >
@@ -234,17 +235,17 @@ const toggleCustomization = () => {
                             type="number"
                             value={cost.amount}
                             onChange={(e) => {
-                                const evolutionCosts = [...tier.evolutionCosts];
-                                evolutionCosts[cIdx].amount = Number(e.target.value);
-                                onUpdateTier({ ...tier, evolutionCosts });
+                                const updatedCosts = [...activeEvolutionCosts];
+                                updatedCosts[cIdx].amount = Number(e.target.value);
+                                onUpdateTier({ ...tier, evolutionCosts: updatedCosts });
                             }}
                             style={{ width: '70px', padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }}
                         />
                         <button
                             type="button"
                             onClick={() => {
-                                const evolutionCosts = tier.evolutionCosts.filter((_, idx) => idx !== cIdx);
-                                onUpdateTier({ ...tier, evolutionCosts });
+                                const updatedCosts = activeEvolutionCosts.filter((_, idx) => idx !== cIdx);
+                                onUpdateTier({ ...tier, evolutionCosts: updatedCosts });
                             }}
                             style={{ background: 'transparent', border: 'none', color: '#fc8181', cursor: 'pointer', fontSize: '11px' }}
                         >
@@ -252,7 +253,7 @@ const toggleCustomization = () => {
                         </button>
                     </div>
                 ))}
-                {tier.evolutionCosts.length === 0 && <span style={{ fontSize: '11px', color: '#718096', alignSelf: 'center' }}>No resource requirements set for this blueprint phase.</span>}
+                {activeEvolutionCosts.length === 0 && <span style={{ fontSize: '11px', color: '#718096', alignSelf: 'center' }}>No resource requirements set for this blueprint phase.</span>}
             </div>
 
             {/* 2. Overhaul Stat Overrides Performance Layout Matrix Grid */}
@@ -364,21 +365,6 @@ const toggleCustomization = () => {
                     <button
                         type="button"
                         onClick={toggleCustomization}
-                        // onClick={() => {
-                        //     const willBeCustomizing = !isCustomizing;
-                        //     setIsCustomizing(willBeCustomizing);
-                        //     if (!willBeCustomizing) {
-                        //         setIsCollapsed(false); // Reset collapse if clearing custom state completely
-                        //     }
-                        //     onUpdateTier({
-                        //         ...tier,
-                        //         // If turning customization OFF, completely clear to undefined to guarantee inheritance downstream.
-                        //         // If turning customization ON, initialize with baseline selections copy.
-                        //         allowedEquipmentTypes: willBeCustomizing
-                        //             ? [...(tier.allowedEquipmentTypes || shipData.allowedEquipmentTypes || [])]
-                        //             : undefined
-                        //     });
-                        // }}
                         style={{ background: '#2d3748', color: '#cbd5e0', border: 'none', padding: '2px 8px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
                     >
                         {isCustomizing ? "Reset to Baseline Selections" : "⚙️ Customize Slot Categories"}

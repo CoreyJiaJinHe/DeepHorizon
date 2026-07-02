@@ -17,6 +17,8 @@ interface DeveloperFrameProps {
 
 export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
   const [statusMsg, setStatusMsg] = useState('');
+  const [shipsList, setShipsList] = useState<any[]>([]);
+
 
   const [schema, setSchema] = useState<{
     shipTypes: string[];
@@ -63,6 +65,36 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
     };
     fetchSchemaData();
   }, [apiUrl]);
+  
+  // Effect 2: Query Unified Configuration Cards on Target Type Mutations
+  useEffect(() => {
+    if (!shipData.shipType) return;
+
+    const fetchShipsByType = async () => {
+      try {
+        const res = await fetch(`${apiUrl}/dev/api/get-ships?type=${encodeURIComponent(shipData.shipType)}`);
+        if (res.ok) {
+          const data = await res.json();
+          // Assuming your grabShipJsonSeed response envelope houses the payload array inside data or success property structures
+          if (data.success && Array.isArray(data.ships)) {
+            setShipsList(data.ships);
+          } else if (Array.isArray(data)) {
+            setShipsList(data);
+          } else {
+            setShipsList([]);
+          }
+        } else {
+          setShipsList([]);
+        }
+      } catch (err) {
+        console.error("Failed downloading live ship configuration registry items", err);
+        setShipsList([]);
+      }
+      console.log(shipsList)
+    };
+
+    fetchShipsByType();
+  }, [apiUrl, shipData.shipType]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
@@ -275,7 +307,30 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
 
   const inputStyle = { width: '180px', padding: '6px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', boxSizing: 'border-box' } as const;
   const selectStyle = { ...inputStyle, height: '31px' } as const;
+  const handleLoadShipToWorkspace = (ship: any) => {
+    // Rehydrate state + restore transient UI block flags for nested variants
+    const hydratedVariants = (ship.variants || []).map((v: any) => ({
+      ...v,
+      hasStats: !!v.statOverrides,
+      hasAllowedEquipmentTypes: !!v.allowedEquipmentTypes,
+      hasEquipment: !!v.defaultEquipmentSlots,
+      hasVariantEvolutions: Array.isArray(v.customEvolutions), 
+      hasCustomEvolutions: false, 
+      variantEvolutions: v.customEvolutions || []
+    }));
 
+    setShipData({
+      ...ship,
+      variants: hydratedVariants,
+      // Fallback default arrays if omitted from json seed files
+      allowedEquipmentTypes: ship.allowedEquipmentTypes || [],
+      defaultEquipmentSlots: ship.defaultEquipmentSlots || [],
+      globalCustomEvolutions: ship.globalCustomEvolutions || [],
+      tiers: ship.tiers || []
+    });
+
+    setStatusMsg(`Loaded ${ship.shipClass} into configuration form workspace.`);
+  };
   return (
     <div className="dev-frame-container" style={{ height: '100%', overflowY: 'auto' }}>
       {/* Global Navigation Bar */}
@@ -292,14 +347,55 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
       <div className="dev-frame-ship-class-panel" style={{ padding: '25px', background: '#0f0f13', color: '#e2e8f0', fontFamily: 'monospace' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #2d3748', paddingBottom: '10px' }}>
           <h3 style={{ color: '#ecc94b', margin: 0 }}>⚙️ Ship Class Creator Panel</h3>
-          <button type="button" onClick={onClose} style={{ background: '#e53e3e', border: 'none', color: '#fff', padding: '6px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>
+          
+          {/* Header Action Matrix Row with new dropdown layout integration */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ color: '#4fd1c5', fontWeight: 'bold' }}>Filter Context:</span>
+              <select 
+                name="shipType" 
+                value={shipData.shipType} 
+                onChange={handleInputChange} 
+                style={{ ...selectStyle, width: '160px', border: '1px solid #ecc94b' }}
+              >
+                {schema.shipTypes.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </label>
+            
+            <button type="button" onClick={onClose} style={{ background: '#e53e3e', border: 'none', color: '#fff', padding: '6px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>
             Exit Panel
           </button>
+          </div>
         </div>
 
-        <div className="main-container" style={{ display: "flex", justifyContent: "space-between" }}>
-          <div className="left-side-panel" style={{ marginLeft: '0', marginRight: '20px', float: "left" }}>
-            <h4 style={{ borderBottom: '1px solid #2d3748', paddingBottom: '5px' }}>Existing ship-classes here</h4>
+        <div className="main-container" style={{ display: "flex", justifyContent: "space-between", marginTop: '20px'  }}>
+          {/* Left Side Repository Structural Output Block */}
+          <div className="left-side-panel" style={{ width: '280px', minWidth: '280px', marginRight: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <h4 style={{ borderBottom: '1px solid #2d3748', paddingBottom: '5px', margin: '0 0 5px 0', color: '#a0aec0' }}>
+              Existing Classes ({shipData.shipType || 'None'})
+            </h4>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '75vh', overflowY: 'auto' }}>
+              {shipsList.length === 0 ? (
+                <div style={{ padding: '15px', background: '#1a202c', color: '#718096', border: '1px dashed #4a5568', borderRadius: '4px', textAlign: 'center' }}>
+                  No profiles mapped under this class scope.
+                </div>
+              ) : (
+                shipsList.map((ship: any, index: number) => (
+                  <div key={ship.shipClass || index} 
+                  style={{ background: '#1a202c', padding: '12px', borderRadius: '4px', border: '1px solid #2d3748', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }}
+                  onClick={() => handleLoadShipToWorkspace(ship)}
+                  >
+                    <div style={{ fontWeight: 'bold', color: '#ecc94b', marginBottom: '4px' }}>{ship.shipClass || 'Unnamed Class'}</div>
+                    <div style={{ fontSize: '12px', color: '#cbd5e0', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                      <span>🌍 Nationality: {ship.nationality || '??'}</span>
+                      <span>Launch Year: {ship.launchYear || '??'}</span>
+                      <span># of Variants: {Array.isArray(ship.variants) ? ship.variants.length : 0}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
 
           {/* Core Submission Pipeline Form */}
@@ -331,12 +427,12 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
                     <input type="text" name="shipClass" value={shipData.shipClass} onChange={handleInputChange} required style={inputStyle} />
                   </label>
 
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {/* <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <span>Ship Type:</span>
                     <select name="shipType" value={shipData.shipType} onChange={handleInputChange} style={selectStyle}>
                       {schema.shipTypes.map(t => <option key={t} value={t}>{t}</option>)}
                     </select>
-                  </label>
+                  </label> */}
 
                   <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <span>Nationality:</span>
