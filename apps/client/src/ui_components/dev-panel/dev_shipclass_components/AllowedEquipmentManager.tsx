@@ -1,4 +1,3 @@
-import React from 'react';
 
 interface AllowedEquipmentManagerProps {
   equipmentTypes: string[];

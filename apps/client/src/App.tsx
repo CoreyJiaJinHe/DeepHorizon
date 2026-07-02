@@ -5,7 +5,7 @@ import { RegisterForm } from './ui_components/RegisterForm';
 import { StartGame } from './ui_components/StartGame'; // Imported StartGame component
 import { DeepHorizonFrame } from './ui_components/DeepHorizonFrame';
 
-import { DeveloperFrame } from './ui_components/DeveloperFrame';
+import { DeveloperFrame } from './ui_components/dev-panel/DeveloperFrame';
 
 import { useGameExitSync } from './hooks/useGameExitSync';
 import { useUser } from './context/UserContext'; // <-- ADD THIS
@@ -167,7 +167,7 @@ function App() {
   return (
     <>
       {/* --- Fixed Navbar Layout --- */}
-      <nav className="navbar">
+      <nav className="navbar" style={{}}>
         <div className="nav-logo" onClick={() => setLoginUIState(false)}>MyApp</div>
         <ul className="nav-links">
           {/* --- NEW: Developer Toggle Entry Point --- */}

@@ -1,4 +1,3 @@
-import React from 'react';
 import { ProgressionTierCard, type ClassTierDefinition } from './ProgressionTierCard';
 
 interface ProgressionTierManagerProps {

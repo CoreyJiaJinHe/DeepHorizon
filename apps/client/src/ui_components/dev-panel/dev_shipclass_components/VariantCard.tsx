@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ProgressionTierCard, type ClassTierDefinition } from './ProgressionTierCard';
 import { BaseStatsMatrix } from './BaseStatsMatrix';
 import { AllowedEquipmentManager } from './AllowedEquipmentManager';

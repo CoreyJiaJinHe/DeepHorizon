@@ -1,5 +1,5 @@
 import React from 'react';
-import { STAT_FIELDS_MATRIX } from '../../constants/constants';
+import { STAT_FIELDS_MATRIX } from '../../../constants/constants';
 
 interface BaseStatsMatrixProps {
     stats: Record<string, number>;

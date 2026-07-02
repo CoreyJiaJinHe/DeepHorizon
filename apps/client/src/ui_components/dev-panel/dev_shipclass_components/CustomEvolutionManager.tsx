@@ -4,10 +4,6 @@ export interface JsonEvolutionCost {
     amount: number;
 }
 
-interface JsonSlotAssignment {
-    slotIndex: number;
-    equipmentCode: string;
-}
 
 export interface CustomEvolution {
     tierIndex: number;

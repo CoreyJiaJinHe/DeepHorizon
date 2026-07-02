@@ -70,11 +70,11 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
     speed: '', range: '', totalFuel: 15, totalAmmo: 15, weight: 8, airplaneCount: 0,
     hp: 15, firepower: 12, torpedo: 24, aa: 10, armor: 9, evasion: 18, asw: 20, los: 7, luck: 10,
     capFirepower: 69, capTorpedo: 89, capAA: 59, capArmor: 49, capEvasion: 89, capASW: 79, capLOS: 49, capLuck: 49,
-    tiers: [],
     globalCustomEvolutions: [],
     allowedEquipmentTypes: [],
     baseEquipmentSlots: [],
-    variants: [],
+    tiers: [] as ClassTierDefinition[], // Type your nested arrays so they aren't 'never[]'
+    variants: [] as Variant[],
   });
 
   // const [allowedEquipment, setAllowedEquipment] = useState<string[]>([]);
