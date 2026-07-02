@@ -474,6 +474,7 @@ const dispatchVariantAction = (action: VariantAction) => {
                     slotCount={shipData.slotCount}
                     equipmentSlots={shipData.defaultEquipmentSlots || []}
                     equipmentTemplates={schema.equipmentTemplates}
+                    allowedEquipmentTypes={shipData.allowedEquipmentTypes}
                     title="Class Baseline Hardpoint Layout Assignments"
                     onSlotChange={(slotIndex, equipmentCode) => {
                       handleDefaultEquipmentChange(slotIndex, equipmentCode);

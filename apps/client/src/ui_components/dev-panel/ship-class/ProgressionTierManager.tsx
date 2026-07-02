@@ -9,7 +9,7 @@ interface ProgressionTierManagerProps {
   schema: {
     resourceTypes: string[];
     equipmentTypes: string[];
-    equipmentTemplates: string[];
+    equipmentTemplates: { code: string; type: string }[];
     speeds: string[];
     ranges: string[];
   };

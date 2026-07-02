@@ -319,6 +319,7 @@ const toggleCustomization = () => {
                             slotCount={activeSlotCount}
                             equipmentSlots={tier.defaultEquipmentSlots}
                             equipmentTemplates={schema.equipmentTemplates}
+                            allowedEquipmentTypes={tier.allowedEquipmentTypes || shipData.allowedEquipmentTypes}
                             title=""
                             onSlotChange={(slotIndex, equipmentCode) => {
                                 const currentSlots = tier.defaultEquipmentSlots || [];

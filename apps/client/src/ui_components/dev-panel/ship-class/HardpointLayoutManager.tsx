@@ -3,7 +3,8 @@ import {type JsonSlotAssignment} from "../types"
 interface HardpointLayoutManagerProps {
     slotCount: number;
     equipmentSlots: JsonSlotAssignment[];
-    equipmentTemplates: string[];
+    equipmentTemplates: { code: string; type: string }[];
+    allowedEquipmentTypes: string[];
     onSlotChange: (slotIndex: number, equipmentCode: string) => void;
     title?: string;
 }
@@ -12,6 +13,7 @@ export function HardpointLayoutManager({
     slotCount,
     equipmentSlots,
     equipmentTemplates,
+    allowedEquipmentTypes,
     onSlotChange,
     title = "Hardpoint Layout Assignments"
 }: HardpointLayoutManagerProps) {
@@ -33,9 +35,16 @@ export function HardpointLayoutManager({
                                 style={{ width: '65%', padding: '5px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568' }}
                             >
                                 <option value="">-- Unassigned Empty Slot --</option>
-                                {equipmentTemplates.map(code => (
-                                    <option key={code} value={code}>{code}</option>
-                                ))}
+                                
+                                {equipmentTemplates
+                                    // 👇 Filter options so only templates with a matching type are shown
+                                    .filter(template => allowedEquipmentTypes.includes(template.type))
+                                    .map(template => (
+                                        <option key={template.code} value={template.code}>
+                                            {template.code} ({template.type})
+                                        </option>
+                                    ))
+                                }
                             </select>
                         </div>
                     );

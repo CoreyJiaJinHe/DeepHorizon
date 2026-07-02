@@ -15,7 +15,7 @@ interface VariantCardProps {
     schema: {
         resourceTypes: string[];
         equipmentTypes: string[];
-        equipmentTemplates: string[];
+        equipmentTemplates: { code: string; type: string }[];
         speeds: string[];
         ranges: string[];
     };
@@ -356,6 +356,7 @@ export function VariantCard({
                                 title="🛠️ Variant Specific Equipment Override Target Slots"
                                 slotCount={shipData.slotCount}
                                 equipmentSlots={variant.defaultEquipmentSlots}
+                                allowedEquipmentTypes={variant.allowedEquipmentTypes || shipData.allowedEquipmentTypes}
                                 equipmentTemplates={schema.equipmentTemplates}
                                 onSlotChange={handleSlotChange}
                             />
