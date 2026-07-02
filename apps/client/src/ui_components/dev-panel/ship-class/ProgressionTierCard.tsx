@@ -8,21 +8,6 @@ import { AllowedEquipmentManager } from './AllowedEquipmentManager';
 
 import {type ClassTierDefinition} from "../types"
 
-// export interface EvolutionCost {
-//     resourceType: string;
-//     amount: number;
-// }
-
-// export interface ClassTierDefinition {
-//     tierIndex: number;
-//     evolutionCosts: EvolutionCost[];
-//     statOverrides?: Record<string, any>;
-//     allowedEquipmentTypes?: string[];
-//     defaultEquipmentSlots?: Array<{ slotIndex: number; equipmentCode: string }>;
-//     requiredShipLevel: number;
-//     suffix: string;
-// }
-
 interface ProgressionTierCardProps {
     tier: ClassTierDefinition;
     tIdx: number;
@@ -32,7 +17,7 @@ interface ProgressionTierCardProps {
     schema: {
         resourceTypes: string[];
         equipmentTypes: string[];
-        equipmentTemplates: string[];
+        equipmentTemplates: { code: string; type: string }[];
         speeds: string[];
         ranges: string[];
     };
@@ -52,13 +37,37 @@ export function ProgressionTierCard({
     //console.log(shipData)
     // Local UI state forces the manager to ALWAYS start closed (inheritance = true) on mount,
     // regardless of what data structure currently exists in the tier prop.
-    const [isCustomizing, setIsCustomizing] = React.useState(false);
-
+    const [isCustomizing, setIsCustomizing] = React.useState(
+    () => tier.allowedEquipmentTypes !== undefined && tier.allowedEquipmentTypes !== null
+    );
     // 2. Session UI state: Allows collapsing the manager to save space while preserving overrides
     const [isCollapsed, setIsCollapsed] = React.useState(false);
     
     // 3. Local Card UI state: Collapses the ENTIRE tier module interface when the user is done modifying it
     const [isCardCollapsed, setIsCardCollapsed] = React.useState(false);
+
+    // 2. Handle the visibility toggle and data cleaning in one explicit block
+const toggleCustomization = () => {
+    if (isCustomizing) {
+        // ACTION: User hit "Reset to Baseline Selections"
+        setIsCustomizing(false);
+        setIsCollapsed(false);
+
+        // Strip the property away entirely in a clean new object reference
+        const { allowedEquipmentTypes, ...cleanedTier } = tier;
+        onUpdateTier(cleanedTier as ClassTierDefinition);
+    } else {
+        // ACTION: User hit "Customize Slot Categories"
+        setIsCustomizing(true);
+
+        // Pre-populate the custom array with whatever the ship currently inherits
+        const inheritedSelections = [...(shipData.allowedEquipmentTypes || [])];
+        onUpdateTier({
+            ...tier,
+            allowedEquipmentTypes: inheritedSelections
+        });
+    }
+};
 
     const selectedResources = tier.evolutionCosts.map(c => c.resourceType);
     const availableResources = schema.resourceTypes.filter(res => !selectedResources.includes(res));
@@ -353,21 +362,22 @@ export function ProgressionTierCard({
                     </div>
                     <button
                         type="button"
-                        onClick={() => {
-                            const willBeCustomizing = !isCustomizing;
-                            setIsCustomizing(willBeCustomizing);
-                            if (!willBeCustomizing) {
-                                setIsCollapsed(false); // Reset collapse if clearing custom state completely
-                            }
-                            onUpdateTier({
-                                ...tier,
-                                // If turning customization OFF, completely clear to undefined to guarantee inheritance downstream.
-                                // If turning customization ON, initialize with baseline selections copy.
-                                allowedEquipmentTypes: willBeCustomizing
-                                    ? [...(tier.allowedEquipmentTypes || shipData.allowedEquipmentTypes || [])]
-                                    : undefined
-                            });
-                        }}
+                        onClick={toggleCustomization}
+                        // onClick={() => {
+                        //     const willBeCustomizing = !isCustomizing;
+                        //     setIsCustomizing(willBeCustomizing);
+                        //     if (!willBeCustomizing) {
+                        //         setIsCollapsed(false); // Reset collapse if clearing custom state completely
+                        //     }
+                        //     onUpdateTier({
+                        //         ...tier,
+                        //         // If turning customization OFF, completely clear to undefined to guarantee inheritance downstream.
+                        //         // If turning customization ON, initialize with baseline selections copy.
+                        //         allowedEquipmentTypes: willBeCustomizing
+                        //             ? [...(tier.allowedEquipmentTypes || shipData.allowedEquipmentTypes || [])]
+                        //             : undefined
+                        //     });
+                        // }}
                         style={{ background: '#2d3748', color: '#cbd5e0', border: 'none', padding: '2px 8px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
                     >
                         {isCustomizing ? "Reset to Baseline Selections" : "⚙️ Customize Slot Categories"}
