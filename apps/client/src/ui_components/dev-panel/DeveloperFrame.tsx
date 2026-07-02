@@ -8,7 +8,7 @@ import { ProgressionTierManager } from './ship-class/ProgressionTierManager';
 import { VariantManager } from './ship-class/VariantManager';
 import { CustomEvolutionManager } from './ship-class/CustomEvolutionManager';
 
-import {type Variant, type JsonSlotAssignment, type ClassTierDefinition, type EquipmentTemplate} from "./types"
+import { type Variant, type JsonSlotAssignment, type ClassTierDefinition, type EquipmentTemplate } from "./types"
 
 interface DeveloperFrameProps {
   apiUrl: string;
@@ -85,23 +85,23 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
   };
 
   const handleDefaultEquipmentChange = (index: number, code: string) => {
-      setShipData((prev: any) => {
+    setShipData((prev: any) => {
       // 1. Defensively grab the existing array or fallback to empty
-      const currentSlots = Array.isArray(prev.defaultEquipmentSlots) 
-        ? prev.defaultEquipmentSlots 
+      const currentSlots = Array.isArray(prev.defaultEquipmentSlots)
+        ? prev.defaultEquipmentSlots
         : [];
-      
+
       // 2. Filter out any existing item for this slot index
       const filtered = currentSlots.filter((s: { slotIndex: number; }) => s.slotIndex !== index);
-      
+
       // 3. Create a brand new array reference
       let updatedSlots: JsonSlotAssignment[] = [...filtered];
-      
+
       // 4. Push the new assignment if it's not an empty string selection
       if (code && code.trim() !== "") {
         updatedSlots.push({ slotIndex: index, equipmentCode: code });
       }
-      
+
       // 5. Sort chronologically by slot index
       updatedSlots.sort((a, b) => a.slotIndex - b.slotIndex);
 
@@ -111,168 +111,82 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
         defaultEquipmentSlots: updatedSlots
       };
     }
-  );
+    );
   };
 
   // 3. Consolidated Variant Action Engine (Combines updates, removals, and structural toggles)
-type VariantAction = 
-  | { type: 'UPDATE'; index: number; field: keyof Variant; value: any }
-  | { type: 'REMOVE'; index: number }
-  | { type: 'TOGGLE_OVERRIDE'; index: number; overrideType: 'stats' | 'allowedEquipmentTypes' | 'equipment' | 'variantEvolutions' | 'customEvolutions' }
-  | { type: 'TOGGLE_TIER'; index: number; tierIndex: number };
+  type VariantAction =
+    | { type: 'UPDATE'; index: number; field: keyof Variant; value: any }
+    | { type: 'REMOVE'; index: number }
+    | { type: 'TOGGLE_OVERRIDE'; index: number; overrideType: 'stats' | 'allowedEquipmentTypes' | 'equipment' | 'variantEvolutions' | 'customEvolutions' }
+    | { type: 'TOGGLE_TIER'; index: number; tierIndex: number };
 
-const dispatchVariantAction = (action: VariantAction) => {
-  setShipData((prev: any) => {
-    if (action.type === 'REMOVE') {
-      return { ...prev, variants: prev.variants.filter((_: any, idx: number) => idx !== action.index) };
-    }
+  const dispatchVariantAction = (action: VariantAction) => {
+    setShipData((prev: any) => {
+      if (action.type === 'REMOVE') {
+        return { ...prev, variants: prev.variants.filter((_: any, idx: number) => idx !== action.index) };
+      }
 
-    const updatedVariants = prev.variants.map((v: Variant, idx: number) => {
-      if (idx !== action.index) return v;
+      const updatedVariants = prev.variants.map((v: Variant, idx: number) => {
+        if (idx !== action.index) return v;
 
-      switch (action.type) {
-        case 'UPDATE':
-          return { ...v, [action.field]: action.value };
+        switch (action.type) {
+          case 'UPDATE':
+            return { ...v, [action.field]: action.value };
 
-        case 'TOGGLE_OVERRIDE':
-          if (action.overrideType === 'stats') {
-            const active = !v.hasStats;
-            return { ...v, hasStats: active, statOverrides: active ? { hp: prev.hp } : undefined };
-          }
-          if (action.overrideType === 'allowedEquipmentTypes') {
-            const active = !v.hasAllowedEquipmentTypes;
+          case 'TOGGLE_OVERRIDE':
+            if (action.overrideType === 'stats') {
+              const active = !v.hasStats;
+              return { ...v, hasStats: active, statOverrides: active ? { hp: prev.hp } : undefined };
+            }
+            if (action.overrideType === 'allowedEquipmentTypes') {
+              const active = !v.hasAllowedEquipmentTypes;
+              return {
+                ...v,
+                hasAllowedEquipmentTypes: active,
+                allowedEquipmentTypes: active ? [...prev.allowedEquipmentTypes] : undefined
+              };
+            }
+            if (action.overrideType === 'equipment') {
+              const active = !v.hasEquipment;
+              return { ...v, hasEquipment: active, defaultEquipmentSlots: active ? [] : undefined };
+            }
+            if (action.overrideType === 'variantEvolutions') {
+              const active = !v.hasVariantEvolutions;
+              return { ...v, hasVariantEvolutions: active, variantEvolutions: active ? [] : undefined };
+            }
+            // customEvolutions fallback
+            const active = !v.hasCustomEvolutions;
             return {
               ...v,
-              hasAllowedEquipmentTypes: active,
-              allowedEquipmentTypes: active ? [...prev.allowedEquipmentTypes] : undefined
+              hasCustomEvolutions: active,
+              ...(active ? { requiredShipLevel: 1, customEvolutions: [{ tierIndex: 2, statOverrides: {}, evolutionCosts: [] }] } : { customEvolutions: undefined })
             };
-          }
-          if (action.overrideType === 'equipment') {
-            const active = !v.hasEquipment;
-            return { ...v, hasEquipment: active, defaultEquipmentSlots: active ? [] : undefined };
-          }
-          if (action.overrideType === 'variantEvolutions') {
-            const active = !v.hasVariantEvolutions;
-            return { ...v, hasVariantEvolutions: active, variantEvolutions: active ? [] : undefined };
-          }
-          // customEvolutions fallback
-          const active = !v.hasCustomEvolutions;
-          return { 
-            ...v, 
-            hasCustomEvolutions: active, 
-            ...(active ? { requiredShipLevel: 1, customEvolutions: [{ tierIndex: 2, statOverrides: {}, evolutionCosts: [] }] } : { customEvolutions: undefined })
-          };
 
-        case 'TOGGLE_TIER':
-          const currentDisabled = v.disabledTiers || [];
-          const allTiers = (prev.tiers || []).map((t: any) => t.tierIndex);
-          
-          let updatedDisabled: number[];
-          if (currentDisabled.includes(action.tierIndex)) {
-            // Cascading Uncheck: Keep only tiers strictly greater than current selection
-            updatedDisabled = currentDisabled.filter((t: number) => t > action.tierIndex);
-          } else {
-            // Cascading Check: Disable current selection and all higher tiers
-            const tiersToDisable = allTiers.filter((t: number) => t >= action.tierIndex);
-            updatedDisabled = Array.from(new Set([...currentDisabled, ...tiersToDisable]));
-          }
-          return { ...v, disabledTiers: updatedDisabled.sort((a, b) => a - b) };
+          case 'TOGGLE_TIER':
+            const currentDisabled = v.disabledTiers || [];
+            const allTiers = (prev.tiers || []).map((t: any) => t.tierIndex);
 
-        default:
-          return v;
-      }
+            let updatedDisabled: number[];
+            if (currentDisabled.includes(action.tierIndex)) {
+              // Cascading Uncheck: Keep only tiers strictly greater than current selection
+              updatedDisabled = currentDisabled.filter((t: number) => t > action.tierIndex);
+            } else {
+              // Cascading Check: Disable current selection and all higher tiers
+              const tiersToDisable = allTiers.filter((t: number) => t >= action.tierIndex);
+              updatedDisabled = Array.from(new Set([...currentDisabled, ...tiersToDisable]));
+            }
+            return { ...v, disabledTiers: updatedDisabled.sort((a, b) => a - b) };
+
+          default:
+            return v;
+        }
+      });
+
+      return { ...prev, variants: updatedVariants };
     });
+  };
 
-    return { ...prev, variants: updatedVariants };
-  });
-};
-
-  // const handleVariantChange = (index: number, field: keyof Variant, value: any) => {
-  //   setShipData((prev: any) => ({
-  //     ...prev,
-  //     variants: prev.variants.map((v: Variant, idx: number) => idx === index ? { ...v, [field]: value } : v)
-  //   }));
-  // };
-
-  // const toggleVariantOverrideType = (
-  //   vIdx: number,
-  //   type: 'stats' | 'allowedEquipmentTypes' | 'equipment' | 'variantEvolutions' | 'customEvolutions'
-  // ) => {
-  //   setShipData((prev: any) => ({
-  //     ...prev,
-  //     variants: prev.variants.map((v: Variant, idx: number) => {
-  //       if (idx !== vIdx) return v;
-
-  //       if (type === 'stats') {
-  //         const active = !v.hasStats;
-  //         return { ...v, hasStats: active, statOverrides: active ? { hp: prev.hp } : undefined };
-  //       }
-
-  //       // Fixed: Now cleanly maps against `v` and returns the new state object safely
-  //       if (type === 'allowedEquipmentTypes') {
-  //         const active = !v.hasAllowedEquipmentTypes;
-  //         return {
-  //           ...v,
-  //           hasAllowedEquipmentTypes: active,
-  //           allowedEquipmentTypes: active ? [...prev.allowedEquipmentTypes] : undefined
-  //         };
-  //       }
-
-  //       if (type === 'equipment') {
-  //         const active = !v.hasEquipment;
-  //         return { ...v, hasEquipment: active, defaultEquipmentSlots: active ? [] : undefined };
-  //       }
-
-  //       if (type === 'variantEvolutions') {
-  //         const active = !v.hasVariantEvolutions;
-  //         return {
-  //           ...v, hasVariantEvolutions: active,
-  //           // FIXED: Initialize as an empty array so it starts empty and utilizes the local inheritance creation engine
-  //           variantEvolutions: active ? [] : undefined
-  //         };
-  //       }
-
-  //       // type === 'customEvolutions'
-  //       const active = !v.hasCustomEvolutions;
-  //       return { ...v, hasCustomEvolutions: active, requiredShipLevel: 1, customEvolutions: active ? [{ tierIndex: 2, statOverrides: {}, evolutionCosts: [] }] : undefined };
-  //     })
-  //   }));
-  // };
-
-  // const handleRemoveVariant = (vIdx: number) => {
-  //   setShipData((prev: any) => ({
-  //     ...prev,
-  //     variants: prev.variants.filter((_: any, idx: number) => idx !== vIdx)
-  //   }));
-  // };
-
-  // const toggleVariantDisabledTier = (vIdx: number, tierIndex: number) => {
-  //   setShipData((prev: any) => ({
-  //     ...prev,
-  //     variants: prev.variants.map((v: Variant, idx: number) => {
-  //       if (idx !== vIdx) return v;
-
-  //       const currentDisabled = v.disabledTiers || [];
-  //       const isCurrentlyDisabled = currentDisabled.includes(tierIndex);
-
-  //       // Get all tier indexes currently available in the class specifications
-  //       const allTiers = (prev.tiers || []).map((t: any) => t.tierIndex);
-
-  //       let updatedDisabled: number[];
-
-  //       if (!isCurrentlyDisabled) {
-  //         // Cascading Check: If disabling this tier, disable this one AND all higher ones
-  //         const tiersToDisable = allTiers.filter((t: number) => t >= tierIndex);
-  //         updatedDisabled = Array.from(new Set([...currentDisabled, ...tiersToDisable]));
-  //       } else {
-  //         // Cascading Uncheck: If enabling this tier, we must also enable all lower tiers down to it
-  //         updatedDisabled = currentDisabled.filter((t: number) => t > tierIndex);
-  //       }
-
-  //       return { ...v, disabledTiers: updatedDisabled.sort((a, b) => a - b) };
-  //     })
-  //   }));
-  // };
   const updateShipClassState = (key: string, value: any) => {
     setShipData((prev: any) => ({
       ...prev,
@@ -321,10 +235,6 @@ const dispatchVariantAction = (action: VariantAction) => {
     // 2. Combine into the baseline payload structure
     const rawPayload = {
       ...shipData,
-      // allowedEquipmentTypes: allowedEquipment,
-      // defaultEquipmentSlots: shipData.defaultEquipmentSlots.filter(
-      //   (s: any) => s.slotIndex < shipData.slotCount
-      // ),
       variants: processedVariants
     };
 
@@ -529,16 +439,23 @@ const dispatchVariantAction = (action: VariantAction) => {
               handleRemoveVariant={(idx) => dispatchVariantAction({ type: 'REMOVE', index: idx })}
               toggleVariantDisabledTier={(idx, tierIdx) => dispatchVariantAction({ type: 'TOGGLE_TIER', index: idx, tierIndex: tierIdx })}
               toggleVariantOverrideType={(idx, oType) => dispatchVariantAction({ type: 'TOGGLE_OVERRIDE', index: idx, overrideType: oType })}
-              // handleVariantChange={handleVariantChange}
-              // handleRemoveVariant={handleRemoveVariant}
-              // toggleVariantDisabledTier={toggleVariantDisabledTier}
-              // toggleVariantOverrideType={toggleVariantOverrideType}
             />
 
             {/* Footer Submissions Panel */}
             <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', borderTop: '2px solid #2d3748', paddingTop: '15px', gap: '20px' }}>
               <span style={{ color: '#ecc94b', fontWeight: 'bold' }}>{statusMsg}</span>
-              <button type="submit" style={{ padding: '12px 35px', background: '#319795', color: '#fff', fontWeight: 'bold', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '15px' }}>Assemble & Write Unified Class configuration</button>
+              <button type="submit"
+                style={{
+                  padding: '12px 35px',
+                  background: '#319795',
+                  color: '#fff',
+                  fontWeight: 'bold',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  fontSize: '15px'
+                }}>
+                Assemble & Write Unified Class configuration</button>
             </div>
           </form>
         </div>
