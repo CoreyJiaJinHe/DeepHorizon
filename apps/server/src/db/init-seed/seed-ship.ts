@@ -22,7 +22,7 @@ import {
 import { promises as fs } from 'fs';
 import path from 'path';
 import { db } from "../client"
-import { eq, sql,InferInsertModel  } from "drizzle-orm"
+import { eq, sql,InferInsertModel, inArray  } from "drizzle-orm"
 
 
 export async function seedShipGrowth() {
@@ -454,10 +454,9 @@ export async function seedShipFromJSON(fileContent: string) {
         console.log(`🔒 Mapping deployment restrictions for compiled variants...`);
         
         const templateCodesToClean = [...new Set(pendingRestrictionInserts.map(r => r.shipTemplateCode))];
-        for (const targetCode of templateCodesToClean) {
-            await db.delete(shipEquipmentRestrictions)
-                .where(eq(shipEquipmentRestrictions.shipTemplateCode, targetCode)); 
-        }
+        // OPTIMIZATION: Replaced network loop execution with a single bulk query deletion block
+        await db.delete(shipEquipmentRestrictions)
+            .where(inArray(shipEquipmentRestrictions.shipTemplateCode, templateCodesToClean));
 
         await db.insert(shipEquipmentRestrictions).values(pendingRestrictionInserts);
     }
@@ -524,35 +523,59 @@ export async function seedShipFromJSON(fileContent: string) {
             const activeCustomRules = [...(classNode.globalCustomEvolutions ?? []), ...(variant.customEvolutions ?? [])];
 
             for (const override of activeCustomRules) {
-                for (const currentTier of sortedTiers) {
-                    // Identify the starting structural coordinates matching this execution mutation tier
-                    if (currentTier.tierIndex !== override.tierIndex - 1) continue;
+                const sourceTierIndex = override.tierIndex - 1;
 
-                    // Compute unique source template text index properties safely
-                    const currentYear = currentTier.tierIndex === 1 ? (variant.launchYear ?? classNode.launchYear) : currentTier.launchYearFallback;
-                    const currentSlugYear = variant.tierLaunchYears?.[String(currentTier.tierIndex)] ?? currentYear;
-                    const currentCode = deriveDbCode(classNode.nationality, variant.name, currentSlugYear, currentTier.suffix);
-
-                    // Compute specific destination mutation target criteria
-                    const targetVariant = override.toVariantName ?? variant.name;
-                    const targetSuffix = override.toSuffix ?? '';
-                    let targetYear = override.toLaunchYear;
-                    if (!targetYear) {
-                        const targetTierObj = sortedTiers.find(t => t.tierIndex === override.tierIndex);
-                        targetYear = targetTierObj ? targetTierObj.launchYearFallback : currentSlugYear;
-                    }
-                    // Fall back to the cross-class target's nation if provided in your JSON
-                    const targetNation = (override as any).toNationality ?? classNode.nationality; 
-                    
-                    // Updated to use targetNation instead of hardcoded classNode.nationality
-                    const targetCode = deriveDbCode(targetNation, targetVariant, targetYear, targetSuffix);
-                    
-                    pendingTemplateRules.push({
-                        fromCode: currentCode, toCode: targetCode,
-                        requiredLevel: override.requiredShipLevel ?? currentTier.requiredShipLevel ?? 1,
-                        costs: override.evolutionCosts ?? variant.evolutionCosts ?? []
-                    });
+                // 1. Trace the source coordinate baseline history dynamically
+                // Verify that the required source tier actually exists in our data pool.
+                // If there is no global tier AND no custom tier matching the previous index,
+                // we drop out early and do NOT generate an evolution route for this frame.
+                // ========================================================================
+                const prevCustom = activeCustomRules.find(r => r.tierIndex === sourceTierIndex);
+                const prevGlobalTier = activeTiers.find(t => t.tierIndex === sourceTierIndex);
+                if (!prevGlobalTier && !prevCustom) {
+                    // No valid previous tier found. Skip evolution rule generation entirely.
+                    continue;
                 }
+                // Since we verified the source exists, we can safely compute the code slugs
+                
+                // Replicate the exact timeline logic from your flattening loop
+                let currentYear = sourceTierIndex === 1 
+                    ? (variant.launchYear ?? classNode.launchYear) 
+                    : (prevGlobalTier?.launchYearFallback ?? classNode.launchYear);
+                
+                currentYear = prevCustom?.toLaunchYear ?? currentYear;
+
+                const currentSlugYear = variant.tierLaunchYears?.[String(sourceTierIndex)] ?? currentYear;
+
+                // Replicate exact historical suffix waterfall for the 'from' node code
+                const currentSuffix = prevCustom?.toSuffix 
+                    ?? prevGlobalTier?.suffix 
+                    ?? "";
+
+                const currentCode = deriveDbCode(classNode.nationality, variant.name, currentSlugYear, currentSuffix);
+
+                // 2. Compute specific destination mutation target criteria
+                const targetVariant = override.toVariantName ?? variant.name;
+                const targetSuffix = override.toSuffix 
+                    ?? activeTiers.find(t => t.tierIndex === override.tierIndex)?.suffix 
+                    ?? "";
+                
+                // Fallback to the previous tier's computed year if it's a completely loose tier
+                let targetYear = override.toLaunchYear;
+                if (!targetYear) {
+                    const targetTierObj = activeTiers.find(t => t.tierIndex === override.tierIndex);
+                    targetYear = targetTierObj ? targetTierObj.launchYearFallback : currentSlugYear;
+                }
+                
+                const targetNation = (override as any).toNationality ?? classNode.nationality; 
+                const targetCode = deriveDbCode(targetNation, targetVariant, targetYear, targetSuffix);
+                
+                pendingTemplateRules.push({
+                    fromCode: currentCode, 
+                    toCode: targetCode,
+                    requiredLevel: override.requiredShipLevel ?? prevGlobalTier?.requiredShipLevel ?? 1,
+                    costs: override.evolutionCosts ?? variant.evolutionCosts ?? []
+                });
             }
         }
     }

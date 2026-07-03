@@ -15,7 +15,8 @@ import { db } from '../db/client'; // Adjust path to your drizzle client
 
 import fs from 'fs/promises';
 import path from 'path';
-import { UnifiedJsonClass, StatBlock } from '../db/init-seed/seed-ship';
+import { UnifiedJsonClass } from '../db/init-seed/seed-ship';
+import { equipItem } from '../modules/sorties/equipment.service';
 
 export async function getMetaData() {
     const shipTypes = (shipTypeEnum as any).enumValues || [];
@@ -24,11 +25,15 @@ export async function getMetaData() {
     const ranges = (shipRangeEnum as any).enumValues || [];
     const equipmentTypes = (equipmentTagEnum as any).enumValues || [];
     const rawTemplates = await db.select({
-        code: equipmentTemplates.code
+        code: equipmentTemplates.code,
+        type: equipmentTemplates.type
     }).from(equipmentTemplates);
     const resourceValues = (resourceTypes as any).enumValues || [];
     // Extract the direct weapon codes array safely
-    const availableTemplates = rawTemplates.map(item => item.code);
+    const availableTemplates = rawTemplates.map(item => ({
+        code: item.code,
+        type: item.type
+    }));
     return {
         shipTypes,
         nationalities,
@@ -39,6 +44,76 @@ export async function getMetaData() {
         resourceTypes: resourceValues
     };
 }
+export async function grabShipJsonSeed(rawInput: any): Promise<{ success: boolean; ships?: string; error?: string }> {
+
+        console.log(`[Retrieval Trace] Raw Input received:`, rawInput);
+        // 1. Runtime Validation: Extract the string and check it against the enum values
+        // If they passed an object like { type: 'cargo' }, extract it, otherwise assume it's a raw string
+        const incomingString = typeof rawInput === 'object' && rawInput !== null ? rawInput.type : rawInput;
+
+        const validShipTypes = shipTypeEnum.enumValues
+        
+        if (!validShipTypes.includes(incomingString as any)) {
+            return {
+                success: false,
+                error: `[Validation Failure] Invalid ship type: "${incomingString}". Allowed types: ${validShipTypes.join(', ')}`
+            };
+        }
+        // TypeScript now safely treats this as a validated shipTypeEnum
+        const shipType = incomingString as typeof shipTypeEnum;
+
+        // 2. Environment Path Verification. Resolve paths safely
+        const envPath = process.env.SHIP_DATA_PATH;
+        if (!envPath) {
+            console.error('[Configuration Failure] SHIP_DATA_PATH environment variable is missing.');
+            return {
+                success: false,
+                error: `[System Error] Severe backend misconfiguration: Data directory path is not set.`
+            };
+        }
+
+        const folderPath = path.resolve(envPath);
+        const specifiedFile = `ships-${shipType}s.json`;
+        const filePath = path.join(folderPath, specifiedFile);
+
+        console.log(`[Retrieval] Attempting to retrieve ship data from: ${filePath}`);
+        
+        // 3. File I/O Phase with granular tracing
+        // Directly attempt to read the file.
+        // This is faster and more efficient than scanning the whole directory.
+        let fileContent: string;
+        try {
+            fileContent = await fs.readFile(filePath, 'utf8');
+        } catch (ioError: any) {
+            console.error(`[File System Error] IO operation crashed on path: ${filePath}`, ioError);
+            if (ioError.code === 'ENOENT') {
+                return {
+                    success: false,
+                    error: `[File Not Found] Expected configuration file missing at destination path: "${specifiedFile}".`
+                };
+            }
+            return {
+                success: false,
+                error: `[Read Failure] OS block error accessing entity asset definitions: ${ioError.message}`
+            };
+        }
+        
+        // 4. Content Verification Isolation Block
+        try {
+            const parsedObj = JSON.parse(fileContent);
+            return { 
+            success: true, 
+            ships: parsedObj // Fastify will stream this natively as a beautiful, clean JSON array
+        };
+        } catch (parseError: any) {
+            console.error(`[Malformed JSON Corruption] Target file "${specifiedFile}" contains invalid formatting structure near offset positions:`, parseError);
+            return {
+                success: false,
+                error: `[Data Corruption] File loaded successfully, but failed formatting validation tests: ${parseError.message}`
+            };
+        }
+}
+
 
 export async function appendShipJsonSeed(formData: any): Promise<{ success: boolean; filePath?: string; error?: string }> {
     const envPath = process.env.SHIP_DATA_PATH;
@@ -87,6 +162,7 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
             };
         }
     }
+    const tiersExist = (formData.tiers || []).some((t: any) => Number(t.tierIndex) === 1);
 
     const unifiedClassPayload: UnifiedJsonClass = {
         shipClass: formData.shipClass,
@@ -134,20 +210,31 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
             })),
         
         globalCustomEvolutions: (formData.globalCustomEvolutions || []),
-            
+        
         // Reconstruct clean progression steps if built dynamically inside form workflows
-        tiers: (formData.tiers || []).map((t: any) => ({
-            tierIndex: Number(t.tierIndex),
-            suffix: t.suffix || "",
-            launchYearFallback: Number(t.launchYearFallback || formData.launchYear),
-            requiredShipLevel: t.requiredShipLevel ? Number(t.requiredShipLevel) : undefined,
-            evolutionCosts: (t.evolutionCosts || []).map((cost: any) => ({
-                resourceType: cost.resourceType,
-                amount: Number(cost.amount)
-            })),
-            allowedEquipmentTypes: t.allowedEquipmentTypes || undefined,
-            statOverrides: t.statOverrides || {}
-        })),
+        tiers: [
+            // Only inject tierIndex 1 if it wasn't found in the incoming form data
+            ...(!tiersExist ? [{
+                tierIndex: 1,
+                suffix: "",
+                launchYearFallback: Number(formData.launchYear),
+                statOverrides: {}
+            }] : []),
+
+            // Map and spread the rest of the dynamic elements
+            ...(formData.tiers || []).map((t: any) => ({
+                tierIndex: Number(t.tierIndex),
+                suffix: t.suffix || "",
+                launchYearFallback: Number(t.launchYearFallback || formData.launchYear),
+                requiredShipLevel: t.requiredShipLevel ? Number(t.requiredShipLevel) : undefined,
+                evolutionCosts: (t.evolutionCosts || []).map((cost: any) => ({
+                    resourceType: cost.resourceType,
+                    amount: Number(cost.amount)
+                })),
+                allowedEquipmentTypes: t.allowedEquipmentTypes || undefined,
+                statOverrides: t.statOverrides || {}
+            }))
+        ],
 
         variants: (formData.variants || []).map((v: any) => {
             const allowedEquipmentTypes = v.allowedEquipmentTypes || [];
