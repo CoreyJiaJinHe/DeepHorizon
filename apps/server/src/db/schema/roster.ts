@@ -20,7 +20,7 @@ import {  users } from "./users";
 export const rosterEntries= pgTable(
     "roster_entries",
     {
-        id: serial("id").notNull(),
+        id: serial("id").primaryKey().notNull(),
         userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
         playerShipId: integer("player_ship_id").notNull(), // <--- THE NEW PER-USER ID
         shipTemplateCode: text("ship_template_code").notNull().references(() => shipTemplates.code, { onDelete: "restrict" }),
@@ -56,7 +56,7 @@ export const rosterEntries= pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
-        primaryKey({ columns: [t.id] }),
+        // primaryKey({name: "roster_entries_id_pk", columns: [t.id] }),
         unique("roster_entries_user_ship_id_unique_idx").on(t.userId, t.playerShipId),
         
         check("roster_entries_level_positive_chk", sql`${t.level} >= 1`),
@@ -76,7 +76,7 @@ export const rosterEntries= pgTable(
         check("roster_entries_current_luck_non_negative_chk", sql`${t.currentLuck} >= 0`),
         check("roster_entries_max_level_limit_break_consistency_chk", sql`${t.maxLevel} = 100 + (${t.limitBreakCount} * 10)`),
         check("roster_entries_max_hp_positive_chk", sql`${t.maxHp} > 0`),
-        check("roster_entries_current_hp_bounds_chk", sql`${t.currentHp} between 0 and ${t.maxHp}`),
+        check("roster_entries_current_hp_bounds_chk", sql`${t.currentHp} >= 0 AND ${t.currentHp} <= ${t.maxHp}`),
         check("roster_entries_current_fuel_non_negative_chk", sql`${t.currentFuel} >= 0`),
         check("roster_entries_current_ammo_non_negative_chk", sql`${t.currentAmmo} >= 0`),
         check("roster_entries_current_airplane_count_non_negative_chk", sql`${t.currentAirplaneCount} >= 0`),

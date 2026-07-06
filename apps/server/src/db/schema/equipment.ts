@@ -153,13 +153,13 @@ export const equipmentTemplateUpgradeStats = pgTable(
         statKey: equipmentStatKeyEnum("stat_key").notNull(),
         statDelta: integer("stat_delta").notNull(),
     },
-    (t) => ({
-        pk: primaryKey({ columns: [t.equipmentTemplateCode, t.upgradeLevel, t.statKey] }),
-        upgradeLevelBounds: check(
+    (t) => [
+        primaryKey({ columns: [t.equipmentTemplateCode, t.upgradeLevel, t.statKey] }),
+        check(
             "equipment_template_upgrade_stats_level_bounds_chk",
             sql`${t.upgradeLevel} between 0 and 10`
         ),
-    })
+    ]
 );
 
 export const equipmentTemplateUpgradeCosts = pgTable(
@@ -269,6 +269,7 @@ export const equipmentRecipes = pgTable(
         ammo: integer("ammo").notNull().default(0),
         steel: integer("steel").notNull().default(0),
         bauxite: integer("bauxite").notNull().default(0),
+        rareEarths: integer("rareearths").notNull().default(0)
     },
     (t) => [
         index("equipment_recipes_template_code_idx").on(t.equipmentTemplateCode),
@@ -277,5 +278,6 @@ export const equipmentRecipes = pgTable(
         check("recipes_ammo_positive_chk", sql`${t.ammo} >= 0`),
         check("recipes_steel_positive_chk", sql`${t.steel} >= 0`),
         check("recipes_bauxite_positive_chk", sql`${t.bauxite} >= 0`),
+        check("recipes_rareEarths_positive_chk", sql`${t.rareEarths} >= 0`),
     ]
 );
