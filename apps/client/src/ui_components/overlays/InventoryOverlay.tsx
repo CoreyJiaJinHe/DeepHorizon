@@ -1,6 +1,6 @@
 import styles from './InventoryOverlay.module.css';
 import React from 'react';
-import { useGameInventoryData, MASTER_INVENTORY_ITEMS } from '../context/InventoryDataContext';
+import { useGameInventoryData, MASTER_INVENTORY_ITEMS } from '../../context/InventoryDataContext';
 
 interface InventoryShelfProps {
     onBack: () => void;

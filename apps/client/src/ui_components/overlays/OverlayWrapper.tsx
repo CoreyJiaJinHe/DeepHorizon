@@ -29,8 +29,8 @@ export const OverlayWrapper: React.FC<OverlayWrapperProps> = ({
             } ${className}`.trim()}> {/* Merges external classes cleanly */}
             <div className={styles.overlayWrapper}>
                 {/* Header Header Identity Block */}
-                <h1 className={styles.overlayHeader}>{headerText}</h1>
-                <hr className={styles.overlayDivider} />
+                {/* <h1 className={styles.overlayHeader}>{headerText}</h1>
+                <hr className={styles.overlayDivider} /> */}
                 
                 {/* Transparent slot injectors — Sub-views manage their own internal containers natively */}
                 {children ? children : (
