@@ -11,7 +11,7 @@ import sensible from '@fastify/sensible';
 import {
   fleetPlaceholderListSchema,
   healthResponseSchema,
-} from "@kancolle/shared";
+} from "@deephorizon/shared";
 
 // Import the newly created auth modules
 import { authRoutes } from "./routes/auth.routes";

@@ -8,12 +8,17 @@
     "skipLibCheck": true,
 
     /* Bundler mode */
-    "moduleResolution": "bundler",
+    "moduleResolution": "bundler", 
+    "customConditions": ["development"],
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
+
+    "paths": {
+      "@deephorizon/shared/*": ["../../packages/shared/src/*"]
+    },
 
     /* Linting */
     "noUnusedLocals": true,
