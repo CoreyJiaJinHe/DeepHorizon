@@ -20,6 +20,8 @@ export const facilityTypeEnum = pgEnum("facility_type", [
     "dockyard",       // Controls shipgirl repair/healing slots
     "hq",             // Controls active fleet capacity, shipgirl limits
     "refinery",       // Controls passive resource regeneration
+    "rare_earth_refinery", //Controls passive rare earth resource regeneration.
+    //Gatekeeper facility for the modern era
     "warehouse",      // Controls resource caps
     "dispatch_hub",      // Controls expedition auto-rerun duration limits (NEW)
     "shipyard",

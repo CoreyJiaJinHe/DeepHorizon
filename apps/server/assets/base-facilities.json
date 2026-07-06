@@ -65,6 +65,15 @@
       ]
     }
   ],
+  "rare_earth_refinery":[
+    {
+      "toLevel": 2,
+      "upgradeCosts": [
+        { "resourceType": "fuel", "amount": 300 },
+        { "resourceType": "ammo", "amount": 150 }
+      ]
+    }
+  ],
   "warehouse": [
     {
       "toLevel": 2,

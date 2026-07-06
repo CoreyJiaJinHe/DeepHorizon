@@ -28,13 +28,15 @@ export interface WarehouseLevel extends FacilityLevelBase {
     coreResourceCapAmount: number; // Applies strictly to the core capped resources
 }
 
-export interface RefineryLevel {
+export interface RefineryLevel extends FacilityLevelBase {
     fuelRegenPerHour: number;
     ammoRegenPerHour: number;
     steelRegenPerHour: number;
     bauxiteRegenPerHour: number;
 }
-
+export interface RareEarthRefineryLevel extends FacilityLevelBase {
+    rareEarthRegenPerHour: number;
+}
 export interface FacilityConfig<T> {
     name: string;
     description: string;
@@ -52,6 +54,7 @@ export interface GameFacilitiesConfig {
     shipyard: FacilityConfig<ShipyardLevel>;
     warehouse: FacilityConfig<WarehouseLevel>;
     refinery: FacilityConfig<RefineryLevel>;
+    rare_earth_refinery: FacilityConfig<RareEarthRefineryLevel>
     dispatch_hub: FacilityConfig<DispatchHubLevel>;
 }
 // ==========================================
@@ -119,11 +122,22 @@ export const FACILITY_CONFIG: GameFacilitiesConfig = {
         name: "Refinery Complex",
         description: "Governs the baseline hourly passive regeneration throughput for essential combat resources.",
         levels: {
-            1: { fuelRegenPerHour: 60, ammoRegenPerHour: 60, steelRegenPerHour: 40, bauxiteRegenPerHour: 15 },
-            2: { fuelRegenPerHour: 120, ammoRegenPerHour: 120, steelRegenPerHour: 80, bauxiteRegenPerHour: 30 },
-            3: { fuelRegenPerHour: 200, ammoRegenPerHour: 200, steelRegenPerHour: 140, bauxiteRegenPerHour: 55 },
-            4: { fuelRegenPerHour: 320, ammoRegenPerHour: 320, steelRegenPerHour: 220, bauxiteRegenPerHour: 90 },
-            5: { fuelRegenPerHour: 500, ammoRegenPerHour: 500, steelRegenPerHour: 350, bauxiteRegenPerHour: 140 }
+            1: { fuelRegenPerHour: 60, ammoRegenPerHour: 60, steelRegenPerHour: 40, bauxiteRegenPerHour: 15, description: "Refineries built." },
+            2: { fuelRegenPerHour: 120, ammoRegenPerHour: 120, steelRegenPerHour: 80, bauxiteRegenPerHour: 30, description: "Refineries upgraded." },
+            3: { fuelRegenPerHour: 200, ammoRegenPerHour: 200, steelRegenPerHour: 140, bauxiteRegenPerHour: 55, description: "Refineries upgraded again." },
+            4: { fuelRegenPerHour: 320, ammoRegenPerHour: 320, steelRegenPerHour: 220, bauxiteRegenPerHour: 90, description: "Refineries reaching industry-levels." },
+            5: { fuelRegenPerHour: 500, ammoRegenPerHour: 500, steelRegenPerHour: 350, bauxiteRegenPerHour: 140, description: "Refines at their maximum capacity." }
+        }
+    },
+    rare_earth_refinery: {
+        name: "Rare Earth Refinery Complex",
+        description: "Governs the baseline hourly passive regeneration throughput for modern combat resources.",
+        levels: {
+            1: { rareEarthRegenPerHour: 10, description: "" },
+            2: { rareEarthRegenPerHour: 15, description: "" },
+            3: { rareEarthRegenPerHour: 20, description: "" },
+            4: { rareEarthRegenPerHour: 25, description: "" },
+            5: { rareEarthRegenPerHour: 30, description: "" }
         }
     },
     dispatch_hub: {
