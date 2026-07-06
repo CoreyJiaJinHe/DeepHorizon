@@ -2,13 +2,20 @@ import React, { useReducer, useRef, useEffect, useState } from 'react';
 // Import the CSS module
 import styles from './DeepHorizonFrame.module.css';
 import { useClickOutside } from '../hooks/useClickOutside'
-import { OverlayWrapper } from './OverlayWrapper';
+import { OverlayWrapper } from './overlays/OverlayWrapper';
 import fuelIcon from '../assets/icons/fuel.png';
 import ammoIcon from '../assets/icons/ammo.png';
 import steelIcon from '../assets/icons/steel.png';
 import bauxiteIcon from '../assets/icons/bauxite.png';
-import { InventoryShelf } from './InventoryOverlay';
+import { InventoryShelf } from './overlays/InventoryOverlay';
+import {AssemblyGantry} from './overlays/AssemblyGantry';
 import { useGameInventoryData } from '../context/InventoryDataContext';
+import {CORE_RESOURCES, SECONDARY_CORE_RESOURCES} from '@deephorizon/shared'
+
+
+// 1. Extract the literal union types from your arrays
+type CoreResource = typeof CORE_RESOURCES[number];             // "fuel" | "ammo" | "steel" | "bauxite |rare_earths"
+type SecondaryResource = typeof SECONDARY_CORE_RESOURCES[number]; // "instant_repair" | "instant_construction" | ...
 
 // ============================================================================
 // REDUCER & STATE DEFINITIONS
@@ -53,20 +60,14 @@ function uiReducer(state: UIState, action: UIAction): UIState {
     }
 }
 
-interface PlayerData {
+interface PlayerData extends 
+Partial<Record<CoreResource, number>>,
+Partial<Record<SecondaryResource, number>>
+    {
     level: number;
-
-    fuel?: number;
-    ammo?: number;
-    steel?: number;
-    bauxite?: number;
+    
 
     fleetSize?: number;
-    instant_construction?: number;
-    instant_repair?: number;
-
-    development_material?: number;
-    improvement_material?: number;
     // Expand this interface as your backend structure grows
 }
 interface DeepHorizonFrameProps {
@@ -136,6 +137,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                             ammo: data.data.ammo ?? resources.ammo,
                             steel: data.data.steel ?? resources.steel,
                             bauxite: data.data.bauxite ?? resources.bauxite,
+                            rareEarths: data.data.rareEarths ?? resources.rareEarths
                         }));
 
                         lastCheckTimeRef.current = Date.now();
@@ -174,6 +176,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
         ammo: initialPlayerData?.ammo ?? 0,
         steel: initialPlayerData?.steel ?? 0,
         bauxite: initialPlayerData?.bauxite ?? 0,
+        rareEarths: initialPlayerData?.rare_earths ?? 0,
 
         instant_construction: initialPlayerData?.instant_construction ?? 0,
         instant_repair: initialPlayerData?.instant_repair ?? 0,
@@ -198,6 +201,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                 ammo: initialPlayerData.ammo ?? 0,
                 steel: initialPlayerData.steel ?? 0,
                 bauxite: initialPlayerData.bauxite ?? 0,
+                rareEarths: initialPlayerData?.rare_earths ?? 0,
             }));
         }
     }, [initialPlayerData]);
@@ -359,7 +363,14 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                             <p>Custom content specialized for the {button.label} module will load directly inside this section.</p>
                         </OverlayWrapper>
                     ))}
-
+                    <OverlayWrapper
+                        isOpen={state.currentView === 'build'}
+                        headerText="ARSENAL"
+                        onClose={() => handleNavigation('home')}
+                        className={'highPriorityLayer'}
+                    >
+                        <AssemblyGantry apiUrl={apiUrl} onBack={() => handleNavigation('home')} />
+                    </OverlayWrapper>
                     {/* Encapsulated Item View Overlay */}
                     <OverlayWrapper
                         isOpen={state.currentView === 'item'}
