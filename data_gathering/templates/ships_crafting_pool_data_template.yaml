@@ -1,0 +1,116 @@
+# ==============================================================================
+# GACHA CRAFTING POOLS CONFIGURATION TEMPLATE
+# Pool Types: 'light', 'heavy', 'aviation', 'capital', 'misc'
+# Core Resource Types: 'fuel', 'ammo', 'steel', 'bauxite', 'rare_earths'
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# CORE ARCHITECTURAL ENGINE OVERVIEW: THE TWO-TIER RESOLUTION PASS
+# ------------------------------------------------------------------------------
+# To protect the game's Limit Break (LB) progression economy, this configuration 
+# isolates class selection from variant counting. 
+#
+# 1. TIER 1 - CLASS SELECTION:
+#    The system rolls exclusively against the primary representative base hull 
+#    codes mapped below. A class's footprint inside the pool depends strictly on 
+#    its defined 'baseWeight', independent of how many historical sister ships 
+#    exist in the registry. 
+#
+#    * Baseline Weights: Standard mass-produced lines use a baseline of 100.
+#    * Choking Outliers: Ultra-rare standalone hulls should be throttled using 
+#      low baseline weights (e.g., 10) to prevent them from becoming hyper-farmable.
+#
+# 2. TIER 2 - UNIFORM VARIANT SUB-ROLL:
+#    Once Tier 1 selects a class node, the engine dynamically scans the registry 
+#    and executes a uniform sub-roll across all variants matching that 'shipClass' 
+#    string. This normalizes the exact duplicate duplicate-chase difficulty.
+#
+# 3. RESOURCE VARIANCE SCALING:
+#    Every class is evaluated against its 'targetResourceTotal' (Sum of Fuel + Ammo + 
+#    Steel + Bauxite). If a player's actual investment total deviates from this 
+#    target, a smooth parabolic match factor is calculated:
+#    matchFactor = Max(0.05, 1 - (Abs(playerTotal - shipTarget) / shipTarget) * 1.5)
+#    This dynamic factor scales down the baseline weight before biases are applied.
+#
+# 4. CONTEXTUAL SPLIT (STANDARD VS MODERN POOLS):
+#    The engine uses the presence of a 'rare_earths' bias to contextually separate 
+#    ships into Standard and Modern rosters. If a player inputs 'rareEarths > 0', 
+#    the engine strictly filters for ship assignments that possess a qualifying 
+#    'rare_earths' bias entry. If 'rareEarths == 0', modern ships are fully excluded.
+
+# ------------------------------------------------------------------------------
+# CRAFTING POOL SPECIFICATIONS & TIMERS
+# ------------------------------------------------------------------------------
+# Baseline durations are mapped entirely inside the engine code by pool type:
+# - light:     30 Minutes (1800s)
+# - heavy:     2 Hours    (7200s)
+# - capital:   4 Hours    (14400s)
+# - aviation:  6 Hours    (21600s)
+# - misc:      1 Hour     (3600s)
+#
+# Provide 'additionalDurationMinutes' to add incremental time onto these baselines.
+
+poolAssignments:
+  # ----------------------------------------------------------------------------
+  # Example 1: Standard Class Assignment (No Biases, Default Target Balance)
+  # ----------------------------------------------------------------------------
+  - pool: light
+    nationality: Japan
+    targetName: Fubuki
+    useClassName: true                 # Targets the primary representative class proxy code
+    baseWeight: 100                   # Standard entry footprint
+    targetResourceTotal: 200          # Ideal investment point for variance math (Defaults to 200 if omitted)
+    additionalDurationMinutes: 15     # Final Build Time: 30m baseline + 15m = 45 Minutes total
+
+  # ----------------------------------------------------------------------------
+  # Example 2: Throttled Single-Hull Outlier (Anti-Farming Progression Guardrail)
+  # ----------------------------------------------------------------------------
+  - pool: light
+    nationality: Japan
+    targetName: Shimakaze
+    useClassName: false                # Registers strictly as its own single standalone line
+    baseWeight: 10                    # Choked down to 10% of standard class weight to enforce extreme global rarity
+    targetResourceTotal: 350          # Requires high resource density; lower or higher spending heavily squashes weight
+    additionalDurationMinutes: 90     # Final Build Time: 30m baseline + 90m = 2 Hours total
+
+  # ----------------------------------------------------------------------------
+  # Example 3: Capital Class Assignment with Sequential Compounding Biases
+  # ----------------------------------------------------------------------------
+  - pool: capital
+    nationality: Japan
+    targetName: Yamato
+    useClassName: true
+    baseWeight: 100
+    targetResourceTotal: 2800         # High-tier capital resource target floor
+    additionalDurationMinutes: 240    # Final Build Time: 4h baseline + 4h = 8 Hours total
+    biases:
+      # Compounding bias logic applies sequentially via integer math:
+      # finalWeight = (finalWeight * biasMultiplier) / 100
+      - resourceType: steel
+        resourceThreshold: 800
+        biasMultiplier: 200           # If Steel >= 800: Weight scales up 2.0x (100 * 200 / 100 = 200)
+        
+      - resourceType: ammo
+        resourceThreshold: 600
+        biasMultiplier: 150           # If Ammo >= 600 AND Steel >= 800: Scales another 1.5x (200 * 150 / 100 = 300)
+
+  # ----------------------------------------------------------------------------
+  # Example 4: Modern Context Ship (Isolated via Rare Earths Boundary Split)
+  # ----------------------------------------------------------------------------
+  - pool: aviation
+    nationality: United States
+    targetName: Midway
+    useClassName: true
+    baseWeight: 100
+    targetResourceTotal: 3600
+    additionalDurationMinutes: 360    # Final Build Time: 6h baseline + 6h = 12 Hours total
+    biases:
+      # CRITICAL: This bias flags the ship as a 'Modern pool assignment'. 
+      # It will be completely filtered out unless the player explicitly inputs rareEarths > 0.
+      - resourceType: rare_earths
+        resourceThreshold: 1          # Must spend at least 1 Rare Earth to activate this ship pool context
+        biasMultiplier: 100           # Neutral scale factor; serves cleanly as the context anchor gate
+        
+      - resourceType: bauxite
+        resourceThreshold: 1200
+        biasMultiplier: 250           # If modern pool active and Bauxite >= 1200: Weight scales 2.5x

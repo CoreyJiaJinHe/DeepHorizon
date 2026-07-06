@@ -8,14 +8,13 @@ import {
     uniqueIndex,
     timestamp,
     index,
-    text
+    text,
 } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
+import { sql, relations, } from "drizzle-orm";
 import { shipTemplates } from "./ships"
 import { users } from "./users";
 import { coreResourceTypes } from "./resources"
 
-import { relations } from "drizzle-orm";
 
 // Runtime shipyard entries.
 export const shipyardSlot = pgTable(
@@ -64,6 +63,7 @@ export const shipPoolAssignments = pgTable(
         // Since you mentioned a flat %, if all ships in a pool have a baseWeight of 100, 
         // they all share an equal slice of the pie. If you want a specific ship to be rarer 
         // within that pool, you can lower this value (e.g., to 10).
+        targetResourceTotal: integer("target_resource_total").notNull().default(200),
         baseWeight: integer("base_weight").notNull().default(100),
         craftDurationSeconds: integer("craft_duration_seconds").notNull().default(0),
     },
@@ -97,6 +97,3 @@ export const shipCraftingBiases = pgTable(
 );
 
 
-export const shipPoolAssignmentsRelations = relations(shipPoolAssignments, ({ many }) => ({
-    biases: many(shipCraftingBiases),
-}));

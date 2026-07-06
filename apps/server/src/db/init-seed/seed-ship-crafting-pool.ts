@@ -1,5 +1,9 @@
 import { db } from "../client";
-import { shipPoolAssignments, shipCraftingBiases, craftingPoolEnum, coreResourceTypes } from "../schema";
+import { 
+    shipPoolAssignments,
+    shipCraftingBiases,
+    craftingPoolEnum,
+    coreResourceTypes } from "../schema";
 import { promises as fs } from 'fs';
 import { eq, sql } from "drizzle-orm";
 import path from "path";
@@ -31,6 +35,8 @@ interface PoolShipInput {
     nationality: string;
     targetName: string;
     useClassName: boolean;
+    baseWeight: number;
+    targetResourceTotal?: number;
     additionalDurationMinutes?: number; // Optional minute value to be added onto the pool baseline
     biases?: CraftingBiasInput[];
 }
@@ -68,7 +74,6 @@ function generateBaseDbCode(rawName: string, year: number, nation: string): stri
     const slugNation = nation.toLowerCase().replace(/[\s-]/g, "_");
     return `${slugNation}_${slugName}_${year}_base`; // Strictly 'base' per instructions
 }
-
 export async function seedShipCraftingPoolFromJSON(fileContent: string, unifiedShipsData: ShipAsset[]) {
     const craftingData = JSON.parse(fileContent) as CraftingConfig;
 
@@ -78,9 +83,16 @@ export async function seedShipCraftingPoolFromJSON(fileContent: string, unifiedS
     }
 
     console.log("Commencing ship crafting pool structure resolution mapping...");
-
-    // These arrays collect all configuration rows to write to the database in batch steps
-    const pendingPoolInserts: Array<{ shipTemplateCode: string; pool: CraftingPoolType; baseWeight: number; craftDurationSeconds: number }> = [];
+    
+    //These arrays collect all configuration rows to write to the database in batch steps
+    // Update the tuple shape to capture targetResourceTotal
+    const pendingPoolInserts: Array<{ 
+        shipTemplateCode: string; 
+        pool: CraftingPoolType; 
+        baseWeight: number; 
+        craftDurationSeconds: number;
+        targetResourceTotal: number; // <--- ADDED
+    }> = [];
     const pendingBiasInserts: Array<{ shipTemplateCode: string; resourceType: CoreResourceType; resourceThreshold: number; biasMultiplier: number }> = [];
 
     // Safely extract the structural keys driven directly by your runtime database schema enum
@@ -104,46 +116,36 @@ export async function seedShipCraftingPoolFromJSON(fileContent: string, unifiedS
                 continue;
             }
 
-            let targetDbCodes: string[] = [];
-
-            // Scenario A: Expand full class configuration paths to match all variant base hulls
-            if (entry.useClassName) {
-                if (!matchedAsset.variants || matchedAsset.variants.length === 0) {
-                    targetDbCodes.push(generateBaseDbCode(matchedAsset.shipClass, matchedAsset.launchYear, matchedAsset.nationality));
-                } else {
-                    for (const variant of matchedAsset.variants) {
-                        targetDbCodes.push(generateBaseDbCode(variant.name, variant.launchYear, matchedAsset.nationality));
-                    }
-                }
-            } 
-            // Scenario B: Isolate exact single-hull configuration profiles
-            else {
-                targetDbCodes.push(generateBaseDbCode(matchedAsset.shipClass, matchedAsset.launchYear, matchedAsset.nationality));
-            }
+            // CRITICAL TWO-TIER ENGINE ADJUSTMENT:
+            // Instead of expanding every single variant and flat-mapping weights into the DB,
+            // we isolate the single primary representative base hull code to serve as the class proxy.
+            const representativeDbCode = generateBaseDbCode(matchedAsset.shipClass, matchedAsset.launchYear, matchedAsset.nationality);
 
             // Calculate final compiled duration values completely in code based on the current pool context
             const baseDurationSeconds = getPoolBaseDurationSeconds(pool);
             const dynamicModifierSeconds = (entry.additionalDurationMinutes ?? 0) * 60;
             const totalCalculatedDurationSeconds = baseDurationSeconds + dynamicModifierSeconds;
 
-            // Stash operations for uniform batch execution blocks
-            for (const dbCode of targetDbCodes) {
-                pendingPoolInserts.push({
-                    shipTemplateCode: dbCode,
-                    pool: pool,
-                    baseWeight: 100, // Balanced flat baseline
-                    craftDurationSeconds: totalCalculatedDurationSeconds
-                });
+            // Extract targetResourceTotal or fall back to a reasonable standard balance (e.g., 200)
+            const resolvedTargetResource = entry.targetResourceTotal ?? 200;
 
-                if (entry.biases && entry.biases.length > 0) {
-                    for (const condition of entry.biases) {
-                        pendingBiasInserts.push({
-                            shipTemplateCode: dbCode,
-                            resourceType: condition.resourceType,
-                            resourceThreshold: condition.resourceThreshold,
-                            biasMultiplier: condition.biasMultiplier
-                        });
-                    }
+            // Register the single representative node into the pending inserts array
+            pendingPoolInserts.push({
+                shipTemplateCode: representativeDbCode,
+                pool: pool,
+                baseWeight: entry.baseWeight ?? 100, // Pulled directly from JSON configuration to handle single-hull throttling
+                craftDurationSeconds: totalCalculatedDurationSeconds,
+                targetResourceTotal: resolvedTargetResource
+            });
+
+            if (entry.biases && entry.biases.length > 0) {
+                for (const condition of entry.biases) {
+                    pendingBiasInserts.push({
+                        shipTemplateCode: representativeDbCode,
+                        resourceType: condition.resourceType,
+                        resourceThreshold: condition.resourceThreshold,
+                        biasMultiplier: condition.biasMultiplier
+                    });
                 }
             }
         }
@@ -151,14 +153,16 @@ export async function seedShipCraftingPoolFromJSON(fileContent: string, unifiedS
 
     // 1. Bulk write base pool structural drop groupings
     if (pendingPoolInserts.length > 0) {
-        console.log(`Linking ${pendingPoolInserts.length} base hull pool assignment lines...`);
+        console.log(`Linking ${pendingPoolInserts.length} unique class crafting pool assignment nodes...`);
         await db.insert(shipPoolAssignments)
             .values(pendingPoolInserts)
             .onConflictDoUpdate({
-                target: shipPoolAssignments.shipTemplateCode,
+                target: [shipPoolAssignments.shipTemplateCode, shipPoolAssignments.pool],
                 set: {
                     pool: sql`EXCLUDED.pool`,
-                    craftDurationSeconds: sql`EXCLUDED.craft_duration_seconds`
+                    baseWeight: sql`EXCLUDED.base_weight`,
+                    craftDurationSeconds: sql`EXCLUDED.craft_duration_seconds`,
+                    targetResourceTotal: sql`EXCLUDED.target_resource_total`
                 }
             }); 
     }

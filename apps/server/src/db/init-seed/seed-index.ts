@@ -17,6 +17,7 @@ export * from "./seed-index";
 export * from "./seed-quest";
 export * from "./seed-resources";
 export * from "./seed-ship";
+export * from "./seed-ship-crafting-pool"
 export * from "./seed-user";
 export * from "./seed-world";
 export * from "./utils";

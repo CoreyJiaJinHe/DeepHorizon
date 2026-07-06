@@ -108,7 +108,7 @@ async function main() {
   // 17) Seed audit table.
   await Seed.seedAudit()
   
-
+  await Seed.seedShipCraftingPoolDatabase()
 
 
   

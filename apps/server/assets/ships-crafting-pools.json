@@ -3,18 +3,24 @@
         {
             "nationality": "Japan",
             "targetName": "Fubuki",
-            "useClassName": true
+            "useClassName": true,
+            "baseWeight": 100,
+            "targetResourceTotal": 150
         },
         {
             "nationality": "United States",
             "targetName": "Fletcher",
             "additionalDurationMinutes": 15,
-            "useClassName": true
+            "useClassName": true,
+            "baseWeight": 100,
+            "targetResourceTotal": 200
         },
         {
             "nationality": "Japan",
             "targetName": "Shimakaze",
             "useClassName": false,
+            "baseWeight": 10,
+            "targetResourceTotal": 250,
             "biases": [
                 {
                     "resourceType": "fuel",

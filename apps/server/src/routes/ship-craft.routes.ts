@@ -9,6 +9,7 @@ interface CraftShipBody {
     ammo: number;
     steel: number;
     bauxite: number;
+    rareEarths: number;
     shipyardIndex: number;
 }
 
@@ -28,7 +29,7 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
         { preHandler: [fastify.authenticate] },
         async (request, reply) => {
             const userId = request.user.id;
-            const { fuel, ammo, steel, bauxite, shipyardIndex } = request.body as CraftShipBody;
+            const { fuel, ammo, steel, bauxite, rareEarths, shipyardIndex } = request.body as CraftShipBody;
 
             // Enforce layout constraints before continuing processing operations
             if (shipyardIndex < 0 || shipyardIndex > 9) {
@@ -40,7 +41,7 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
 
             try {
                 const constructionState = await craftService.startShipConstruction(userId, {
-                    fuel, ammo, steel, bauxite, shipyardIndex
+                    fuel, ammo, steel, bauxite, rareEarths, shipyardIndex
                 });
 
                 return reply.status(200).send({

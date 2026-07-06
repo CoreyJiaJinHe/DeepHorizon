@@ -16,6 +16,7 @@ import { worldTemplates,worldStages ,worldStageNodes, worldStageRouteBranches, w
 import {enemyTemplates,enemyTemplateEquipmentSlots, enemyFleets, enemyFleetMembers} from "./enemies"
 import {enemyEncounterPoolFleets, enemyEncounterPools} from "./enemyEncounter"
 import {dropPools} from "./ships-drop-pool"
+import {shipPoolAssignments, shipCraftingBiases} from "./ships-crafting"
 import { playerEquipment } from "./player-equipment";
 // 1. Fleets Relations
 export const fleetsRelations = relations(fleets, ({ many }) => ({
@@ -319,5 +320,23 @@ export const playerEquipmentRelations = relations(playerEquipment, ({ one }) => 
     owner: one(users, {
         fields: [playerEquipment.userId],
         references: [users.id],
+    }),
+}));
+
+
+
+//Ship Crafting Relations
+export const shipPoolAssignmentsRelations = relations(shipPoolAssignments, ({ many, one }) => ({
+    biases: many(shipCraftingBiases),
+    template: one(shipTemplates, {
+        fields: [shipPoolAssignments.shipTemplateCode],
+        references: [shipTemplates.code],
+    }),
+}));
+
+export const shipCraftingBiasesRelations = relations(shipCraftingBiases, ({ one }) => ({
+    assignment: one(shipPoolAssignments, {
+        fields: [shipCraftingBiases.shipTemplateCode],
+        references: [shipPoolAssignments.shipTemplateCode],
     }),
 }));
