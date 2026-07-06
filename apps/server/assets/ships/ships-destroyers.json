@@ -98,7 +98,6 @@
                 "equipmentCode": "wpn_dd_127mm_twin_mk2"
               }
             ]
-
           }
         ]
       },
@@ -281,7 +280,7 @@
           },
           {
             "slotIndex": 1,
-            "equipmentCode": "aux_con_basic_repair_team"
+            "equipmentCode": "aux_con_repair_team_basic"
           }
         ],
         "tierLaunchYears": {

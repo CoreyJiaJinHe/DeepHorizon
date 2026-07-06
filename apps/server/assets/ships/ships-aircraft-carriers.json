@@ -40,11 +40,11 @@
         "defaultEquipmentSlots": [
             {
                 "slotIndex": 0,
-                "equipmentCode": "pln_ftr_type96"
+                "equipmentCode": "pln_ftr_nakajima_a4n_type96"
             },
             {
                 "slotIndex": 1,
-                "equipmentCode": "pln_bmr_type96"
+                "equipmentCode": "pln_bmr_aichi_d1a_type96"
             }
         ],
         "tiers": [
@@ -78,15 +78,15 @@
                 "defaultEquipmentSlots": [
                     {
                         "slotIndex": 0,
-                        "equipmentCode": "pln_ftr_zero_t21"
+                        "equipmentCode": "pln_ftr_mitsubishi_a6m_zero_t21"
                     },
                     {
                         "slotIndex": 1,
-                        "equipmentCode": "pln_bmr_val_t11"
+                        "equipmentCode": "pln_bmr_aichi_d1a_val_t11"
                     },
                     {
                         "slotIndex": 2,
-                        "equipmentCode": "pln_torp_kate_t97"
+                        "equipmentCode": "pln_torp_nakajima_b5n_kate_t97"
                     }
                 ]
             }
