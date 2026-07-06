@@ -1,5 +1,21 @@
 Game Planning. The Game is going to be based off Kantai Collection, a popular Japanese gacha game.
 
+Function to extract google gemini chat
+(function() {
+    let output = "";
+    document.querySelectorAll('message-content, .message-content, [class*="message"]').forEach((msg) => {
+        let text = msg.innerText || msg.textContent;
+        if (text) output += text.trim() + "\n\n-------------------\n\n";
+    });
+    if (output) {
+        console.clear();
+        console.log("%c--- CHAT DATA EXTRACTED SUCCESSFULLY ---", "color: green; font-weight: bold; font-size: 14px;");
+        console.log(output);
+    } else {
+        console.log("No messages found using standard selectors. Let's dump all text:");
+        console.log(document.body.innerText);
+    }
+})();
 
 
 World
@@ -252,3 +268,56 @@ UI
                 Battle-Over Overlay: Fancy Animations to celebrate victory or show defeat, show letter grade, and MVP, then Exp Calculation/Gain. Then go back to Navigation overlay if navigation is not over. If over, go back to main screen.
                 Continuation: appears to ask if the player wants to withdraw (stop here), or go into a night battle, then Battle-Over Overlay
 
+
+
+
+
+2. Progression & Unlock Flow
+Instead of a fragile boolean flag, player progression is gated cleanly by database state in player_base_facilities.
+
+Step 1: The Campaign Gate
+When a player clears a specific campaign bottleneck milestone (e.g., World X-Y First Clear):
+
+The stage-clear handler executes an upsert to initialize the rare_earth_refinery facility at Level 1 for that userId.
+
+Step 2: Frontend Visibility State
+The client checks the user's facility allocation profile:
+
+Facility Level = 0 / Row Missing: Hide rare_earths from the global inventory header. Render the standard 4-input shipyard interface (Classic Tier).
+
+Facility Level >= 1: Unhide rare_earths in the inventory view. Light up the 5th resource input slider on the shipyard screen (Modern Tier).
+
+3. Refactoring ShipCraftService Matrix
+The refactored ShipCraftService will parse inputs through a two-tiered evaluation architecture.
+
+Data Contract Update
+TypeScript
+interface CraftingInput {
+    fuel: number;
+    ammo: number;
+    steel: number;
+    bauxite: number;
+    rareEarths: number; // Evaluated natively as a core resource
+}
+Two-Step Core Logic Loop
+Phase 1: Forking the Era (evaluateCraftingPool)
+The engine intercepts the resource object at the front gate:
+
+If rareEarths === 0:
+
+Route immediately to the Classic Pool Evaluator.
+
+Run traditional math checks to drop ships into historical categories (light, heavy, aviation, capital, misc mapped to WWII/Steam era hulls).
+
+If rareEarths > 0:
+
+Validate that the user actually has the rare_earth_refinery facility unlocked (sanity check).
+
+Route immediately to the Modern Pool Evaluator.
+
+Traditional inputs now map directly to Modern Counterparts (e.g., aviation + rareEarths = Supercarriers; light + rareEarths = Guided Missile Destroyers).
+
+Phase 2: Bias Filtering (executeCraft)
+Update the memory filtering loops to evaluate the rare_earths bias rows.
+
+High amounts of rare_earths can act as steep dynamic multipliers, expanding the weight slice for highly advanced nuclear hulls or stealth auxiliaries within the active modern sub-pool.
