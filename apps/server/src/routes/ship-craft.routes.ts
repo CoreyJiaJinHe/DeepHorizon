@@ -1,6 +1,6 @@
 import { FastifyInstance } from "fastify";
 import { db } from "../db/client";
-import { shipyardSlot } from "../db/schema";
+import { playerAccountCaps, shipyardSlot } from "../db/schema";
 import { eq } from "drizzle-orm";
 import { ShipCraftService } from "../services/ship-craft.service";
 
@@ -19,7 +19,6 @@ interface ClaimShipBody {
 
 export async function shipCraftRoutes(fastify: FastifyInstance) {
     const craftService = new ShipCraftService();
-
     /**
      * POST /api/player/craft-ship
      * Initiates construction. Passes request elements down to the service validation pipeline.
@@ -33,9 +32,9 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
 
             // Enforce layout constraints before continuing processing operations
             if (shipyardIndex < 0 || shipyardIndex > 9) {
-                return reply.status(400).send({ 
-                    error: "Bad Request", 
-                    message: "Shipyard index must be between 0 and 10 active dock limits (0-9)." 
+                return reply.status(400).send({
+                    error: "Bad Request",
+                    message: "Shipyard index must be between 0 and 10 active dock limits (0-9)."
                 });
             }
 
@@ -51,9 +50,9 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
                 });
             } catch (error: any) {
                 fastify.log.error(error, `Failed to initialize crafting run for user ${userId}`);
-                return reply.status(400).send({ 
-                    error: "Crafting Order Denied", 
-                    message: error.message || "Unable to complete building setup operation context." 
+                return reply.status(400).send({
+                    error: "Crafting Order Denied",
+                    message: error.message || "Unable to complete building setup operation context."
                 });
             }
         }
@@ -68,34 +67,73 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
         { preHandler: [fastify.authenticate] },
         async (request, reply) => {
             const userId = request.user.id;
-
+            console.log(userId)
             try {
+                // 1. Fetch player account capacities to calculate total allowed slots
+                const accountCaps = await db.query.playerAccountCaps.findFirst({
+                    where: eq(playerAccountCaps.userId, userId) // Fixed: changed from shipyardSlot.userId
+                });
+
+                // Fallback to base values if no specific caps row exists yet
+                const baseSlots = accountCaps?.shipyardBuildBaseSlots ?? 1; // adjust default base as needed
+                const bonusSlots = accountCaps?.shipyardBuildBonusSlots ?? 0;
+
+                // Total unlocked slots clamped to a maximum of 10
+                const maxUnlockedSlots = Math.min(baseSlots + bonusSlots, 10);
+
+                // 2. Fetch the slots currently in use
                 const activeSlots = await db.query.shipyardSlot.findMany({
                     where: eq(shipyardSlot.userId, userId)
                 });
 
-                const now = Date.now();
-                const mappedSlots = activeSlots.map(slot => {
-                    const remainingMs = slot.endsAt.getTime() - now;
-                    return {
-                        shipyardIndex: slot.shipyardIndex,
-                        shipTemplateCode: slot.shipTemplateCode,
-                        startedAt: slot.startedAt,
-                        endsAt: slot.endsAt,
-                        isComplete: remainingMs <= 0,
-                        remainingSeconds: remainingMs > 0 ? Math.floor(remainingMs / 1000) : 0
-                    };
-                });
+                // Key the active slots by index for $O(1)$ lookups while building the array
+                const activeSlotsMap = new Map(activeSlots.map(slot => [slot.shipyardIndex, slot]));
 
-                return reply.status(200).send({ 
-                    success: true, 
-                    slots: mappedSlots 
+                const now = Date.now();
+                const totalSlotsCount = 10;
+                const completeSlotsArray = [];
+
+                // 3. Build a deterministic array of exactly 10 slots
+                for (let index = 0; index < totalSlotsCount; index++) {
+                    // Determine core availability state
+                    const isUnlocked = index < maxUnlockedSlots;
+                    const activeBuilding = activeSlotsMap.get(index);
+
+                    let availability: 'available' | 'locked' | 'in_use' = 'locked';
+                    let buildDetails = null;
+
+                    if (isUnlocked) {
+                        if (activeBuilding) {
+                            availability = 'in_use';
+                            const remainingMs = activeBuilding.endsAt.getTime() - now;
+                            buildDetails = {
+                                shipTemplateCode: activeBuilding.shipTemplateCode,
+                                startedAt: activeBuilding.startedAt,
+                                endsAt: activeBuilding.endsAt,
+                                isComplete: remainingMs <= 0,
+                                remainingSeconds: remainingMs > 0 ? Math.floor(remainingMs / 1000) : 0
+                            };
+                        } else {
+                            availability = 'available';
+                        }
+                    }
+
+                    completeSlotsArray.push({
+                        shipyardIndex: index,
+                        availability,
+                        buildDetails
+                    });
+                }
+
+                return reply.status(200).send({
+                    success: true,
+                    slots: completeSlotsArray
                 });
             } catch (error: any) {
                 fastify.log.error(error, `Failed to fetch shipyard profile for user ${userId}`);
-                return reply.status(500).send({ 
-                    error: "Internal Server Error", 
-                    message: "Unable to retrieve current dock layout tracker details." 
+                return reply.status(500).send({
+                    error: "Internal Server Error",
+                    message: "Unable to retrieve current dock layout tracker details."
                 });
             }
         }
@@ -122,9 +160,9 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
                 });
             } catch (error: any) {
                 fastify.log.error(error, `Failed to claim ship asset inside slot ${shipyardIndex} for user ${userId}`);
-                return reply.status(400).send({ 
-                    error: "Claim Order Denied", 
-                    message: error.message || "Failed to process target fleet transfer request." 
+                return reply.status(400).send({
+                    error: "Claim Order Denied",
+                    message: error.message || "Failed to process target fleet transfer request."
                 });
             }
         }
