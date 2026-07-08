@@ -24,15 +24,18 @@ export async function getMetaData() {
     const speeds = (shipSpeedEnum as any).enumValues || [];
     const ranges = (shipRangeEnum as any).enumValues || [];
     const equipmentTypes = (equipmentTagEnum as any).enumValues || [];
+    const equipBehaviorKeyTypes = (equipmentBehaviorKeyEnum as any).enumValues || [];
     const rawTemplates = await db.select({
         code: equipmentTemplates.code,
-        type: equipmentTemplates.type
+        type: equipmentTemplates.type,
+        name: equipmentTemplates.name
     }).from(equipmentTemplates);
     const resourceValues = (resourceTypes as any).enumValues || [];
     // Extract the direct weapon codes array safely
     const availableTemplates = rawTemplates.map(item => ({
         code: item.code,
-        type: item.type
+        type: item.type,
+        name: item.name
     }));
     return {
         shipTypes,
@@ -40,6 +43,7 @@ export async function getMetaData() {
         speeds,
         ranges,
         equipmentTypes,
+        equipBehaviorKeyTypes,
         equipmentTemplates: availableTemplates,
         resourceTypes: resourceValues
     };
@@ -291,7 +295,7 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
     // 4. Persistence Block
     // Resolve safe target paths using your design layout configuration parameters
     const targetFolder = path.resolve(envPath);
-    const safeFileName = `${formData.shipClass.toLowerCase().replace(/[\s-]/g, '_')}_generation.json`;
+    const safeFileName = `${formData.shipType.toLowerCase().replace(/[\s-]/g, '_')}_generation.json`;
     const targetFilePath = path.join(targetFolder, safeFileName);
 
     let outputCollection: UnifiedJsonClass[] = [];

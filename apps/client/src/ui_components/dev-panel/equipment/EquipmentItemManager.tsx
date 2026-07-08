@@ -5,11 +5,13 @@ import {type EquipmentData,} from './types'
 
 interface EquipmentItemManagerProps {
     equipmentData: EquipmentData[];
+    equipmentFamily: any;
+    schema: any;
     setEquipmentData: (updater: (prevItems: EquipmentData[]) => EquipmentData[]) => void;
     handleRemoveEquipment: (vIdx: number) => void;
 }
 
-export function EquipmentItemManager({ equipmentData, setEquipmentData, handleRemoveEquipment }: EquipmentItemManagerProps) {
+export function EquipmentItemManager({ equipmentData, equipmentFamily, schema, setEquipmentData, handleRemoveEquipment }: EquipmentItemManagerProps) {
     const handleUpdateCard = (index: number, updatedFields: Partial<EquipmentData>) => {
         setEquipmentData((prev) => prev.map((item, i) => i === index ? { ...item, ...updatedFields } : item));
     };
@@ -27,6 +29,9 @@ export function EquipmentItemManager({ equipmentData, setEquipmentData, handleRe
         }]);
     };
 
+    // console.log("Schema")
+    // console.log(schema)
+
     return (
         <div style={{ background: '#161622', padding: '20px', borderRadius: '6px', border: '1px solid #2d3748' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px', alignItems: 'center' }}>
@@ -40,6 +45,8 @@ export function EquipmentItemManager({ equipmentData, setEquipmentData, handleRe
                 <EquipmentItemCard
                     key={`equipment-item-${vIdx}`}
                     equipment={v}
+                    equipmentFamily ={equipmentFamily}
+                    schema={schema}
                     vIdx={vIdx}
                     onUpdateEquipment={(fields: Partial<EquipmentData>) => handleUpdateCard(vIdx, fields)}
                     onRemoveEquipment={() => handleRemoveEquipment(vIdx)}

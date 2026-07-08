@@ -20,7 +20,7 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         ranges: string[];
         equipBehaviorKeyTypes: string[];
         equipmentTypes: string[];
-        equipmentTemplates: { code: string; type: string }[];
+        equipmentTemplates: { code: string; type: string, name?:string }[];
         resourceTypes: string[];
     }>({
         nationalities: [], speeds: [], ranges: [], equipBehaviorKeyTypes: [], equipmentTypes: [], equipmentTemplates: [], resourceTypes: []
@@ -30,7 +30,7 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
     const [equipmentData, setEquipmentData] = useState<any>({
         equipmentFamilyCode: '', //I need to translate this to simply groupCode
         equipmentType: '',       //same here to 'type'
-        behaviorKey: '',         //the rest are fine.
+        behaviorKey: 'none',         //the rest are fine.
         range: '',
         serviceYear: 1900,
         nationality: '',
@@ -44,8 +44,8 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                 const res = await fetch(`${apiUrl}/dev/api/dev-metadata`);
                 if (res.ok) {
                     const data = await res.json();
-                    console.log(data)
                     setSchema(data);
+                    console.log(schema)
                     setEquipmentData((prev: any) => ({
                         ...prev,
                         equipmentType: data.equipmentTypes[0] || '',
@@ -78,28 +78,28 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         }));
     };
 
-    // Handlers for Evolution Links
-    const handleAddEvolutionLink = () => {
-        setEquipmentData((prev: any) => ({
-            ...prev,
-            evolutionLinks: [...prev.evolutionLinks, { from: '', to: '' }]
-        }));
-    };
+    // // Handlers for Evolution Links
+    // const handleAddEvolutionLink = () => {
+    //     setEquipmentData((prev: any) => ({
+    //         ...prev,
+    //         evolutionLinks: [...prev.evolutionLinks, { from: '', to: '' }]
+    //     }));
+    // };
 
-    const handleUpdateEvolutionLink = (index: number, key: 'from' | 'to', value: string) => {
-        setEquipmentData((prev: any) => {
-            const updatedLinks = [...prev.evolutionLinks];
-            updatedLinks[index] = { ...updatedLinks[index], [key]: value };
-            return { ...prev, evolutionLinks: updatedLinks };
-        });
-    };
+    // const handleUpdateEvolutionLink = (index: number, key: 'from' | 'to', value: string) => {
+    //     setEquipmentData((prev: any) => {
+    //         const updatedLinks = [...prev.evolutionLinks];
+    //         updatedLinks[index] = { ...updatedLinks[index], [key]: value };
+    //         return { ...prev, evolutionLinks: updatedLinks };
+    //     });
+    // };
 
-    const handleRemoveEvolutionLink = (index: number) => {
-        setEquipmentData((prev: any) => ({
-            ...prev,
-            evolutionLinks: prev.evolutionLinks.filter((_: any, idx: number) => idx !== index)
-        }));
-    };
+    // const handleRemoveEvolutionLink = (index: number) => {
+    //     setEquipmentData((prev: any) => ({
+    //         ...prev,
+    //         evolutionLinks: prev.evolutionLinks.filter((_: any, idx: number) => idx !== index)
+    //     }));
+    // };
     
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value, type } = e.target;
@@ -134,20 +134,20 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
             evolutionLinks: finalizedEvolutionLinks
         };
         
-
-        // Filter out transient local UI properties if necessary
-        const cleanPayload = JSON.parse(
-            JSON.stringify(finalPayload, (key, value) => {
-                if (['hasStats', 'hasEquipment'].includes(key)) return undefined;
-                return value;
-            })
-        );
+        console.log(finalPayload)
+        // // Filter out transient local UI properties if necessary
+        // const cleanPayload = JSON.parse(
+        //     JSON.stringify(finalPayload, (key, value) => {
+        //         if (['hasStats', 'hasEquipment'].includes(key)) return undefined;
+        //         return value;
+        //     })
+        // );
 
         try {
             const response = await fetch(`${apiUrl}/dev/api/equipment`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(cleanPayload)
+                body: JSON.stringify(finalPayload)
             });
             if (response.ok) {
                 setStatusMsg('✅ Configuration written successfully.');
@@ -220,7 +220,10 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
                                 <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                     <span>Family/Group Code:</span>
-                                    <input type="text" name="equipmentFamilyCode" value={equipmentData.equipmentFamilyCode} onChange={handleInputChange} required style={inputStyle} />
+                                    <input type="text" name="equipmentFamilyCode" 
+                                    value={equipmentData.equipmentFamilyCode} onChange={handleInputChange} 
+                                    placeholder = "wpn_dd_127mm or wpn_ic_dahlgren"
+                                    required style={inputStyle} />
                                 </label>
                                 <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                     <span>Equipment Type:</span>
@@ -272,6 +275,8 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                             </h4>
                             <EquipmentItemManager
                                 equipmentData={equipmentData.items}
+                                equipmentFamily={equipmentData}
+                                schema={schema}
                                 setEquipmentData={handleSetItems} 
                                 handleRemoveEquipment={handleRemoveEquipment} 
                             />
