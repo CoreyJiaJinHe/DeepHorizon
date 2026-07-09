@@ -35,7 +35,7 @@ export function VariantManager({
 
     const handleBulkSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        
+
         // Split by lines and parse "Name, Year" or just "Name"
         const lines = bulkText.split('\n');
         const newVariants: Variant[] = [];
@@ -52,7 +52,7 @@ export function VariantManager({
             if (lastCommaIndex !== -1) {
                 const possibleName = trimmed.substring(0, lastCommaIndex).trim();
                 const possibleYear = parseInt(trimmed.substring(lastCommaIndex + 1).trim(), 10);
-                
+
                 if (possibleName) {
                     name = possibleName;
                 }
@@ -80,7 +80,7 @@ export function VariantManager({
 
     return (
         <div style={{ background: '#161622', padding: '20px', borderRadius: '6px', border: '1px solid #2d3748', position: 'relative' }}>
-            
+
             {/* Header Toolbar */}
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px', alignItems: 'center' }}>
                 <h4 style={{ margin: 0, color: '#fc8181' }}>Sister Vessel Variants Layer Architecture</h4>
@@ -101,9 +101,9 @@ export function VariantManager({
                     </button>
                 </div>
             </div>
-{/* Global Fixed Modal Backdrop */}
+            {/* Global Fixed Modal Backdrop */}
             {isBulkMode && (
-                <div 
+                <div
                     style={{
                         position: 'fixed',
                         top: 0, left: 0, right: 0, bottom: 0,
@@ -119,7 +119,7 @@ export function VariantManager({
                     onClick={() => { setIsBulkMode(false); setBulkText(''); }} // Closes if clicking backdrop
                 >
                     {/* The Fixed-Size Modal Card */}
-                    <div 
+                    <div
                         style={{
                             background: '#161622',
                             border: '1px solid #4a5568',
@@ -139,7 +139,7 @@ export function VariantManager({
                         <p style={{ color: '#a0aec0', fontSize: '13px', margin: '0 0 15px 0', lineHeight: '1.4' }}>
                             Enter one variant per line format: <strong>Name, Launch Year</strong> (e.g. <code>HMS Hood, 1941</code>). Omitted years default to <code>{shipData.launchYear}</code>.
                         </p>
-                        
+
                         <textarea
                             value={bulkText}
                             onChange={(e) => setBulkText(e.target.value)}

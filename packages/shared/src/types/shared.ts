@@ -29,4 +29,4 @@ export const STAT_KEY = [
     "luck",
 ] as const
 
-export type Statkey = typeof STAT_KEY[number];
+export type StatKey = typeof STAT_KEY[number];

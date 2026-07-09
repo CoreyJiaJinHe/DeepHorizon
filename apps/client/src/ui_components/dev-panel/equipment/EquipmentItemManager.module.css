@@ -1,0 +1,40 @@
+.equipmentItemManagerRoot {
+  background: var(--dev-bg, #161622);
+  padding: 20px;
+  border-radius: 6px;
+  /* Thickened border weight for crisp visibility in light environments */
+  border: 2px solid var(--dev-nav-bg, #2d3748);
+}
+
+.equipmentItemManagerHeader {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 15px;
+  align-items: center;
+}
+
+.equipmentItemManagerTitle {
+  margin: 0;
+  color: var(--dev-tab-active, #fc8181);
+  font-size: 14px;
+}
+
+.equipmentItemManagerAddBtn {
+  background: #3182ce;
+  color: var(--dev-text, #ffffff);
+  border: none;
+  padding: 6px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: opacity 0.2s ease;
+}
+
+.equipmentItemManagerAddBtn:hover {
+  opacity: 0.9;
+}
+
+.equipmentItemManagerGrid {
+  display: grid;
+  gap: 15px;
+}

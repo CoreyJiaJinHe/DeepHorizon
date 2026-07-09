@@ -1,0 +1,347 @@
+/* ==========================================================================
+   Equipment Item Upgrade Level Row Workspace Styles
+   ========================================================================== */
+
+.equipmentUpgradeRowRoot {
+  background: var(--dev-bg, #111424);
+  padding: 12px;
+  border-radius: 4px;
+  margin-bottom: 12px;
+  border-left: 3px solid var(--dev-tab-active, #319795);
+  box-sizing: border-box;
+}
+
+.equipmentUpgradeRowHeader {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.equipmentUpgradeRowLabelText {
+  font-size: 12px;
+  color: var(--dev-text, #cbd5e0);
+}
+
+.equipmentUpgradeRowInput {
+  width: 100%;
+  padding: 6px;
+  background: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #fff);
+  border: 1px solid #4a5568;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+}
+
+.equipmentUpgradeRowInputCompact {
+  width: 100%;
+  padding: 6px;
+  background: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #fff);
+  border: 1px solid #4a5568;
+  box-sizing: border-box;
+  margin-bottom: 0;
+  max-width: 120px;
+}
+
+.equipmentUpgradeRowInputSpecific {
+  width: 130px;
+  margin-bottom: 0;
+}
+
+.equipmentUpgradeRowCheckboxLabel {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.equipmentUpgradeRowControlBtn {
+  background: #4a5568;
+  border: none;
+  padding: 4px 10px;
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.equipmentUpgradeRowDeleteBtn {
+  background: #9b2c2c;
+  border: none;
+  padding: 2px 8px;
+  color: #fff;
+  font-size: 10px;
+  margin-left: auto;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.equipmentUpgradeRowBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.equipmentUpgradeRowInstructionsWrapper {
+  text-align: left;
+  width: 100%;
+}
+
+.equipmentUpgradeRowInstructions {
+  font-size: 11px;
+  color: #a0aec0;
+  margin: 0;
+}
+
+.equipmentUpgradeRowTabContainer {
+  display: flex;
+  border-bottom: 1px solid #4a5568;
+  margin-top: 8px;
+}
+
+.equipmentUpgradeRowTabButton {
+  padding: 6px 12px;
+  color: #fff;
+  border: none;
+  border-radius: 4px 4px 0 0;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: bold;
+  margin-right: 2px;
+}
+
+.equipmentUpgradeRowContentArea {
+  background: #16192b;
+  padding: 10px;
+  border-radius: 0 0 4px 4px;
+}
+
+.equipmentUpgradeRowResourceGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.equipmentUpgradeRowResourceField {
+  display: flex;
+  flex-direction: column;
+}
+
+.equipmentUpgradeRowResourceLabel {
+  font-size: 10px;
+  color: #718096;
+  text-transform: capitalize;
+}
+
+.equipmentUpgradeRowResourceInput {
+  padding: 4px;
+  margin-bottom: 0;
+}
+
+.equipmentUpgradeRowCustomCostsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+  background: #1a1d36;
+  padding: 6px;
+  border-radius: 3px;
+}
+
+.equipmentUpgradeRowCustomCostItem {
+  display: flex;
+  align-items: center;
+  background: var(--dev-nav-bg, #2d3748);
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid #4a5568;
+}
+
+.equipmentUpgradeRowCustomCostLabel {
+  font-size: 10px;
+  color: #fc8181;
+  flex-grow: 1;
+  text-transform: capitalize;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.equipmentUpgradeRowCustomCostInput {
+  width: 45px;
+  padding: 2px;
+  margin-bottom: 0;
+  font-size: 11px;
+  text-align: center;
+}
+
+.equipmentUpgradeRowRemoveBtn {
+  background: none;
+  border: none;
+  color: #e53e3e;
+  margin-left: 4px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.equipmentUpgradeRowActionFlex {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.equipmentUpgradeRowSelect {
+  width: 100%;
+  padding: 6px;
+  background: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #fff);
+  border: 1px solid #4a5568;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+  height: 31px;
+}
+
+.equipmentUpgradeRowSelectCompact {
+  width: 100%;
+  padding: 6px;
+  background: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #fff);
+  border: 1px solid #4a5568;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+  height: 31px;
+  maxWidth: 180px;
+}
+
+.equipmentUpgradeRowResourceSelect {
+  margin-bottom: 0;
+  width: 180px;
+  height: 24px;
+  padding: 2px;
+  font-size: 11px;
+}
+
+.equipmentUpgradeRowAddBtn {
+  background: #4a5568;
+  color: #fff;
+  border: none;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.equipmentUpgradeRowStatsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.equipmentUpgradeRowStatItem {
+  display: flex;
+  align-items: center;
+  background: var(--dev-bg, #1a202c);
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--dev-nav-bg, #2d3748);
+}
+
+.equipmentUpgradeRowStatLabel {
+  font-size: 10px;
+  color: var(--dev-text, #cbd5e0);
+  flex-grow: 1;
+}
+
+.equipmentUpgradeRowStatInput {
+  width: 45px;
+  padding: 2px;
+  margin-bottom: 0;
+  font-size: 11px;
+  text-align: center;
+}
+
+.equipmentUpgradeRowFodderCostsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.equipmentUpgradeRowFodderCostItem {
+  display: flex;
+  align-items: center;
+  background: var(--dev-nav-bg, #2d3748);
+  padding: 4px 8px;
+  border-radius: 3px;
+  border: 1px solid #4a5568;
+}
+
+.equipmentUpgradeRowFodderText {
+  font-size: 11px;
+  color: #63b3ed;
+  flex-grow: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: start;
+}
+
+.equipmentUpgradeRowFodderInput {
+  width: 30px;
+  padding: 2px;
+  margin-bottom: 0;
+  font-size: 11px;
+  text-align: center;
+}
+
+.equipmentUpgradeRowFodderRemoveBtn {
+  background: none;
+  border: none;
+  color: #e53e3e;
+  margin-left: 6px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.equipmentUpgradeRowFodderManualInput {
+  margin-bottom: 0;
+  width: 220px;
+  height: 26px;
+  font-size: 11px;
+}
+
+.equipmentUpgradeRowFodderSelect {
+  margin-bottom: 0;
+  width: 240px;
+  height: 26px;
+  padding: 2px;
+  font-size: 11px;
+}
+
+.equipmentUpgradeRowAddFodderBtn {
+  background: #2b6cb0;
+  color: #fff;
+  border: none;
+  padding: 4px 10px;
+  font-size: 11px;
+  cursor: pointer;
+  border-radius: 3px;
+  height: 26px;
+}
+
+.equipmentUpgradeRowEmptyState {
+  text-align: center;
+  padding: 10px;
+  color: #718096;
+  font-size: 11px;
+}
+
+/* Tab Conditional Dynamic States */
+.equipmentUpgradeRowTabActive {
+  background: var(--dev-tab-active, #319795);
+}
+
+.equipmentUpgradeRowTabInactive {
+  background: var(--dev-nav-bg, #2d3748);
+}

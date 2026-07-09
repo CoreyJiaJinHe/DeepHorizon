@@ -1,0 +1,132 @@
+.evolutionLinksManagerRoot {
+  background: var(--dev-bg, #1a202c);
+  padding: 12px;
+  border-radius: 4px;
+  border: 2px solid var(--dev-nav-bg, #2d3748);
+}
+
+.evolutionLinksManagerHeader {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  align-items: center;
+}
+
+.evolutionLinksManagerTitle {
+  color: var(--dev-tab-active, #ecc94b);
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.evolutionLinksManagerAddBtn {
+  border: none;
+  padding: 2px 6px;
+  cursor: pointer;
+  border-radius: 3px;
+  font-size: 12px;
+  flex-shrink: 0;
+/* 1. Default (Dark Mode) settings */
+  background: #00ffff; /* vibrant cyan */
+  color: #111424;     /* dark contrast text so it's readable */
+}
+
+/* 2. Light Mode Override: Explicitly swap to an accessible light-theme cyan/teal */
+:global([data-dev-theme="light"]) .evolutionLinksManagerAddBtn {
+  background: #007a8a; /* Deep, readable cyan/teal */
+  color: #ffffff;     /* Crisp white text for contrast */
+}
+
+
+.evolutionLinksManagerContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.evolutionLinksManagerCard {
+  background: var(--dev-nav-bg, #111424);
+  padding: 8px;
+  border-radius: 4px;
+  border: 2px solid var(--dev-nav-bg, #2d3748);
+}
+
+.evolutionLinksManagerRowGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.evolutionLinksManagerFormRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.evolutionLinksManagerLabel {
+  font-size: 10px;
+  color: var(--dev-text, #a0aec0);
+  width: 35px;
+  flex-shrink: 0;
+}
+
+/* Base utility for input composition */
+.evolutionLinksManagerInput {
+  padding: 6px;
+  background: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #ffffff);
+  border: 1px solid var(--dev-nav-bg, #4a5568);
+  font-size: 11px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Composition rules for selectors and dynamic inputs */
+/* Shared structural layout style for both inputs and selects */
+.evolutionLinksManagerFieldBase {
+  padding: 6px;
+  background: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #ffffff);
+  border: 1px solid var(--dev-nav-bg, #4a5568);
+  font-size: 11px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.evolutionLinksManagerSelect {
+  height: 27px; /* Fallback safe explicit adjustments if needed */
+}
+
+.evolutionLinksManagerToggleBtn {
+  background: var(--dev-nav-bg, #4a5568);
+  color: var(--dev-text, #ffffff);
+  border: none;
+  padding: 4px;
+  font-size: 9px;
+  cursor: pointer;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.evolutionLinksManagerActionRow {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.evolutionLinksManagerRemoveBtn {
+  border: none;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  border-radius: 3px;
+/* 1. Default (Dark Mode) settings */
+  background: rgb(248, 170, 170); /* Soft pastel red */
+  color: #111424;                /* Dark text so it doesn't wash out */
+}
+
+/* 2. Light Mode Override: Explicitly swap to a stronger red layout variant */
+:global([data-dev-theme="light"]) .evolutionLinksManagerRemoveBtn {
+  background: #c53030; /* Strong crimson red */
+  color: #ffffff;      /* Crisp white text for contrast */
+}

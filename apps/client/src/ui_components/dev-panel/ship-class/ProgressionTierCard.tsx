@@ -317,32 +317,20 @@ export function ProgressionTierCard({
                 </div>
 
                 {/* 4. REUSED HARDPOINT SLOTS MATRIX LAYOUT MANAGER */}
-                <div style={{ flex: 1, background: '#0f0f13', padding: '10px', borderRadius: '4px', borderLeft: '3px solid #553c9a', borderBottom: '1px solid #2d3748', }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                        <h5 style={{ margin: '25px 0 10px 0', color: '#9f7aea', fontWeight: 'bold' }}>
-                            🛠️ Tier Loadout Configuration
-                        </h5>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                onUpdateTier({
-                                    ...tier,
-                                    defaultEquipmentSlots: tier.defaultEquipmentSlots ? undefined : []
-                                });
-                            }}
-                            style={{ background: '#2d3748', color: '#cbd5e0', border: 'none', padding: '2px 8px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
-                        >
-                            {tier.defaultEquipmentSlots ? "Reset to Baseline Gear" : "⚙️ Customize Tier Loadout"}
-                        </button>
-                    </div>
-
+                <div style={{
+                    flexDirection:'column',
+                    display: 'flex',
+                    flex: 1,
+                    background: '#0f0f13',
+                    padding: '10px',
+                    }}>
                     {tier.defaultEquipmentSlots ? (
                         <HardpointLayoutManager
                             slotCount={activeSlotCount}
                             equipmentSlots={tier.defaultEquipmentSlots}
                             equipmentTemplates={schema.equipmentTemplates}
                             allowedEquipmentTypes={tier.allowedEquipmentTypes || shipData.allowedEquipmentTypes}
-                            title=""
+                            title="🛠️ Tier Loadout Configuration"
                             onSlotChange={(slotIndex, equipmentCode) => {
                                 const currentSlots = tier.defaultEquipmentSlots || [];
                                 const filtered = currentSlots.filter(s => s.slotIndex !== slotIndex);
@@ -356,9 +344,33 @@ export function ProgressionTierCard({
                         />
                     ) : (
                         <span style={{ fontSize: '11px', color: '#718096', fontStyle: 'italic', display: 'block', marginTop: '12px' }}>
-                            Inheriting standard inventory loadout parameters configured on the baseline shell.
+                            Currently inheriting standard inventory loadout parameters configured on the baseline shell.
                         </span>
                     )}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                onUpdateTier({
+                                    ...tier,
+                                    defaultEquipmentSlots: tier.defaultEquipmentSlots ? undefined : []
+                                });
+                            }}
+                            style={{bottom:'16px',
+                                alignSelf: 'center',
+                                marginTop:'auto',
+                                background: '#2d3748',
+                                color: '#cbd5e0',
+                                border: 'none',
+                                padding: '4px 8px',
+                                fontSize: '10px',
+                                borderRadius: '3px',
+                                cursor: 'pointer' }}
+                        >
+                            {tier.defaultEquipmentSlots ? "Reset to Baseline Gear" : "⚙️ Customize Tier Loadout"}
+                        </button>
+                    {/* </div> */}
+
+                    
                 </div>
 
             </div>

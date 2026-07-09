@@ -1,4 +1,6 @@
 
+import styles from './AllowedEquipmentManager.module.css';
+
 interface AllowedEquipmentManagerProps {
   equipmentTypes: string[];
   selectedTypes: string[];
@@ -22,15 +24,15 @@ export function AllowedEquipmentManager({
   };
 
   return (
-    <div style={{ background: '#161622', padding: '15px', borderRadius: '6px', border: '1px solid #2d3748' }}>
+    <div className={styles.equipmentManagerRoot}>
       {title && title.trim() !== "" && (
-        <h4 style={{ margin: '0 0 10px 0', color: '#b7791f', borderBottom: '1px solid #2d3748', paddingBottom: '5px' }}>
+        <h4 className={styles.equipmentManagerTitle}>
             {title}
         </h4>
         )}
-      <div>
+      <div className={styles.equipmentGridList}>
         {equipmentTypes.map(t => (
-          <label key={t} style={{ display: 'flex', gap: '2px', fontSize: '14px', alignItems: 'center', cursor: 'pointer' }}>
+          <label key={t} className={styles.equipmentLabelRow}>
             <input 
               type="checkbox" 
               checked={selectedTypes.includes(t)} 

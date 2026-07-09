@@ -1,0 +1,205 @@
+/* Component Root & Theme Mapping */
+.equipmentCreatorRoot {
+  padding: 25px;
+  background: var(--dev-bg, #0f0f13);
+  color: var(--dev-text, #e2e8f0);
+  font-family: monospace;
+}
+
+/* Core Form Fields */
+.equipmentCreatorInput {
+  width: 100%;
+  padding: 6px;
+  background: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #fff);
+  border: 1px solid #4a5568;
+  box-sizing: border-box;
+}
+
+.equipmentCreatorSelect {
+  composes: equipmentCreatorInput;
+  height: 31px;
+}
+
+.equipmentCreatorFilterSelect {
+  composes: equipmentCreatorSelect;
+  width: 160px;
+  border: 1px solid var(--dev-tab-active, #ecc94b);
+}
+
+/* Header Section */
+.equipmentCreatorHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid #2d3748;
+  padding-bottom: 10px;
+}
+
+.equipmentCreatorTitle {
+  color: var(--dev-tab-active, #ecc94b);
+  margin: 0;
+}
+
+.equipmentCreatorHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.equipmentCreatorFilterLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.equipmentCreatorFilterText {
+  color: #4fd1c5;
+  font-weight: bold;
+}
+
+/* Layout Containers */
+.equipmentCreatorMainContainer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20px;
+}
+
+.equipmentCreatorSidebar {
+  width: 280px;
+  min-width: 280px;
+  margin-right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.equipmentCreatorSidebarHeading {
+  border-bottom: 1px solid #2d3748;
+  padding-bottom: 5px;
+  margin: 0 0 5px 0;
+  color: #a0aec0;
+}
+
+.equipmentCreatorFamilyList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 75vh;
+  overflow-y: auto;
+}
+
+/* Cards & Lists */
+.equipmentCreatorEmptyState {
+  padding: 15px;
+  background: var(--dev-nav-bg, #1a202c);
+  color: #718096;
+  border: 1px dashed #4a5568;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.equipmentCreatorFamilyCard {
+  background: var(--dev-nav-bg, #1a202c);
+  padding: 12px;
+  border-radius: 4px;
+  border: 1px solid #2d3748;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  cursor: pointer;
+}
+
+.equipmentCreatorFamilyCardTitle {
+  font-weight: bold;
+  color: var(--dev-tab-active, #ecc94b);
+  margin-bottom: 4px;
+}
+
+.equipmentCreatorFamilyCardDetails {
+  font-size: 12px;
+  color: var(--dev-text, #cbd5e0);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+/* Form Layout Components */
+.equipmentCreatorForm {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.equipmentCreatorInnerRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid #2d3748;
+}
+
+.equipmentCreatorCoreSettings {
+  order: 1;
+  padding: 20px;
+  min-width: 260px;
+}
+
+.equipmentCreatorFormLabelGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.equipmentCreatorDivider {
+  border: none;
+  border-top: 1px solid #2d3748;
+  margin: 10px 0;
+}
+
+.equipmentCreatorEvolutionLinks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 800px;
+  overflow-y: auto;
+}
+
+.equipmentCreatorItemsLayer {
+  order: 2;
+  width: 100%;
+  padding: 20px;
+}
+
+.equipmentCreatorItemsHeading {
+  margin: 0 0 15px 0;
+  color: #4fd1c5;
+  border-bottom: 2px solid #2d3748;
+  padding-bottom: 10px;
+}
+
+/* Footer Section */
+.equipmentCreatorFooter {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  border-top: 2px solid #2d3748;
+  padding-top: 15px;
+  gap: 20px;
+}
+
+.equipmentCreatorStatus {
+  color: var(--dev-tab-active, #ecc94b);
+  font-weight: bold;
+}
+
+.equipmentCreatorSubmitBtn {
+  padding: 12px 35px;
+  background: #319795;
+  color: #fff;
+  font-weight: bold;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 15px;
+}

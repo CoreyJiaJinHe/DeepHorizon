@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { EquipmentItemManager} from './EquipmentItemManager';
-import {EvolutionLinksManager} from './EvolutionLinksManager'
-
-
-import {type EquipmentData, type EquipmentFamilyData} from './types'
+import { EquipmentItemManager } from './EquipmentItemManager';
+import { EvolutionLinksManager } from './EvolutionLinksManager'
+import { type Nationality } from "@deephorizon/shared"
+import styles from './EquipmentCreatorPanel.module.css';
+import { type EquipmentData, type EquipmentFamilyData, type EvolutionLink, type SchemaConfig } from './types'
 
 interface EquipmentCreatorPanelProps {
     apiUrl: string;
@@ -14,28 +14,26 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
     const [statusMsg, setStatusMsg] = useState('');
     const [equipmentFamilyList, setEquipmentFamilyList] = useState<any[]>([]);
 
-    const [schema, setSchema] = useState<{
-        nationalities: string[];
-        speeds: string[];
-        ranges: string[];
-        equipBehaviorKeyTypes: string[];
-        equipmentTypes: string[];
-        equipmentTemplates: { code: string; type: string, name?:string }[];
-        resourceTypes: string[];
-    }>({
-        nationalities: [], speeds: [], ranges: [], equipBehaviorKeyTypes: [], equipmentTypes: [], equipmentTemplates: [], resourceTypes: []
+    const [schema, setSchema] = useState<SchemaConfig>({
+        nationalities: [],
+        speeds: [],
+        ranges: [],
+        equipBehaviorKeyTypes: [],
+        equipmentTypes: [],
+        equipmentTemplates: [],
+        resourceTypes: []
     });
 
-
-    const [equipmentData, setEquipmentData] = useState<any>({
-        equipmentFamilyCode: '', //I need to translate this to simply groupCode
-        equipmentType: '',       //same here to 'type'
-        behaviorKey: 'none',         //the rest are fine.
+    const [equipmentData, setEquipmentData] = useState({
+        groupCode: '',
+        type: '',
+        behaviorKey: 'none',
         range: '',
+        speed: '',
         serviceYear: 1900,
-        nationality: '',
-        items: [],
-        evolutionLinks: [] // keeps localized raw selection identifiers { from: '', to: '' }
+        nationality: 'Unknown' as Nationality,
+        items: [] as EquipmentData[],
+        evolutionLinks: [] as EvolutionLink[]
     });
 
     useEffect(() => {
@@ -48,12 +46,12 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                     console.log(schema)
                     setEquipmentData((prev: any) => ({
                         ...prev,
-                        equipmentType: data.equipmentTypes[0] || '',
+                        type: data.equipmentTypes[0] || '',
                         nationality: data.nationalities[0] || '',
                         range: data.ranges[0] || ''
                     }));
-                    console.log("Behavior Keys")
-                    console.log(schema.equipBehaviorKeyTypes)
+                    // console.log("Behavior Keys")
+                    // console.log(schema.equipBehaviorKeyTypes)
                 }
             } catch (err) {
                 console.error("Critical failure compiling base developer schema registry hooks", err);
@@ -65,47 +63,31 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
 
     // Handlers for Items
     const handleSetItems = (updater: (prevItems: EquipmentData[]) => EquipmentData[]) => {
-        setEquipmentData((prev: any) => ({
+        setEquipmentData((prev) => ({
             ...prev,
             items: updater(prev.items || [])
         }));
     };
 
     const handleRemoveEquipment = (vIdx: number) => {
-        setEquipmentData((prev: any) => ({
+        setEquipmentData((prev) => ({
             ...prev,
-            items: prev.items.filter((_: any, idx: number) => idx !== vIdx)
+            items: prev.items.filter((_, idx: number) => idx !== vIdx)
         }));
     };
 
-    // // Handlers for Evolution Links
-    // const handleAddEvolutionLink = () => {
-    //     setEquipmentData((prev: any) => ({
-    //         ...prev,
-    //         evolutionLinks: [...prev.evolutionLinks, { from: '', to: '' }]
-    //     }));
-    // };
-
-    // const handleUpdateEvolutionLink = (index: number, key: 'from' | 'to', value: string) => {
-    //     setEquipmentData((prev: any) => {
-    //         const updatedLinks = [...prev.evolutionLinks];
-    //         updatedLinks[index] = { ...updatedLinks[index], [key]: value };
-    //         return { ...prev, evolutionLinks: updatedLinks };
-    //     });
-    // };
-
-    // const handleRemoveEvolutionLink = (index: number) => {
-    //     setEquipmentData((prev: any) => ({
-    //         ...prev,
-    //         evolutionLinks: prev.evolutionLinks.filter((_: any, idx: number) => idx !== index)
-    //     }));
-    // };
-    
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value, type } = e.target;
-        const parsedValue = type === 'number' ? Number(value) : value;
+        let parsedValue: string | number = type === 'number' ? Number(value) : value;
 
-        setEquipmentData((prev: any) => ({
+        // Sanitize the "code" field to use underscores and lowercase letters
+        if (name === 'groupCode' && typeof parsedValue === 'string') {
+            parsedValue = parsedValue
+                .replace(/\s+/g, '_')
+                .toLowerCase();
+        }
+
+        setEquipmentData((prev) => ({
             ...prev,
             [name]: parsedValue
         }));
@@ -115,33 +97,32 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         e.preventDefault();
         setStatusMsg('Compiling layout to target unified schema...');
 
-        const groupCodePrefix = equipmentData.equipmentFamilyCode;
+        const groupCodePrefix = equipmentData.groupCode;
         // Map evolution codes seamlessly into: `${groupCode}_${itemSubCode}`
-        const finalizedEvolutionLinks = equipmentData.evolutionLinks.map((link: any) => ({
-            from: link.from ? `${groupCodePrefix}_${link.from}` : '',
-            to: link.to ? `${groupCodePrefix}_${link.to}` : ''
-        })).filter((l: any) => l.from && l.to);
+        const finalizedEvolutionLinks: EvolutionLink[] = equipmentData.evolutionLinks
+            .map((link) => ({
+                from: link.from ? `${groupCodePrefix}_${link.from}` : '',
+                to: link.to ? `${groupCodePrefix}_${link.to}` : ''
+            }))
+            .filter((l) => l.from !== '' && l.to !== '');
 
         // Map component form fields to accurate API fields
+        // 2. Map directly into the strict Version 2 contract
         const finalPayload: EquipmentFamilyData = {
-            groupCode: equipmentData.equipmentFamilyCode,
-            type: equipmentData.equipmentType,
-            behaviorKey: equipmentData.behaviorKey,
-            range: equipmentData.range,
+            groupCode: equipmentData.groupCode.toLowerCase(),
+            type: equipmentData.type,
             serviceYear: equipmentData.serviceYear,
             nationality: equipmentData.nationality,
             items: equipmentData.items,
-            evolutionLinks: finalizedEvolutionLinks
+
+            // Inline conditional assignment: completely omitted from JSON serialization if empty/false
+            ...(equipmentData.behaviorKey && equipmentData.behaviorKey !== 'none' && { behaviorKey: equipmentData.behaviorKey }),
+            ...(equipmentData.range && equipmentData.range.trim() !== '' && { range: equipmentData.range }),
+            ...(equipmentData.speed && equipmentData.speed.trim() !== '' && { speed: equipmentData.speed }),
+            ...(finalizedEvolutionLinks.length > 0 && { evolutionLinks: finalizedEvolutionLinks })
         };
-        
-        console.log(finalPayload)
-        // // Filter out transient local UI properties if necessary
-        // const cleanPayload = JSON.parse(
-        //     JSON.stringify(finalPayload, (key, value) => {
-        //         if (['hasStats', 'hasEquipment'].includes(key)) return undefined;
-        //         return value;
-        //     })
-        // );
+
+        console.log("Submitting V2 Payload:", finalPayload);
 
         try {
             const response = await fetch(`${apiUrl}/dev/api/equipment`, {
@@ -163,46 +144,47 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
     const inputStyle = { width: '100%', padding: '6px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', boxSizing: 'border-box' } as const;
     const selectStyle = { ...inputStyle, height: '31px' } as const;
     return (
-        <div className="dev-frame-equipment-family-panel" style={{ padding: '25px', background: '#0f0f13', color: '#e2e8f0', fontFamily: 'monospace' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #2d3748', paddingBottom: '10px' }}>
-                <h3 style={{ color: '#ecc94b', margin: 0 }}>⚙️ Equipment Family Creator Panel</h3>
+        <div className={styles.equipmentCreatorRoot}>
+            <div className={styles.equipmentCreatorHeader}>
+                <h3 className={styles.equipmentCreatorTitle}>⚙️ Equipment Family Creator Panel</h3>
 
-                {/* Header Action Matrix Row with new dropdown layout integration */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ color: '#4fd1c5', fontWeight: 'bold' }}>Filter Context:</span>
+                {/* Header Action Matrix Row */}
+                <div className={styles.equipmentCreatorHeaderActions}>
+                    <label className={styles.equipmentCreatorFilterLabel}>
+                        <span className={styles.equipmentCreatorFilterText}>Filter Context:</span>
                         <select
-                            name="equipmentType"
-                            value={equipmentData.equipmentType}
+                            name="type"
+                            value={equipmentData.type}
                             onChange={handleInputChange}
-                            style={{ ...selectStyle, width: '160px', border: '1px solid #ecc94b' }}
+                            className={styles.equipmentCreatorFilterSelect}
                         >
                             {schema.equipmentTypes.map(t => <option key={t} value={t}>{t}</option>)}
                         </select>
                     </label>
-
-
                 </div>
             </div>
-            <div className="main-container" style={{ display: "flex", justifyContent: "space-between", marginTop: '20px' }}>
+            <div className={styles.equipmentCreatorMainContainer}>
                 {/* Left Side Repository Structural Output Block */}
-                <div className="left-side-panel" style={{ width: '280px', minWidth: '280px', marginRight: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    <h4 style={{ borderBottom: '1px solid #2d3748', paddingBottom: '5px', margin: '0 0 5px 0', color: '#a0aec0' }}>
-                        Existing Equipment Families ({equipmentData.equipmentType || 'None'})
+                <div className={styles.equipmentCreatorSidebar}>
+                    <h4 className={styles.equipmentCreatorSidebarHeading}>
+                        Existing Equipment Families ({equipmentData.type || 'None'})
                     </h4>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '75vh', overflowY: 'auto' }}>
+                    <div className={styles.equipmentCreatorFamilyList}>
                         {equipmentFamilyList.length === 0 ? (
-                            <div style={{ padding: '15px', background: '#1a202c', color: '#718096', border: '1px dashed #4a5568', borderRadius: '4px', textAlign: 'center' }}>
+                            <div className={styles.equipmentCreatorEmptyState}>
                                 No profiles mapped under this equipment type scope.
                             </div>
                         ) : (
-                            equipmentFamilyList.map((equipmentFamily: any, index: number) => (
-                                <div key={equipmentFamily.groupCode || index}
-                                    style={{ background: '#1a202c', padding: '12px', borderRadius: '4px', border: '1px solid #2d3748', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }}
+                            equipmentFamilyList.map((equipmentFamily, index) => (
+                                <div
+                                    key={equipmentFamily.groupCode || index}
+                                    className={styles.equipmentCreatorFamilyCard}
                                     onClick={() => doNothingCurrently()}
                                 >
-                                    <div style={{ fontWeight: 'bold', color: '#ecc94b', marginBottom: '4px' }}>{equipmentFamily.groupCode || 'Unnamed Equipment Family'}</div>
-                                    <div style={{ fontSize: '12px', color: '#cbd5e0', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                                    <div className={styles.equipmentCreatorFamilyCardTitle}>
+                                        {equipmentFamily.groupCode || 'Unnamed Equipment Family'}
+                                    </div>
+                                    <div className={styles.equipmentCreatorFamilyCardDetails}>
                                         <span>🌍 Nationality: {equipmentFamily.nationality || '??'}</span>
                                         <span>Service Year: {equipmentFamily.serviceYear || '??'}</span>
                                         <span># of Variants: {Array.isArray(equipmentFamily.items) ? equipmentFamily.items.length : 0}</span>
@@ -212,54 +194,91 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                         )}
                     </div>
                 </div>
-                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
-                    <div className="main-container-inner-row" style={{ display: "flex", justifyContent: "space-between", gap: '10px', width: '100%', borderRadius: '6px', border: '1px solid #2d3748', }}>
-                        <div className="equipment-core-settings-panel" style={{ order: 1, padding: '20px 20px 20px 20px' }}>
+
+                <form onSubmit={handleSubmit} className={styles.equipmentCreatorForm}>
+                    <div className={styles.equipmentCreatorInnerRow}>
+                        <div className={styles.equipmentCreatorCoreSettings}>
                             {/* Family Master Globals */}
-                            <div className="equipment-core-settings-panel" style={{ order: 1, padding: '20px', minWidth: '260px' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <div className={styles.equipmentCreatorFormLabelGroup}>
+                                <label className={styles.equipmentCreatorFormLabelGroup}>
                                     <span>Family/Group Code:</span>
-                                    <input type="text" name="equipmentFamilyCode" 
-                                    value={equipmentData.equipmentFamilyCode} onChange={handleInputChange} 
-                                    placeholder = "wpn_dd_127mm or wpn_ic_dahlgren"
-                                    required style={inputStyle} />
+                                    <input
+                                        type="text"
+                                        name="groupCode"
+                                        value={(equipmentData.groupCode || '').replace(/\s+/g, '_').toLowerCase()}
+                                        onChange={handleInputChange}
+                                        placeholder="wpn_dd_127mm or wpn_ic_dahlgren"
+                                        required
+                                        className={styles.equipmentCreatorInput}
+                                    />
                                 </label>
-                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <label className={styles.equipmentCreatorFormLabelGroup}>
                                     <span>Equipment Type:</span>
-                                    <input type="text" name="equipmentType" value={equipmentData.equipmentType} onChange={handleInputChange} required style={inputStyle} />
+                                    <select
+                                        name="type"
+                                        value={equipmentData.type}
+                                        onChange={handleInputChange}
+                                        required
+                                        className={styles.equipmentCreatorSelect}
+                                    >
+                                        {equipmentData.type === '' && <option value="">-- Select Type --</option>}
+                                        {schema.equipmentTypes.map(t => (
+                                            <option key={t} value={t}>
+                                                {t}
+                                            </option>
+                                        ))}
+                                    </select>
                                 </label>
-                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <label className={styles.equipmentCreatorFormLabelGroup}>
                                     <span>Behavior Key:</span>
-                                    <select name="behaviorKey" value={equipmentData.behaviorKey} onChange={handleInputChange} style={selectStyle}>
+                                    <select
+                                        name="behaviorKey"
+                                        value={equipmentData.behaviorKey}
+                                        onChange={handleInputChange}
+                                        className={styles.equipmentCreatorSelect}
+                                    >
                                         {schema.equipBehaviorKeyTypes.map(n => <option key={n} value={n}>{n}</option>)}
                                     </select>
                                 </label>
-                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <label className={styles.equipmentCreatorFormLabelGroup}>
                                     <span>Range:</span>
-                                    <input type="text" name="range" value={equipmentData.range} onChange={handleInputChange} required style={inputStyle} />
+                                    <input
+                                        type="text"
+                                        name="range"
+                                        value={equipmentData.range}
+                                        onChange={handleInputChange}
+                                        required
+                                        className={styles.equipmentCreatorInput}
+                                    />
                                 </label>
-                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <label className={styles.equipmentCreatorFormLabelGroup}>
                                     <span>Service Year:</span>
-                                    <input type="number" name="serviceYear" value={equipmentData.serviceYear} onChange={handleInputChange} required style={inputStyle} />
+                                    <input
+                                        type="number"
+                                        name="serviceYear"
+                                        value={equipmentData.serviceYear}
+                                        onChange={handleInputChange}
+                                        required
+                                        className={styles.equipmentCreatorInput}
+                                    />
                                 </label>
-                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <label className={styles.equipmentCreatorFormLabelGroup}>
                                     <span>Nationality:</span>
-                                    <select name="nationality" value={equipmentData.nationality} onChange={handleInputChange} style={selectStyle}>
+                                    <select
+                                        name="nationality"
+                                        value={equipmentData.nationality}
+                                        onChange={handleInputChange}
+                                        className={styles.equipmentCreatorSelect}
+                                    >
                                         {schema.nationalities.map(n => <option key={n} value={n}>{n}</option>)}
                                     </select>
                                 </label>
 
-                                <hr style={{ border: 'none', borderTop: '1px solid #2d3748', margin: '10px 0' }} />
-                                
+                                <hr className={styles.equipmentCreatorDivider} />
+
                                 {/* Evolution Links Node Manager */}
-                                {/* <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span style={{ color: '#4fd1c5', fontWeight: 'bold' }}>Evolution Links</span>
-                                    <button type="button" onClick={handleAddEvolutionLink} style={{ background: '#2c7a7b', color: '#fff', border: 'none', padding: '2px 8px', borderRadius: '3px', cursor: 'pointer', fontSize: '12px' }}>+ Link</button>
-                                </div> */}
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight:'800px', overflowY: 'auto' }}>
-                                    {/* EvolutionLinks Dropdown Interface Placement */}
-                                    <EvolutionLinksManager 
+                                <div className={styles.equipmentCreatorEvolutionLinks}>
+                                    <EvolutionLinksManager
                                         evolutionLinks={equipmentData.evolutionLinks || []}
                                         availableItems={equipmentData.items || []}
                                         onUpdateLinks={(nextLinks) => setEquipmentData((prev: any) => ({ ...prev, evolutionLinks: nextLinks }))}
@@ -267,25 +286,24 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                                 </div>
                             </div>
                         </div>
-                    </div>
-                    {/* Items Manager Panel Layout */}
-                        <div style={{ order: 2, width: '100%', padding: '20px' }}>
-                            <h4 style={{ margin: '0 0 15px 0', color: '#4fd1c5', borderBottom: '2px solid #2d3748', paddingBottom: '10px' }}>
+
+                        {/* Items Manager Panel Layout */}
+                        <div className={styles.equipmentCreatorItemsLayer}>
+                            <h4 className={styles.equipmentCreatorItemsHeading}>
                                 Equipment Items Layer
                             </h4>
                             <EquipmentItemManager
                                 equipmentData={equipmentData.items}
-                                equipmentFamily={equipmentData}
+                                equipmentFamily={equipmentData as any}
                                 schema={schema}
-                                setEquipmentData={handleSetItems} 
-                                handleRemoveEquipment={handleRemoveEquipment} 
+                                setEquipmentData={handleSetItems}
+                                handleRemoveEquipment={handleRemoveEquipment}
                             />
                         </div>
                     </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', borderTop: '2px solid #2d3748', paddingTop: '15px', gap: '20px' }}>
-                        <span style={{ color: '#ecc94b', fontWeight: 'bold' }}>{statusMsg}</span>
-                        <button type="submit" style={{ padding: '12px 35px', background: '#319795', color: '#fff', fontWeight: 'bold', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '15px' }}>
+                    <div className={styles.equipmentCreatorFooter}>
+                        <span className={styles.equipmentCreatorStatus}>{statusMsg}</span>
+                        <button type="submit" className={styles.equipmentCreatorSubmitBtn}>
                             Assemble & Write Unified Class configuration
                         </button>
                     </div>

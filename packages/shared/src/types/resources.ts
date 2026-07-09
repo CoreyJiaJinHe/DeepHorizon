@@ -9,6 +9,7 @@ export const SECONDARY_CORE_RESOURCES = [
   "development_material",
   "improvement_material",
 ] as const;
+export type SecondaryCoreResources = typeof SECONDARY_CORE_RESOURCES[number];
 
 export const OTHER_RESOURCES = [
   "medals",

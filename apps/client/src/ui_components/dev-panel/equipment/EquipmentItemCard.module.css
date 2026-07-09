@@ -1,0 +1,223 @@
+.equipmentItemCardRoot {
+  padding: 20px;
+  background: var(--dev-bg, #1e1e2d);
+  border-radius: 6px;
+  margin-bottom: 20px;
+  /* Thickened border weight for crisp visibility in light environments */
+  border: 2px solid var(--dev-nav-bg, #4a5568);
+}
+
+.equipmentItemCardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.equipmentItemCardTitleToggle {
+  color: var(--dev-tab-active, #ecc94b);
+  font-weight: bold;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Explicit Action Controls with Native Mode Safeguards */
+.equipmentItemCardRemoveBtn {
+  background: #e53e3e;
+  color: #ffffff;
+  border: none;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+:global([data-dev-theme="light"]) .equipmentItemCardRemoveBtn {
+  background: #c53030;
+}
+
+.equipmentItemCardGridTwoCol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.equipmentItemCardLabelSpan {
+  font-size: 12px;
+  color: var(--dev-text, #a0aec0);
+}
+
+/* Unified Base Elements Layout Structure */
+.equipmentItemCardFieldBase {
+  width: 100%;
+  padding: 6px;
+  background: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #ffffff);
+  border: 1px solid var(--dev-nav-bg, #4a5568);
+  box-sizing: border-box;
+  margin-bottom: 8px;
+}
+
+.equipmentItemCardInput {
+}
+
+.equipmentItemCardSelect {
+  height: 31px;
+}
+
+.equipmentItemCardTextarea {
+  height: 45px;
+}
+
+/* Sizing Overrides */
+.equipmentItemCardInputCompact {
+  max-width: 120px;
+}
+
+.equipmentItemCardSelectCompact {
+  height: 31px;
+  max-width: 180px;
+}
+
+.equipmentItemCardWidth90 {
+  width: 90px;
+}
+
+.equipmentItemCardWidth130 {
+  width: 130px;
+}
+
+/* Inner Layout Meta Container Elements */
+.equipmentItemCardMetaRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  margin: 10px 0;
+}
+
+.equipmentItemCardFlexColLabel {
+  display: flex;
+  flex-direction: column;
+}
+
+.equipmentItemCardFlexAlignLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.equipmentItemCardAbyssalText {
+  color: #e53e3e;
+}
+
+.equipmentItemCardToggleOverridesBtn {
+  background: var(--dev-nav-bg, #4a5568);
+  color: var(--dev-text, #ffffff);
+  border: none;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  margin-top: 14px;
+}
+
+/* Collapsible Advanced Layout Structure */
+.equipmentItemCardOverridesPanel {
+  background: var(--dev-nav-bg, #111424);
+  padding: 12px;
+  border-radius: 4px;
+  border: 2px dashed var(--dev-nav-bg, #4a5568);
+  margin-bottom: 15px;
+}
+
+.equipmentItemCardOverridesTitle {
+  margin: 0 0 10px 0;
+  color: var(--dev-tab-active, #ecc94b);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.equipmentItemCardFlexWrapGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.equipmentItemCardPanelLabelSpan {
+  font-size: 11px;
+  color: var(--dev-text, #cbd5e0);
+}
+
+/* Conditional Craftable Layout Module */
+.equipmentItemCardRecipePanel {
+  margin-top: 20px;
+  padding: 12px;
+  background: var(--dev-nav-bg, #111111);
+  border-radius: 4px;
+  border: 2px solid var(--dev-nav-bg, #2d3748);
+}
+
+.equipmentItemCardRecipeTitle {
+  margin: 0 0 10px 0;
+  color: var(--dev-text, #a0aec0);
+  font-size: 12px;
+}
+
+.equipmentItemCardRecipeGrid {
+  display: grid;
+  /* Switched to fit content tightly rather than forcing equal thirds */
+  grid-template-columns: repeat(5, minmax(60px, max-content));
+  justify-content:space-around;
+  gap: 12px 8px; /* Increased horizontal gap slightly for breathing room, kept vertical tight */
+}
+
+.equipmentItemCardRecipeLabel {
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.equipmentItemCardRecipeInput {
+  margin-bottom: 0;
+  padding: 4px 6px;
+  max-width: 65px; /* Hard cap for 3-4 digits + spin buttons */
+  text-align: center; /* Centers the short numbers for better readability */
+  height: 24px; /* Shorter than the standard 31px fields */
+  box-sizing: border-box;
+}
+
+.equipmentItemCardRecipeSpan {
+  text-transform: capitalize;
+  color: var(--dev-text, #cbd5e0);
+}
+
+/* Progression Progression Layout Module */
+.equipmentItemCardProgressionHeaderGroup {
+  margin-top: 20px;
+}
+
+.equipmentItemCardProgressionHeaderRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.equipmentItemCardProgressionTitle {
+  margin: 0;
+  color: #4fd1c5;
+  font-size: 12px;
+}
+
+.equipmentItemCardAddTierBtn {
+  background: #2b6cb0;
+  border: none;
+  color: #ffffff;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}

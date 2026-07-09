@@ -8,7 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       // Tells Vite to resolve this import directly to the source file
-      '@deephorizon/shared': path.resolve(__dirname,  '../packages/shared/src/index.ts'),  //'../../packages/shared/src/constants.ts'),
+      '@deephorizon/shared': path.resolve(__dirname,  '../../packages/shared/src/index.ts'),  //'../../packages/shared/src/constants.ts'),
     },
   },
 });

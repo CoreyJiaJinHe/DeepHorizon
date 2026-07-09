@@ -1,0 +1,47 @@
+/* =========================================================
+   ROOM B WALLPAPER CATALOG (Isolated Dev Tokens)
+   ========================================================= */
+
+/* Option 1: Dev Light Wallpaper */
+.dev-frame-root[data-dev-theme="light"] {
+  --dev-bg: #ffffff;
+  --dev-text: #1a202c;
+  --dev-nav-bg: #edf2f7;      
+  --dev-tab-active: #3182ce;  
+}
+
+/* Option 2: Dev Dark Wallpaper */
+.dev-frame-root[data-dev-theme="dark"] {
+  --dev-bg: #1a202c;
+  --dev-text: #cbd5e0;
+  --dev-nav-bg: #111c24;      
+  --dev-tab-active: #ecc94b;  
+}
+
+/* =========================================================
+   APPLICATION (Using your standard local layout structure)
+   ========================================================= */
+.dev-frame-root {
+  background-color: var(--dev-bg);
+  color: var(--dev-text);
+  height: 100%;
+  overflow-y: auto;
+}
+
+.dev-frame-navbar {
+  background-color: var(--dev-nav-bg);
+  height: 60px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+}
+
+.nav-logo {
+  color: var(--dev-text);
+  font-weight: bold;
+  margin-right: 40px;
+  font-family: monospace;
+}

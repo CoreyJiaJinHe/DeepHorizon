@@ -14,6 +14,10 @@ export interface JsonEvolutionCost {
   amount: number;
 }
 
+export interface EquipmentTemplate {
+  code: string;
+  type: string;
+}
 
 export interface ClassTierDefinition {
   tierIndex: number;

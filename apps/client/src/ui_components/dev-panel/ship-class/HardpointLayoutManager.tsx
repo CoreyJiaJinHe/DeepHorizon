@@ -23,16 +23,16 @@ export function HardpointLayoutManager({
                 <h4 style={{ margin: '25px 0 10px 0', color: '#9f7aea', borderBottom: '1px solid #2d3748', paddingBottom: '5px' }}>
                     {title}
                 </h4>)}
-            <div style={{ background: '#161622', padding: '15px', borderRadius: '6px', border: '1px solid #2d3748', flexGrow: '1' }}>
+            <div style={{ background: '#161622', padding: '15px', borderRadius: '6px', border: '1px solid #2d3748', flexGrow: '1', marginBottom:'10px'}}>
                 {[...Array(slotCount)].map((_, idx) => {
                     const current = equipmentSlots.find(s => s.slotIndex === idx);
                     return (
                         <div key={idx} style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <span style={{ fontSize: '13px' }}>Hardpoint Fitting {idx + 1}:</span>
+                            <span style={{ fontSize: '13px', whiteSpace:'nowrap',marginRight:'10px'}}>Hardpoint Fitting {idx + 1}:</span>
                             <select
                                 value={current?.equipmentCode || ''}
                                 onChange={(e) => onSlotChange(idx, e.target.value)}
-                                style={{ width: '65%', padding: '5px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568' }}
+                                style={{ width: 'auto', padding: '5px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568' }}
                             >
                                 <option value="">-- Unassigned Empty Slot --</option>
                                 

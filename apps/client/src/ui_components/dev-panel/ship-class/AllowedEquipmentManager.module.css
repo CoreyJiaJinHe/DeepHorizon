@@ -1,0 +1,36 @@
+.equipmentManagerRoot {
+    background-color: var(--dev-nav-bg, #161622); 
+    border: 1px solid var(--dev-bg, #2d3748);
+    padding: 15px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.equipmentManagerTitle {
+    margin: 0 0 10px 0;
+    color: var(--dev-tab-active, #b7791f); 
+    border-bottom: 1px solid var(--dev-bg, #2d3748);
+    padding-bottom: 5px;
+    font-family: monospace;
+}
+
+.equipmentGridList {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.equipmentLabelRow {
+    display: flex;
+    gap: 8px;
+    font-size: 14px;
+    align-items: center;
+    cursor: pointer;
+    color: var(--dev-text, #cbd5e0); 
+    font-family: monospace;
+}
+
+.equipmentCheckbox {
+    cursor: pointer;
+    accent-color: var(--dev-tab-active, #b7791f);
+}
