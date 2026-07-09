@@ -12,22 +12,11 @@ import {
     uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { equipmentTagEnum } from "./equipment";
 import { fleets } from "./fleets";
 import { resourceTypes } from "./resources";
-import { shipTypeEnum } from "./ships";
 import { users } from "./users";
+import {shipTypeEnum, equipmentTagEnum, shipStatEnum as expeditionStatKeyEnum } from './enums'
 
-export const expeditionStatKeyEnum = pgEnum("expedition_stat_key", [
-    "firepower",
-    "torpedo",
-    "aa",
-    "armor",
-    "evasion",
-    "asw",
-    "los",
-    "luck",
-]);
 
 export const expeditionRunStatusEnum = pgEnum("expedition_run_status", [
     "running",

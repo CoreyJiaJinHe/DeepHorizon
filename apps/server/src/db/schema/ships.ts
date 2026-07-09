@@ -12,56 +12,66 @@ import {
     uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import {equipmentTemplates, equipmentTagEnum} from "./equipment"
-import {shipNationalityEnum} from "./enums"
-export const templateTypeEnum = pgEnum("template_type", 
-    ["friendly", 
-    "abyssal_unit"]);
 
-export const shipTypeEnum = pgEnum("ship_type", [
-    // --- Age of Steam / Ironclad Era ---
-    "ironclad",
-    "protected_cruiser",
-    "torpedo_boat",
-    
-    // --- World Wars / Dreadnought Era ---
-    
-    "coastal",
-    "destroyer",
-    "destroyer_escort",
-    "light_cruiser",
-    "heavy_cruiser",
-    "battlecruiser",
-    "battleship",
-    "aircraft_carrier",
-    "submarine",
-    
-    // --- Modern Era ---
-    "corvette",
-    "frigate",
-    "guided_missile_destroyer",
-    "guided_missile_cruiser",
-    "nuclear_submarine",
-    
-    // --- General ---
-    "auxiliary"
-]);
+import {equipmentTemplates, } from "./equipment"
 
-export const shipSpeedEnum = pgEnum("ship_speed", [
-    "slowest",
-    "slow",
-    "fast",
-    "fastest",
-]);
+import {
+    nationalityEnum, 
+    templateTypeEnum, 
+    shipTypeEnum, 
+    shipRangeEnum, 
+    shipSpeedEnum, 
+    equipmentTagEnum
+} from "./enums"
 
-export const shipRangeEnum = pgEnum("ship_range", [
-    "shortest",
-    "short",
-    "medium",
-    "long",
-    "very_long",
-    "super_long",
-]);
+// export const templateTypeEnum = pgEnum("template_type", 
+//     ["friendly", 
+//     "abyssal_unit"]);
+
+// export const shipTypeEnum = pgEnum("ship_type", [
+//     // --- Age of Steam / Ironclad Era ---
+//     "ironclad",
+//     "protected_cruiser",
+//     "torpedo_boat",
+    
+//     // --- World Wars / Dreadnought Era ---
+    
+//     "coastal",
+//     "destroyer",
+//     "destroyer_escort",
+//     "light_cruiser",
+//     "heavy_cruiser",
+//     "battlecruiser",
+//     "battleship",
+//     "aircraft_carrier",
+//     "submarine",
+    
+//     // --- Modern Era ---
+//     "corvette",
+//     "frigate",
+//     "guided_missile_destroyer",
+//     "guided_missile_cruiser",
+//     "nuclear_submarine",
+    
+//     // --- General ---
+//     "auxiliary"
+// ]);
+
+// export const shipSpeedEnum = pgEnum("ship_speed", [
+//     "slowest",
+//     "slow",
+//     "fast",
+//     "fastest",
+// ]);
+
+// export const shipRangeEnum = pgEnum("ship_range", [
+//     "shortest",
+//     "short",
+//     "medium",
+//     "long",
+//     "very_long",
+//     "super_long",
+// ]);
 
 // Class-level slot bounds used by validation logic.
 // Rules:
@@ -106,7 +116,7 @@ export const shipTemplates = pgTable(
             // .references(() => shipTypeSlotRules.shipType, { onDelete: "restrict" }),
 
         shipClass: text("ship_class"),
-        nationality: shipNationalityEnum("nationality"),
+        nationality: nationalityEnum("nationality"),
         tier: integer("tier").notNull().default(1),
         firepower: integer("firepower").notNull(),
         torpedo: integer("torpedo").notNull(),

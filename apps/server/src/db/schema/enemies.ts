@@ -1,8 +1,8 @@
 import { check, index, integer, pgTable, serial, text, timestamp, uniqueIndex,primaryKey } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { shipTypeEnum, shipSpeedEnum, shipRangeEnum, shipTemplates } from "./ships"; 
+import { shipTemplates } from "./ships"; 
 import { equipmentTemplates } from "./equipment";
-
+import {shipTypeEnum, shipSpeedEnum, shipRangeEnum, } from './enums'
 export const enemyTemplates = pgTable(
     "enemy_templates",
     {

@@ -10,7 +10,7 @@ import {
     enemyFleetMembers,
     enemyEncounterPools,
     enemyEncounterPoolFleets,
-    shipNationalityEnum,
+    nationalityEnum,
     shipTypeEnum,
     shipSpeedEnum,
     shipRangeEnum,
@@ -45,7 +45,7 @@ export interface JsonEnemyVariant {
 export interface UnifiedJsonEnemyClass {
     shipClass: string;
     shipType: typeof shipTypeEnum.enumValues[number];
-    nationality: typeof shipNationalityEnum.enumValues[number];
+    nationality: typeof nationalityEnum.enumValues[number];
     rarity: number;
     slotCount: number;
     speed: typeof shipSpeedEnum.enumValues[number];
@@ -138,7 +138,7 @@ export interface JsonBossVariant {
 export interface UnifiedJsonBossClass {
     shipClass: string;
     shipType: typeof shipTypeEnum.enumValues[number];
-    nationality: typeof shipNationalityEnum.enumValues[number];
+    nationality: typeof nationalityEnum.enumValues[number];
     rarity: number;
     slotCount: number;
     speed: typeof shipSpeedEnum.enumValues[number];

@@ -18,7 +18,7 @@ import {
     equipmentTemplateUpgradeFodderCosts,
     equipmentEvolutions,
     equipmentRecipes,
-    shipNationalityEnum as nationalityEnum
+    nationalityEnum as nationalityEnum
 } from "../schema";
 import { db } from "../client"
 import { eq, notInArray, sql } from "drizzle-orm"

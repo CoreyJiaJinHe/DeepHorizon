@@ -9,7 +9,7 @@ import {
     shipTypeEnum, 
     shipSpeedEnum, 
     shipRangeEnum,
-    shipNationalityEnum,
+    nationalityEnum,
     shipEquipmentRestrictions,
     
     classEvolutionRules,
@@ -72,7 +72,7 @@ export interface StatBlock {
 export interface UnifiedJsonClass {
     shipClass: string;
     shipType: typeof shipTypeEnum.enumValues[number];
-    nationality: typeof shipNationalityEnum.enumValues[number];
+    nationality: typeof nationalityEnum.enumValues[number];
     launchYear: number; // Used as fallback if variant doesn't specify one
     rarity: number;
     slotCount: number;
@@ -112,7 +112,7 @@ export interface UnifiedJsonClass {
         toVariantName?: string; 
         toSuffix?: string;      
         toLaunchYear?: number;  
-        toNationality?: typeof shipNationalityEnum.enumValues[number];
+        toNationality?: typeof nationalityEnum.enumValues[number];
         requiredShipLevel?: number;
         evolutionCosts?: JsonEvolutionCost[];
 
@@ -125,7 +125,7 @@ export interface UnifiedJsonClass {
         name: string;
         launchYear: number;
         suffix?: string; // e.g. "Mk2" or "Kai"
-        nationality?: typeof shipNationalityEnum.enumValues[number];
+        nationality?: typeof nationalityEnum.enumValues[number];
         slotCount?: number;
         rarity?: number;
 
@@ -149,7 +149,7 @@ export interface UnifiedJsonClass {
             toVariantName?: string; // Cross-sister naming anchor
             toSuffix?: string;      // Morph target suffix modifier
             toLaunchYear?: number;  // Precise target timeline year overwrite
-            toNationality?: typeof shipNationalityEnum.enumValues[number];
+            toNationality?: typeof nationalityEnum.enumValues[number];
             requiredShipLevel?: number;
             evolutionCosts?: JsonEvolutionCost[];
             statOverrides: StatBlock;

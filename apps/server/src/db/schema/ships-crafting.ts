@@ -13,8 +13,7 @@ import {
 import { sql, relations, } from "drizzle-orm";
 import { shipTemplates } from "./ships"
 import { users } from "./users";
-import { coreResourceTypes } from "./resources"
-
+import {coreResourceTypes} from './enums'
 
 // Runtime shipyard entries.
 export const shipyardSlot = pgTable(

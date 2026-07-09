@@ -15,77 +15,89 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { resourceTypes } from "./resources";
-import {shipNationalityEnum as nationalityEnum} from "./enums";
+import {
+    nationalityEnum, 
+    equipmentRangeEnum, 
+    equipmentSpeedEnum, 
+    equipmentTagEnum, 
+    equipmentBehaviorKeyEnum, 
+    equipmentStatKeyEnum} 
+from "./enums";
 
-// Categorical stats
-export const equipmentSpeedEnum = pgEnum("equipment_speed", [
-    "fastest",
-    "fast",
-    "slow",
-    "slowest",
-]);
+// // Categorical stats
+// export const equipmentSpeedEnum = pgEnum("equipment_speed", [
+//     "fastest",
+//     "fast",
+//     "slow",
+//     "slowest",
+// ]);
 
-export const equipmentRangeEnum = pgEnum("equipment_range", [
-    "shortest",
-    "short",
-    "medium",
-    "long",
-    "very_long",
-]);
+// export const equipmentRangeEnum = pgEnum("equipment_range", [
+//     "shortest",
+//     "short",
+//     "medium",
+//     "long",
+//     "very_long",
+// ]);
 
-// Numeric stat keys (create rows only for stats the item actually has)
-export const equipmentStatKeyEnum = pgEnum("equipment_stat_key", [
-    "firepower",
-    "torpedo",
-    "aa",
-    "armor",
-    "evasion",
-    "asw",
-    "los",
-    "luck",
-]);
+// // Numeric stat keys (create rows only for stats the item actually has)
+// export const equipmentStatKeyEnum = pgEnum("equipment_stat_key", [
+//     "firepower",
+//     "torpedo",
+//     "aa",
+//     "armor",
+//     "evasion",
+//     "asw",
+//     "los",
+//     "luck",
+// ]);
 
-// Shared mechanic hook for unique gameplay behavior.
-// Multiple items can map to the same behavior key.
-export const equipmentBehaviorKeyEnum = pgEnum("equipment_behavior_key", [
-    "none",
-    "jet_plane",
-    "initial_air_battle",
-    "surface_strike",
-    "torpedo_strike",
-    "opening_torpedo",
-    "night_carrier_capable",
-]);
+// // Shared mechanic hook for unique gameplay behavior.
+// // Multiple items can map to the same behavior key.
+// export const equipmentBehaviorKeyEnum = pgEnum("equipment_behavior_key", [
+//     "none",
+//     "jet_plane_strike",
+//     "initial_air_battle",
+//     "bomb_strike",
+//     "surface_strike",
+//     "torpedo_strike",
+//     "opening_torpedo",
+//     "opening_anti_sub",
+//     "night_carrier_capable",
+//     "smoke_screen",
+    
+// ]);
 
-// Broad classification tags used by filters and composition checks.
-export const equipmentTagEnum = pgEnum("equipment_tag", [
-    "airborne",
-    "anti_sub",
-    "radar",
-    "recon",
-    "fighter",
-    "dive_bomber",
-    "bomber",   //This needs to be removed later. There is a strange ghost involving bomber.
-    "torpedo_bomber",
-    "main_gun_small",   // Destroyer caliber (e.g., 120mm - 130mm)
-    "main_gun_medium",  // Cruiser caliber (e.g., 140mm - 203mm)
-    "main_gun_large",   // Battleship/Capital caliber (e.g., 280mm - 460mm)
-    "torpedo",
-    "secondary_gun_small",
-    "secondary_gun_medium",
+// // Broad classification tags used by filters and composition checks.
+// export const equipmentTagEnum = pgEnum("equipment_tag", [
+//     "airborne",
+//     "anti_sub",
+//     "radar",
+//     "recon",
+//     "fighter",
+//     "dive_bomber",
+//     "bomber",   //This needs to be removed later. There is a strange ghost involving bomber.
+//     "torpedo_bomber",
+//     "main_gun_small",   // Destroyer caliber (e.g., 120mm - 130mm)
+//     "main_gun_medium",  // Cruiser caliber (e.g., 140mm - 203mm)
+//     "main_gun_large",   // Battleship/Capital caliber (e.g., 280mm - 460mm)
+//     "torpedo",
+//     "secondary_gun_small",
+//     "secondary_gun_medium",
 
-    "aa_gun",
-    "landing_craft",
-    "auxiliary",
-    "auxiliary_resource",
-    "drum",
-    "special_ammo",
-    "armor",
-    "crew",
-    "shell",
-    "other",
-    "special"
-]);
+//     "aa_gun",
+//     "landing_craft",
+//     "auxiliary",
+//     "auxiliary_resource",
+//     "drum",
+//     "special_ammo",
+//     "armor",
+//     "crew",
+//     "shell",
+//     "other",
+//     "special"
+// ]);
+
 //Rarity: 1-6, where 6 is the rarest. In words that is: common, uncommon, rare, elite, super rare, legendary
 //Code: a unique identifier for the item, e.g. "61cm_quad_torpedo". 
 //This is what you use to reference the item in code, and it should never change once set. The name and description can change, but the code should be stable.

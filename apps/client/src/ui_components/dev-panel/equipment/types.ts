@@ -1,5 +1,5 @@
 
-import { shipSpeedEnum, shipRangeEnum, shipNationalityEnum, CORE_RESOURCES, SECONDARY_CORE_RESOURCES, OTHER_RESOURCES } from "@deephorizon/shared"
+import { type ShipSpeed, type ShipRange, type Nationality } from "@deephorizon/shared"
 
 export interface ItemStats {
     hp?: number;
@@ -11,8 +11,8 @@ export interface ItemStats {
     asw?: number;
     los?: number;
     luck?: number;
-    speed?: typeof shipSpeedEnum
-    range?: typeof shipRangeEnum
+    speed?: ShipSpeed
+    range?: ShipRange
 }
 
 export interface ResourceCost {
@@ -28,6 +28,7 @@ export interface EquipmentUpgradeTier {
     levels: string; // e.g., "1-10" or "10"
     costs?: Record<string, number>;// Optional, because some levels might just grant stats
     stats?: Record<string, number>;    // Optional, represents stat deltas/buffs at specific levels
+    fodderCosts?: Record<string, number>;
 }
 
 export interface EquipmentData {
@@ -52,7 +53,7 @@ export interface EquipmentFamilyData {
     behaviorKey: string;
     range: string;
     serviceYear: number;
-    nationality: typeof shipNationalityEnum;
+    nationality: Nationality;
     items: EquipmentData[];
     evolutionLinks: EvolutionLink[] //Array<{ from: string; to: string }>; // EvolutionLink[]
 }

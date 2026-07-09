@@ -9,7 +9,7 @@ import {
     timestamp,
     uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { sql, relations } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { users } from "./users";
 import {rosterEntries} from "./roster"
 
