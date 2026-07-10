@@ -1,0 +1,148 @@
+.customEvolutionManagerRoot {
+  margin-top: 12px;
+  background-color: var(--dev-nav-bg, #0f0f13);
+  padding: 12px;
+  border-radius: 4px;
+  border-left: 3px solid var(--dev-tab-active, #b83280);
+}
+
+.customEvolutionManagerHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.customEvolutionManagerTitle {
+  font-size: 12px;
+  color: var(--dev-text, #fbb6ce);
+  font-weight: bold;
+}
+
+.customEvolutionManagerAppendButton {
+  background-color: var(--dev-tab-active, #b83280);
+  border: none;
+  color: #ffffff;
+  padding: 2px 8px;
+  font-size: 11px;
+  border-radius: 2px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.customEvolutionManagerCard {
+  background-color: var(--dev-bg, #1a1a24);
+  padding: 12px;
+  border-radius: 4px;
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  margin-bottom: 10px;
+}
+
+.customEvolutionManagerCoordinateGrid {
+  display: grid;
+  grid-template-columns: 1fr 2fr 2fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.customEvolutionManagerRequirementGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 3fr auto;
+  gap: 8px;
+  margin-bottom: 10px;
+  align-items: end;
+}
+
+.customEvolutionManagerLabel {
+  font-size: 11px;
+  color: var(--dev-text, #cbd5e0);
+}
+
+.customEvolutionManagerInput {
+  width: 100%;
+  padding: 4px;
+  background-color: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #ffffff);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  margin-top: 2px;
+}
+
+.customEvolutionManagerDeleteButton {
+  padding: 10px 10px;
+  background-color: #e53e3e;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.customEvolutionManagerCostContainer {
+  background-color: var(--dev-nav-bg, #0f0f13);
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid var(--dev-text-muted, #2d3748);
+}
+
+.customEvolutionManagerCostHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.customEvolutionManagerCostTitle {
+  font-size: 11px;
+  color: var(--dev-text-muted, #a0aec0);
+  font-weight: bold;
+}
+
+.customEvolutionManagerAddCostButton {
+  border: none;
+  color: #ffffff;
+  padding: 4px 12px;
+  font-size: 10px;
+  border-radius: 3px;
+}
+
+.customEvolutionManagerAddCostButtonAvailable {
+  background-color: #2c7a7b;
+  cursor: pointer;
+}
+
+.customEvolutionManagerAddCostButtonDisabled {
+  background-color: var(--dev-text-muted, #4a5568);
+  cursor: not-allowed;
+}
+
+.customEvolutionManagerCostRow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.customEvolutionManagerSelect {
+  padding: 3px;
+  background-color: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #ffffff);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  font-size: 11px;
+}
+
+.customEvolutionManagerAmountInput {
+  width: 80px;
+  padding: 3px;
+  background-color: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #ffffff);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  font-size: 11px;
+}
+
+.customEvolutionManagerRemoveCostButton {
+  background: transparent;
+  border: none;
+  color: #fc8181;
+  cursor: pointer;
+}

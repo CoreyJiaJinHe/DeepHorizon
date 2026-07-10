@@ -140,9 +140,6 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         }
     };
 
-
-    const inputStyle = { width: '100%', padding: '6px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', boxSizing: 'border-box' } as const;
-    const selectStyle = { ...inputStyle, height: '31px' } as const;
     return (
         <div className={styles.equipmentCreatorRoot}>
             <div className={styles.equipmentCreatorHeader}>

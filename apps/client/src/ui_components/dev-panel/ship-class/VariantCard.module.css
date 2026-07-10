@@ -1,0 +1,357 @@
+.variantCardRoot {
+  padding: 15px;
+  background-color: var(--dev-bg, #1a202c);
+  border-radius: 6px;
+  margin-bottom: 15px;
+  border: 1px solid var(--dev-text-muted, #4a5568);
+}
+
+.variantCardHeader {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  background-color: var(--dev-nav-bg, #111c24);
+  border-radius: 4px;
+}
+
+.variantCardInputName {
+  padding: 6px;
+  background-color: var(--dev-nav-bg, #111c24);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  color: var(--dev-text, #cbd5e0);
+  flex: 3;
+}
+
+.variantCardInputYear {
+  padding: 6px;
+  background-color: var(--dev-nav-bg, #111c24);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  color: var(--dev-text, #cbd5e0);
+  flex: 1;
+}
+
+.variantCardToggleButton {
+  padding: 6px 12px;
+  color: var(--dev-text, #cbd5e0);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.2s ease;
+}
+
+.variantCardToggleButtonActive {
+  background-color: var(--dev-tab-active, #ecc94b);
+  color: var(--dev-bg, #1a202c);
+}
+
+.variantCardToggleButtonInactive {
+  background-color: var(--dev-text-muted, #4a5568);
+  color: #ffffff;
+}
+
+.variantCardRemoveButton {
+  padding: 6px 12px;
+  background-color: #e53e3e;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.variantCardConstraintPanel {
+  margin-top: 10px;
+  padding: 8px 12px;
+  background-color: var(--dev-nav-bg, #111c24);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--dev-text-muted, #4a5568);
+}
+
+.variantCardConstraintLabel {
+  font-size: 12px;
+  color: var(--dev-tab-active, #ecc94b);
+  font-weight: bold;
+}
+
+.variantCardGateLabel {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.variantCardGateLabelDisabled {
+  color: #fc8181;
+}
+
+.variantCardGateLabelEnabled {
+  color: var(--dev-text, #cbd5e0);
+}
+
+.variantCardNoTiersNotice {
+  font-size: 11px;
+  color: var(--dev-text-muted, #4a5568);
+}
+
+.variantCardExtensionsHub {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--dev-text-muted, #4a5568);
+  flex-wrap: wrap;
+}
+
+.variantCardExtensionsLabel {
+  font-size: 13px;
+  color: var(--dev-text, #cbd5e0);
+  align-self: center;
+}
+
+.variantCardExtensionButton {
+  padding: 4px 10px;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.variantCardExtensionButtonStats { background-color: #2b6cb0; }
+.variantCardExtensionButtonTags { background-color: #2f855a; }
+.variantCardExtensionButtonEquipment { background-color: #553c9a; }
+.variantCardExtensionButtonProgression { background-color: #2c7a7b; }
+.variantCardExtensionButtonCustomEvo { background-color: #b83280; }
+.variantCardExtensionButtonRemove { background-color: #e53e3e; }
+
+.variantCardSubNavbar {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  background-color: var(--dev-nav-bg, #111c24);
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--dev-text-muted, #4a5568);
+}
+
+.variantCardSubNavbarTab {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 0.15s ease;
+}
+
+.variantCardSubNavbarTabActive {
+  background-color: var(--dev-text-muted, #4a5568);
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.variantCardSubNavbarTabInactive {
+  background-color: transparent;
+  color: var(--dev-text-muted, #4a5568);
+  font-weight: normal;
+}
+
+.variantCardViewportFrame {
+  margin-top: 12px;
+  min-height: 100px;
+}
+
+.variantCardMatrixContainer {
+  background-color: var(--dev-nav-bg, #111c24);
+  padding: 12px;
+  border-radius: 4px;
+}
+
+.variantCardMatrixStats { border-left: 3px solid #2b6cb0; }
+.variantCardMatrixTags { border-left: 3px solid #2f855a; }
+.variantCardMatrixEquipment { border-left: 3px solid #553c9a; }
+.variantCardMatrixProgression { border-left: 3px solid #2c7a7b; }
+
+.variantCardProgressionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.variantCardProgressionTitle {
+  font-size: 12px;
+  color: #4fd1c5;
+  font-weight: bold;
+}
+
+.variantCardAddTierButton {
+  background-color: #2c7a7b;
+  border: none;
+  color: #ffffff;
+  padding: 4px 12px;
+  font-size: 11px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.variantCardEmptyProgressionNotice {
+  padding: 15px;
+  color: var(--dev-text-muted, #4a5568);
+  font-size: 12px;
+  font-style: italic;
+  text-align: center;
+  background-color: var(--dev-nav-bg, #111c24);
+  border: 1px dashed var(--dev-text-muted, #4a5568);
+  border-radius: 4px;
+}
+
+.variantCardTierWrapper {
+  margin-bottom: 15px;
+  border: 1px dashed #2c7a7b;
+  padding: 10px;
+  border-radius: 4px;
+  background-color: var(--dev-nav-bg, #111c24);
+}
+
+.variantCardTierToolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: var(--dev-bg, #1a202c);
+  padding: 6px 10px;
+  border-radius: 3px;
+}
+
+.variantCardTierToolbarExpanded { margin-bottom: 10px; }
+.variantCardTierToolbarCollapsed { margin-bottom: 0px; }
+
+.variantCardTierLayoutGroup {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.variantCardTierEditMode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.variantCardTierEditLabel {
+  font-size: 11px;
+  color: var(--dev-tab-active, #ecc94b);
+  font-weight: bold;
+}
+
+.variantCardTierEditInput {
+  width: 60px;
+  padding: 2px 4px;
+  background-color: var(--dev-nav-bg, #111c24);
+  color: #ffffff;
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  border-radius: 3px;
+  font-size: 11px;
+  text-align: center;
+}
+
+.variantCardTierEditFeedback {
+  font-size: 11px;
+  color: var(--dev-text-muted, #4a5568);
+  font-style: italic;
+}
+
+.variantCardTierDashboardMode {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.variantCardTierBadge {
+  font-size: 11px;
+  background-color: #2c7a7b;
+  color: #ffffff;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-weight: bold;
+}
+
+.variantCardTierDashboardMetrics {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background-color: var(--dev-nav-bg, #111c24);
+  padding: 2px 10px;
+  border-radius: 3px;
+  border: 1px solid var(--dev-text-muted, #4a5568);
+}
+
+.variantCardMetricSuffix { font-size: 11px; color: #a3bffa; }
+.variantCardMetricLevel { font-size: 11px; color: #4fd1c5; }
+.variantCardMetricYear { font-size: 11px; color: #f6ad55; }
+.variantCardMetricCost { font-size: 11px; color: var(--dev-text, #cbd5e0); }
+
+.variantCardMetricComment {
+  font-size: 11px;
+  color: var(--dev-text-muted, #4a5568);
+  font-style: italic;
+  max-width: 250px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.variantCardTierCollapseButton {
+  background-color: var(--dev-text-muted, #4a5568);
+  color: #ffffff;
+  border: none;
+  border-radius: 3px;
+  padding: 3px 10px;
+  font-size: 11px;
+  cursor: pointer;
+  margin-left: 10px;
+}
+
+.variantCardTierCommentBox {
+  background-color: var(--dev-nav-bg, #111c24);
+  padding: 8px;
+  border-radius: 3px;
+  margin-bottom: 10px;
+}
+
+.variantCardTierCommentLabel {
+  font-size: 10px;
+  color: var(--dev-text, #cbd5e0);
+  display: block;
+  margin-bottom: 2px;
+}
+
+.variantCardTierCommentInput {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: var(--dev-nav-bg, #111c24);
+  color: #ffffff;
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 3px;
+}
+
+.variantCardEmptyExtensionsNotice {
+  margin-top: 15px;
+  padding: 20px;
+  text-align: center;
+  color: var(--dev-text-muted, #4a5568);
+  font-size: 13px;
+  background-color: var(--dev-nav-bg, #111c24);
+  border: 1px dashed var(--dev-text-muted, #4a5568);
+  border-radius: 4px;
+}

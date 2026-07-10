@@ -1,0 +1,131 @@
+.variantManagerRoot {
+  background-color: var(--dev-bg, #161622);
+  padding: 20px;
+  border-radius: 6px;
+  border: 1px solid var(--dev-text-muted, #2d3748);
+  position: relative;
+}
+
+/* Header Toolbar */
+.variantManagerHeaderToolbar {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 15px;
+  align-items: center;
+}
+
+.variantManagerTitle {
+  margin: 0;
+  color: var(--dev-tab-active, #fc8181);
+}
+
+.variantManagerActionGroup {
+  display: flex;
+  gap: 10px;
+}
+
+.variantManagerBulkAddBtn {
+  background-color: var(--dev-text-muted, #4a5568);
+  color: var(--dev-bg, #fff);
+  border: none;
+  padding: 6px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.variantManagerAddBtn {
+  background-color: var(--dev-tab-active, #3182ce);
+  color: var(--dev-bg, #fff);
+  border: none;
+  padding: 6px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+/* Global Fixed Modal Backdrop */
+.variantManagerModalBackdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box; /* Fixes layout scaling */
+}
+
+/* The Fixed-Size Modal Card */
+.variantManagerModalCard {
+  background-color: var(--dev-bg, #161622);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  border-radius: 8px;
+  width: 100%;
+  max-width: 550px;
+  height: 450px;
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+  box-sizing: border-box; /* Added here for safety */
+}
+
+.variantManagerModalTitle {
+  margin: 0 0 10px 0;
+  color: var(--dev-text, #fff);
+  font-size: 18px;
+}
+
+.variantManagerModalDescription {
+  color: var(--dev-text-muted, #a0aec0);
+  font-size: 13px;
+  margin: 0 0 15px 0;
+  line-height: 1.4;
+}
+
+.variantManagerModalTextarea {
+  flex: 1;
+  width: 100%;
+  background-color: var(--dev-bg, #1a202c);
+  color: var(--dev-text, #fff);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  border-radius: 4px;
+  padding: 12px;
+  font-family: monospace;
+  resize: none;
+  margin-bottom: 20px;
+  outline: none;
+  box-sizing: border-box; /* <-- THIS FIXES THE OVERFLOW */
+}
+
+.variantManagerModalButtonGroup {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.variantManagerModalCancelBtn {
+  background-color: transparent;
+  color: var(--dev-text-muted, #a0aec0);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  padding: 8px 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.variantManagerModalImportBtn {
+  background-color: #48bb78; /* Safe fallback / local interactive accent */
+  color: #fff;
+  border: none;
+  padding: 8px 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+}

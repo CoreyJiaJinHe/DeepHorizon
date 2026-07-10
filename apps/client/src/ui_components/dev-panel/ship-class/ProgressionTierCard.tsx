@@ -1,4 +1,5 @@
 import React from 'react';
+import styles from './ProgressionTierCard.module.css';
 
 // Reusing components we built previously
 import { OperationalCapabilitiesForm } from './OperationalCapabilitiesForm';
@@ -124,26 +125,26 @@ export function ProgressionTierCard({
     // COMPACT CONTEXT VIEW (Rendered when the user collapses the module after completion)
     if (isCardCollapsed) {
         return (
-            <div style={{ background: '#1a1a26', padding: '8px 12px', borderRadius: '4px', marginBottom: '8px', border: '1px solid #4a5568', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div className={styles.progressionTierCardCollapsedRoot}>
+                <div className={styles.progressionTierCardCollapsedLeft}>
                     <button
                         type="button"
                         onClick={() => setIsCardCollapsed(false)}
-                        style={{ background: 'transparent', border: 'none', color: '#ecc94b', cursor: 'pointer', fontSize: '14px', padding: 0 }}
+                        className={styles.progressionTierCardArrowButton}
                     >
                         ▶
                     </button>
-                    <span style={{ fontSize: '12px', color: '#ecc94b', fontWeight: 'bold' }}>
+                    <span className={styles.progressionTierCardTitleCollapsed}>
                         Tier {tier.tierIndex} Configuration {tier.requiredShipLevel ? `— Level ${tier.requiredShipLevel}` : ''} {tier.suffix ? `— (${tier.suffix})` : ''}
                     </span>
-                    <span style={{ fontSize: '11px', color: '#718096', fontStyle: 'italic' }}>
+                    <span className={styles.progressionTierCardMetaText}>
                         (Modifications hidden to save workspace space)
                     </span>
                 </div>
                 <button
                     type="button"
                     onClick={() => setIsCardCollapsed(false)}
-                    style={{ background: '#2d3748', color: '#cbd5e0', border: '1px solid #4a5568', padding: '3px 10px', fontSize: '11px', borderRadius: '3px', cursor: 'pointer' }}
+                    className={styles.progressionTierCardExpandButton}
                 >
                     ⚙️ Expand/Modify
                 </button>
@@ -153,39 +154,31 @@ export function ProgressionTierCard({
 
     // FULL CONFIGURATION VIEW
     return (
-        <div style={{ background: '#161622', padding: '12px', borderRadius: '4px', marginBottom: '8px', border: '1px solid #2d3748' }}>
+        <div className={styles.progressionTierCardRoot}>
 
             {/* Header Pipeline controls */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <div className={styles.progressionTierCardHeaderPipeline}>
+                <div className={styles.progressionTierCardHeaderLeft}>
                     <button
                         type="button"
                         onClick={() => setIsCardCollapsed(true)}
-                        style={{ background: 'transparent', border: 'none', color: '#4fd1c5', cursor: 'pointer', fontSize: '14px', padding: 0 }}
+                        className={styles.progressionTierCardCollapseArrowButton}
                         title="Collapse this entire layout element"
                     >
                         ▼
                     </button>
-                    <span style={{ fontSize: '12px', color: '#4fd1c5', fontWeight: 'bold' }}>Tier {tier.tierIndex} Upgrade Target Configuration</span>
+                    <span className={styles.progressionTierCardTitleFull}>Tier {tier.tierIndex} Upgrade Target Configuration</span>
                     <button
                         type="button"
                         disabled={isBlockedByLaterTier}
                         onClick={onRemoveTier}
-                        style={{
-                            background: isBlockedByLaterTier ? '#2d3748' : '#e53e3e',
-                            color: isBlockedByLaterTier ? '#718096' : '#fff',
-                            border: 'none',
-                            padding: '2px 8px',
-                            fontSize: '11px',
-                            borderRadius: '3px',
-                            cursor: isBlockedByLaterTier ? 'not-allowed' : 'pointer'
-                        }}
+                        className={`${styles.progressionTierCardRemoveButton} ${isBlockedByLaterTier ? styles.progressionTierCardRemoveButtonBlocked : styles.progressionTierCardRemoveButtonActive}`}
                         title={isBlockedByLaterTier ? "Must remove higher tiers first" : "Delete this tier progression"}
                     >
                         ✕ Remove Tier
                     </button>
                 </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div className={styles.progressionTierCardHeaderRight}>
                     <button
                         type="button"
                         disabled={availableResources.length === 0}
@@ -193,14 +186,14 @@ export function ProgressionTierCard({
                             const newEvolutionCosts = [...activeEvolutionCosts, { resourceType: availableResources[0] || '', amount: 0 }];
                             onUpdateTier({ ...tier, evolutionCosts: newEvolutionCosts });
                         }}
-                        style={{ background: availableResources.length === 0 ? '#4a5568' : '#2c7a7b', color: '#fff', border: 'none', padding: '4px 12px', fontSize: '11px', borderRadius: '3px', cursor: availableResources.length === 0 ? 'not-allowed' : 'pointer' }}
+                        className={`${styles.progressionTierCardAddCostButton} ${availableResources.length === 0 ? styles.progressionTierCardAddCostButtonDisabled : styles.progressionTierCardAddCostButtonAvailable}`}
                     >
                         + Add Cost Requirement
                     </button>
                     <button
                         type="button"
                         onClick={() => setIsCardCollapsed(true)}
-                        style={{ background: '#4a5568', color: '#fff', border: 'none', padding: '4px 12px', fontSize: '11px', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
+                        className={styles.progressionTierCardDoneButton}
                     >
                         ✓ Done Editing
                     </button>
@@ -208,8 +201,8 @@ export function ProgressionTierCard({
             </div>
 
             {/* Constraints Matrix */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#20202e', padding: '6px 10px', borderRadius: '3px', marginBottom: '10px' }}>
-                <span style={{ fontSize: '11px', color: '#cbd5e0' }}>Required Hull/Ship Level for Progression:</span>
+            <div className={styles.progressionTierCardConstraintsMatrix}>
+                <span className={styles.progressionTierCardConstraintsLabel}>Required Hull/Ship Level for Progression:</span>
                 <input
                     type="number"
                     min="1"
@@ -221,24 +214,24 @@ export function ProgressionTierCard({
                         onUpdateTier(nextTier);
                     }}
                     placeholder="e.g. 30"
-                    style={{ width: '70px', padding: '3px', background: '#0f0f13', color: '#fff', border: '1px solid #4a5568', fontSize: '11px', textAlign: 'center' }}
+                    className={styles.progressionTierCardLevelInput}
                 />
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginRight: "0px", justifyContent: 'flex-end', flexGrow: 1 }}>
-                    <span style={{ fontSize: '11px', color: '#cbd5e0' }}>Hull Name Suffix:</span>
+                <div className={styles.progressionTierCardSuffixWrapper}>
+                    <span className={styles.progressionTierCardConstraintsLabel}>Hull Name Suffix:</span>
                     <input
                         type="text"
                         value={tier.suffix ?? ''}
                         onChange={(e) => onUpdateTier({ ...tier, suffix: e.target.value })}
                         placeholder="e.g. Kai, 改, MkII (Optional)"
-                        style={{ flexGrow: 1, maxWidth: '200px', padding: '3px 6px', background: '#0f0f13', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }}
+                        className={styles.progressionTierCardSuffixInput}
                     />
                 </div>
             </div>
 
             {/* 1. Resource Requirement Tokens Loops */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
-                {activeEvolutionCosts.map((cost, cIdx) => (
-                    <div key={cIdx} style={{ display: 'flex', gap: '6px', alignItems: 'center', background: '#0f0f13', padding: '4px', borderRadius: '3px' }}>
+            <div className={styles.progressionTierCardResourcePool}>
+                {activeEvolutionCosts.map((cost: any, cIdx: number) => (
+                    <div key={cIdx} className={styles.progressionTierCardCostRow}>
                         <select
                             value={cost.resourceType}
                             onChange={(e) => {
@@ -246,9 +239,9 @@ export function ProgressionTierCard({
                                 updatedCosts[cIdx].resourceType = e.target.value;
                                 onUpdateTier({ ...tier, evolutionCosts: updatedCosts });
                             }}
-                            style={{ padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }}
+                            className={styles.progressionTierCardCostSelect}
                         >
-                            {schema.resourceTypes.filter(r => r === cost.resourceType || !selectedResources.includes(r)).map(res => (
+                            {schema.resourceTypes.filter((r: any) => r === cost.resourceType || !selectedResources.includes(r)).map((res: any) => (
                                 <option key={res} value={res}>{res}</option>
                             ))}
                         </select>
@@ -260,26 +253,26 @@ export function ProgressionTierCard({
                                 updatedCosts[cIdx].amount = Number(e.target.value);
                                 onUpdateTier({ ...tier, evolutionCosts: updatedCosts });
                             }}
-                            style={{ width: '70px', padding: '3px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', fontSize: '11px' }}
+                            className={styles.progressionTierCardCostInput}
                         />
                         <button
                             type="button"
                             onClick={() => {
-                                const updatedCosts = activeEvolutionCosts.filter((_, idx) => idx !== cIdx);
+                                const updatedCosts = activeEvolutionCosts.filter((_: any, idx: number) => idx !== cIdx);
                                 onUpdateTier({ ...tier, evolutionCosts: updatedCosts });
                             }}
-                            style={{ background: 'transparent', border: 'none', color: '#fc8181', cursor: 'pointer', fontSize: '11px' }}
+                            className={styles.progressionTierCardDeleteCostButton}
                         >
                             ✕
                         </button>
                     </div>
                 ))}
-                {activeEvolutionCosts.length === 0 && <span style={{ fontSize: '11px', color: '#718096', alignSelf: 'center' }}>No resource requirements set for this blueprint phase.</span>}
+                {activeEvolutionCosts.length === 0 && <span className={styles.progressionTierCardEmptyCostsMessage}>No resource requirements set for this blueprint phase.</span>}
             </div>
 
             {/* 2. Overhaul Stat Overrides Performance Layout Matrix Grid */}
             {/* 2. REUSED OPERATIONAL CAPABILITIES MANAGER FORM */}
-            <div style={{ background: '#0f0f13', padding: '10px', borderRadius: '4px', borderLeft: '3px solid #dd6b20', marginBottom: '10px' }}>
+            <div className={styles.progressionTierCardCapabilitiesFormContainer}>
                 <OperationalCapabilitiesForm
                     values={{
                         launchYear: computedStatsMatrixValues.launchYear,
@@ -296,7 +289,7 @@ export function ProgressionTierCard({
                         speeds: schema.speeds,
                         ranges: schema.ranges,
                     }}
-                    onChange={(name, value) => {
+                    onChange={(name: string, value: any) => {
                         // Remap visual component target names if necessary to align back to blueprint scheme
                         const modelKey = name === 'range' ? 'fireRange' : name;
                         updateOverrides(modelKey, value);
@@ -305,25 +298,19 @@ export function ProgressionTierCard({
             </div>
 
             {/* REUSED COMPONENTIZED MATRICES ROW */}
-            <div style={{ display: "flex", justifyContent: "space-between", gap: '12px', alignItems: 'stretch', marginBottom: '10px' }}>
+            <div className={styles.progressionTierCardMatricesRow}>
                 {/* 3. REUSED BASE STATS MATRIX LAYOUT */}
-                <div style={{ flex: 1, background: '#0f0f13', padding: '10px', borderRadius: '4px', borderLeft: '3px solid #3182ce', }}>
+                <div className={styles.progressionTierCardBaseStatsMatrixContainer}>
                     <BaseStatsMatrix
                         stats={computedStatsMatrixValues || {}}
                         baselineStats={shipData}
                         title={`⚡ Tier ${tier.tierIndex} Base Stats Overrides`}
-                        onChange={(name, value) => updateOverrides(name, value)}
+                        onChange={(name: string, value: any) => updateOverrides(name, value)}
                     />
                 </div>
 
                 {/* 4. REUSED HARDPOINT SLOTS MATRIX LAYOUT MANAGER */}
-                <div style={{
-                    flexDirection:'column',
-                    display: 'flex',
-                    flex: 1,
-                    background: '#0f0f13',
-                    padding: '10px',
-                    }}>
+                <div className={styles.progressionTierCardHardpointContainer}>
                     {tier.defaultEquipmentSlots ? (
                         <HardpointLayoutManager
                             slotCount={activeSlotCount}
@@ -331,9 +318,9 @@ export function ProgressionTierCard({
                             equipmentTemplates={schema.equipmentTemplates}
                             allowedEquipmentTypes={tier.allowedEquipmentTypes || shipData.allowedEquipmentTypes}
                             title="🛠️ Tier Loadout Configuration"
-                            onSlotChange={(slotIndex, equipmentCode) => {
+                            onSlotChange={(slotIndex: number, equipmentCode: string) => {
                                 const currentSlots = tier.defaultEquipmentSlots || [];
-                                const filtered = currentSlots.filter(s => s.slotIndex !== slotIndex);
+                                const filtered = currentSlots.filter((s: any) => s.slotIndex !== slotIndex);
 
                                 const defaultEquipmentSlots = equipmentCode
                                     ? [...filtered, { slotIndex, equipmentCode }].sort((a, b) => a.slotIndex - b.slotIndex)
@@ -343,62 +330,49 @@ export function ProgressionTierCard({
                             }}
                         />
                     ) : (
-                        <span style={{ fontSize: '11px', color: '#718096', fontStyle: 'italic', display: 'block', marginTop: '12px' }}>
+                        <span className={styles.progressionTierCardInheritedText}>
                             Currently inheriting standard inventory loadout parameters configured on the baseline shell.
                         </span>
                     )}
-                        <button
-                            type="button"
-                            onClick={() => {
-                                onUpdateTier({
-                                    ...tier,
-                                    defaultEquipmentSlots: tier.defaultEquipmentSlots ? undefined : []
-                                });
-                            }}
-                            style={{bottom:'16px',
-                                alignSelf: 'center',
-                                marginTop:'auto',
-                                background: '#2d3748',
-                                color: '#cbd5e0',
-                                border: 'none',
-                                padding: '4px 8px',
-                                fontSize: '10px',
-                                borderRadius: '3px',
-                                cursor: 'pointer' }}
-                        >
-                            {tier.defaultEquipmentSlots ? "Reset to Baseline Gear" : "⚙️ Customize Tier Loadout"}
-                        </button>
-                    {/* </div> */}
-
-                    
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onUpdateTier({
+                                ...tier,
+                                defaultEquipmentSlots: tier.defaultEquipmentSlots ? undefined : []
+                            });
+                        }}
+                        className={styles.progressionTierCardCustomizeGearButton}
+                    >
+                        {tier.defaultEquipmentSlots ? "Reset to Baseline Gear" : "⚙️ Customize Tier Loadout"}
+                    </button>
                 </div>
-
             </div>
 
             {/* 5. Reusing our Allowed Equipment Framework */}
-            <div style={{ background: '#0f0f13', padding: '10px', borderRadius: '4px', borderLeft: '3px solid #2c7a7b' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div className={styles.progressionTierCardEquipmentExpansionContainer}>
+                <div className={styles.progressionTierCardEquipmentExpansionHeader}>
+                    <div className={styles.progressionTierCardEquipmentToggleWrapper}>
                         {/* Collapse Arrow Toggle (Only visible if we have active customization overrides layer active) */}
                         {isCustomizing && (
                             <button
                                 type="button"
                                 onClick={() => setIsCollapsed(!isCollapsed)}
-                                style={{ background: 'transparent', border: 'none', color: '#4fd1c5', cursor: 'pointer', fontSize: '12px', padding: 0 }}
+                                className={styles.progressionTierCardToggleExpansionButton}
                             >
                                 {isCollapsed ? '▶' : '▼'}
                             </button>
                         )}
 
-                        <span style={{ fontSize: '11px', color: '#4fd1c5', fontWeight: 'bold' }}>
+                        <span className={styles.progressionTierCardExpansionTitle}>
                             🧳 Tier {tier.tierIndex} Permitted Equipment Type Expansion
-                            {isCustomizing && isCollapsed && <span style={{ color: '#a0aec0', fontWeight: 'normal', fontSize: '10px' }}> (Customized Overrides Active)</span>}
+                            {isCustomizing && isCollapsed && <span className={styles.progressionTierCardActiveOverrideLabel}> (Customized Overrides Active)</span>}
                         </span>
                     </div>
                     <button
                         type="button"
                         onClick={toggleCustomization}
-                        style={{ background: '#2d3748', color: '#cbd5e0', border: 'none', padding: '2px 8px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
+                        className={styles.progressionTierCardToggleCustomButton}
                     >
                         {isCustomizing ? "Reset to Baseline Selections" : "⚙️ Customize Slot Categories"}
                     </button>
@@ -407,17 +381,17 @@ export function ProgressionTierCard({
                 {isCustomizing ? (
                     // Hide the layout view layout container entirely if collapsed state is active
                     !isCollapsed && (
-                        <div style={{ marginTop: '6px' }}>
+                        <div className={styles.progressionTierCardAllowedManagerWrapper}>
                             <AllowedEquipmentManager
                                 title=""
                                 equipmentTypes={schema.equipmentTypes}
                                 selectedTypes={tier.allowedEquipmentTypes || []}
-                                onChange={(updatedTypes) => onUpdateTier({ ...tier, allowedEquipmentTypes: updatedTypes })}
+                                onChange={(updatedTypes: any) => onUpdateTier({ ...tier, allowedEquipmentTypes: updatedTypes })}
                             />
                         </div>
                     )
                 ) : (
-                    <span style={{ fontSize: '11px', color: '#718096', fontStyle: 'italic' }}>
+                    <span className={styles.progressionTierCardMetaText}>
                         Inheriting base hull mounting categories setup.
                     </span>
                 )}

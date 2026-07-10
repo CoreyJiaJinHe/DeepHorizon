@@ -212,7 +212,7 @@
   box-sizing: border-box;
   margin-bottom: 8px;
   height: 31px;
-  maxWidth: 180px;
+  max-width: 180px;
 }
 
 .equipmentUpgradeRowResourceSelect {

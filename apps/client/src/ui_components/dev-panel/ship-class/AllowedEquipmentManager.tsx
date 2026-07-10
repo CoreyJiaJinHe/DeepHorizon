@@ -24,17 +24,18 @@ export function AllowedEquipmentManager({
   };
 
   return (
-    <div className={styles.equipmentManagerRoot}>
+    <div className={styles.allowedEquipmentManagerRoot}>
       {title && title.trim() !== "" && (
-        <h4 className={styles.equipmentManagerTitle}>
-            {title}
+        <h4 className={styles.allowedEquipmentManagerTitle}>
+          {title}
         </h4>
-        )}
-      <div className={styles.equipmentGridList}>
+      )}
+      <div className={styles.allowedEquipmentManagerGridList}>
         {equipmentTypes.map(t => (
-          <label key={t} className={styles.equipmentLabelRow}>
+          <label key={t} className={styles.allowedEquipmentManagerLabelRow}>
             <input 
               type="checkbox" 
+              className={styles.allowedEquipmentManagerCheckbox}
               checked={selectedTypes.includes(t)} 
               onChange={() => handleToggle(t)} 
             /> 

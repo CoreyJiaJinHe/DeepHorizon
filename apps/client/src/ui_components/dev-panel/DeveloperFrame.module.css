@@ -3,32 +3,35 @@
    ========================================================= */
 
 /* Option 1: Dev Light Wallpaper */
-.dev-frame-root[data-dev-theme="light"] {
+.developerFrameRoot[data-dev-theme="light"] {
   --dev-bg: #ffffff;
   --dev-text: #1a202c;
+  --dev-text-muted: #4a5568;
   --dev-nav-bg: #edf2f7;      
   --dev-tab-active: #3182ce;  
 }
 
 /* Option 2: Dev Dark Wallpaper */
-.dev-frame-root[data-dev-theme="dark"] {
+.developerFrameRoot[data-dev-theme="dark"] {
   --dev-bg: #1a202c;
   --dev-text: #cbd5e0;
+  --dev-text-muted: #a0aec0;
   --dev-nav-bg: #111c24;      
   --dev-tab-active: #ecc94b;  
 }
 
 /* =========================================================
-   APPLICATION (Using your standard local layout structure)
+   APPLICATION LAYOUT & COMPONENTS
    ========================================================= */
-.dev-frame-root {
+
+.developerFrameRoot {
   background-color: var(--dev-bg);
   color: var(--dev-text);
   height: 100%;
   overflow-y: auto;
 }
 
-.dev-frame-navbar {
+.developerFrameNavbar {
   background-color: var(--dev-nav-bg);
   height: 60px;
   position: sticky;
@@ -39,9 +42,69 @@
   padding: 0 20px;
 }
 
-.nav-logo {
+.developerFrameNavLogo {
   color: var(--dev-text);
   font-weight: bold;
   margin-right: 40px;
   font-family: monospace;
+}
+
+.developerFrameNavbarThemeGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 20px;
+  font-family: monospace;
+}
+
+.developerFrameNavLinks {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: monospace;
+  color: var(--dev-text);
+}
+
+.developerFrameNavItem {
+  cursor: pointer;
+  color: inherit;
+  font-weight: normal;
+}
+
+.developerFrameNavItemActive {
+  color: var(--dev-tab-active);
+  font-weight: bold;
+}
+
+.developerFrameExitWrapper {
+  margin-left: auto;
+  display: flex;
+  align-items: flex-end;
+}
+
+.developerFrameExitBtn {
+  background: #e53e3e;
+  border: none;
+  color: #fff;
+  padding: 6px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+/* Workspace Switchboard Panels */
+.developerFrameWorkspace {
+  padding: 25px;
+  color: var(--dev-text);
+  font-family: monospace;
+}
+
+.developerFrameWorkspaceIdle {
+  padding: 40px;
+  color: var(--dev-text-muted);
+  font-family: monospace;
+  text-align: center;
 }

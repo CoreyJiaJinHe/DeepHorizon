@@ -7,7 +7,9 @@
 }
 
 /* Core Form Fields */
-.equipmentCreatorInput {
+.equipmentCreatorInput,
+.equipmentCreatorSelect,
+.equipmentCreatorFilterSelect {
   width: 100%;
   padding: 6px;
   background: var(--dev-nav-bg, #2d3748);
@@ -16,15 +18,15 @@
   box-sizing: border-box;
 }
 
+/* 2. Variant Overrides */
 .equipmentCreatorSelect {
-  composes: equipmentCreatorInput;
   height: 31px;
 }
 
 .equipmentCreatorFilterSelect {
-  composes: equipmentCreatorSelect;
+  height: 31px;
   width: 160px;
-  border: 1px solid var(--dev-tab-active, #ecc94b);
+  border-color: var(--dev-tab-active, #ecc94b);
 }
 
 /* Header Section */

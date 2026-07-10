@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { VariantCard } from './VariantCard';
 import { type Variant } from "../types";
-
+import styles from './VariantManager.module.css';
 interface VariantManagerProps {
     variants: Variant[];
     shipData: any;
@@ -79,23 +79,23 @@ export function VariantManager({
     };
 
     return (
-        <div style={{ background: '#161622', padding: '20px', borderRadius: '6px', border: '1px solid #2d3748', position: 'relative' }}>
+        <div className={styles.variantManagerRoot}>
 
             {/* Header Toolbar */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px', alignItems: 'center' }}>
-                <h4 style={{ margin: 0, color: '#fc8181' }}>Sister Vessel Variants Layer Architecture</h4>
-                <div style={{ display: 'flex', gap: '10px' }}>
+            <div className={styles.variantManagerHeaderToolbar}>
+                <h4 className={styles.variantManagerTitle}>Sister Vessel Variants Layer Architecture</h4>
+                <div className={styles.variantManagerActionGroup}>
                     <button
                         type="button"
                         onClick={() => setIsBulkMode(true)}
-                        style={{ background: '#4a5568', color: '#fff', border: 'none', padding: '6px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+                        className={styles.variantManagerBulkAddBtn}
                     >
                         ⚡ Bulk Add
                     </button>
                     <button
                         type="button"
                         onClick={() => setVariants((prev) => [...prev, { name: '', launchYear: shipData.launchYear } as Variant])}
-                        style={{ background: '#3182ce', color: '#fff', border: 'none', padding: '6px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+                        className={styles.variantManagerAddBtn}
                     >
                         + Add Sister Variant
                     </button>
@@ -104,39 +104,16 @@ export function VariantManager({
             {/* Global Fixed Modal Backdrop */}
             {isBulkMode && (
                 <div
-                    style={{
-                        position: 'fixed',
-                        top: 0, left: 0, right: 0, bottom: 0,
-                        backgroundColor: 'rgba(0, 0, 0, 0.65)',
-                        backdropFilter: 'blur(4px)',
-                        zIndex: 9999,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: '20px',
-                        boxSizing: 'border-box' // Fixes layout scaling
-                    }}
+                    className={styles.variantManagerModalBackdrop}
                     onClick={() => { setIsBulkMode(false); setBulkText(''); }} // Closes if clicking backdrop
                 >
                     {/* The Fixed-Size Modal Card */}
                     <div
-                        style={{
-                            background: '#161622',
-                            border: '1px solid #4a5568',
-                            borderRadius: '8px',
-                            width: '100%',
-                            maxWidth: '550px',
-                            height: '450px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            padding: '24px',
-                            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
-                            boxSizing: 'border-box' // Added here for safety
-                        }}
+                        className={styles.variantManagerModalCard}
                         onClick={(e) => e.stopPropagation()} // Prevents closing when clicking inside
                     >
-                        <h5 style={{ margin: '0 0 10px 0', color: '#fff', fontSize: '18px' }}>Bulk Add Variants</h5>
-                        <p style={{ color: '#a0aec0', fontSize: '13px', margin: '0 0 15px 0', lineHeight: '1.4' }}>
+                        <h5 className={styles.variantManagerModalTitle}>Bulk Add Variants</h5>
+                        <p className={styles.variantManagerModalDescription}>
                             Enter one variant per line format: <strong>Name, Launch Year</strong> (e.g. <code>HMS Hood, 1941</code>). Omitted years default to <code>{shipData.launchYear}</code>.
                         </p>
 
@@ -144,35 +121,22 @@ export function VariantManager({
                             value={bulkText}
                             onChange={(e) => setBulkText(e.target.value)}
                             placeholder={`Ex:\nAlpha, 1943\nBeta, 1945\nGamma`}
-                            style={{
-                                flex: 1,
-                                width: '100%',
-                                background: '#1a202c',
-                                color: '#fff',
-                                border: '1px solid #4a5568',
-                                borderRadius: '4px',
-                                padding: '12px',
-                                fontFamily: 'monospace',
-                                resize: 'none',
-                                marginBottom: '20px',
-                                outline: 'none',
-                                boxSizing: 'border-box' // <-- THIS FIXES THE OVERFLOW
-                            }}
+                            className={styles.variantManagerModalTextarea}
                             autoFocus
                         />
 
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+                        <div className={styles.variantManagerModalButtonGroup}>
                             <button
                                 type="button"
                                 onClick={() => { setIsBulkMode(false); setBulkText(''); }}
-                                style={{ background: 'transparent', color: '#a0aec0', border: '1px solid #4a5568', padding: '8px 20px', borderRadius: '4px', cursor: 'pointer', fontWeight: '500' }}
+                                className={styles.variantManagerModalCancelBtn}
                             >
                                 Cancel
                             </button>
                             <button
                                 type="button"
                                 onClick={handleBulkSubmit}
-                                style={{ background: '#48bb78', color: '#fff', border: 'none', padding: '8px 20px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+                                className={styles.variantManagerModalImportBtn}
                             >
                                 Import Variants
                             </button>

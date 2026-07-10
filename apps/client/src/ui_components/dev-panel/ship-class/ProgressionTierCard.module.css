@@ -1,0 +1,336 @@
+.progressionTierCardCollapsedRoot {
+  background-color: var(--dev-bg, #1a1a26);
+  padding: 8px 12px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.progressionTierCardCollapsedLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.progressionTierCardArrowButton {
+  background: transparent;
+  border: none;
+  color: var(--dev-tab-active, #ecc94b);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0;
+}
+
+.progressionTierCardTitleCollapsed {
+  font-size: 12px;
+  color: var(--dev-tab-active, #ecc94b);
+  font-weight: bold;
+}
+
+.progressionTierCardMetaText {
+  font-size: 11px;
+  color: var(--dev-text-muted, #718096);
+  font-style: italic;
+}
+
+.progressionTierCardExpandButton {
+  background-color: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #cbd5e0);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  padding: 3px 10px;
+  font-size: 11px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+/* FULL VIEW STYLES */
+.progressionTierCardRoot {
+  background-color: var(--dev-bg, #161622);
+  padding: 12px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  border: 1px solid var(--dev-text-muted, #2d3748);
+}
+
+.progressionTierCardHeaderPipeline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.progressionTierCardHeaderLeft {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.progressionTierCardCollapseArrowButton {
+  background: transparent;
+  border: none;
+  color: #4fd1c5;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0;
+}
+
+.progressionTierCardTitleFull {
+  font-size: 12px;
+  color: #4fd1c5;
+  font-weight: bold;
+}
+
+.progressionTierCardRemoveButton {
+  border: none;
+  padding: 2px 8px;
+  font-size: 11px;
+  border-radius: 3px;
+}
+
+.progressionTierCardRemoveButtonBlocked {
+  background-color: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text-muted, #718096);
+  cursor: not-allowed;
+}
+
+.progressionTierCardRemoveButtonActive {
+  background-color: #e53e3e;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.progressionTierCardHeaderRight {
+  display: flex;
+  gap: 8px;
+}
+
+.progressionTierCardAddCostButton {
+  border: none;
+  color: #ffffff;
+  padding: 4px 12px;
+  font-size: 11px;
+  border-radius: 3px;
+}
+
+.progressionTierCardAddCostButtonDisabled {
+  background-color: var(--dev-text-muted, #4a5568);
+  cursor: not-allowed;
+}
+
+.progressionTierCardAddCostButtonAvailable {
+  background-color: #2c7a7b;
+  cursor: pointer;
+}
+
+.progressionTierCardDoneButton {
+  background-color: var(--dev-text-muted, #4a5568);
+  color: #ffffff;
+  border: none;
+  padding: 4px 12px;
+  font-size: 11px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.progressionTierCardConstraintsMatrix {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--dev-bg, #20202e);
+  padding: 6px 10px;
+  border-radius: 3px;
+  margin-bottom: 10px;
+}
+
+.progressionTierCardConstraintsLabel {
+  font-size: 11px;
+  color: var(--dev-text, #cbd5e0);
+}
+
+.progressionTierCardLevelInput {
+  width: 70px;
+  padding: 3px;
+  background-color: var(--dev-nav-bg, #0f0f13);
+  color: var(--dev-text, #ffffff);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  font-size: 11px;
+  text-align: center;
+}
+
+.progressionTierCardSuffixWrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 0px;
+  justify-content: flex-end;
+  flex-grow: 1;
+}
+
+.progressionTierCardSuffixInput {
+  flex-grow: 1;
+  max-width: 200px;
+  padding: 3px 6px;
+  background-color: var(--dev-nav-bg, #0f0f13);
+  color: var(--dev-text, #ffffff);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  font-size: 11px;
+}
+
+.progressionTierCardResourcePool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.progressionTierCardCostRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  background-color: var(--dev-nav-bg, #0f0f13);
+  padding: 4px;
+  border-radius: 3px;
+}
+
+.progressionTierCardCostSelect {
+  padding: 3px;
+  background-color: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #ffffff);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  font-size: 11px;
+}
+
+.progressionTierCardCostInput {
+  width: 70px;
+  padding: 3px;
+  background-color: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #ffffff);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+  font-size: 11px;
+}
+
+.progressionTierCardDeleteCostButton {
+  background: transparent;
+  border: none;
+  color: #fc8181;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.progressionTierCardEmptyCostsMessage {
+  font-size: 11px;
+  color: var(--dev-text-muted, #718096);
+  align-self: center;
+}
+
+.progressionTierCardCapabilitiesFormContainer {
+  background-color: var(--dev-nav-bg, #0f0f13);
+  padding: 10px;
+  border-radius: 4px;
+  border-left: 3px solid #dd6b20;
+  margin-bottom: 10px;
+}
+
+.progressionTierCardMatricesRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: stretch;
+  margin-bottom: 10px;
+}
+
+.progressionTierCardBaseStatsMatrixContainer {
+  flex: 1;
+  background-color: var(--dev-nav-bg, #0f0f13);
+  padding: 10px;
+  border-radius: 4px;
+  border-left: 3px solid var(--dev-tab-active, #3182ce);
+}
+
+.progressionTierCardHardpointContainer {
+  flex-direction: column;
+  display: flex;
+  flex: 1;
+  background-color: var(--dev-nav-bg, #0f0f13);
+  padding: 10px;
+}
+
+.progressionTierCardInheritedText {
+  font-size: 11px;
+  color: var(--dev-text-muted, #718096);
+  font-style: italic;
+  display: block;
+  margin-top: 12px;
+}
+
+.progressionTierCardCustomizeGearButton {
+  bottom: 16px;
+  align-self: center;
+  margin-top: auto;
+  background-color: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #cbd5e0);
+  border: none;
+  padding: 4px 8px;
+  font-size: 10px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.progressionTierCardEquipmentExpansionContainer {
+  background-color: var(--dev-nav-bg, #0f0f13);
+  padding: 10px;
+  border-radius: 4px;
+  border-left: 3px solid #2c7a7b;
+}
+
+.progressionTierCardEquipmentExpansionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.progressionTierCardEquipmentToggleWrapper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.progressionTierCardToggleExpansionButton {
+  background: transparent;
+  border: none;
+  color: #4fd1c5;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0;
+}
+
+.progressionTierCardExpansionTitle {
+  font-size: 11px;
+  color: #4fd1c5;
+  font-weight: bold;
+}
+
+.progressionTierCardActiveOverrideLabel {
+  color: var(--dev-text-muted, #a0aec0);
+  font-weight: normal;
+  font-size: 10px;
+}
+
+.progressionTierCardToggleCustomButton {
+  background-color: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #cbd5e0);
+  border: none;
+  padding: 2px 8px;
+  font-size: 10px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.progressionTierCardAllowedManagerWrapper {
+  margin-top: 6px;
+}

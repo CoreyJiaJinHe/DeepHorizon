@@ -6,7 +6,7 @@ import { HardpointLayoutManager, } from './HardpointLayoutManager';
 import { CustomEvolutionManager, } from './CustomEvolutionManager';
 
 import { type CustomEvolution, type Variant, type ClassTierDefinition } from "../types"
-
+import styles from './VariantCard.module.css';
 // --- Types & Constants ---
 interface VariantCardProps {
     variant: Variant;
@@ -196,47 +196,38 @@ export function VariantCard({
         setActiveTab(activeTabsList[0].id);
     }
 
-    return (
-        <div style={{ padding: '15px', background: '#1e1e2d', borderRadius: '6px', marginBottom: '15px', border: '1px solid #4a5568' }}>
+return (
+        <div className={styles.variantCardRoot}>
 
             {/* Name and Launch Year Header block */}
-            <div style={{ display: 'flex', gap: '15px', alignItems: 'center', background: '#161622', borderRadius: '4px' }}>
+            <div className={styles.variantCardHeader}>
                 <input
                     type="text"
                     placeholder="Sister Ship Variant Name"
                     value={variant.name}
                     onChange={(e) => onUpdateVariant({ name: e.target.value })}
                     required
-                    style={{ padding: '6px', background: '#0f0f13', border: '1px solid #4a5568', color: '#fff', flex: 3 }}
+                    className={styles.variantCardInputName}
                 />
                 <input
                     type="number"
                     placeholder="Launch Year Override"
                     value={variant.launchYear}
                     onChange={(e) => onUpdateVariant({ launchYear: Number(e.target.value) })}
-                    style={{ padding: '6px', background: '#0f0f13', border: '1px solid #4a5568', color: '#fff', flex: 1 }}
+                    className={styles.variantCardInputYear}
                 />
                 {/* MODIFY MODAL TOGGLE BUTTON */}
                 <button
                     type="button"
                     onClick={() => setIsEditing(!isEditing)}
-                    style={{
-                        padding: '6px 12px',
-                        background: isEditing ? '#ecc94b' : '#4a5568',
-                        color: isEditing ? '#1a202c' : '#fff',
-                        border: 'none',
-                        borderRadius: '4px',
-                        cursor: 'pointer',
-                        fontWeight: 'bold',
-                        transition: 'all 0.2s ease'
-                    }}
+                    className={`${styles.variantCardToggleButton} ${isEditing ? styles.variantCardToggleButtonActive : styles.variantCardToggleButtonInactive}`}
                 >
                     {isEditing ? 'Hide Configuration' : 'Modify Variant'}
                 </button>
                 <button
                     type="button"
                     onClick={onRemoveVariant}
-                    style={{ padding: '6px 12px', background: '#e53e3e', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+                    className={styles.variantCardRemoveButton}
                 >
                     Remove Sister
                 </button>
@@ -245,12 +236,12 @@ export function VariantCard({
             {isEditing && (
                 <>
                     {/* Tier Gate Upgrade Lockbox Panel */}
-                    <div style={{ marginTop: '10px', padding: '8px 12px', background: '#14141f', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '12px', border: '1px solid #2d3748' }}>
-                        <span style={{ fontSize: '12px', color: '#ecc94b', fontWeight: 'bold' }}>🚫 Gatekeeper Upgrades Constraint:</span>
+                    <div className={styles.variantCardConstraintPanel}>
+                        <span className={styles.variantCardConstraintLabel}>🚫 Gatekeeper Upgrades Constraint:</span>
                         {(shipData.tiers || []).map((t: any) => {
                             const isDisabled = (variant.disabledTiers || []).includes(t.tierIndex);
                             return (
-                                <label key={`disabled-gate-${vIdx}-${t.tierIndex}`} style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', color: isDisabled ? '#fc8181' : '#cbd5e0' }}>
+                                <label key={`disabled-gate-${vIdx}-${t.tierIndex}`} className={`${styles.variantCardGateLabel} ${isDisabled ? styles.variantCardGateLabelDisabled : styles.variantCardGateLabelEnabled}`}>
                                     <input
                                         type="checkbox"
                                         checked={isDisabled}
@@ -261,49 +252,39 @@ export function VariantCard({
                             );
                         })}
                         {(shipData.tiers || []).length === 0 && (
-                            <span style={{ fontSize: '11px', color: '#718096' }}>No progressive tiers configured to disable yet.</span>
+                            <span className={styles.variantCardNoTiersNotice}>No progressive tiers configured to disable yet.</span>
                         )}
                     </div>
 
                     {/* Blueprint Extension Injector Toggles Hub */}
-                    <div style={{ display: 'flex', gap: '10px', marginTop: '12px', paddingBottom: '10px', borderBottom: '1px solid #2d3748', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '13px', color: '#cbd5e0', alignSelf: 'center' }}>Configure Variant Blueprint Extensions:</span>
-                        <button type="button" onClick={() => onToggleOverrideType('stats')} style={{ padding: '4px 10px', background: variant.hasStats ? '#e53e3e' : '#2b6cb0', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}>
+                    <div className={styles.variantCardExtensionsHub}>
+                        <span className={styles.variantCardExtensionsLabel}>Configure Variant Blueprint Extensions:</span>
+                        <button type="button" onClick={() => onToggleOverrideType('stats')} className={`${styles.variantCardExtensionButton} ${variant.hasStats ? styles.variantCardExtensionButtonRemove : styles.variantCardExtensionButtonStats}`}>
                             {variant.hasStats ? '✕ Remove Stat Block Overrides' : '+ Add Stat Block Overrides'}
                         </button>
-                        <button type="button" onClick={() => onToggleOverrideType('allowedEquipmentTypes')} style={{ padding: '4px 10px', background: variant.hasAllowedEquipmentTypes ? '#e53e3e' : '#2f855a', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}>
+                        <button type="button" onClick={() => onToggleOverrideType('allowedEquipmentTypes')} className={`${styles.variantCardExtensionButton} ${variant.hasAllowedEquipmentTypes ? styles.variantCardExtensionButtonRemove : styles.variantCardExtensionButtonTags}`}>
                             {variant.hasAllowedEquipmentTypes ? '✕ Remove Allowed Equipment Tags Overrides' : '+ Add Allowed EquipmentTag Overrides'}
                         </button>
-                        <button type="button" onClick={() => onToggleOverrideType('equipment')} style={{ padding: '4px 10px', background: variant.hasEquipment ? '#e53e3e' : '#553c9a', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}>
+                        <button type="button" onClick={() => onToggleOverrideType('equipment')} className={`${styles.variantCardExtensionButton} ${variant.hasEquipment ? styles.variantCardExtensionButtonRemove : styles.variantCardExtensionButtonEquipment}`}>
                             {variant.hasEquipment ? '✕ Remove Equipment Overrides' : '+ Add Unique Equipment Loadout'}
                         </button>
-                        <button type="button" onClick={() => onToggleOverrideType('variantEvolutions')} style={{ padding: '4px 10px', background: variant.hasVariantEvolutions ? '#e53e3e' : '#2c7a7b', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}>
+                        <button type="button" onClick={() => onToggleOverrideType('variantEvolutions')} className={`${styles.variantCardExtensionButton} ${variant.hasVariantEvolutions ? styles.variantCardExtensionButtonRemove : styles.variantCardExtensionButtonProgression}`}>
                             {variant.hasVariantEvolutions ? '✕ Remove Variant Evolution' : '+ Insert Variant Evolution?'}
                         </button>
-                        <button type="button" onClick={() => onToggleOverrideType('customEvolutions')} style={{ padding: '4px 10px', background: variant.hasCustomEvolutions ? '#e53e3e' : '#b83280', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}>
+                        <button type="button" onClick={() => onToggleOverrideType('customEvolutions')} className={`${styles.variantCardExtensionButton} ${variant.hasCustomEvolutions ? styles.variantCardExtensionButtonRemove : styles.variantCardExtensionButtonCustomEvo}`}>
                             {variant.hasCustomEvolutions ? '✕ Remove Custom Evolution Paths' : '+ Add Custom Evolution Path'}
                         </button>
                     </div>
 
                     {/* --- STATE-DRIVEN SUB-NAVBAR FOR CHOSEN OVERRIDES --- */}
                     {activeTabsList.length > 0 && (
-                        <div style={{ display: 'flex', gap: '6px', marginTop: '10px', background: '#11111a', padding: '6px 8px', borderRadius: '4px', border: '1px solid #2d3748' }}>
-                            {activeTabsList.map(tab => (
+                        <div className={styles.variantCardSubNavbar}>
+                            {activeTabsList.map((tab: any) => (
                                 <button
                                     key={tab.id}
                                     type="button"
                                     onClick={() => setActiveTab(tab.id)}
-                                    style={{
-                                        padding: '6px 14px',
-                                        background: activeTab === tab.id ? '#4a5568' : 'transparent',
-                                        border: 'none',
-                                        color: activeTab === tab.id ? '#fff' : '#a0aec0',
-                                        borderRadius: '3px',
-                                        cursor: 'pointer',
-                                        fontSize: '12px',
-                                        fontWeight: activeTab === tab.id ? 'bold' : 'normal',
-                                        transition: 'all 0.15s ease'
-                                    }}
+                                    className={`${styles.variantCardSubNavbarTab} ${activeTab === tab.id ? styles.variantCardSubNavbarTabActive : styles.variantCardSubNavbarTabInactive}`}
                                 >
                                     {tab.label}
                                 </button>
@@ -313,11 +294,11 @@ export function VariantCard({
 
                     {/* --- VISUALIZATION VIEWPORT FRAME --- */}
                     {activeTabsList.length > 0 && (
-                        <div style={{ marginTop: '12px', minHeight: '100px' }}>
+                        <div className={styles.variantCardViewportFrame}>
 
                             {/* 1. StatBlock Matrix Container */}
                             {activeTab === 'stats' && variant.hasStats && (
-                                <div style={{ background: '#0f0f13', padding: '12px', borderRadius: '4px', borderLeft: '3px solid #2b6cb0' }}>
+                                <div className={`${styles.variantCardMatrixContainer} ${styles.variantCardMatrixStats}`}>
                                     {(() => {
                                         // 1. SANITIZE BASELINE: Cast all root shipData entries safely to numbers
                                         const sanitizedBaseline: Record<string, number> = {};
@@ -341,7 +322,7 @@ export function VariantCard({
                                                 stats={currentOverrides}
                                                 baselineStats={sanitizedBaseline} // FIXED: No more NaN or string collisions passing down
                                                 title="⚡ Surgical Functional Stat Overrides (StatBlock Matrix Target)"
-                                                onChange={(name, value) => {
+                                                onChange={(name: string, value: any) => {
                                                     // Ensure values coming out of the form fields are strictly numbers
                                                     const updatedStats = {
                                                         ...(variant.statOverrides || sanitizedBaseline),
@@ -357,19 +338,19 @@ export function VariantCard({
 
                             {/* 1.5 Allowed Equipment Tag Matrix Container */}
                             {activeTab === 'tags' && variant.hasAllowedEquipmentTypes && (
-                                <div style={{ background: '#0f0f13', padding: '12px', borderRadius: '4px', borderLeft: '3px solid #2f855a' }}>
+                                <div className={`${styles.variantCardMatrixContainer} ${styles.variantCardMatrixTags}`}>
                                     <AllowedEquipmentManager
                                         title="🧳 Variant Allowed Equipment Categories (Tag Filter Matrix Override)"
                                         equipmentTypes={schema.equipmentTypes}
                                         selectedTypes={variant.allowedEquipmentTypes || shipData.allowedEquipmentTypes || []}
-                                        onChange={(updatedTags) => onUpdateVariant({ allowedEquipmentTypes: updatedTags })}
+                                        onChange={(updatedTags: any) => onUpdateVariant({ allowedEquipmentTypes: updatedTags })}
                                     />
                                 </div>
                             )}
 
                             {/* 2. Custom Equipment Slots Matrix Container */}
                             {activeTab === 'equipment' && variant.hasEquipment && variant.defaultEquipmentSlots && (
-                                <div style={{ background: '#0f0f13', padding: '12px', borderRadius: '4px', borderLeft: '3px solid #553c9a' }}>
+                                <div className={`${styles.variantCardMatrixContainer} ${styles.variantCardMatrixEquipment}`}>
                                     <HardpointLayoutManager
                                         title="🛠️ Variant Specific Equipment Override Target Slots"
                                         slotCount={shipData.slotCount}
@@ -383,24 +364,24 @@ export function VariantCard({
 
                             {/* LEVEL 2: Standalone Variant-Wide Progression Tiers */}
                             {activeTab === 'progression' && variant.hasVariantEvolutions && (
-                                <div style={{ background: '#0f0f13', padding: '12px', borderRadius: '4px', borderLeft: '3px solid #2c7a7b' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                                        <span style={{ fontSize: '12px', color: '#4fd1c5', fontWeight: 'bold' }}>Variant Linear Progression Sequence</span>
+                                <div className={`${styles.variantCardMatrixContainer} ${styles.variantCardMatrixProgression}`}>
+                                    <div className={styles.variantCardProgressionHeader}>
+                                        <span className={styles.variantCardProgressionTitle}>Variant Linear Progression Sequence</span>
                                         <button
                                             type="button"
                                             onClick={handleAddVariantTier}
-                                            style={{ background: '#2c7a7b', border: 'none', color: '#fff', padding: '4px 12px', fontSize: '11px', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
+                                            className={styles.variantCardAddTierButton}
                                         >
                                             + Add Custom Variant Progression Tier
                                         </button>
                                     </div>
 
                                     {(!variant.variantEvolutions || variant.variantEvolutions.length === 0) ? (
-                                        <div style={{ padding: '15px', color: '#718096', fontSize: '12px', fontStyle: 'italic', textAlign: 'center', background: '#11111a', border: '1px dashed #2d3748', borderRadius: '4px' }}>
+                                        <div className={styles.variantCardEmptyProgressionNotice}>
                                             No progressive evolution steps configured yet for this sister variant.
                                         </div>
                                     ) : (
-                                        variant.variantEvolutions.map((customEvo: CustomEvolution, tIdx) => {
+                                        variant.variantEvolutions.map((customEvo: any, tIdx: number) => {
                                             // 1. DYNAMIC BASELINE MERGE: Calculate true inheritance baseline for this variant's tier context
                                             const dynamicTierBaseline = {
                                                 ...shipData,
@@ -419,52 +400,52 @@ export function VariantCard({
                                             const isCollapsed = !!collapsedTiers[tIdx];
 
                                             return (
-                                                <div key={`variant-tier-wrapper-${tIdx}`} style={{ marginBottom: '15px', border: '1px dashed #2c7a7b', padding: '10px', borderRadius: '4px', background: '#11111a' }}>
+                                                <div key={`variant-tier-wrapper-${tIdx}`} className={styles.variantCardTierWrapper}>
 
                                                     {/* Implementation Note for this linear step / COLLAPSE TOOLBAR */}
-                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#1a202c', padding: '6px 10px', borderRadius: '3px', marginBottom: isCollapsed ? '0px' : '10px' }}>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '15px', flexWrap: 'wrap', flex: 1 }}>
+                                                    <div className={`${styles.variantCardTierToolbar} ${isCollapsed ? styles.variantCardTierToolbarCollapsed : styles.variantCardTierToolbarExpanded}`}>
+                                                        <div className={styles.variantCardTierLayoutGroup}>
 
                                                             {/* --- CONDITIONALLY RENDER INTERCHANGEABLE HEADER MODES --- */}
                                                             {!isCollapsed ? (
                                                                 // EDIT MODE: Standard input controls with contextual feedback
-                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                                    <span style={{ fontSize: '11px', color: '#ecc94b', fontWeight: 'bold' }}>🎯 Assign Custom Target Tier Index:</span>
+                                                                <div className={styles.variantCardTierEditMode}>
+                                                                    <span className={styles.variantCardTierEditLabel}>🎯 Assign Custom Target Tier Index:</span>
                                                                     <input
                                                                         type="number"
                                                                         min="1"
                                                                         value={customEvo.tierIndex || ''}
                                                                         onChange={(e) => handleUpdateTierIndex(tIdx, customEvo, Number(e.target.value))}
-                                                                        style={{ width: '60px', padding: '2px 4px', background: '#0f0f13', color: '#fff', border: '1px solid #4a5568', borderRadius: '3px', fontSize: '11px', textAlign: 'center' }}
+                                                                        className={styles.variantCardTierEditInput}
                                                                     />
-                                                                    <span style={{ fontSize: '11px', color: '#718096', fontStyle: 'italic' }}>
+                                                                    <span className={styles.variantCardTierEditFeedback}>
                                                                         (Allows standalone custom configurations like an isolated Tier 3 or Tier 5 upgrade step)
                                                                     </span>
                                                                 </div>
                                                             ) : (
                                                                 // READ-ONLY DASHBOARD MODE: Completely replaces the input box layout when minimized
-                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                                                                    <span style={{ fontSize: '11px', background: '#2c7a7b', color: '#fff', padding: '2px 6px', borderRadius: '3px', fontWeight: 'bold' }}>
+                                                                <div className={styles.variantCardTierDashboardMode}>
+                                                                    <span className={styles.variantCardTierBadge}>
                                                                         Tier {customEvo.tierIndex || (tIdx + 1)}
                                                                     </span>
 
-                                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', background: '#11111a', padding: '2px 10px', borderRadius: '3px', border: '1px solid #2d3748' }}>
-                                                                        <span style={{ fontSize: '11px', color: '#a3bffa' }}>
+                                                                    <div className={styles.variantCardTierDashboardMetrics}>
+                                                                        <span className={styles.variantCardMetricSuffix}>
                                                                             <strong>Suffix:</strong> "{UIAdapterTier.suffix || 'None'}"
                                                                         </span>
-                                                                        <span style={{ fontSize: '11px', color: '#4fd1c5' }}>
+                                                                        <span className={styles.variantCardMetricLevel}>
                                                                             <strong>Req Level:</strong> {UIAdapterTier.requiredShipLevel}
                                                                         </span>
-                                                                        <span style={{ fontSize: '11px', color: '#f6ad55' }}>
+                                                                        <span className={styles.variantCardMetricYear}>
                                                                             <strong>Launch Year:</strong> {UIAdapterTier.statOverrides?.launchYear || 'Base'}
                                                                         </span>
-                                                                        <span style={{ fontSize: '11px', color: '#cbd5e0' }}>
+                                                                        <span className={styles.variantCardMetricCost}>
                                                                             <strong>Evolution Cost:</strong> {UIAdapterTier.evolutionCosts && UIAdapterTier.evolutionCosts.length > 0
-                                                                                ? UIAdapterTier.evolutionCosts.map(c => `${c.amount} ${c.resourceType}`).join(', ')
+                                                                                ? UIAdapterTier.evolutionCosts.map((c: any) => `${c.amount} ${c.resourceType}`).join(', ')
                                                                                 : 'Free'}
                                                                         </span>
                                                                         {customEvo.comment && (
-                                                                            <span style={{ fontSize: '11px', color: '#718096', fontStyle: 'italic', maxWidth: '250px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={customEvo.comment}>
+                                                                            <span className={styles.variantCardMetricComment} title={customEvo.comment}>
                                                                                 📝 {customEvo.comment}
                                                                             </span>
                                                                         )}
@@ -476,7 +457,7 @@ export function VariantCard({
                                                         <button
                                                             type="button"
                                                             onClick={() => toggleTierCollapse(tIdx)}
-                                                            style={{ background: '#4a5568', color: '#fff', border: 'none', borderRadius: '3px', padding: '3px 10px', fontSize: '11px', cursor: 'pointer', marginLeft: '10px' }}
+                                                            className={styles.variantCardTierCollapseButton}
                                                         >
                                                             {isCollapsed ? '▲ Expand Card' : '▼ Minimize Card'}
                                                         </button>
@@ -485,14 +466,14 @@ export function VariantCard({
                                                     {/* Collapsible Content Wrapper */}
                                                     {!isCollapsed && (
                                                         <>
-                                                            <div style={{ background: '#161622', padding: '8px', borderRadius: '3px', marginBottom: '10px' }}>
-                                                                <label style={{ fontSize: '10px', color: '#cbd5e0', display: 'block', marginBottom: '2px' }}>Evolution Comment / Note:</label>
+                                                            <div className={styles.variantCardTierCommentBox}>
+                                                                <label className={styles.variantCardTierCommentLabel}>Evolution Comment / Note:</label>
                                                                 <input
                                                                     type="text"
                                                                     placeholder="Describe this linear upgrade step..."
                                                                     value={customEvo.comment || ''}
                                                                     onChange={(e) => handleUpdateTierComment(tIdx, customEvo, e.target.value)}
-                                                                    style={{ width: '100%', boxSizing: 'border-box', background: '#0f0f13', color: '#fff', border: '1px solid #4a5568', fontSize: '11px', padding: '4px 8px', borderRadius: '3px' }}
+                                                                    className={styles.variantCardTierCommentInput}
                                                                 />
                                                             </div>
 
@@ -522,7 +503,7 @@ export function VariantCard({
                                     buttonText="+ Append Variant Fork Edge"
                                     customEvolutions={variant.customEvolutions!}
                                     schema={schema}
-                                    onChange={(updatedEvos) => onUpdateVariant({ customEvolutions: updatedEvos })}
+                                    onChange={(updatedEvos: any) => onUpdateVariant({ customEvolutions: updatedEvos })}
                                 />
                             )}
                         </div>
@@ -530,11 +511,12 @@ export function VariantCard({
 
                     {/* Empty Configuration State Notice */}
                     {activeTabsList.length === 0 && (
-                        <div style={{ marginTop: '15px', padding: '20px', textAlign: 'center', color: '#718096', fontSize: '13px', background: '#14141f', borderRadius: '4px', border: '1px dashed #2d3748' }}>
+                        <div className={styles.variantCardEmptyExtensionsNotice}>
                             No Blueprint extensions enabled yet. Activate modules above to build custom overrides.
                         </div>
                     )}
-                </>)}
+                </>
+            )}
         </div>
     );
 }

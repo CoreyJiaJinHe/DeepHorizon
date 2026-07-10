@@ -1,0 +1,37 @@
+.operationalCapabilitiesFormRoot {
+    display: grid;
+    grid-template-columns: repeat(4, max-content);
+
+    gap: 20px 24px;
+    margin-top: 15px;
+}
+
+.operationalCapabilitiesFormLabel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--dev-text, inherit);
+    white-space: nowrap;
+    min-width: 180px;
+
+
+}
+
+.operationalCapabilitiesFormInput {
+    width: 100%;
+    padding: 6px;
+    background-color: var(--dev-nav-bg, #2d3748);
+    color: var(--dev-text, #ffffff);
+    border: 1px solid var(--dev-text-muted, #4a5568);
+    box-sizing: border-box;
+}
+
+.operationalCapabilitiesFormSelect {
+    width: 100%;
+    padding: 6px;
+    background-color: var(--dev-nav-bg, #2d3748);
+    color: var(--dev-text, #ffffff);
+    border: 1px solid var(--dev-text-muted, #4a5568);
+    box-sizing: border-box;
+    height: 31px;
+}

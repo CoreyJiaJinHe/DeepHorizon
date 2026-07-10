@@ -1,21 +1,235 @@
-.baseStatMatrixRoot{
-    width: '100%';
-    min-Width:'700px';
+/* Child context framework: Responsive to parent [data-dev-theme] structure */
+
+.baseStatMatrixRoot {
+  width: 100%;
+  min-width: 700px;
+  background-color: var(--dev-bg);
+  color: var(--dev-text);
 }
 
-.statsMatrixStatsContainer {
-  container: --statsMatrixStatsGrid / inline-size; 
+.baseStatMatrixTitle {
+  margin: 25px 0 10px 0;
+  color: #3182ce; /* Adjusted mid-tone blue to work visibly across themes */
+  border-bottom: 1px solid var(--dev-text-muted);
+  padding-bottom: 5px;
+}
+
+.baseStatMatrixHeaderPanel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 10px 10px;
+  gap: 15px;
+  background-color: var(--dev-nav-bg);
+}
+
+.baseStatMatrixHpHullLabel {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 10px;
+}
+
+.baseStatMatrixToolPanel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+.baseStatMatrixBatchLabel {
+  font-size: 11px;
+  color: var(--dev-text-muted);
+  white-space: nowrap;
+}
+
+/* Custom & Batch Buttons */
+.baseStatMatrixBtn {
+  background: var(--dev-nav-bg);
+  color: var(--dev-text);
+  border: 1px solid var(--dev-text-muted);
+  padding: 4px 8px;
+  font-size: 11px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: background 0.1s ease;
+  white-space: nowrap;
+}
+
+.baseStatMatrixBtnCustomActive {
+  background: var(--dev-text-muted);
+  color: var(--dev-bg);
+  border-color: var(--dev-tab-active);
+}
+
+.baseStatMatrixBtnCustomInactive {
+  background: var(--dev-bg);
+  color: var(--dev-text);
+}
+
+.baseStatMatrixBtnReset {
+  background: #991b1b;
+  border-color: #ef4444;
+  color: #fff;
+}
+
+/* Inline Custom Tray Dropdown */
+.baseStatMatrixCustomTray {
+  position: absolute;
+  top: 110%;
+  right: 0;
+  background: var(--dev-nav-bg);
+  border: 1px solid var(--dev-text-muted);
+  padding: 8px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 10;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.baseStatMatrixTrayLabel {
+  font-size: 11px;
+  color: var(--dev-text);
+}
+
+.baseStatMatrixTrayInput {
+  width: 35px;
+  background: var(--dev-bg);
+  color: var(--dev-text);
+  border: 1px solid var(--dev-text-muted);
+  font-size: 11px;
+  padding: 2px;
+  text-align: center;
+}
+
+.baseStatMatrixTrayApplyBtn {
+  background: #2c7a7b;
+  color: #fff;
+  padding: 2px 6px;
+}
+
+/* Shared Stat Matrix Grid Framework */
+.baseStatMatrixStatsContainer {
+  container: --baseStatMatrixStatsGrid / inline-size;
   width: 100%;
 }
 
-.statsMatrixStatsGrid {
+.baseStatMatrixStatsGrid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 10px;
 }
 
-@container --statsMatrixStatsGrid (min-width: 800px) {
-  .statsMatrixStatsGrid {
+@container --baseStatMatrixStatsGrid (min-width: 800px) {
+  .baseStatMatrixStatsGrid {
     grid-template-columns: repeat(4, 1fr);
   }
+}
+
+.baseStatMatrixCard {
+  background: var(--dev-nav-bg);
+  border: 1px solid var(--dev-text-muted);
+  padding: 10px 10px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.baseStatMatrixLabel {
+  font-size: 14px;
+  color: var(--dev-text);
+}
+
+.baseStatMatrixCardInputWrapper {
+  overflow-x: hidden;
+  white-space: nowrap;
+}
+
+.baseStatMatrixCapDivider {
+  padding: 0 4px;
+  color: var(--dev-text-muted);
+  font-size: 12px;
+}
+
+/* Inputs and Conditional State Indicators */
+.baseStatMatrixInput {
+  width: 40px;
+  background: var(--dev-bg);
+  color: var(--dev-text);
+  border-top: 1px solid var(--dev-text-muted);
+  border-bottom: 1px solid var(--dev-text-muted);
+  border-left: none;
+  border-right: none;
+  text-align: center;
+  height: 24px;
+  box-sizing: border-box;
+  transition: background-color 0.2s ease, color 0.2s ease;
+  -moz-appearance: textfield;
+}
+
+/* Hardcoded high-contrast overrides stay functional but uniform */
+.baseStatMatrixInputHpOvr {
+  background: var(--dev-text-muted);
+  color: var(--dev-bg);
+}
+
+.baseStatMatrixInputUpgrade {
+  background: #22c55e;
+  border-top: 1px solid #15803d;
+  border-bottom: 1px solid #15803d;
+  color: #fff;
+}
+
+.baseStatMatrixInputDowngrade {
+  background: #ef4444;
+  border-top: 1px solid #991b1b;
+  border-bottom: 1px solid #991b1b;
+  color: #fff;
+}
+
+/* Incremental Inputs Shared Styles */
+.baseStatMatrixIncrementalRoot {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.baseStatMatrixIncrementalBtn {
+  border: 1px solid var(--dev-text-muted);
+  color: var(--dev-text);
+  background: var(--dev-bg);
+  width: 22px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: bold;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.baseStatMatrixIncrementalBtnIncrease {
+  background: #22c55e;
+  border-color: #15803d;
+  color: #fff;
+  border-radius: 4px 0 0 4px;
+}
+
+.baseStatMatrixIncrementalBtnDecrease {
+  background: #ef4444;
+  border-color: #991b1b;
+  color: #fff;
+  border-radius: 0 4px 4px 0;
+}
+
+.baseStatMatrixIncrementalInputField {
+  -webkit-appearance: none;
+  margin: 0;
 }

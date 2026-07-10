@@ -6,9 +6,9 @@ import { AllowedEquipmentManager } from './AllowedEquipmentManager';
 import { ProgressionTierManager } from './ProgressionTierManager';
 import { VariantManager } from './VariantManager';
 import { CustomEvolutionManager } from './CustomEvolutionManager';
-
 import { type Variant, type JsonSlotAssignment, type ClassTierDefinition } from "../types";
 
+import styles from './ShipClassCreatorPanel.module.css';
 interface ShipClassCreatorPanelProps {
   apiUrl: string;
 }
@@ -324,23 +324,20 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
     setStatusMsg(`Loaded ${ship.shipClass} into configuration form workspace.`);
   };
 
-  const inputStyle = { width: '180px', padding: '6px', background: '#2d3748', color: '#fff', border: '1px solid #4a5568', boxSizing: 'border-box' } as const;
-  const selectStyle = { ...inputStyle, height: '31px' } as const;
-
   return (
-    <div className="dev-frame-ship-class-panel" style={{ padding: '25px', background: '#0f0f13', color: '#e2e8f0', fontFamily: 'monospace' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #2d3748', paddingBottom: '10px' }}>
-        <h3 style={{ color: '#ecc94b', margin: 0 }}>⚙️ Ship Class Creator Panel</h3>
+    <div className={styles.shipClassCreatorPanelRoot}>
+      <div className={styles.shipClassCreatorPanelHeader}>
+        <h3 className={styles.shipClassCreatorPanelHeading}>⚙️ Ship Class Creator Panel</h3>
         
         {/* Header Action Matrix Row with new dropdown layout integration */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ color: '#4fd1c5', fontWeight: 'bold' }}>Filter Context:</span>
+        <div className={styles.shipClassCreatorPanelHeaderActions}>
+          <label className={styles.shipClassCreatorPanelFilterLabel}>
+            <span className={styles.shipClassCreatorPanelFilterText}>Filter Context:</span>
             <select 
               name="shipType" 
               value={shipData.shipType} 
               onChange={handleInputChange} 
-              style={{ ...selectStyle, width: '160px', border: '1px solid #ecc94b' }}
+              className={styles.shipClassCreatorPanelFilterSelect}
             >
               {schema.shipTypes.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
@@ -350,25 +347,25 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
         </div>
       </div>
 
-      <div className="main-container" style={{ display: "flex", justifyContent: "space-between", marginTop: '20px' }}>
+      <div className={styles.shipClassCreatorPanelMainContainer}>
         {/* Left Side Repository Structural Output Block */}
-        <div className="left-side-panel" style={{ width: '280px', minWidth: '280px', marginRight: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h4 style={{ borderBottom: '1px solid #2d3748', paddingBottom: '5px', margin: '0 0 5px 0', color: '#a0aec0' }}>
+        <div className={styles.shipClassCreatorPanelLeftPanel}>
+          <h4 className={styles.shipClassCreatorPanelLeftHeading}>
             Existing Classes ({shipData.shipType || 'None'})
           </h4>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '75vh', overflowY: 'auto' }}>
+          <div className={styles.shipClassCreatorPanelProfileList}>
             {shipsList.length === 0 ? (
-              <div style={{ padding: '15px', background: '#1a202c', color: '#718096', border: '1px dashed #4a5568', borderRadius: '4px', textAlign: 'center' }}>
+              <div className={styles.shipClassCreatorPanelEmptyProfile}>
                 No profiles mapped under this class scope.
               </div>
             ) : (
               shipsList.map((ship: any, index: number) => (
                 <div key={ship.shipClass || index} 
-                  style={{ background: '#1a202c', padding: '12px', borderRadius: '4px', border: '1px solid #2d3748', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }}
+                  className={styles.shipClassCreatorPanelProfileCard}
                   onClick={() => handleLoadShipToWorkspace(ship)}
                 >
-                  <div style={{ fontWeight: 'bold', color: '#ecc94b', marginBottom: '4px' }}>{ship.shipClass || 'Unnamed Class'}</div>
-                  <div style={{ fontSize: '12px', color: '#cbd5e0', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                  <div className={styles.shipClassCreatorPanelProfileTitle}>{ship.shipClass || 'Unnamed Class'}</div>
+                  <div className={styles.shipClassCreatorPanelProfileMeta}>
                     <span>🌍 Nationality: {ship.nationality || '??'}</span>
                     <span>Launch Year: {ship.launchYear || '??'}</span>
                     <span># of Variants: {Array.isArray(ship.variants) ? ship.variants.length : 0}</span>
@@ -380,10 +377,10 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
         </div>
 
         {/* Core Submission Pipeline Form */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
-          <div className="main-container-inner-row" style={{ display: "flex", justifyContent: "space-between", gap: '10px', width: '100%' }}>
+        <form onSubmit={handleSubmit} className={styles.shipClassCreatorPanelPipelineForm}>
+          <div className={styles.shipClassCreatorPanelInnerRow}>
             {/* Global Allowed Gear Categories Options Dashboard Component */}
-            <div style={{ order: 2 }}>
+            <div className={styles.shipClassCreatorPanelGearColumn}>
               <AllowedEquipmentManager
                 equipmentTypes={schema.equipmentTypes}
                 selectedTypes={shipData.allowedEquipmentTypes}
@@ -396,28 +393,28 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
                 }}
               />
             </div>
-            <div className="core-settings-panel" style={{ order: 1, background: 'var(--dev-nav-bg, #161622)', border: '1px solid var(--dev-bg, #2d3748)', color: 'var(--dev-text, #cbd5e0)',  padding: '0 20px 20px 20px', borderRadius: '6px', width: '100%' }}>
-              <h2 style={{ margin: '30px 0 15px 0', color: '#4fd1c5', borderBottom: '2px solid #2d3748', paddingBottom: '10px' }}>
+            <div className={styles.shipClassCreatorPanelCoreSettings}>
+              <h2 className={styles.shipClassCreatorPanelSectionTitle}>
                 Class Base Specifications
               </h2>
 
               {/* 1. Global Naming & Meta Parameters Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, max-content)', gap: '20px 24px' }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div className={styles.shipClassCreatorPanelMetaGrid}>
+                <label className={styles.shipClassCreatorPanelFieldLabel}>
                   <span>Ship Class Naming:</span>
-                  <input type="text" name="shipClass" value={shipData.shipClass} onChange={handleInputChange} required style={inputStyle} />
+                  <input type="text" name="shipClass" value={shipData.shipClass} onChange={handleInputChange} required className={styles.shipClassCreatorPanelInput} />
                 </label>
 
-                {/* <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label className={styles.shipClassCreatorPanelFieldLabel}>
                   <span>Ship Type:</span>
-                  <select name="shipType" value={shipData.shipType} onChange={handleInputChange} style={selectStyle}>
+                  <select name="shipType" value={shipData.shipType} onChange={handleInputChange} className={styles.shipClassCreatorPanelSelect}>
                     {schema.shipTypes.map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
-                </label> */}
+                </label>
 
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label className={styles.shipClassCreatorPanelFieldLabel}>
                   <span>Nationality:</span>
-                  <select name="nationality" value={shipData.nationality} onChange={handleInputChange} style={selectStyle}>
+                  <select name="nationality" value={shipData.nationality} onChange={handleInputChange} className={styles.shipClassCreatorPanelSelect}>
                     {schema.nationalities.map(n => <option key={n} value={n}>{n}</option>)}
                   </select>
                 </label>
@@ -446,7 +443,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
                 }}
               />
 
-              <div style={{ display: "flex", justifyContent: "space-between", gap: '20px', alignItems: 'stretch' }}>
+              <div className={styles.shipClassCreatorPanelMatrixFlex}>
                 {/* 3. Componentized Base Stats Layout Matrix */}
                 <BaseStatsMatrix
                   stats={shipData}
@@ -519,20 +516,11 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
           />
 
           {/* Footer Submissions Panel */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', borderTop: '2px solid #2d3748', paddingTop: '15px', gap: '20px' }}>
-            <span style={{ color: '#ecc94b', fontWeight: 'bold' }}>{statusMsg}</span>
-            <button type="submit"
-              style={{
-                padding: '12px 35px',
-                background: '#319795',
-                color: '#fff',
-                fontWeight: 'bold',
-                border: 'none',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontSize: '15px'
-              }}>
-              Assemble & Write Unified Class configuration</button>
+          <div className={styles.shipClassCreatorPanelFooter}>
+            <span className={styles.shipClassCreatorPanelStatus}>{statusMsg}</span>
+            <button type="submit" className={styles.shipClassCreatorPanelSubmitButton}>
+              Assemble & Write Unified Class configuration
+            </button>
           </div>
         </form>
       </div>

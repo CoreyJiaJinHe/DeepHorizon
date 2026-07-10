@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useReducer } from 'react';
 import { ShipClassCreatorPanel } from './ship-class/ShipClassCreatorPanel';
-import {EquipmentCreatorPanel} from './equipment/EquipmentCreatorPanel'
+import { EquipmentCreatorPanel } from './equipment/EquipmentCreatorPanel'
 import styles from './DeveloperFrame.module.css';
 
 // 1. Explicitly list our supported workspaces
@@ -46,7 +46,7 @@ function developerUiReducer(state: DeveloperUiState, action: DeveloperUiAction):
          * doesn't accidentally ingest residual target IDs left over from the previous panel.
          */
         // Proactive housekeeping: clear item sub-contexts when shifting workspaces
-        panelContextId: null, 
+        panelContextId: null,
       };
     case 'TOGGLE_SIDEBAR':
       return {
@@ -87,65 +87,54 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
 
-return (
-    <div className={styles['dev-frame-root']} data-dev-theme={theme}>
+  return (
+    <div className={styles.developerFrameRoot} data-dev-theme={theme}>
       {/* Global Navigation Bar */}
-      <nav className={styles['dev-frame-navbar']}>
-        {/* style={{ height: '60px', position: "sticky", top: 0, zIndex: 50, background: '#1a202c', display: 'flex', alignItems: 'center', padding: '0 20px' }}> */}
-        <div className={styles['nav-logo']}>
-        {/* // style={{ color: '#fff', fontWeight: 'bold', marginRight: '40px', fontFamily: 'monospace' }}> */}
+      <nav className={styles.developerFrameNavbar}>
+        <div className={styles.developerFrameNavLogo}>
           Developer Tools
         </div>
-        <div className={styles['dev-frame-navbar-theme']}>
+
+        <div className={styles.developerFrameNavbarThemeGroup}>
           <p>Current Theme: <strong>{theme}</strong></p>
           <button onClick={toggleTheme}>Toggle Theme</button>
         </div>
-        <ul className="nav-links" style={{ display: 'flex', alignItems: 'center', gap: "30px", listStyle: 'none', margin: 0, padding: 0, fontFamily: 'monospace', color: '#cbd5e0' }}>
-          <li 
+
+        <ul className={styles.developerFrameNavLinks}>
+          <li
             onClick={() => handleTabSwitch('ship-class')}
-            style={{ 
-              cursor: 'pointer', 
-              color: uiState.activeTab === 'ship-class' ? '#ecc94b' : 'inherit',
-              fontWeight: uiState.activeTab === 'ship-class' ? 'bold' : 'normal'
-            }}
+            className={`${styles.developerFrameNavItem} ${uiState.activeTab === 'ship-class' ? styles.developerFrameNavItemActive : ''}`}
           >
             Ship Class
           </li>
-          <li 
-            onClick={() => handleTabSwitch('expedition')} 
-            style={{ 
-              cursor: 'pointer', 
-              color: uiState.activeTab === 'expedition' ? '#ecc94b' : 'inherit',
-              fontWeight: uiState.activeTab === 'expedition' ? 'bold' : 'normal'
-            }}
+          <li
+            onClick={() => handleTabSwitch('expedition')}
+            className={`${styles.developerFrameNavItem} ${uiState.activeTab === 'expedition' ? styles.developerFrameNavItemActive : ''}`}
           >
             Expedition
           </li>
-          <li 
-            onClick={() => handleTabSwitch('equipment')} 
-            style={{ 
-              cursor: 'pointer', 
-              color: uiState.activeTab === 'equipment' ? '#ecc94b' : 'inherit',
-              fontWeight: uiState.activeTab === 'equipment' ? 'bold' : 'normal'
-            }}
+          <li
+            onClick={() => handleTabSwitch('equipment')}
+            className={`${styles.developerFrameNavItem} ${uiState.activeTab === 'equipment' ? styles.developerFrameNavItemActive : ''}`}
           >
             Equipment
           </li>
-          <li 
-            onClick={() => handleTabSwitch('enemies')} 
-            style={{ 
-              cursor: 'pointer', 
-              color: uiState.activeTab === 'enemies' ? '#ecc94b' : 'inherit',
-              fontWeight: uiState.activeTab === 'enemies' ? 'bold' : 'normal'
-            }}
+          <li
+            onClick={() => handleTabSwitch('enemies')}
+            className={`${styles.developerFrameNavItem} ${uiState.activeTab === 'enemies' ? styles.developerFrameNavItemActive : ''}`}
           >
             Enemies
           </li>
         </ul>
-        <div style={{marginLeft:'auto', alignItems:'end'}}>
-        <button type="button" onClick={onClose} style={{ background: '#e53e3e', border: 'none', color: '#fff', padding: '6px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>
-          Exit Dev
-        </button>
+
+        <div className={styles.developerFrameExitWrapper}>
+          <button
+            type="button"
+            onClick={onClose}
+            className={styles.developerFrameExitBtn}
+          >
+            Exit Dev
+          </button>
         </div>
       </nav>
 
@@ -153,25 +142,25 @@ return (
       {(() => {
         switch (uiState.activeTab) {
           case 'ship-class':
-            return <ShipClassCreatorPanel apiUrl={apiUrl}/>;
-            
+            return <ShipClassCreatorPanel apiUrl={apiUrl} />;
+
           case 'expedition':
             return (
-              <div style={{ padding: '25px', color: '#cbd5e0', fontFamily: 'monospace' }}>
+              <div className={styles.developerFrameWorkspace}>
                 <h3>🗺️ Expedition Pipeline Workspace</h3>
                 {/* <ExpeditionManagementPanel apiUrl={apiUrl} /> */}
                 <p>Ready for Expedition mapping modules insertion.</p>
               </div>
             );
-            
+
           case 'equipment':
             return (
-              <EquipmentCreatorPanel apiUrl={apiUrl}/>
+              <EquipmentCreatorPanel apiUrl={apiUrl} />
             );
-            
+
           case 'enemies':
             return (
-              <div style={{ padding: '25px', color: '#cbd5e0', fontFamily: 'monospace' }}>
+              <div className={styles.developerFrameWorkspace}>
                 <h3>👾 Enemy Profile Form</h3>
                 {/* <EnemyManagementPanel apiUrl={apiUrl} /> */}
                 <p>Ready for Combat target parameter overrides.</p>
@@ -181,14 +170,14 @@ return (
           case 'idle':
           default:
             return (
-              <div style={{ padding: '40px', color: '#a0aec0', fontFamily: 'monospace', textAlign: 'center' }}>
+              <div className={styles.developerFrameWorkspaceIdle}>
                 <h3>💤 IDE STATE</h3>
                 <p>Select a registry block tool above to initialize a developer pipeline sub-workspace.</p>
               </div>
             );
         }
       })()}
-      
+
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { ProgressionTierCard, } from './ProgressionTierCard';
 import { type ClassTierDefinition } from "../types"
-
+import styles from './ProgressionTierManager.module.css';
 interface ProgressionTierManagerProps {
   tiers: ClassTierDefinition[];
   fallbackSlotCount: number;
@@ -91,13 +91,13 @@ export function ProgressionTierManager({
   const maxActiveTier = Math.max(...tiers.map(e => e.tierIndex), 0);
 
   return (
-    <div style={{ marginTop: '25px', background: '#20202e', padding: '15px', borderRadius: '4px', border: '1px dashed #4a5568', width: '100%', boxSizing: 'border-box' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-        <span style={{ fontSize: '13px', color: '#ecc94b', fontWeight: 'bold' }}>{title}</span>
+    <div className={styles.progressionTierManagerRoot}>
+      <div className={styles.progressionTierManagerHeader}>
+        <span className={styles.progressionTierManagerTitle}>{title}</span>
         <button
           type="button"
           onClick={handleAddTier}
-          style={{ background: '#3182ce', border: 'none', color: '#fff', padding: '6px 12px', fontSize: '11px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+          className={styles.progressionTierManagerAddButton}
         >
           + Add Progression Tier
         </button>

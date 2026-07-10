@@ -1,0 +1,44 @@
+.hardpointLayoutManagerRoot {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.hardpointLayoutManagerTitle {
+  margin: 25px 0 10px 0;
+  color: var(--dev-tab-active, #9f7aea);
+  border-bottom: 1px solid var(--dev-text-muted, #2d3748);
+  padding-bottom: 5px;
+}
+
+.hardpointLayoutManagerContainer {
+  background-color: var(--dev-bg, #161622);
+  padding: 15px;
+  border-radius: 6px;
+  border: 1px solid var(--dev-text-muted, #2d3748);
+  flex-grow: 1;
+  margin-bottom: 10px;
+}
+
+.hardpointLayoutManagerRow {
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hardpointLayoutManagerLabel {
+  font-size: 13px;
+  white-space: nowrap;
+  margin-right: 10px;
+  color: var(--dev-text, inherit);
+}
+
+.hardpointLayoutManagerSelect {
+  width: auto;
+  padding: 5px;
+  background-color: var(--dev-nav-bg, #2d3748);
+  color: var(--dev-text, #ffffff);
+  border: 1px solid var(--dev-text-muted, #4a5568);
+}
