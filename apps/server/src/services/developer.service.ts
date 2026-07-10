@@ -1,10 +1,11 @@
 
 import {
     shipTypeEnum,
-    shipNationalityEnum,
+    nationalityEnum,
     shipSpeedEnum,
     shipRangeEnum,
     equipmentTagEnum,
+    equipmentBehaviorKeyEnum,
     equipmentTemplates,
     resourceTypes,
     shipTemplates,
@@ -15,12 +16,13 @@ import { db } from '../db/client'; // Adjust path to your drizzle client
 
 import fs from 'fs/promises';
 import path from 'path';
-import { UnifiedJsonClass } from '../db/init-seed/seed-ship';
+import { UnifiedShipJsonClass } from '../db/init-seed/seed-ship';
+import {UnifiedJsonEquipmentGroup} from '../db/init-seed/seed-equipment'
 import { equipItem } from '../modules/sorties/equipment.service';
 
 export async function getMetaData() {
     const shipTypes = (shipTypeEnum as any).enumValues || [];
-    const nationalities = (shipNationalityEnum as any).enumValues || [];
+    const nationalities = (nationalityEnum as any).enumValues || [];
     const speeds = (shipSpeedEnum as any).enumValues || [];
     const ranges = (shipRangeEnum as any).enumValues || [];
     const equipmentTypes = (equipmentTagEnum as any).enumValues || [];
@@ -168,7 +170,7 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
     }
     const tiersExist = (formData.tiers || []).some((t: any) => Number(t.tierIndex) === 1);
 
-    const unifiedClassPayload: UnifiedJsonClass = {
+    const unifiedClassPayload: UnifiedShipJsonClass = {
         shipClass: formData.shipClass,
         shipType: formData.shipType,
         nationality: formData.nationality,
@@ -298,7 +300,7 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
     const safeFileName = `${formData.shipType.toLowerCase().replace(/[\s-]/g, '_')}_generation.json`;
     const targetFilePath = path.join(targetFolder, safeFileName);
 
-    let outputCollection: UnifiedJsonClass[] = [];
+    let outputCollection: UnifiedShipJsonClass[] = [];
 
     try {
         // If file already exists, maintain file-group architecture by appending inside it
@@ -323,4 +325,160 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
         success: true,
         filePath: targetFilePath
     };
+}
+
+export async function grabEquipmentJsonSeed(rawInput: any): Promise<{ success: boolean; equipment?: any; error?: string }> {
+    console.log(`[Retrieval Trace] Raw Input received for equipment seed:`, rawInput);
+
+    // 1. Runtime Validation & Future Filtering Roadmap
+    // Currently, we read the entire unified file. The block below outlines how this 
+    // transforms once we shard into category files (e.g., equipment-cannons.json)
+    /*
+    const incomingString = typeof rawInput === 'object' && rawInput !== null ? rawInput.type : rawInput;
+    const validEquipmentTypes = equipmentTagEnum.enumValues;
+    
+    if (!validEquipmentTypes.includes(incomingString as any)) {
+        return {
+            success: false,
+            error: `[Validation Failure] Invalid equipment category: "${incomingString}". Allowed categories: ${validEquipmentTypes.join(', ')}`
+        };
+    }
+    const equipmentType = incomingString as typeof equipmentTagEnum;
+    */
+
+    // 2. Environment Path Verification
+    const envPath = process.env.EQUIPMENT_DATA_PATH;
+    if (!envPath) {
+        console.error('[Configuration Failure] EQUIPMENT_DATA_PATH environment variable is missing.');
+        return {
+            success: false,
+            error: `[System Error] Severe backend misconfiguration: Equipment data directory path is not set.`
+        };
+    }
+
+    const folderPath = path.resolve(envPath);
+    
+    // CURRENT ARCHITECTURE: Single unified file
+    const specifiedFile = `equipment-unified.json`;
+    
+    // /* 
+    // // FUTURE SHARDED ARCHITECTURE: Swap the hardcoded file above for the dynamic variant below:
+    // const specifiedFile = `equipment-${equipmentType}s.json`; 
+    // */
+    
+    const filePath = path.join(folderPath, specifiedFile);
+    // const filePath = folderPath
+
+    console.log(`[Retrieval] Attempting to retrieve unified equipment data from: ${filePath}`);
+
+    // 3. File I/O Phase with granular tracing
+    let fileContent: string;
+    try {
+        fileContent = await fs.readFile(filePath, 'utf8');
+    } catch (ioError: any) {
+        console.error(`[File System Error] IO operation crashed on path: ${filePath}`, ioError);
+        if (ioError.code === 'ENOENT') {
+            return {
+                success: false,
+                error: `[File Not Found] Expected configuration file missing at destination path: "${specifiedFile}".`
+            };
+        }
+        return {
+            success: false,
+            error: `[Read Failure] OS block error accessing entity asset definitions: ${ioError.message}`
+        };
+    }
+
+    // 4. Content Verification Isolation Block
+    try {
+        const parsedObj = JSON.parse(fileContent);
+        
+        return { 
+            success: true, 
+            equipment: parsedObj // Parsed tree shipped cleanly to the frontend
+        };
+    } catch (parseError: any) {
+        console.error(`[Malformed JSON Corruption] Target file "${specifiedFile}" contains invalid formatting structure near offset positions:`, parseError);
+        return {
+            success: false,
+            error: `[Data Corruption] File loaded successfully, but failed formatting validation tests: ${parseError.message}`
+        };
+    }
+}
+
+
+export async function appendEquipmentJsonSeed(
+    formData: any
+): Promise<{ success: boolean; filePath?: string; error?: string }> {
+    const envPath = process.env.EQUIPMENT_DATA_PATH;
+    if (!envPath) {
+        throw new Error('Missing target execution environment key: EQUIPMENT_DATA_PATH');
+    }
+
+    // 1. Core Group Structural Validation
+    const requiredFields = ['groupCode', 'type', 'nationality', 'serviceYear'];
+    for (const field of requiredFields) {
+        if (formData[field] === undefined || formData[field] === null || formData[field] === '') {
+            return { success: false, error: `Validation Failed: Missing required group value '${field}'.` };
+        }
+    }
+
+    // 2. Validate items array exists and isn't completely empty
+    if (!Array.isArray(formData.items) || formData.items.length === 0) {
+        return { success: false, error: "Validation Failed: An equipment group must contain at least one item variant." };
+    }
+
+    // 3. Construct unified class payload to ensure exact types
+    const unifiedGroupPayload: UnifiedJsonEquipmentGroup = {
+        groupCode: formData.groupCode,
+        type: formData.type,
+        serviceYear: Number(formData.serviceYear),
+        nationality: formData.nationality,
+        items: formData.items,
+        ...(formData.behaviorKey && { behaviorKey: formData.behaviorKey }),
+        ...(formData.range && { range: formData.range }),
+        ...(formData.speed && { speed: formData.speed }),
+        ...(Array.isArray(formData.evolutionLinks) && formData.evolutionLinks.length > 0 && { evolutionLinks: formData.evolutionLinks })
+    };
+
+    // 4. Persistence Block
+    const targetFolder = path.resolve(envPath);
+    const targetFilePath = path.join(targetFolder, 'equipment-generated.json');
+
+    let outputCollection: UnifiedJsonEquipmentGroup[] = [];
+
+    try {
+        // Read file if it exists
+        const fileContent = await fs.readFile(targetFilePath, 'utf8');
+        outputCollection = JSON.parse(fileContent);
+    } catch {
+        // Falls back seamlessly to an empty collection if file is missing
+        outputCollection = [];
+    }
+
+    // 5. Upsert tracking matching on groupCode
+    const existingIndex = outputCollection.findIndex(
+        group => group.groupCode === unifiedGroupPayload.groupCode
+    );
+
+    if (existingIndex !== -1) {
+        outputCollection[existingIndex] = unifiedGroupPayload;
+    } else {
+        outputCollection.push(unifiedGroupPayload);
+    }
+
+    try {
+        // 6. Commit beautiful human-readable JSON onto drive storage
+        await fs.writeFile(targetFilePath, JSON.stringify(outputCollection, null, 4), 'utf8');
+        
+        return {
+            success: true,
+            filePath: targetFilePath
+        };
+    } catch (err: any) {
+        return {
+            success: false,
+            error: `Write Failure: Unable to persist data to file system. ${err.message}`
+        };
+    }
 }
