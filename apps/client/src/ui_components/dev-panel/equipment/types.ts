@@ -1,5 +1,21 @@
 
 import { type ShipSpeed, type ShipRange, type Nationality } from "@deephorizon/shared"
+export  interface SchemaConfig {
+    nationalities: string[];
+    speeds: string[];
+    ranges: string[];
+    equipBehaviorKeyTypes: string[];
+    equipmentTypes: string[];
+    equipmentTemplates: { code: string; type: string; name?: string }[];
+    resourceTypes: string[];
+}
+
+
+type EquipmentTag = string;       // Matches equipmentTagEnum.enumValues[number]
+type EquipmentBehavior = string;  // Matches equipmentBehaviorKeyEnum.enumValues[number]
+type EquipmentRange = string;     // Matches equipmentRangeEnum.enumValues[number]
+type EquipmentSpeed = string;     // Matches equipmentSpeedEnum.enumValues[number]
+type StatKey = string;            // Matches StatKey from Version 1
 
 export interface ItemStats {
     hp?: number;
@@ -16,18 +32,14 @@ export interface ItemStats {
 }
 
 export interface ResourceCost {
-    fuel?: number;
-    steel?: number;
-    ammo?: number;
-    bauxite?: number;
-    [key: string]: number | undefined;
+    [key: string]: number; 
 }
 
 
 export interface EquipmentUpgradeTier {
-    levels: string; // e.g., "1-10" or "10"
+    levels: string | number; // e.g., "1-10" or "10"
     costs?: Record<string, number>;// Optional, because some levels might just grant stats
-    stats?: Record<string, number>;    // Optional, represents stat deltas/buffs at specific levels
+    stats?: Partial<Record<StatKey, number>>;    // Optional, represents stat deltas/buffs at specific levels
     fodderCosts?: Record<string, number>;
 }
 
@@ -37,10 +49,18 @@ export interface EquipmentData {
     description: string;
     rarity: number;
     serviceYear?: number;
-    isCraftable: boolean;
-    stats: ItemStats;
-    upgrades?: EquipmentUpgradeTier[];
+    
+    stats: Record<string, number>;
     recipe?: ResourceCost;
+    upgrades?: EquipmentUpgradeTier[];
+
+    type?: EquipmentTag;
+    isCraftable?: boolean;
+    isAbyssalGear?: boolean;
+    maxUpgradeLevel?: number;
+    statMultiplierPerLevel?: number;
+    behaviorKey?: EquipmentBehavior;
+    nationality?: Nationality;
 }
 export interface EvolutionLink {
     from: string;
@@ -49,11 +69,13 @@ export interface EvolutionLink {
 
 export interface EquipmentFamilyData {
     groupCode: string;
-    type: string
-    behaviorKey: string;
-    range: string;
+    type: EquipmentTag;
+
     serviceYear: number;
     nationality: Nationality;
     items: EquipmentData[];
-    evolutionLinks: EvolutionLink[] //Array<{ from: string; to: string }>; // EvolutionLink[]
+    behaviorKey?: EquipmentBehavior;
+    range?: EquipmentRange;
+    speed?: EquipmentSpeed;
+    evolutionLinks?: EvolutionLink[] //Array<{ from: string; to: string }>; // EvolutionLink[]
 }

@@ -1,0 +1,14 @@
+[
+  {
+    "code": "String (Unique identifier linking fleet to encounter maps, e.g., 'World-1-1-A')",
+    "name": "String (Internal combat division naming descriptor)",
+    
+    // Structural deployment lane configuration tracking member assignments
+    "members": [
+      {
+        "slotIndex": 0, // Number (Position index inside tactical matrix, 0 to 5)
+        "enemyTemplateCode": "String (Foreign lookup key pointing directly to a variant code)"
+      }
+    ]
+  }
+]

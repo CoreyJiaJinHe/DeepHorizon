@@ -11,7 +11,7 @@ import {
     equipmentBehaviorKeyEnum,
 
     equipmentStatKeyEnum,
-    coreResourceTypes,
+    allResourceTypes,
 
     equipmentRangeEnum,
     equipmentSpeedEnum,
@@ -27,7 +27,7 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 
 export type StatKey = typeof equipmentStatKeyEnum.enumValues[number];
-export type ResourceKey = typeof coreResourceTypes.enumValues[number];
+export type ResourceKey = typeof allResourceTypes.enumValues[number];
 
 //JSON Importer
 export interface JsonCraftingRecipe extends Partial<Record<ResourceKey, number>> {}
@@ -289,6 +289,7 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
     // ==========================================
     // STAGE 3: CLEANUP REMOVED RECORDS
     // ==========================================
+    //Remove this if we ever split up equipment-unified.json.
     if (activeItemCodes.length > 0) {
         await db.delete(equipmentTemplates).where(notInArray(equipmentTemplates.code, activeItemCodes));
     }
@@ -307,7 +308,7 @@ export async function seedEquipmentDatabase() {
             );
         }
 
-        const filePath = path.resolve(envPath);
+        const filePath = path.join(envPath, 'equipment-unified.json');
         console.log(`[Seed] Reading equipment seed data from: ${filePath}`);
 
         const jsonContent = await fs.readFile(filePath, 'utf8');

@@ -45,6 +45,54 @@ export async function seedShipGrowth() {
         });
 }
 
+function getGenericFallbackCosts(tierIndex: number): JsonEvolutionCost[] {
+    const costMap: Record<number, number> = {
+        1: 100,
+        2: 500,
+        3: 1000,
+        4: 1500,
+        5: 3000
+    };
+    // Default to 3000 if tier is somehow greater than 5
+    const amount = costMap[tierIndex] ?? 3000; 
+
+    return [
+        { resourceType: "fuel", amount },
+        { resourceType: "steel", amount },
+        { resourceType: "ammo", amount },
+        { resourceType: "bauxite", amount }
+    ];
+}
+
+export function resolveEvolutionCosts(
+    targetTierIndex: number,
+    explicitCosts: JsonEvolutionCost[] | undefined,
+    variantCosts: JsonEvolutionCost[] | undefined,
+    globalTiers: any[] | undefined,
+    classNodeCosts: JsonEvolutionCost[] | undefined
+): JsonEvolutionCost[] {
+    // 1. If explicitly defined on the mutation/tier itself, use it
+    if (explicitCosts && explicitCosts.length > 0) return explicitCosts;
+
+    // 2. Fall back to Variant-level overrides if defined
+    if (variantCosts && variantCosts.length > 0) return variantCosts;
+
+    // 3. Fall back to Global Tier definitions matching this specific target index
+    const matchingGlobalTier = globalTiers?.find(t => t.tierIndex === targetTierIndex);
+    if (matchingGlobalTier?.evolutionCosts && matchingGlobalTier.evolutionCosts.length > 0) {
+        return matchingGlobalTier.evolutionCosts;
+    }
+
+    // 4. Specifically for Tier 1, fall back to global base classNode costs if they exist
+    if (targetTierIndex === 1 && classNodeCosts && classNodeCosts.length > 0) {
+        return classNodeCosts;
+    }
+
+    // 5. Absolute fallback: Generic hardcoded structural tier costs
+    return getGenericFallbackCosts(targetTierIndex);
+}
+
+
 export interface JsonSlotAssignment {
     slotIndex: number;
     equipmentCode: string;
@@ -69,7 +117,7 @@ export interface StatBlock {
 }
 
 //Define a lean type representing only what you actually want to type into your JSON file
-export interface UnifiedJsonClass {
+export interface UnifiedShipJsonClass {
     shipClass: string;
     shipType: typeof shipTypeEnum.enumValues[number];
     nationality: typeof nationalityEnum.enumValues[number];
@@ -104,6 +152,7 @@ export interface UnifiedJsonClass {
         statOverrides: StatBlock;
         defaultEquipmentSlots?: JsonSlotAssignment[];
         allowedEquipmentTypes?: typeof equipmentTagEnum.enumValues[number][];
+        comment?: string;
     }[];
 
     globalCustomEvolutions?: {
@@ -118,6 +167,7 @@ export interface UnifiedJsonClass {
 
         statOverrides: StatBlock;
         defaultEquipmentSlots?: JsonSlotAssignment[];
+        comment?: string;
     }[];
 
     // Optional collection of variations / sister vessels
@@ -155,6 +205,7 @@ export interface UnifiedJsonClass {
             statOverrides: StatBlock;
             defaultEquipmentSlots?: JsonSlotAssignment[];
             allowedEquipmentTypes?: typeof equipmentTagEnum.enumValues[number][];
+            comment?: string;
         }[];
         // Sister-Specific Filters
         disabledTiers?: number[];
@@ -198,7 +249,7 @@ const STAT_KEYS = ['hp', 'firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw'
 const CAP_KEYS = ['capFirepower', 'capTorpedo', 'capAA', 'capArmor', 'capEvasion', 'capASW', 'capLOS', 'capLuck'] as const;
 const BASE_KEYS = ['totalFuel', 'totalAmmo', 'weight', 'rarity', 'slotCount', 'speed', 'range'] as const;
 
-export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): FlatShipExtraction[] {
+export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]): FlatShipExtraction[] {
     const extractions: FlatShipExtraction[] = [];
 
     for (const classNode of classesList) {
@@ -263,6 +314,13 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): Fla
                     ? `${variant.name} ${finalSuffix.trim()}`
                     : variant.name;
 
+                // Parse contextual comments out of the matching node
+                // Priority: Local Custom Mutation Comment > Global Custom Mutation Comment > Standard Tier Blueprint Comment
+                const resolvedComment = specificMutation?.comment 
+                    ?? globalCustomMutation?.comment 
+                    ?? (globalTier as any)?.comment // Cast because interface might lack explicitly typed comments
+                    ?? null;
+
                 // Handle timeline resolution
                 let computedLaunchYear = currentTierIndex === 1 
                     ? (variant.launchYear ?? classNode.launchYear) 
@@ -289,7 +347,8 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): Fla
                     ?? [];
 
                 extractions.push({
-                    modelRow: buildModelRow(computedName, variant.name, computedLaunchYear, finalNation, classNode.shipClass, classNode.shipType, resolvedStats, finalSuffix, currentTierIndex),
+                    modelRow: buildModelRow(computedName, variant.name, computedLaunchYear, finalNation,
+                        classNode.shipClass, classNode.shipType, resolvedStats, finalSuffix, currentTierIndex, resolvedComment),
                     equipmentSlots: computedSlots,
                     allowedEquipmentTypes: specificMutation?.allowedEquipmentTypes
                         ?? globalTier?.allowedEquipmentTypes
@@ -305,8 +364,21 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedJsonClass[]): Fla
 
 // Internal compiler helper to format a single row accurately for Drizzle
 function buildModelRow(
-    displayName: string, rawName: string, year: number, nation: any, shipClass: string, shipType: string, stats: any, suffix: string, tierIndex: number
+    displayName: string, 
+    rawName: string, 
+    year: number, 
+    nation: any, 
+    shipClass: string, 
+    shipType: string, 
+    stats: any, 
+    suffix: string, 
+    tierIndex: number,
+    customComment: string | null // Parameter accepted here
 ): typeof shipTemplates.$inferInsert {
+    // Fallback template string if no specific JSON branch description comment exists
+    const fallbackDescription = `The historical ${shipClass}-class ${shipType}, ${displayName}.`;
+
+
     const row: any = {
         templateType: "friendly",
         code: deriveDbCode(nation, rawName, year, suffix),
@@ -316,7 +388,7 @@ function buildModelRow(
         nationality: nation,
         shipClass,
         shipType,
-        description: `The historical ${shipClass}-class ${shipType}, ${displayName}.`,
+        description: customComment && customComment.trim() !== "" ? customComment : fallbackDescription,
         airplaneCount: shipType === "aircraft_carrier" ? stats.airplaneCount ?? 60 : 0,
     };
 
@@ -326,7 +398,7 @@ function buildModelRow(
 }
 
 export async function seedShipFromJSON(fileContent: string) {
-    const masterJsonList = JSON.parse(fileContent) as UnifiedJsonClass[];
+    const masterJsonList = JSON.parse(fileContent) as UnifiedShipJsonClass[];
     console.log(`⚓ Compiling unified ship ledger...`);
 
     // 1. Flatten the JSON data into rows and extract slot settings out-of-band
@@ -499,8 +571,14 @@ export async function seedShipFromJSON(fileContent: string) {
         for (let i = 0; i < sortedTiers.length - 1; i++) {
             const currentTier = sortedTiers[i];
             const nextTier = sortedTiers[i + 1];
-            // Prioritize tier level costs, fall back to global class definition costs
-            const thresholdCosts = nextTier.evolutionCosts ?? classNode.evolutionCosts ?? [];
+            // UPDATED: Dynamically resolve costs using the waterfall helper
+            const thresholdCosts = resolveEvolutionCosts(
+                nextTier.tierIndex,
+                nextTier.evolutionCosts,
+                undefined, // System A is variant-agnostic
+                classNode.tiers,
+                classNode.evolutionCosts
+            );
 
             if (thresholdCosts.length > 0) {
                 pendingClassRules.push({
@@ -569,12 +647,20 @@ export async function seedShipFromJSON(fileContent: string) {
                 
                 const targetNation = (override as any).toNationality ?? classNode.nationality; 
                 const targetCode = deriveDbCode(targetNation, targetVariant, targetYear, targetSuffix);
+                // UPDATED: Resolving target evolution parameters dynamically
+                const resolvedMutationCosts = resolveEvolutionCosts(
+                    override.tierIndex,             // The incoming target tier index
+                    override.evolutionCosts,         // Local surgical mutations
+                    variant.evolutionCosts,         // Variant-wide baseline config
+                    classNode.tiers,                // Global tier blueprint arrays
+                    classNode.evolutionCosts        // Base class default fallback structures
+                );
                 
                 pendingTemplateRules.push({
                     fromCode: currentCode, 
                     toCode: targetCode,
                     requiredLevel: override.requiredShipLevel ?? prevGlobalTier?.requiredShipLevel ?? 1,
-                    costs: override.evolutionCosts ?? variant.evolutionCosts ?? []
+                    costs: resolvedMutationCosts // Verified array is populated cleanly here
                 });
             }
         }

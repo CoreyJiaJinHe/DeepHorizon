@@ -37,11 +37,11 @@
         "defaultEquipmentSlots": [
             {
                 "slotIndex": 0,
-                "equipmentCode": "wpn_dd_dahlgren_32in_pounder"
+                "equipmentCode": "wpn_ic_dahlgren_32in_pounder"
             },
             {
                 "slotIndex": 1,
-                "equipmentCode": "wpn_dd_dahlgren_8in_pounder"
+                "equipmentCode": "wpn_ic_dahlgren_8in_pounder"
             }
         ],
         "globalCustomEvolutions": [],
@@ -124,6 +124,144 @@
             {
                 "name": "Baron DeKalb",
                 "launchYear": 1861
+            }
+        ]
+    },
+    {
+        "shipClass": "Dingyuan",
+        "shipType": "ironclad",
+        "nationality": "China",
+        "launchYear": 1881,
+        "rarity": 1,
+        "slotCount": 2,
+        "speed": "slowest",
+        "range": "shortest",
+        "totalFuel": 5,
+        "totalAmmo": 5,
+        "weight": 5,
+        "airplaneCount": 0,
+        "hp": 16,
+        "firepower": 6,
+        "torpedo": 3,
+        "aa": 0,
+        "armor": 7,
+        "evasion": 6,
+        "asw": 0,
+        "los": 7,
+        "luck": 2,
+        "capFirepower": 25,
+        "capTorpedo": 16,
+        "capAA": 0,
+        "capArmor": 20,
+        "capEvasion": 20,
+        "capASW": 0,
+        "capLOS": 10,
+        "capLuck": 21,
+        "allowedEquipmentTypes": [
+            "main_gun_small",
+            "torpedo",
+            "aa_gun",
+            "radar",
+            "secondary_gun_small",
+            "drum",
+            "crew",
+            "special"
+        ],
+        "defaultEquipmentSlots": [
+            {
+                "slotIndex": 0,
+                "equipmentCode": "wpn_ic_krupp_30.5cm_mrk_l/25"
+            },
+            {
+                "slotIndex": 1,
+                "equipmentCode": "wpn_ic_krupp_15cm_mrk_l/35"
+            }
+        ],
+        "globalCustomEvolutions": [],
+        "tiers": [
+            {
+                "tierIndex": 1,
+                "suffix": "",
+                "launchYearFallback": 1862,
+                "requiredShipLevel": 30,
+                "evolutionCosts": [
+                    {
+                        "resourceType": "fuel",
+                        "amount": 100
+                    },
+                    {
+                        "resourceType": "ammo",
+                        "amount": 100
+                    }
+                ],
+                "statOverrides": {
+                    "capFirepower": 33,
+                    "firepower": 10,
+                    "capArmor": 28,
+                    "armor": 11,
+                    "capLuck": 29,
+                    "luck": 6,
+                    "capLOS": 18,
+                    "capEvasion": 28,
+                    "evasion": 10,
+                    "los": 11,
+                    "hp": 20,
+                    "torpedo": 7,
+                    "aa": 0,
+                    "asw": 0,
+                    "capTorpedo": 24,
+                    "capAA": 0,
+                    "capASW": 0,
+                    "slotCount": 3
+                }
+            }
+        ],
+        "variants": [
+            {
+                "name": "Dingyuan",
+                "launchYear": 1881
+            },
+            {
+                "name": "Zhenyuan",
+                "launchYear": 1882,
+                "statOverrides": {
+                    "hp": 16,
+                    "luck": 6,
+                    "capLuck": 40
+                },
+                "customEvolutions": [
+                    {
+                        "statOverrides": {
+                            "hp": 20,
+                            "firepower": 10,
+                            "torpedo": 7,
+                            "aa": 0,
+                            "armor": 11,
+                            "evasion": 10,
+                            "asw": 0,
+                            "los": 11,
+                            "luck": 10,
+                            "capFirepower": 33,
+                            "capTorpedo": 24,
+                            "capAA": 0,
+                            "capArmor": 28,
+                            "capEvasion": 28,
+                            "capASW": 0,
+                            "capLOS": 18,
+                            "capLuck": 48
+                        },
+                        "allowedEquipmentTypes": [
+                            "main_gun_small",
+                            "torpedo",
+                            "aa_gun"
+                        ],
+                        "comment": "",
+                        "toSuffix": "Refit",
+                        "tierIndex": 1,
+                        "requiredShipLevel": 30,
+                        "toLaunchYear": 1882
+                    }
+                ]
             }
         ]
     }

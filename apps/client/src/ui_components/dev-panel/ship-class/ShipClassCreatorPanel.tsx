@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { BaseStatsMatrix } from './BaseStatsMatrix';
 import { HardpointLayoutManager } from './HardpointLayoutManager';
 import { OperationalCapabilitiesForm } from './OperationalCapabilitiesForm';
@@ -62,7 +62,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
     };
     fetchSchemaData();
   }, [apiUrl]);
-  
+
   // Effect 2: Query Unified Configuration Cards on Target Type Mutations
   useEffect(() => {
     if (!shipData.shipType) return;
@@ -306,8 +306,8 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
       hasStats: !!v.statOverrides,
       hasAllowedEquipmentTypes: !!v.allowedEquipmentTypes,
       hasEquipment: !!v.defaultEquipmentSlots,
-      hasVariantEvolutions: Array.isArray(v.customEvolutions), 
-      hasCustomEvolutions: false, 
+      hasVariantEvolutions: Array.isArray(v.customEvolutions),
+      hasCustomEvolutions: false,
       variantEvolutions: v.customEvolutions || []
     }));
 
@@ -323,27 +323,63 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
 
     setStatusMsg(`Loaded ${ship.shipClass} into configuration form workspace.`);
   };
+  const [searchVal, setSearchVal] = useState('');
+  const [shipSearchTerm, setShipSearchTerm] = useState('');
+
+  // For bypassing the type filter restriction
+  const [showAllShipTypes, setShowAllShipTypes] = useState(false);
+
+  // Debounce effect: Updates the filtered term 300ms after the user stops typing
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setShipSearchTerm(searchVal);
+    }, 300); // 300ms window
+
+    return () => clearTimeout(handler);
+  }, [searchVal]);
+
+
+  const filteredShips = useMemo(() => {
+    return shipsList.filter((ship: any) => {
+      // 1. Handle Ship Type Filter (Enforced ONLY if showAllShipTypes is false AND shipData.shipType is not empty)
+      if (!showAllShipTypes && shipData.shipType && shipData.shipType.trim() !== '') {
+        if (ship.shipType !== shipData.shipType) {
+          return false;
+        }
+      }
+
+      // 2. Handle Search Filter (Applies to shipClass and nested variant names)
+      const query = shipSearchTerm.trim().toLowerCase();
+      if (!query) return true;
+
+      const matchesShipClass = ship.shipClass?.toLowerCase().includes(query);
+      const matchesVariants = Array.isArray(ship.variants) && ship.variants.some((variant: any) => {
+        return variant.name?.toLowerCase().includes(query);
+      });
+
+      return matchesShipClass || matchesVariants;
+    });
+  }, [shipsList, shipData.shipType, shipSearchTerm, showAllShipTypes]);
+
 
   return (
     <div className={styles.shipClassCreatorPanelRoot}>
       <div className={styles.shipClassCreatorPanelHeader}>
         <h3 className={styles.shipClassCreatorPanelHeading}>⚙️ Ship Class Creator Panel</h3>
-        
+
         {/* Header Action Matrix Row with new dropdown layout integration */}
         <div className={styles.shipClassCreatorPanelHeaderActions}>
           <label className={styles.shipClassCreatorPanelFilterLabel}>
             <span className={styles.shipClassCreatorPanelFilterText}>Filter Context:</span>
-            <select 
-              name="shipType" 
-              value={shipData.shipType} 
-              onChange={handleInputChange} 
+            <select
+              name="shipType"
+              value={shipData.shipType}
+              onChange={handleInputChange}
               className={styles.shipClassCreatorPanelFilterSelect}
             >
               {schema.shipTypes.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
-          
-          
         </div>
       </div>
 
@@ -353,14 +389,33 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
           <h4 className={styles.shipClassCreatorPanelLeftHeading}>
             Existing Classes ({shipData.shipType || 'None'})
           </h4>
+          {/* Search Controls Row */}
+          <div className={styles.equipmentCreatorControlsRow}>
+            <input
+              type="text"
+              className={styles.equipmentCreatorSearchInput}
+              placeholder="Search by item name or code..."
+              value={searchVal} // Blazing fast raw typing state
+              onChange={(e) => setSearchVal(e.target.value)}
+            />
+            {/* <label className={styles.equipmentCreatorCheckboxLabel}>
+              <input
+                type="checkbox"
+                checked={showAllShipTypes}
+                onChange={(e) => setShowAllShipTypes(e.target.checked)}
+              />
+              <span>Show All</span>
+            </label> */}
+          </div>
+
           <div className={styles.shipClassCreatorPanelProfileList}>
-            {shipsList.length === 0 ? (
+            {filteredShips.length === 0 ? (
               <div className={styles.shipClassCreatorPanelEmptyProfile}>
                 No profiles mapped under this class scope.
               </div>
             ) : (
-              shipsList.map((ship: any, index: number) => (
-                <div key={ship.shipClass || index} 
+              filteredShips.map((ship: any, index: number) => (
+                <div key={ship.shipClass || index}
                   className={styles.shipClassCreatorPanelProfileCard}
                   onClick={() => handleLoadShipToWorkspace(ship)}
                 >

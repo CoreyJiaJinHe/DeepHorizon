@@ -66,6 +66,7 @@ export const EQUIPMENT_TAG = [
     "secondary_gun_small",
     "secondary_gun_medium",
 
+    "highangle_gun",
     "aa_gun",
     "landing_craft",
     "auxiliary",

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { EquipmentItemManager } from './EquipmentItemManager';
 import { EvolutionLinksManager } from './EvolutionLinksManager'
 import { type Nationality } from "@deephorizon/shared"
@@ -59,7 +59,58 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         };
         fetchSchemaData();
     }, [apiUrl]);
-    const doNothingCurrently = async () => { }
+
+
+    useEffect(() => {
+        if (!equipmentData.type) return;
+
+        const fetchEquipment = async () => {
+            try {
+                const res = await fetch(`${apiUrl}/dev/api/get-equipment?type=${encodeURIComponent(equipmentData.type)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    // Assuming your grabShipJsonSeed response envelope houses the payload array inside data or success property structures
+                    console.log(data)
+                    if (data.success && Array.isArray(data.equipment)) {
+                        setEquipmentFamilyList(data.equipment);
+                    } else if (Array.isArray(data)) {
+                        setEquipmentFamilyList(data);
+                    } else {
+                        setEquipmentFamilyList([]);
+                    }
+                } else {
+                    setEquipmentFamilyList([]);
+                }
+            } catch (err) {
+                console.error("Failed downloading live equipment configuration registry items", err);
+                setEquipmentFamilyList([]);
+            }
+            console.log(equipmentFamilyList);
+        };
+        fetchEquipment();
+    }, [apiUrl, equipmentData.type]);
+
+    const handleLoadEquipmentToWorkspace = (family: any) => {
+        // Rehydrate state + restore transient UI block flags for nested equipment items
+        const hydratedItems = (family.items || []).map((item: any) => ({
+            ...item,
+            hasStats: !!item.stats && Object.keys(item.stats).length > 0,
+            hasRecipe: !!item.recipe && Object.keys(item.recipe).length > 0,
+            hasUpgrades: Array.isArray(item.upgrades) && item.upgrades.length > 0,
+        }));
+
+        setEquipmentData({
+            ...family,
+            items: hydratedItems,
+            // Fallback default arrays if omitted from raw json data
+            evolutionLinks: family.evolutionLinks || [],
+            behaviorKey: family.behaviorKey || 'none',
+            range: family.range || '',
+            speed: family.speed || ''
+        });
+
+        setStatusMsg(`Loaded ${family.groupCode} equipment family into configuration workspace.`);
+    };
 
     // Handlers for Items
     const handleSetItems = (updater: (prevItems: EquipmentData[]) => EquipmentData[]) => {
@@ -140,6 +191,69 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         }
     };
 
+
+    // For debouncing the search input
+    const [searchVal, setSearchVal] = useState('');
+    const [equipmentSearchTerm, setEquipmentSearchTerm] = useState('');
+
+    // For bypassing the type filter restriction
+    const [showAllTypes, setShowAllTypes] = useState(false);
+
+    // Debounce effect: Updates the filtered term 300ms after the user stops typing
+    useEffect(() => {
+        const handler = setTimeout(() => {
+            setEquipmentSearchTerm(searchVal);
+        }, 300); // 300ms window
+
+        return () => clearTimeout(handler);
+    }, [searchVal]);
+
+    // Simple fuzzy matching helper: checks if all characters of 'query' 
+    // appear sequentially within 'targetStr'
+    const fuzzyMatch = (query: string, targetStr: string | undefined | null): boolean => {
+        if (!targetStr) return false;
+        const target = targetStr.toLowerCase();
+        const search = query.toLowerCase();
+
+        let searchIdx = 0;
+        for (let targetIdx = 0; targetIdx < target.length; targetIdx++) {
+            if (target[targetIdx] === search[searchIdx]) {
+                searchIdx++;
+            }
+            // Move this check to the moment it matches so we don't drop out of the loop early
+            if (searchIdx === search.length) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    const filteredEquipmentFamilies = useMemo(() => {
+    return equipmentFamilyList.filter((family) => {
+        // 1. Handle Type Filter (Enforced ONLY if showAllTypes is false AND equipmentData.type is not empty)
+        if (!showAllTypes && equipmentData.type && equipmentData.type.trim() !== '') {
+            if (family.type !== equipmentData.type) {
+                return false;
+            }
+        }
+
+        // 2. Handle Search Filter (Driven by the delayed debounced term)
+        const query = equipmentSearchTerm.trim().toLowerCase();
+        if (!query) return true;
+
+        const matchesGroupCode = family.groupCode?.toLowerCase().includes(query);
+        const matchesNestedItems = Array.isArray(family.items) && family.items.some((item: { name: string; code: string; }) => {
+            const matchesName = item.name?.toLowerCase().includes(query);
+            const matchesCode = item.code?.toLowerCase().includes(query);
+            return matchesName || matchesCode;
+        });
+
+        return matchesGroupCode || matchesNestedItems;
+    });
+}, [equipmentFamilyList, equipmentData.type, equipmentSearchTerm, showAllTypes]);
+
+
+    console.log("Here is the filtered list:" +filteredEquipmentFamilies)
     return (
         <div className={styles.equipmentCreatorRoot}>
             <div className={styles.equipmentCreatorHeader}>
@@ -166,17 +280,37 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                     <h4 className={styles.equipmentCreatorSidebarHeading}>
                         Existing Equipment Families ({equipmentData.type || 'None'})
                     </h4>
+                    {/* Search Controls Row */}
+                    <div className={styles.equipmentCreatorControlsRow}>
+                        <input
+                            type="text"
+                            className={styles.equipmentCreatorSearchInput}
+                            placeholder="Search by item name or code..."
+                            value={searchVal} // Blazing fast raw typing state
+                            onChange={(e) => setSearchVal(e.target.value)}
+                        />
+                        <label className={styles.equipmentCreatorCheckboxLabel}>
+                            <input
+                                type="checkbox"
+                                checked={showAllTypes}
+                                onChange={(e) => setShowAllTypes(e.target.checked)}
+                            />
+                            <span>Show All</span>
+                        </label>
+                    </div>
+
+                    {/* List Body */}
                     <div className={styles.equipmentCreatorFamilyList}>
-                        {equipmentFamilyList.length === 0 ? (
+                        {filteredEquipmentFamilies.length === 0 ? (
                             <div className={styles.equipmentCreatorEmptyState}>
-                                No profiles mapped under this equipment type scope.
+                                No profiles mapped under these filter criteria.
                             </div>
                         ) : (
-                            equipmentFamilyList.map((equipmentFamily, index) => (
+                            filteredEquipmentFamilies.map((equipmentFamily, index) => (
                                 <div
                                     key={equipmentFamily.groupCode || index}
                                     className={styles.equipmentCreatorFamilyCard}
-                                    onClick={() => doNothingCurrently()}
+                                    onClick={() => handleLoadEquipmentToWorkspace(equipmentFamily)}
                                 >
                                     <div className={styles.equipmentCreatorFamilyCardTitle}>
                                         {equipmentFamily.groupCode || 'Unnamed Equipment Family'}
@@ -184,7 +318,7 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                                     <div className={styles.equipmentCreatorFamilyCardDetails}>
                                         <span>🌍 Nationality: {equipmentFamily.nationality || '??'}</span>
                                         <span>Service Year: {equipmentFamily.serviceYear || '??'}</span>
-                                        <span># of Variants: {Array.isArray(equipmentFamily.items) ? equipmentFamily.items.length : 0}</span>
+                                        <span># of Items: {Array.isArray(equipmentFamily.items) ? equipmentFamily.items.length : 0}</span>
                                     </div>
                                 </div>
                             ))

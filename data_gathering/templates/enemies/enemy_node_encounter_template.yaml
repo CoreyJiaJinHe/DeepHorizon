@@ -1,0 +1,13 @@
+[
+  {
+    "poolName": "String (Target deployment zone locator tag, e.g., 'Stage_1_1_Normal_Node_A')",
+    
+    // Dynamic randomized generation weight pool tracking active configurations
+    "fleets": [
+      {
+        "enemyFleetCode": "String (Foreign lookup key pointing to an asset fleet code)",
+        "weight": 0 // Number (Relative integer likelihood score for random node generation)
+      }
+    ]
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "FACILITY_TYPE_KEY": [
+    {
+      "toLevel": 0,
+      "upgradeCosts": [
+        {
+          "resourceType": "RESOURCE_NAME",
+          "amount": 0
+        }
+      ]
+    }
+  ]
+}

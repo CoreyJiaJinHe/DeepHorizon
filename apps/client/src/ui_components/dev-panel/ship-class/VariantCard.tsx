@@ -106,35 +106,61 @@ export function VariantCard({
 
     // --- Action Handlers ---
     const handleAddVariantTier = () => {
+        const currentEvolutions = variant.variantEvolutions || [];
         const nextTierIndex = (variant.variantEvolutions?.length || 0) + 1;
 
         // 1. Replicate our runtime array lists for the variant block
         const defaultStatOverrides: Record<string, number> = {};
+        // 2. Find the corresponding progressive tier configuration on the base class shipData
+        // (e.g., if we are creating Variant Tier 1, look for Class Tier 1's scaling matrix)
+        const matchingBaseTier = (shipData.tiers || []).find((t: any) => t.tierIndex === nextTierIndex);
+        
+        const allStatKeys = [...BASE_STATS, ...CAP_STATS];
 
-        // Check variant overrides first, fallback to class shipData, then add relative modifications
-        BASE_STATS.forEach(stat => {
-            const variantBase = variant.statOverrides?.[stat];
-            const classBase = shipData?.[stat] || 0;
-            const currentBase = Number(variantBase !== undefined ? variantBase : classBase);
+        allStatKeys.forEach(stat => {
+            const classCoreValue = Number(shipData?.[stat] || 0);
+            const variantOverrideValue = variant.statOverrides?.[stat];
 
-            defaultStatOverrides[stat] = currentBase + 2;
+            // 1. Calculate how much this variant deviates from the standard base class identity
+            // If the variant doesn't override this stat, the deviation is 0.
+            const variantDelta = variantOverrideValue !== undefined 
+                ? Number(variantOverrideValue) - classCoreValue 
+                : 0;
+
+            // 2. Determine the starting point for this tier
+            // If the base class tier defines specific tier stats, use them. Otherwise, fall back to the core stats.
+            const baseTierTarget = matchingBaseTier?.statOverrides?.[stat] !== undefined
+                ? Number(matchingBaseTier.statOverrides[stat])
+                : classCoreValue;
+
+            // 3. Final Stat = Absolute Base Tier Target + The Variant's Unique Modification Delta
+            defaultStatOverrides[stat] = baseTierTarget + variantDelta;
         });
+        // // Check variant overrides first, fallback to class shipData, then add relative modifications
+        // BASE_STATS.forEach(stat => {
+        //     const variantBase = variant.statOverrides?.[stat];
+        //     const classBase = shipData?.[stat] || 0;
+        //     const currentBase = Number(variantBase !== undefined ? variantBase : classBase);
 
-        CAP_STATS.forEach(cap => {
-            const variantCap = variant.statOverrides?.[cap];
-            const classCap = shipData?.[cap] || 0;
-            const currentCap = Number(variantCap !== undefined ? variantCap : classCap);
+        //     defaultStatOverrides[stat] = currentBase + 2;
+        // });
 
-            defaultStatOverrides[cap] = currentCap + 4;
-        });
+        // CAP_STATS.forEach(cap => {
+        //     const variantCap = variant.statOverrides?.[cap];
+        //     const classCap = shipData?.[cap] || 0;
+        //     const currentCap = Number(variantCap !== undefined ? variantCap : classCap);
 
+        //     defaultStatOverrides[cap] = currentCap + 4;
+        // });
+
+        // 3. Construct your clean sterile custom evolution matrix
         const newLinearEvo: CustomEvolution = {
             tierIndex: nextTierIndex,
-            requiredShipLevel: nextTierIndex * 10, // Keeps level logic scaling identically
-            toSuffix: 'Refit',
+            requiredShipLevel: matchingBaseTier?.requiredShipLevel || (nextTierIndex * 10),
+            toSuffix: matchingBaseTier?.suffix || 'Refit',
             toLaunchYear: variant.launchYear || shipData.launchYear,
             comment: '',
-            evolutionCosts: [
+            evolutionCosts: matchingBaseTier?.evolutionCosts || [
                 { resourceType: 'fuel', amount: 100 },
                 { resourceType: 'ammo', amount: 100 }
             ],
@@ -144,7 +170,7 @@ export function VariantCard({
         };
 
         onUpdateVariant({
-            variantEvolutions: [...(variant.variantEvolutions || []), newLinearEvo]
+            variantEvolutions: [...currentEvolutions, newLinearEvo]
         });
     };
 

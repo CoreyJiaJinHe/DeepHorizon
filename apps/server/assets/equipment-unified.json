@@ -35,6 +35,9 @@
                         "levels": "10",
                         "stats": {
                             "firepower": 1
+                        },
+                        "fodderCosts": {
+                            "wpn_dd_127mm_twin": 1
                         }
                     }
                 ]
@@ -69,7 +72,7 @@
         ]
     },
     {
-        "groupCode": "wpn_dd_dahlgren",
+        "groupCode": "wpn_ic_dahlgren",
         "type": "main_gun_small",
         "behaviorKey": "none",
         "range": "shortest",
@@ -167,8 +170,8 @@
         ],
         "evolutionLinks": [
             {
-                "from": "wpn_dd_dahlgren_32in_pounder",
-                "to": "wpn_dd_dahlgren_32in_pounder_mk2"
+                "from": "wpn_ic_dahlgren_32in_pounder",
+                "to": "wpn_ic_dahlgren_32in_pounder_mk2"
             }
         ]
     },
@@ -397,7 +400,7 @@
     },
     {
         "groupCode": "pln_torp_nakajima_b5n",
-        "type": "airborne",
+        "type": "torpedo_bomber",
         "behaviorKey": "torpedo_strike",
         "serviceYear": 1937,
         "nationality": "Japan",
@@ -422,5 +425,151 @@
                 }
             }
         ]
+    },
+    {
+        "groupCode": "wpn_ic_krupp",
+        "type": "main_gun_small",
+        "behaviorKey": "none",
+        "range": "shortest",
+        "serviceYear": 1880,
+        "nationality": "Germany",
+        "items": [
+            {
+                "code": "30.5cm_mrk_l/25",
+                "name": "30.5 cm Mantel Ring Kanone L/25",
+                "description": "Primarily used aboard the Dingyuan-class Ironclads. These guns were exceptionally large for their time and represented the advancements created as a result of an arms race between artillery and armour. ",
+                "rarity": 1,
+                "isCraftable": true,
+                "stats": {
+                    "firepower": 3
+                },
+                "recipe": {
+                    "fuel": 5,
+                    "ammo": 20,
+                    "steel": 20,
+                    "bauxite": 0
+                },
+                "upgrades": [
+                    {
+                        "levels": "1-10",
+                        "costs": {
+                            "ammo": 10,
+                            "steel": 10,
+                            "improvement_material": 1,
+                            "development_material": 1
+                        },
+                        "stats": {}
+                    },
+                    {
+                        "levels": "10",
+                        "costs": {},
+                        "stats": {
+                            "firepower": 1
+                        }
+                    }
+                ]
+            },
+            {
+                "code": "15cm_mrk_l/35",
+                "name": "15 cm Mantel Ring Kanone L/35",
+                "description": "Widely used by various navies during the late 1800s, the 15cm MRK L/35 served as a highly agile, medium-caliber counterpart for its bigger brother. It was a transitionary piece towards quick-firing artillery.",
+                "rarity": 1,
+                "isCraftable": true,
+                "stats": {},
+                "recipe": {
+                    "fuel": 5,
+                    "ammo": 20,
+                    "steel": 20,
+                    "bauxite": 0
+                },
+                "upgrades": [
+                    {
+                        "levels": "1-10",
+                        "costs": {
+                            "ammo": 10,
+                            "development_material": 1,
+                            "improvement_material": 1,
+                            "steel": 10
+                        },
+                        "stats": {}
+                    },
+                    {
+                        "levels": "10",
+                        "costs": {},
+                        "stats": {
+                            "firepower": 1
+                        }
+                    }
+                ]
+            },
+            {
+                "code": "15cm_sk_l/35",
+                "name": "15 cm Schnelladekanone Länge 35",
+                "description": "A true evolutionary milestone for the Krupp's. It is historically recognized as one of the earlier true quick-firing naval artillery pieces, turning the rate of fire from one per few minutes, to several per minute. This made the gun highly desirable in the late 1800s.",
+                "rarity": 1,
+                "isCraftable": true,
+                "stats": {
+                    "firepower": 3
+                },
+                "recipe": {
+                    "fuel": 10,
+                    "ammo": 30,
+                    "steel": 30,
+                    "bauxite": 0
+                },
+                "upgrades": [
+                    {
+                        "levels": "1-10",
+                        "costs": {
+                            "ammo": 20,
+                            "steel": 20,
+                            "improvement_material": 2,
+                            "development_material": 1
+                        },
+                        "stats": {}
+                    },
+                    {
+                        "levels": "5, 10",
+                        "costs": {},
+                        "stats": {
+                            "firepower": 1
+                        }
+                    }
+                ],
+                "serviceYear": 1892
+            }
+        ],
+        "evolutionLinks": [
+            {
+                "from": "wpn_ic_krupp_15cm_mrk_l/35",
+                "to": "wpn_ic_krupp_15cm_sk_l/35"
+            }
+        ]
+    },
+    {
+        "groupCode": "wpn_aa_qf",
+        "type": "aa_gun",
+        "serviceYear": 1900,
+        "nationality": "Japan",
+        "items": [
+            {
+                "code": "1_ponder_pom_pom",
+                "name": "QF 1-pounder pom-pom",
+                "description": "The world's first autocannon, designed by Hiram Maxim in the 1890s to shatter infantry and torpedo boats. It later found a higher purpose tearing apart the skies, unleashing a steady stream of one-pound explosive shells. Its iconic 'pom-pom' rhythm strikes fear into pilots, though its canvas ammunition belts demand careful management to prevent jamming.\"",
+                "rarity": 1,
+                "isCraftable": true,
+                "stats": {
+                    "firepower": 1,
+                    "aa": 2
+                },
+                "recipe": {
+                    "fuel": 10,
+                    "ammo": 20,
+                    "steel": 10
+                },
+                "upgrades": []
+            }
+        ],
+        "range": "shortest"
     }
 ]

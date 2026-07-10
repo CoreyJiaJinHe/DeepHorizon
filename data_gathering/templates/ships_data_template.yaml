@@ -7,7 +7,7 @@
     
     "shipClass": "String (Name of the hull class)",
     "shipType": "ShipTypeEnum (The baseline hull classification designation)", 
-    "nationality": "ShipNationalityEnum (The alignment or nation group)",
+    "nationality": "nationalityEnum (The alignment or nation group)",
     "launchYear": "Number (Used as fallback baseline for tier calculations)", 
     "rarity": "Number (Baseline numeric rarity scale bound)", 
     "slotCount": "Number (Total active hardware layout slots available)", 
@@ -54,7 +54,8 @@
         "tierIndex": "Number (The structural root framework index; must always equal 1)", 
         "suffix": "String (Blank or empty for baseline configuration states)", 
         "launchYearFallback": "Number (Default target calendar year marker if variant omits one)", 
-        "statOverrides": "Partial<BaseStatsObject> (Kept empty for baseline tracking)" 
+        "statOverrides": "Partial<BaseStatsObject> (Kept empty for baseline tracking)",
+        "comment": "String (Optional. Structural developer or historical metadata note mapped directly into the database row description field)" 
       },
       {
         "tierIndex": "Number (Subsequent linear refit coordination tracking indices)", 
@@ -73,10 +74,29 @@
             "slotIndex": "Number", 
             "equipmentCode": "String (Modernized weapon system upgrade override mapping)" 
           }
-        ]
+        ],
+        "comment": "String (Optional. Structural developer or historical metadata note mapped directly into the database row description field)"
       }
     ],
-    
+    "globalCustomEvolutions": [
+      {
+        "tierIndex": "Number",
+        "toClassName": "String (Cross-class structural shift anchor)",
+        "toVariantName": "String",
+        "toNationality": "nationalityEnum (Explicit lookup helper for tracking cross-file targets)",
+        "toSuffix": "String",
+        "toLaunchYear": "Number",
+        "requiredShipLevel": "Number",
+        "evolutionCosts": [
+          {
+            "resourceType": "ResourceTypesEnum",
+            "amount": "Number"
+          }
+        ],
+        "statOverrides": "Partial<BaseStatsObject>",
+        "comment": "String (Optional. Structural developer or historical metadata note mapped directly into the database row description field)"
+      }
+    ],
     // =========================================================================
     // SYSTEM B: VARIATIONS / SISTER VESSELS (SURGICAL EXCEPTION PATHWAYS)
     // =========================================================================
@@ -103,9 +123,19 @@
         "customEvolutions": [ 
           {
             "tierIndex": "Number (The target tier tracking state this specific rule replaces)", 
-            "toClassName": "String (Cross-class redirection target to shift layout anchors completely)",
-            "toVariantName": "String (Cross-sister identity swap target)",
-            "toSuffix": "String (Custom morph naming modifier; drops standard naming rules if left blank)", 
+            
+            // --- CAVEAT: CROSS-FILE HYBRID ROUTING RULES ---
+            // If the fields below are OMITTED, the engine naturally defaults to the current 
+            // variant's name, class, and nationality. Use this default behavior for standard, 
+            // super-powerful end-tier refits that keep the ship's original identity.
+            
+            // Provide these fields ONLY if the unit morphs or redirects to a layout 
+            // seeded in an entirely separate data file.
+            "toClassName": "String (Optional. Cross-class redirection target to shift file layout anchors completely)",
+            "toVariantName": "String (Optional. Cross-sister identity swap target)",
+            "toNationality": "nationalityEnum (Optional. Explicit lookup helper to accurately derive external target code slugs)",
+            
+            "toSuffix": "String (Custom morph naming modifier; e.g., 'Kai' or 'Ultra')", 
             "toLaunchYear": "Number (Precise chronology timeline adjustment year overwrite)", 
             "requiredShipLevel": "Number",
             "evolutionCosts": [
@@ -114,13 +144,14 @@
                 "amount": "Number" 
               }
             ],
-            "statOverrides": "Partial<BaseStatsObject> (Morph variance transformations applied to new chassis baseline)",
+            "statOverrides": "Partial<BaseStatsObject> (Morph variance transformations applied to the upgraded chassis baseline)",
             "defaultEquipmentSlots": [
               { 
                 "slotIndex": "Number", 
                 "equipmentCode": "String" 
               }
-            ]
+            ],
+            "comment": "String (Optional. Structural developer or historical metadata note mapped directly into the database row description field)"
           }
         ]
       }

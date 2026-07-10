@@ -4,7 +4,7 @@ import styles from './EquipmentItemUpgradeLevelRow.module.css'
 
 import { CORE_RESOURCES, SECONDARY_CORE_RESOURCES, OTHER_RESOURCES } from "@deephorizon/shared"
 import type { EquipmentFamilyData, SchemaConfig } from './types';
-const CORE_UPGRADE_RESOURCES = [...CORE_RESOURCES, 'development_materials', 'improvement_materials'];
+const CORE_UPGRADE_RESOURCES = [...CORE_RESOURCES, 'development_material', 'improvement_material'];
 
 // Assuming CORE_RESOURCES, SECONDARY_CORE_RESOURCES, OTHER_RESOURCES are imported or declared here
 const ALL_POSSIBLE_RESOURCES = [

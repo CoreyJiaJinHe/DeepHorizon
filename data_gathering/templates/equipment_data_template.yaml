@@ -1,0 +1,77 @@
+[
+  {
+    "groupCode": "String (Unique ancestral layout tag, e.g., 'wpn_dd_127mm_family')",
+    "type": "String (Matches elements in ship allowedEquipmentTypes array)", 
+    "behaviorKey": "optional - default to 'none'",
+    "range": "optional - default to undefined",
+    "speed": "optional - default to undefined",
+    "serviceYear": 0, // Number (Initial production release timeline stamp - default to 1900 if omitted completely)
+    "nationality": "String (e.g., 'Japan', 'United States', 'Unknown')",
+    
+    // Sub-array containing structural instances of specific hardware variations
+    "items": [
+      {
+        "code": "optional - if empty, defaults to groupCode. Otherwise becomes groupCode_itemCode",
+        "name": "String (In-game presentation title)",
+        "description": "String (Flavor text contextual background details)",
+        "rarity": 0, // Number (1 to 5)
+        "serviceYear": "inherit - from group.serviceYear (default to 1900 if both omitted)",
+        "type": "inherit - from group.type",
+        "isCraftable": "optional - default to false",
+        "isAbyssalGear": "optional - default to false",
+        "maxUpgradeLevel": "optional - default to 10",
+        "statMultiplierPerLevel": "optional - default to 0",
+        "behaviorKey": "inherit - from group.behaviorKey (default to 'none')",
+        "nationality": "inherit - from group.nationality",
+        
+        // OPTIONAL: Production blueprint material costs
+        "recipe": {
+          "fuel": "optional - default to 0",
+          "ammo": "optional - default to 0",
+          "steel": "optional - default to 0",
+          "bauxite": "optional - default to 0"
+        },
+        
+        // Hard numerical property additions appended to host metrics
+        "stats": {
+          "firepower": "optional - default to 0",
+          "aa": "optional - default to 0",
+          "torpedo": "optional - default to 0",
+          "evasion": "optional - default to 0",
+          "los": "optional - default to 0",
+          "asw": "optional - default to 0"
+          // Supports any valid key from equipmentStatKeyEnum.enumValues
+        },
+        
+        // OPTIONAL: Step-by-step cost charts or milestone bonus tiers for arsenals
+        "upgrades": [
+          {
+            "levels": "String | Number (Can receive '7-9', '10', or raw 1)",
+            "stats": {
+              "firepower": "optional - default to undefined"
+              // Partial block maps any StatKey -> number increment
+            },
+            "costs": {
+              "fuel": "optional - default to undefined",
+              "ammo": "optional - default to undefined",
+              "steel": "optional - default to undefined",
+              "bauxite": "optional - default to undefined"
+              // Maps any ResourceKey -> number cost
+            },
+            "fodderCosts": {
+              "any_equipment_template_code": "optional - quantity needed (Maps fodder code string -> quantity needed)"
+            }
+          }
+        ]
+      }
+    ],
+    
+    // OPTIONAL: Remodeling links mapping evolution paths between items inside the matrix
+    "evolutionLinks": [
+      {
+        "from": "String (Expected as full generated database template strings or local item codes if resolved via parsing engine)",
+        "to": "String (Expected as full generated database template strings or local item codes if resolved via parsing engine)"
+      }
+    ]
+  }
+]

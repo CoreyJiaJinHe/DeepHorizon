@@ -1,0 +1,61 @@
+# ==============================================================================
+# EXPEDITION MASTER DATABASE SEED TEMPLATE
+# Reference Schema: expeditionTemplates, expeditionRewards, etc.
+# Note: Database constraints will automatically validate these fields on insert.
+# ==============================================================================
+
+- code: "expedition_001"                         # Unique text identifier (Index Key)
+  name: "Coastal Patrol"                         # Display name of the expedition
+  description: "Short logistics patrol."          # Text summary visible to players
+  durationMinutes: 30                            # Must be an integer > 0
+  minFleetSize: 2                                # Minimum ships required (Range: 1-6)
+  maxFleetSize: 6                                # Maximum ships allowed (Range: 1-6; >= minFleetSize)
+  fuelCost: 20                                   # Upfront fleet fuel deduction (Integer >= 0)
+  ammoCost: 20                                   # Upfront fleet ammo deduction (Integer >= 0)
+  isSpecial: false                               # Boolean flag for special event/rare missions
+  baseShipExp: 10                                # EXP granted to each participating ship (Integer >= 0)
+  
+  # ----------------------------------------------------------------------------
+  # Baseline Payouts (Creates entries in expeditionRewards)
+  # Database Unique Key: (expeditionTemplateId, resourceType)
+  # ----------------------------------------------------------------------------
+  rewards:
+    - resourceType: "fuel"                       # Valid Enums: fuel, ammo, steel, bauxite, instant_repair, etc.
+      baseAmount: 60                             # Guaranteed base payload (Must be > 0)
+    - resourceType: "ammo"
+      baseAmount: 40
+
+  # ----------------------------------------------------------------------------
+  # Fleet Composition Rules (Creates entries in expeditionShipTypeRequirements)
+  # Database Unique Key: (expeditionTemplateId, shipType)
+  # ----------------------------------------------------------------------------
+  shipTypeRequirements:
+    - shipType: "destroyer"                      # Valid Enums: destroyer, light_cruiser, heavy_cruiser, etc.
+      minimumCount: 1                            # Fleet must contain at least this many of this type (> 0)
+
+  # ----------------------------------------------------------------------------
+  # Fleet Statistics Barriers (Creates entries in expeditionStatRequirements)
+  # Database Unique Key: (expeditionTemplateId, statKey)
+  # ----------------------------------------------------------------------------
+  statRequirements:
+    - statKey: "los"                             # Valid Enums: los (Line of Sight), fire_power, anti_air, torpedo, etc.
+      minimumValue: 5                            # Combined sum of entire fleet equipment + base stats must be >= this (> 0)
+
+  # ----------------------------------------------------------------------------
+  # Inventory Requirements (Creates entries in expeditionEquipmentRequirements)
+  # Database Unique Key: (expeditionTemplateId, equipmentTag)
+  # ----------------------------------------------------------------------------
+  equipmentRequirements:
+    - equipmentTag: "drum"                       # Valid Enums: drum, radar, landing_craft, turbine, etc.
+      minimumCount: 1                            # Total items matching tag equipped across all ships in fleet (> 0)
+
+  # ----------------------------------------------------------------------------
+  # Dynamic Scaling Multipliers (Creates entries in expeditionRewardModifiers)
+  # Custom App Logic Rule: linear scaling per equipped asset up to a structural ceiling
+  # ----------------------------------------------------------------------------
+  rewardModifiers:
+    - triggerEquipmentTag: "drum"                # Item tag monitored for dynamic scaling
+      minimumTagCount: 1                         # Gatekeeper check. Modifier is ignored if fleet has fewer than this value
+      resourceType: "fuel"                       # Target payout line to apply bonus to. (Set to null to apply to ALL lines)
+      bonusPercentBps: 500                       # Rate per item in Basis Points. (e.g., 500 Bps = 5% extra payout per asset)
+      maxBonusPercentBps: 2000                   # The payout limit (e.g., 2000 Bps = 20% max bonus cap, or null for no limit)

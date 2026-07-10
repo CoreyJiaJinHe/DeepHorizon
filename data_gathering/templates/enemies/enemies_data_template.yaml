@@ -1,0 +1,62 @@
+[
+  {
+    "shipClass": "String (Unique ancestral layout tag group identifier)",
+    "shipType": "String (Matches database ship type validation enums)",
+    "nationality": "String (e.g., 'Abyssal', 'Japan', 'United States')",
+    "rarity": 0, // Number (Baseline rarity tier for group, 1 to 5)
+    "slotCount": 0, // Number (Maximum loadout slot boundary constraint)
+    "speed": "String (Matches database enum values, e.g., 'fast', 'medium', 'slow')",
+    "range": "String (Matches database enum values, e.g., 'short', 'medium', 'long')",
+    "airplaneCount": 0, // Number (Total flight deck operational capacity)
+    "baseExpWorth": 0, // Number (Default clearing experience pool bounty)
+
+    // Base properties block applied as a fallback if omitted by children variants
+    "hp": 0,
+    "firepower": 0,
+    "torpedo": 0,
+    "aa": 0,
+    "armor": 0,
+    "evasion": 0,
+    "asw": 0,
+    "los": 0,
+    "luck": 0,
+
+    // OPTIONAL: Standard weapon array baseline for group components
+    "defaultEquipmentSlots": [
+      {
+        "slotIndex": 0, // Number (Index matching position array array maps)
+        "equipmentCode": "String (Foreign lookup key pointing to equipment catalog)"
+      }
+    ],
+
+    // Mandatory structural sub-array for target hostile variations
+    "variants": [
+      {
+        "code": "String (Unique database primary look-up key, e.g., 'DD_CLASS_01')",
+        "name": "String (In-game display presentation title)",
+        "description": "String (Flavor text background context details)",
+
+        // OPTIONAL: Core stat deltas that explicitly override group baselines
+        "rarity": 0,
+        "slotCount": 0,
+        "baseExpWorth": 0,
+        "hp": 0,
+        "firepower": 0,
+        "torpedo": 0,
+        "aa": 0,
+        "armor": 0,
+        "evasion": 0,
+        "asw": 0,
+        "los": 0,
+        "luck": 0,
+        
+        "defaultEquipmentSlots": [
+          {
+            "slotIndex": 0,
+            "equipmentCode": "String"
+          }
+        ]
+      }
+    ]
+  }
+]

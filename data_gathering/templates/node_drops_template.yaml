@@ -1,0 +1,32 @@
+{
+  "dropPools": [
+    {
+      "name": "String (Unique identification tag used as cross-reference lookup key)",
+      "items": [
+        {
+          "targetType": "single_ship",
+          "shipTemplateCode": "String (Look-up key matching a specific flattened database entry)",
+          "weight": 0 // Number (Higher weight = higher relative roll chance inside this pool)
+        },
+        {
+          "targetType": "ship_class",
+          "shipClass": "String (Class lookup name, expands to fetch all sister entries in class dynamically)",
+          "weight": 0
+        }
+      ]
+    }
+  ],
+  "nodeRoutingRules": [
+    {
+      "worldTemplateId": 0, // Number (Map world context grouping key)
+      "worldStageId": 0,    // Number (Map segment index identifier)
+      "worldStageNodeId": 0, // Number (The specific map intersection node or boss tile ID)
+      "routes": [
+        {
+          "minRank": "String (Evaluation tier requirement guard: S, A, B)",
+          "dropPoolName": "String (Look-up handle referencing an entry in dropPools array)"
+        }
+      ]
+    }
+  ]
+}

@@ -26,9 +26,20 @@ export const shipRangeEnum = pgEnum("ship_range", SHIP_RANGE);
 
 
 
-import { CORE_RESOURCES } from "@deephorizon/shared"
+import { CORE_RESOURCES, SECONDARY_CORE_RESOURCES, OTHER_RESOURCES } from "@deephorizon/shared"
 
 export const coreResourceTypes=pgEnum('core_resource_types',CORE_RESOURCES)
+
+export const secondaryCoreResourceTypes = pgEnum(
+  "secondary_core_resource_types",
+  SECONDARY_CORE_RESOURCES
+);
+
+export const allResourceTypes = pgEnum("all_resource_types", [
+  ...CORE_RESOURCES, 
+  ...SECONDARY_CORE_RESOURCES, 
+  ...OTHER_RESOURCES
+]);
 
 import {EQUIPMENT_SPEED, EQUIPMENT_RANGE, EQUIPMENT_BEHAVIOR_KEY, EQUIPMENT_TAG} from '@deephorizon/shared'
 

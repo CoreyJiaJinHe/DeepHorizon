@@ -1,0 +1,80 @@
+[
+  {
+    "shipClass": "String (Unique ancestral layout tag group identifier)",
+    "shipType": "String (Matches database ship type validation enums)",
+    "nationality": "String",
+    "rarity": 0, // Number (1 to 5)
+    "slotCount": 0, // Number (Encounter combat slot constraint boundary)
+    "speed": "String",
+    "range": "String",
+    "airplaneCount": 0,
+    "baseExpWorth": 0,
+    
+    // Playable economic indicators required by friendly ShipTemplates schema mapping
+    "totalFuel": 0, // Number (Logistic consumption framework index)
+    "totalAmmo": 0, // Number (Combat deployment supply weight index)
+    "weight": 0, // Number (Structural displacement measurement metric)
+    
+    // Boss battle live instance combat encounter parameters
+    "hp": 0,
+    "firepower": 0,
+    "torpedo": 0,
+    "aa": 0,
+    "armor": 0,
+    "evasion": 0,
+    "asw": 0,
+    "los": 0,
+    "luck": 0,
+    
+    // REQUIRED: Balanced baseline properties applied to generated shipTemplates record
+    "playableStats": {
+      "slotCount": 0, // Number (Friendly inventory capability constraint boundary)
+      "hp": 0,
+      "firepower": 0,
+      "torpedo": 0,
+      "aa": 0,
+      "armor": 0,
+      "evasion": 0,
+      "asw": 0,
+      "los": 0,
+      "luck": 0,
+      
+      // Maximum evolutionary growth ceilings for friendly fleet modifiers
+      "capFirepower": 0,
+      "capTorpedo": 0,
+      "capAA": 0,
+      "capArmor": 0,
+      "capEvasion": 0,
+      "capASW": 0,
+      "capLOS": 0,
+      "capLuck": 0
+    },
+    
+    "defaultEquipmentSlots": [
+      {
+        "slotIndex": 0,
+        "equipmentCode": "String"
+      }
+    ],
+    
+    "variants": [
+      {
+        "code": "String (Unique database look-up key, e.g., 'E_BOSS_NAGATO_01')",
+        "name": "String",
+        "description": "String",
+        
+        // OPTIONAL: Overrides for boss instance stats or weapon setups
+        "hp": 0,
+        "firepower": 0,
+        "armor": 0,
+        "baseExpWorth": 0,
+        "defaultEquipmentSlots": [
+          {
+            "slotIndex": 0,
+            "equipmentCode": "String"
+          }
+        ]
+      }
+    ]
+  }
+]
