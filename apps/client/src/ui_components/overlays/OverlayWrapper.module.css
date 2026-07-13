@@ -29,7 +29,7 @@
 /* FIXED: Consumes full dimensions and links directly to system themes */
 .overlayWrapper {
   background-color: var(--bg-overlay);
-  padding: 40px;
+  /* padding: 10px; */
   height: 100%;
   width: 100%;
   box-sizing: border-box;

@@ -87,7 +87,9 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
                 });
 
                 // Key the active slots by index for $O(1)$ lookups while building the array
-                const activeSlotsMap = new Map(activeSlots.map(slot => [slot.shipyardIndex, slot]));
+                const activeSlotsMap = new Map<number, typeof activeSlots[number]>(
+                    activeSlots.map(slot => [slot.shipyardIndex, slot])
+                );
 
                 const now = Date.now();
                 const totalSlotsCount = 10;
@@ -95,35 +97,46 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
 
                 // 3. Build a deterministic array of exactly 10 slots
                 for (let index = 0; index < totalSlotsCount; index++) {
-                    // Determine core availability state
                     const isUnlocked = index < maxUnlockedSlots;
+
+                    // Pure number lookup (no string coercion needed)
                     const activeBuilding = activeSlotsMap.get(index);
 
-                    let availability: 'available' | 'locked' | 'in_use' = 'locked';
-                    let buildDetails = null;
+                    let availability = 'locked';
+                    let shipTemplateCode = null;
+                    let startedAt = null;
+                    let endsAt = null;
+                    let displayDurationSeconds = 0;
+                    let isComplete = false;
 
                     if (isUnlocked) {
                         if (activeBuilding) {
-                            availability = 'in_use';
+                            availability = 'occupied'; // Matches frontend's expected status
+
                             const remainingMs = activeBuilding.endsAt.getTime() - now;
-                            buildDetails = {
-                                shipTemplateCode: activeBuilding.shipTemplateCode,
-                                startedAt: activeBuilding.startedAt,
-                                endsAt: activeBuilding.endsAt,
-                                isComplete: remainingMs <= 0,
-                                remainingSeconds: remainingMs > 0 ? Math.floor(remainingMs / 1000) : 0
-                            };
+
+                            shipTemplateCode = activeBuilding.shipTemplateCode;
+                            startedAt = activeBuilding.startedAt;
+                            endsAt = activeBuilding.endsAt;
+                            isComplete = remainingMs <= 0;
+                            displayDurationSeconds = remainingMs > 0 ? Math.floor(remainingMs / 1000) : 0;
                         } else {
                             availability = 'available';
                         }
                     }
 
+                    // Flatten properties directly on the object as expected by the frontend layout
                     completeSlotsArray.push({
                         shipyardIndex: index,
                         availability,
-                        buildDetails
+                        shipTemplateCode,
+                        startedAt,
+                        endsAt,
+                        displayDurationSeconds,
+                        isComplete
                     });
                 }
+
 
                 return reply.status(200).send({
                     success: true,

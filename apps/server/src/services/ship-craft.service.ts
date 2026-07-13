@@ -57,21 +57,12 @@ export class ShipCraftService {
             }
 
             // 3. Resolve the target template code via weighted pool odds calculations
-            const chosenTemplateCode = await this.executeCraft(tx, { fuel, ammo, steel, bauxite, rareEarths });
+            const { shipTemplateCode, durationSeconds } = await this.executeCraft(tx, { fuel, ammo, steel, bauxite, rareEarths });
 
-            if (!chosenTemplateCode) {
+            if (!shipTemplateCode) {
                 throw new Error("Crafting execution failed to return a valid template code.");
             }
-            // 4. Fetch the assigned config record directly to acquire your pre-calculated seed duration
-            const poolAssignment = await tx.query.shipPoolAssignments.findFirst({
-                where: eq(shipPoolAssignments.shipTemplateCode, chosenTemplateCode)
-            });
 
-            if (!poolAssignment) {
-                throw new Error(`Rolled template code '${chosenTemplateCode}' is missing a valid pool assignment layout configuration.`);
-            }
-
-            const durationSeconds = poolAssignment.craftDurationSeconds;
             const startedAt = new Date();
             const endsAt = new Date(startedAt.getTime() + durationSeconds * 1000);
 
@@ -80,7 +71,7 @@ export class ShipCraftService {
                 .insert(shipyardSlot)
                 .values({
                     userId: userId,
-                    shipTemplateCode: chosenTemplateCode,
+                    shipTemplateCode: shipTemplateCode,
                     shipyardIndex: shipyardIndex,
                     startedAt: startedAt,
                     endsAt: endsAt
@@ -233,6 +224,7 @@ export class ShipCraftService {
             return {
                 shipTemplateCode: member.shipTemplateCode,
                 shipClass: member.template.shipClass,
+                craftDurationSeconds: member.craftDurationSeconds,
                 finalWeight
             };
         });
@@ -265,18 +257,10 @@ export class ShipCraftService {
                 finalSelectedCode = sisterShips[variantIndex].code;
             }
         }
-        return finalSelectedCode;
-
-        // // 4. Standard weighted random selection loop
-        // let roll = Math.floor(Math.random() * totalWeight);
-
-        // for (const member of dynamicRoster) {
-        //     roll -= member.finalWeight;
-        //     if (roll < 0) {
-        //         return member.shipTemplateCode;
-        //     }
-        // }
-        // return dynamicRoster[0].shipTemplateCode;
+        return {
+            shipTemplateCode: finalSelectedCode,
+            durationSeconds: selectedNode.craftDurationSeconds
+        };
     }
 
     public static evaluateCraftingPool(input: Required<CraftingInput>): CraftingPool {
