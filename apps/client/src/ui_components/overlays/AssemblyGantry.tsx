@@ -13,10 +13,20 @@ interface AssemblyGantryProps {
   onBack: () => void;
 }
 
+export interface ShipyardSlot {
+  shipyardIndex: number;
+  availability: 'available' | 'occupied';
+  shipTemplateCode: string | null;
+  startedAt: string | number | null; // Adjust type (string, number, Date) based on your API
+  endsAt: string | number | null;     // Adjust type based on your API
+  displayDurationSeconds: number;
+  isComplete: boolean;
+}
+
 export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
   const [activePanel, setActivePanel] = useState<ActivePanel>('NONE');
   const [unlockedSlotsCount, setUnlockedSlotsCount] = useState<number>(0);
-  const [shipyardSlots, setShipyardSlots] = useState<any[]>([]);
+  const [shipyardSlots, setShipyardSlots] = useState<ShipyardSlot[]>([]);
   const [isLoadingSlots, setIsLoadingSlots] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -394,7 +404,7 @@ const ShipAssembly: React.FC<ShipAssemblyProps> = ({
     // Handle Occupied slot interactions
     if (slot?.availability === 'occupied' || slot?.endsAt) {
       handleOccupiedSlotClick(index, slot);
-      return;
+      return
     }
 
     // Ready Slot: Launch overlay setup
@@ -404,6 +414,8 @@ const ShipAssembly: React.FC<ShipAssemblyProps> = ({
   const handleOccupiedSlotClick = (index: number, slot: any) => {
     console.log(`Occupied Bay Clicked (Index: ${index}). Hook endpoint for cancellation/acceleration next here.`, slot);
     // This is prepared for your next route requirement.
+      claimConstruct(index)
+      console.log("A ship has been constructed.")
   };
 
 
@@ -448,6 +460,51 @@ const ShipAssembly: React.FC<ShipAssemblyProps> = ({
     }
   };
 
+  const instantConstruct = async ()=>{
+
+  }
+
+  const claimConstruct = async (index: number)=>{
+    console.log(index)
+  if (index === null) return;
+
+    try {
+      const response = await fetch(`${apiUrl}/api/player/claim-ship`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          shipyardIndex: index
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to claim construction: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log(data)
+      setShipyardSlots((prevSlots) => {
+        const copy = [...prevSlots];
+  
+        // Reset the target slot to its default empty state
+        copy[data.shipyardIndex] = {
+          shipyardIndex: data.shipyardIndex,
+          availability: 'available',
+          shipTemplateCode: null,
+          startedAt: null,
+          endsAt: null,
+          displayDurationSeconds: 0,
+          isComplete: false,
+        };
+        return copy;
+      });
+
+    } catch (err) {
+      console.error("Error creating hull sequence:", err);
+      throw err;
+    }
+  };
 
   return (
     <div className={styles.shipAssemblyWrapper}>

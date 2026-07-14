@@ -162,15 +162,23 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
         async (request, reply) => {
             const userId = request.user.id;
             const { shipyardIndex } = request.body as ClaimShipBody;
-
+            console.log("Attempting to claim")
             try {
                 const claimedShip = await craftService.claimCompletedVessel(userId, shipyardIndex);
-
-                return reply.status(200).send({
+                const responsePayload = {
                     success: true,
                     message: "New vessel successfully added to fleet operations ledger.",
                     ship: claimedShip
-                });
+                };
+
+                // 2. Serialize safely by converting BigInt to standard Numbers 
+                // (or to strings using .toString() if you have IDs larger than 9,007,199,254,740,991)
+                const safePayload = JSON.parse(
+                    JSON.stringify(responsePayload, (_, value) =>
+                        typeof value === "bigint" ? Number(value) : value
+                    )
+                );
+                return reply.status(200).send(safePayload);
             } catch (error: any) {
                 fastify.log.error(error, `Failed to claim ship asset inside slot ${shipyardIndex} for user ${userId}`);
                 return reply.status(400).send({

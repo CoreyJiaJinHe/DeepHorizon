@@ -420,6 +420,7 @@ export class ShipCraftService {
             await tx
                 .insert(rosterEquipmentAssignments)
                 .values({
+                    userId: userId,
                     rosterEntryId: insertedShip.id, // Direct DB primary key pointer references
                     playerShipId: insertedShip.playerShipId, // Composite block component 2 (or nextPlayerShipID)
                     slotIndex: slot.slotIndex,       // Preserves the historical index layout (0, 1, 2, etc.)
