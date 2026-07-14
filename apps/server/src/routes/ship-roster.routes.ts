@@ -1,0 +1,112 @@
+import { FastifyInstance } from "fastify";
+import { db } from "../db/client";
+import { eq } from "drizzle-orm";
+import { PlayerRosterService } from "../services/ship-roster.service";
+
+interface GetActiveEquipmentPathRequest {
+    Params: {
+        playerShipId: number;
+    };
+}
+interface GetActiveEquipmentQueryRequest {
+    Querystring: {
+        playerShipId: number;
+    };
+}
+
+export async function playerRosterRoutes(fastify: FastifyInstance) {
+    const RosterService = new PlayerRosterService()
+    /**
+     * POST /api/player/get-roster
+     * Get all the player owned ships
+     */
+    fastify.get(
+        "/api/player/get-roster",
+        { preHandler: [fastify.authenticate] },
+        async (request, reply) => {
+            const userId = request.user.id;
+            try {
+                const playerShipRoster = await RosterService.getPlayerShipRoster(userId)
+
+                return reply.status(200).send({
+                    success: true,
+                    message: "Full roster retrieved.",
+                    data: playerShipRoster
+                });
+            } catch (error: any) {
+                fastify.log.error(error, `Failed to retrieve roster for user ${userId}`);
+                return reply.status(400).send({
+                    error: "Roster Request Denied",
+                    message: error.message || "Unable to retrieve player ship roster context."
+                });
+            }
+        }
+    );
+
+    /**
+ * OPTION A: Query Parameter Implementation
+ * 
+ * URL Format: GET /api/player/get-ship-active-equipment?playerShipId=5
+ * 
+ * Pros: 
+ *  - Matches standard search/filter API design patterns.
+ *  - Highly flexible if you want to allow optional filters or multiple parameters later.
+ * Cons:
+ *  - Path is technically less "RESTful" if you view the ship as a direct resource.
+ */
+    fastify.get<GetActiveEquipmentQueryRequest>(
+        "/api/player/get-ship-active-equipment",
+        {
+            preHandler: [fastify.authenticate],
+            schema: {
+                querystring: { // <-- Validates the ?playerShipId=X query string
+                    type: 'object',
+                    properties: {
+                        playerShipId: { type: 'integer', minimum: 1 }
+                    },
+                    required: ['playerShipId']
+                }
+            }
+        },
+        async (request, reply) => {
+            const userId = request.user.id;
+            // Fastify parses the query string and TypeScript knows this is a number
+            const playerShipId = request.query.playerShipId;
+
+            // DB logic to retrieve equipment using (userId, playerShipId) goes here
+        }
+    );
+    /**
+     * OPTION B: Path Parameter Implementation
+     * 
+     * URL Format: GET /api/player/get-ship-active-equipment/5
+     * 
+     * Pros:
+     *  - Clean, idiomatic REST API structure (identifies a specific resource by path).
+     *  - Makes it clear that the resource '5' is a primary target of the request.
+     * Cons:
+     *  - Harder to make optional; the URL path structure strictly demands the parameter to route correctly.
+     */
+    fastify.get<GetActiveEquipmentPathRequest>(
+        "/api/player/get-ship-active-equipment/:playerShipId", // <-- :playerShipId is a variable path segment
+        {
+            preHandler: [fastify.authenticate],
+            schema: {
+                params: { // <-- Validates the path variable
+                    type: 'object',
+                    properties: {
+                        playerShipId: { type: 'integer', minimum: 1 }
+                    },
+                    required: ['playerShipId']
+                }
+            }
+        },
+        async (request, reply) => {
+            const userId = request.user.id;
+            // Fastify extracts the variable from the path and TypeScript types it as a number
+            const playerShipId = request.params.playerShipId;
+
+            // DB logic to retrieve equipment using (userId, playerShipId) goes here
+        }
+    );
+}

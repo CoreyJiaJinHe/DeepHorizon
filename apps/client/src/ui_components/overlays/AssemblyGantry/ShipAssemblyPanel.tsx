@@ -1,0 +1,296 @@
+import React, { useState, useEffect } from 'react';
+import styles from './ShipAssemblyPanel.module.css';
+import { ResourceInputPanel, type ResourceInputState } from '../components/ResourceInputPanel';
+
+
+
+const SlotTimer: React.FC<{ endsAt: string | number | null | undefined }> = ({ endsAt }) => {
+    if (endsAt == null || null == undefined)
+        return
+
+    const [timeLeft, setTimeLeft] = useState('');
+    const localEndTimeString = new Date(endsAt).toLocaleString();
+
+    useEffect(() => {
+        const updateTimer = () => {
+            const difference = +new Date(endsAt) - +new Date();
+            if (difference <= 0) {
+                setTimeLeft('Complete');
+                return;
+            }
+            const hrs = Math.floor(difference / (1000 * 60 * 60));
+            const mins = Math.floor((difference / 1000 / 60) % 60);
+            const secs = Math.floor((difference / 1000) % 60);
+
+            setTimeLeft(`${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`);
+        };
+
+        updateTimer();
+        const interval = setInterval(updateTimer, 1000);
+        return () => clearInterval(interval);
+    }, [endsAt]);
+
+    return (
+        <div className={styles.slotTimerDisplay} title={`Est. Completion Time: ${localEndTimeString}`}>
+            <span className={styles.slotTimerCountdown}>{timeLeft}</span>
+        </div>
+    );
+};
+
+
+export interface ShipyardSlot {
+    shipyardIndex: number;
+    availability: 'available' | 'occupied' | 'locked';
+    shipTemplateCode?: string | null;
+    startedAt?: string | number | null; // Adjust type (string, number, Date) based on your API
+    endsAt?: string | number | null;     // Adjust type based on your API
+    displayDurationSeconds?: number;
+    isComplete?: boolean;
+}
+
+interface ShipAssemblyProps {
+    apiUrl: string;
+    isLoading: boolean;
+    setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
+    error: string | null;
+    setError: React.Dispatch<React.SetStateAction<string | null>>;
+    showRareEarths: boolean; // Control flag for rare earths visibility
+}
+
+export const ShipAssemblyPanel: React.FC<ShipAssemblyProps> = ({
+    apiUrl,
+    isLoading,
+    setIsLoading,
+    error,
+    setError,
+    showRareEarths,
+}) => {
+    const [unlockedSlotsCount, setUnlockedSlotsCount] = useState<number>(0);
+    const [shipyardSlots, setShipyardSlots] = useState<ShipyardSlot[]>([]);
+
+    const TOTAL_SLOTS = 10;
+    useEffect(() => {
+        const fetchSlots = async () => {
+            setIsLoading(true);
+            setError(null);
+            try {
+                const response = await fetch(`${apiUrl}/api/player/shipyard-slots`, {
+                    method: 'GET',
+                    credentials: 'include',
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`Failed to fetch slots: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+
+                if (data.success && Array.isArray(data.slots)) {
+                    // Store the full array of 10 slots
+                    setShipyardSlots(data.slots);
+
+                    // Count how many slots do NOT have a 'locked' status
+                    const unlockedCount = data.slots.filter(
+                        (slot: any) => slot.availability !== 'locked'
+                    ).length;
+                    console.log(shipyardSlots)
+                    setUnlockedSlotsCount(unlockedCount);
+                } else {
+                    throw new Error("Invalid API response format");
+                }
+            } catch (err) {
+                console.error("Error fetching shipyard slots:", err);
+                setError("Failed to load shipyard data.");
+                setUnlockedSlotsCount(2); // Balanced visual fallback
+                const fallbackSlots = Array.from({ length: TOTAL_SLOTS }, (_, i) => ({
+                    shipyardIndex: i,
+                    availability: i < 2 ? 'available' as const : 'locked' as const,
+                }));
+                setShipyardSlots(fallbackSlots);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchSlots();
+    }, [apiUrl, setError]);
+
+    const [isPanelOpen, setIsPanelOpen] = useState(false);
+    const [selectedSlotIndex, setSelectedSlotIndex] = useState<number | null>(null);
+    const handleSlotClick = (index: number, slot: any) => {
+        if (slot?.availability === 'locked') return;
+
+        // Handle Occupied slot interactions
+        if (slot?.availability === 'occupied' || slot?.endsAt) {
+            handleOccupiedSlotClick(index, slot);
+            return
+        }
+
+        // Ready Slot: Launch overlay setup
+        setSelectedSlotIndex(index);
+        setIsPanelOpen(true);
+    };
+    const handleOccupiedSlotClick = (index: number, slot: any) => {
+        console.log(`Occupied Bay Clicked (Index: ${index}). Hook endpoint for cancellation/acceleration next here.`, slot);
+        // This is prepared for your next route requirement.
+        claimConstruct(index)
+        console.log("A ship has been constructed.")
+    };
+
+
+    const beginConstruct = async (resources: ResourceInputState, fastBuild: boolean) => {
+        if (selectedSlotIndex === null) return;
+        try {
+            const response = await fetch(`${apiUrl}/api/player/craft-ship`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({
+                    shipyardIndex: selectedSlotIndex,
+                    fastBuild,
+                    ...resources
+                }),
+            });
+
+            if (!response.ok) {
+                throw new Error(`Failed to initialize construction: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+
+            // Expected Data return format structure:
+            // { shipyardIndex: X, startedAt: ISO, endsAt: ISO, displayDurationSeconds: Y }
+            setShipyardSlots((prevSlots) => {
+                const copy = [...prevSlots];
+                copy[data.shipyardIndex] = {
+                    ...copy[data.shipyardIndex],
+                    availability: 'occupied',
+                    startedAt: data.startedAt,
+                    endsAt: data.endsAt,
+                    displayDurationSeconds: data.displayDurationSeconds
+                };
+                return copy;
+            });
+
+        } catch (err) {
+            console.error("Error creating hull sequence:", err);
+            throw err;
+        }
+    };
+
+    const instantConstruct = async () => {
+
+    }
+
+    const claimConstruct = async (index: number) => {
+        console.log(index)
+        if (index === null) return;
+
+        try {
+            const response = await fetch(`${apiUrl}/api/player/claim-ship`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({
+                    shipyardIndex: index
+                }),
+            });
+
+            if (!response.ok) {
+                throw new Error(`Failed to claim construction: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            console.log(data)
+            setShipyardSlots((prevSlots) => {
+                const copy = [...prevSlots];
+
+                // Reset the target slot to its default empty state
+                copy[data.shipyardIndex] = {
+                    shipyardIndex: data.shipyardIndex,
+                    availability: 'available',
+                    shipTemplateCode: null,
+                    startedAt: null,
+                    endsAt: null,
+                    displayDurationSeconds: 0,
+                    isComplete: false,
+                };
+                return copy;
+            });
+
+        } catch (err) {
+            console.error("Error creating hull sequence:", err);
+            throw err;
+        }
+    };
+
+    return (
+        <div className={styles.shipAssemblyWrapper}>
+            {/* Slide-out input panel element container overlay */}
+            {isPanelOpen && (
+                <ResourceInputPanel
+                    isOpen={isPanelOpen}
+                    onClose={() => setIsPanelOpen(false)}
+                    showRareEarths={showRareEarths}
+                    allowFastBuild={true}
+                    onSubmit={beginConstruct}
+                />
+            )}
+            <div className={styles.shipAssemblyMetaHeader}>
+                <p style={{ margin: 0 }}>Select an available drydock slot to initiate active hull laying sequence.</p>
+                <div className={styles.shipAssemblyMetaStatus}>
+                    Status Matrix: {unlockedSlotsCount} / {TOTAL_SLOTS} Active Bays
+                </div>
+            </div>
+
+            {isLoading ? (
+                <div className={styles.shipAssemblyQueryLoading}>
+                    Querying structural manifest registers...
+                </div>
+            ) : error && shipyardSlots.length === 0 ? (
+                <div className={styles.shipAssemblyErrorBanner}>{error}</div>
+            ) : (
+                <div className={styles.shipAssemblyScrollFrame}>
+                    <div className={styles.shipAssemblyGrid}>
+                        {shipyardSlots.map((slot, index) => {
+                            const isLocked = slot?.availability === 'locked';
+                            const isOccupied = slot?.availability === 'occupied' || !!slot?.endsAt;
+                            return (
+                                <div
+                                    key={index}
+                                    onClick={() => handleSlotClick(index, slot)}
+                                    className={`${styles.drydockSlotBay} ${isLocked ? styles.drydockSlotLocked : ''} ${isOccupied ? styles.drydockSlotOccupied : styles.drydockSlotReady}`}
+                                >
+                                    <span className={styles.bayLabel}>
+                                        Bay {String(index + 1).padStart(2, '0')}
+                                    </span>
+
+                                    {isLocked ? (
+                                        <div className={styles.bayStatusIndicator}>
+                                            <svg xmlns="http://www.w3.org/2000/svg" className={styles.bayIcon} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                            </svg>
+                                            <span>Locked</span>
+                                        </div>
+                                    ) : isOccupied ? (
+                                        <div className={styles.bayStatusIndicator}>
+                                            <SlotTimer endsAt={slot.endsAt} />
+                                            <span className={styles.statusTextOccupied}>Constructing...</span>
+                                        </div>
+                                    ) : (
+                                        <div className={styles.bayStatusIndicator}>
+                                            <svg xmlns="http://www.w3.org/2000/svg" className={styles.bayIcon} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                                            </svg>
+                                            <span className={styles.statusTextReady}>Ready</span>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+
+        </div>
+    );
+};

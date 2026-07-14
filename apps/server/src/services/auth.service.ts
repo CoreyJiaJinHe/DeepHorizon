@@ -58,26 +58,29 @@ export class AuthService {
             throw new AuthError('Invalid credentials');
         }
         // 1. Handle existing active session: Move it to history before creating a new one
-        const existingActiveSession = await db
-            .select()
-            .from(activeUserSessions)
-            .where(eq(activeUserSessions.userId, user.id))
-            .limit(1);
+        // Wrapped in a transaction to prevent race conditions and partial failures
+        await db.transaction(async (tx) => {
+            const existingActiveSession = await tx
+                .select()
+                .from(activeUserSessions)
+                .where(eq(activeUserSessions.userId, user.id))
+                .limit(1);
 
-        if (existingActiveSession.length > 0) {
-            const oldSession = existingActiveSession[0];
-            // Archive the old active session to the history table
-            await db.insert(userSessions).values({
-                userId: oldSession.userId,
-                sessionTokenHash: oldSession.sessionTokenHash,
-                expiresAt: oldSession.expiresAt,
-                revokedAt: new Date(), // Mark as revoked in history
-            });
-            // Remove from active table
-            await db
-                .delete(activeUserSessions)
-                .where(eq(activeUserSessions.userId, user.id));
-        }
+            if (existingActiveSession.length > 0) {
+                const oldSession = existingActiveSession[0];
+                // Archive the old active session to the history table
+                await tx.insert(userSessions).values({
+                    userId: oldSession.userId,
+                    sessionTokenHash: oldSession.sessionTokenHash,
+                    expiresAt: oldSession.expiresAt,
+                    revokedAt: new Date(), // Mark as revoked in history
+                });
+                // Remove from active table
+                await tx
+                    .delete(activeUserSessions)
+                    .where(eq(activeUserSessions.userId, user.id));
+            }
+        });
 
         // 2. Create new active session
         const sessionToken = randomBytes(32).toString('hex');
@@ -99,33 +102,36 @@ export class AuthService {
     }
 
     static async logout(sessionToken: string) {
-        const sessionTokenHash = await argon2.hash(sessionToken);
+        // FIXED: Using SHA-256 hash token helper instead of slow Argon2
+        const sessionTokenHash = this.hashToken(sessionToken);
 
+        // Wrapped in a transaction for database consistency
+        await db.transaction(async (tx) => {
+            // 1. Find the active session
+            const [activeSession] = await tx
+                .select()
+                .from(activeUserSessions)
+                .where(eq(activeUserSessions.sessionTokenHash, sessionTokenHash))
+                .limit(1);
 
-        // 1. Find the active session
-        const [activeSession] = await db
-            .select()
-            .from(activeUserSessions)
-            .where(eq(activeUserSessions.sessionTokenHash, sessionTokenHash))
-            .limit(1);
+            if (!activeSession) {
+                // Session not found in active table (already logged out or expired)
+                return;
+            }
 
-        if (!activeSession) {
-            // Session not found in active table (already logged out or expired)
-            return;
-        }
+            // 2. Move to history
+            await tx.insert(userSessions).values({
+                userId: activeSession.userId,
+                sessionTokenHash: activeSession.sessionTokenHash,
+                expiresAt: activeSession.expiresAt,
+                revokedAt: new Date(),
+            });
 
-        // 2. Move to history
-        await db.insert(userSessions).values({
-            userId: activeSession.userId,
-            sessionTokenHash: activeSession.sessionTokenHash,
-            expiresAt: activeSession.expiresAt,
-            revokedAt: new Date(),
+            // 3. Delete from active table
+            await tx
+                .delete(activeUserSessions)
+                .where(eq(activeUserSessions.id, activeSession.id));
         });
-
-        // 3. Delete from active table
-        await db
-            .delete(activeUserSessions)
-            .where(eq(activeUserSessions.id, activeSession.id));
     }
 
     static async getCurrentUser(sessionToken: string) {
@@ -149,7 +155,20 @@ export class AuthService {
         // 2. Check expiration
         if (activeSession.session.expiresAt < new Date()) {
             // If expired, we should probably clean it up, but for now just return null
-            // Optionally: You could auto-logout here by moving to history
+            // OPTIMIZATION: Auto-logout on detection by moving to history
+            await db.transaction(async (tx) => {
+                await tx.insert(userSessions).values({
+                    userId: activeSession.session.userId,
+                    sessionTokenHash: activeSession.session.sessionTokenHash,
+                    expiresAt: activeSession.session.expiresAt,
+                    revokedAt: activeSession.session.expiresAt, // Expired natural limit
+                });
+
+                await tx
+                    .delete(activeUserSessions)
+                    .where(eq(activeUserSessions.id, activeSession.session.id));
+            });
+
             return null;
         }
 
