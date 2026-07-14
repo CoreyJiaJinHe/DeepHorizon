@@ -1,45 +1,57 @@
 import { FastifyInstance } from "fastify";
 import { db } from "../db/client";
-import { playerAccountCaps, shipyardSlot } from "../db/schema";
 import { eq } from "drizzle-orm";
 import { ShipCraftService } from "../services/ship-craft.service";
 
-interface CraftShipBody {
-    fuel: number;
-    ammo: number;
-    steel: number;
-    bauxite: number;
-    rareEarths: number;
-    shipyardIndex: number;
+interface CraftShipRequest {
+    Body: {
+        fuel: number;
+        ammo: number;
+        steel: number;
+        bauxite: number;
+        rareEarths: number;
+        shipyardIndex: number;
+    };
 }
 
-interface ClaimShipBody {
-    shipyardIndex: number;
+interface ClaimShipRequest {
+    Body: {
+        shipyardIndex: number;
+    };
 }
 
 export async function shipCraftRoutes(fastify: FastifyInstance) {
-    const craftService = new ShipCraftService();
+    const CraftService = new ShipCraftService();
     /**
      * POST /api/player/craft-ship
      * Initiates construction. Passes request elements down to the service validation pipeline.
      */
-    fastify.post(
+    fastify.post<CraftShipRequest>(
         "/api/player/craft-ship",
-        { preHandler: [fastify.authenticate] },
+        { 
+            preHandler: [fastify.authenticate],
+            schema: {
+                body: {
+                    type: 'object',
+                    required: ['fuel', 'ammo', 'steel', 'bauxite', 'rare_earths', 'shipyardIndex'],
+                    properties: {
+                        fuel: { type: 'integer', minimum: 0 },
+                        ammo: { type: 'integer', minimum: 0 },
+                        steel: { type: 'integer', minimum: 0 },
+                        bauxite: { type: 'integer', minimum: 0 },
+                        rareEarths: { type: 'integer', minimum: 0 },
+                        // Cleanly enforces the active dock limits (0-9) at the routing level!
+                        shipyardIndex: { type: 'integer', minimum: 0, maximum: 9 }
+                    }
+                }
+            }
+        },
         async (request, reply) => {
             const userId = request.user.id;
-            const { fuel, ammo, steel, bauxite, rareEarths, shipyardIndex } = request.body as CraftShipBody;
-
-            // Enforce layout constraints before continuing processing operations
-            if (shipyardIndex < 0 || shipyardIndex > 9) {
-                return reply.status(400).send({
-                    error: "Bad Request",
-                    message: "Shipyard index must be between 0 and 10 active dock limits (0-9)."
-                });
-            }
+            const { fuel, ammo, steel, bauxite, rareEarths, shipyardIndex } = request.body;
 
             try {
-                const constructionState = await craftService.startShipConstruction(userId, {
+                const constructionState = await CraftService.startShipConstruction(userId, {
                     fuel, ammo, steel, bauxite, rareEarths, shipyardIndex
                 });
 
@@ -69,74 +81,7 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
             const userId = request.user.id;
             console.log(userId)
             try {
-                // 1. Fetch player account capacities to calculate total allowed slots
-                const accountCaps = await db.query.playerAccountCaps.findFirst({
-                    where: eq(playerAccountCaps.userId, userId) // Fixed: changed from shipyardSlot.userId
-                });
-
-                // Fallback to base values if no specific caps row exists yet
-                const baseSlots = accountCaps?.shipyardBuildBaseSlots ?? 1; // adjust default base as needed
-                const bonusSlots = accountCaps?.shipyardBuildBonusSlots ?? 0;
-
-                // Total unlocked slots clamped to a maximum of 10
-                const maxUnlockedSlots = Math.min(baseSlots + bonusSlots, 10);
-
-                // 2. Fetch the slots currently in use
-                const activeSlots = await db.query.shipyardSlot.findMany({
-                    where: eq(shipyardSlot.userId, userId)
-                });
-
-                // Key the active slots by index for $O(1)$ lookups while building the array
-                const activeSlotsMap = new Map<number, typeof activeSlots[number]>(
-                    activeSlots.map(slot => [slot.shipyardIndex, slot])
-                );
-
-                const now = Date.now();
-                const totalSlotsCount = 10;
-                const completeSlotsArray = [];
-
-                // 3. Build a deterministic array of exactly 10 slots
-                for (let index = 0; index < totalSlotsCount; index++) {
-                    const isUnlocked = index < maxUnlockedSlots;
-
-                    // Pure number lookup (no string coercion needed)
-                    const activeBuilding = activeSlotsMap.get(index);
-
-                    let availability = 'locked';
-                    let shipTemplateCode = null;
-                    let startedAt = null;
-                    let endsAt = null;
-                    let displayDurationSeconds = 0;
-                    let isComplete = false;
-
-                    if (isUnlocked) {
-                        if (activeBuilding) {
-                            availability = 'occupied'; // Matches frontend's expected status
-
-                            const remainingMs = activeBuilding.endsAt.getTime() - now;
-
-                            shipTemplateCode = activeBuilding.shipTemplateCode;
-                            startedAt = activeBuilding.startedAt;
-                            endsAt = activeBuilding.endsAt;
-                            isComplete = remainingMs <= 0;
-                            displayDurationSeconds = remainingMs > 0 ? Math.floor(remainingMs / 1000) : 0;
-                        } else {
-                            availability = 'available';
-                        }
-                    }
-
-                    // Flatten properties directly on the object as expected by the frontend layout
-                    completeSlotsArray.push({
-                        shipyardIndex: index,
-                        availability,
-                        shipTemplateCode,
-                        startedAt,
-                        endsAt,
-                        displayDurationSeconds,
-                        isComplete
-                    });
-                }
-
+                const completeSlotsArray= await CraftService.getShipyardsforPlayer(userId)
 
                 return reply.status(200).send({
                     success: true,
@@ -156,19 +101,32 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
      * POST /api/player/claim-ship
      * Claims a finished vessel, moving it out of the queue table into the user's operational grid list.
      */
-    fastify.post(
+    fastify.post<ClaimShipRequest>(
         "/api/player/claim-ship",
-        { preHandler: [fastify.authenticate] },
+        { 
+            preHandler: [fastify.authenticate],
+            schema: {
+                body: {
+                    type: 'object',
+                    required: ['shipyardIndex'],
+                    properties: {
+                        shipyardIndex: { type: 'integer', minimum: 0, maximum: 9 }
+                    }
+                }
+            }
+        },
         async (request, reply) => {
             const userId = request.user.id;
-            const { shipyardIndex } = request.body as ClaimShipBody;
+            const { shipyardIndex } = request.body;
             console.log("Attempting to claim")
             try {
-                const claimedShip = await craftService.claimCompletedVessel(userId, shipyardIndex);
+                const claimedShip = await CraftService.claimCompletedVessel(userId, shipyardIndex);
                 const responsePayload = {
                     success: true,
                     message: "New vessel successfully added to fleet operations ledger.",
-                    ship: claimedShip
+                    ship: claimedShip.ship,
+                    name: claimedShip.shipName,
+                    description:claimedShip.shipDescription
                 };
 
                 // 2. Serialize safely by converting BigInt to standard Numbers 

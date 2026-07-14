@@ -51,7 +51,6 @@ export async function getMetaData() {
     };
 }
 export async function grabShipJsonSeed(rawInput: any): Promise<{ success: boolean; ships?: string; error?: string }> {
-
         console.log(`[Retrieval Trace] Raw Input received:`, rawInput);
         // 1. Runtime Validation: Extract the string and check it against the enum values
         // If they passed an object like { type: 'cargo' }, extract it, otherwise assume it's a raw string
@@ -79,7 +78,8 @@ export async function grabShipJsonSeed(rawInput: any): Promise<{ success: boolea
         }
 
         const folderPath = path.resolve(envPath);
-        const specifiedFile = `ships-${shipType}s.json`;
+        const formattedShipType = (shipType as unknown as string).replaceAll('_', '-');
+        const specifiedFile = `ships-${formattedShipType}s.json`;
         const filePath = path.join(folderPath, specifiedFile);
 
         console.log(`[Retrieval] Attempting to retrieve ship data from: ${filePath}`);
@@ -184,6 +184,8 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
         weight: Number(formData.weight || 0),
         airplaneCount: Number(formData.airplaneCount || 0),
 
+        // Handle optional base form override if explicitly passed in from user form interaction
+        isBaseForm: formData.isBaseForm !== undefined && formData.isBaseForm !== null ? Boolean(formData.isBaseForm) : undefined,
         // Base Stats
         hp: Number(formData.hp),
         firepower: Number(formData.firepower),

@@ -129,7 +129,7 @@ export interface UnifiedShipJsonClass {
     totalFuel: number;
     totalAmmo: number;
     weight: number;
-    
+    isBaseForm?: boolean;
     // Core stats block directly on the layout
     hp: number; firepower: number; torpedo: number; aa: number; armor: number; evasion: number; asw: number; los: number; luck: number;
     capFirepower: number; capTorpedo: number; capAA: number; capArmor: number; capEvasion: number; capASW: number; capLOS: number; capLuck: number;
@@ -345,18 +345,20 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
                     ?? globalTier?.defaultEquipmentSlots 
                     ?? classNode.defaultEquipmentSlots 
                     ?? [];
+                const isBaseForm = classNode.isBaseForm !== undefined
+                    ? classNode.isBaseForm
+                    : (currentTierIndex === 1 && !specificMutation && !globalCustomMutation);
 
                 extractions.push({
                     modelRow: buildModelRow(computedName, variant.name, computedLaunchYear, finalNation,
-                        classNode.shipClass, classNode.shipType, resolvedStats, finalSuffix, currentTierIndex, resolvedComment),
+                        classNode.shipClass, classNode.shipType, resolvedStats, finalSuffix, currentTierIndex, resolvedComment, isBaseForm),
                     equipmentSlots: computedSlots,
                     allowedEquipmentTypes: specificMutation?.allowedEquipmentTypes
                         ?? globalTier?.allowedEquipmentTypes
                         ?? variant.allowedEquipmentTypes 
                         ?? classNode.allowedEquipmentTypes 
                         ?? []
-                });
-            }
+                });            }
         }
     }
     return extractions;
@@ -373,7 +375,8 @@ function buildModelRow(
     stats: any, 
     suffix: string, 
     tierIndex: number,
-    customComment: string | null // Parameter accepted here
+    customComment: string | null, // Parameter accepted here
+    isBaseForm: boolean
 ): typeof shipTemplates.$inferInsert {
     // Fallback template string if no specific JSON branch description comment exists
     const fallbackDescription = `The historical ${shipClass}-class ${shipType}, ${displayName}.`;
@@ -390,6 +393,7 @@ function buildModelRow(
         shipType,
         description: customComment && customComment.trim() !== "" ? customComment : fallbackDescription,
         airplaneCount: shipType === "aircraft_carrier" ? stats.airplaneCount ?? 60 : 0,
+        isBaseForm,
     };
 
     // Automatically apply collected stat blocks into the output Drizzle record row
@@ -436,7 +440,8 @@ export async function seedShipFromJSON(fileContent: string) {
             .returning({ 
                 code: shipTemplates.code, 
                 slotCount: shipTemplates.slotCount, 
-                shipType: shipTemplates.shipType 
+                shipType: shipTemplates.shipType,
+                isBaseForm: shipTemplates.isBaseForm
         });
 
         interface ManualAssignment {

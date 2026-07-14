@@ -32,6 +32,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
   const [shipData, setShipData] = useState<any>({
     shipClass: '', shipType: '', nationality: '', launchYear: 1927, rarity: 2, slotCount: 3,
     speed: '', range: '', totalFuel: 15, totalAmmo: 15, weight: 8, airplaneCount: 0,
+    isBaseForm: true,
     hp: 15, firepower: 12, torpedo: 24, aa: 10, armor: 9, evasion: 18, asw: 20, los: 7, luck: 10,
     capFirepower: 69, capTorpedo: 89, capAA: 59, capArmor: 49, capEvasion: 89, capASW: 79, capLOS: 49, capLuck: 49,
     globalCustomEvolutions: [],
@@ -95,7 +96,9 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
-    const parsedValue = (type === 'number' || name === 'slotCount' || name === 'rarity') ? Number(value) : value;
+
+    const targetValue = 'checked' in e.target && type === 'checkbox' ? (e.target as HTMLInputElement).checked : value;
+    const parsedValue = (type === 'number' || name === 'slotCount' || name === 'rarity') ? Number(targetValue) : targetValue;
 
     setShipData((prev: any) => {
       // 1. Create the baseline updated state object
@@ -315,6 +318,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
       ...ship,
       variants: hydratedVariants,
       // Fallback default arrays if omitted from json seed files
+      isBaseForm: ship.isBaseForm !== undefined ? ship.isBaseForm : true, // Add this line
       allowedEquipmentTypes: ship.allowedEquipmentTypes || [],
       defaultEquipmentSlots: ship.defaultEquipmentSlots || [],
       globalCustomEvolutions: ship.globalCustomEvolutions || [],
@@ -459,7 +463,15 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
                   <span>Ship Class Naming:</span>
                   <input type="text" name="shipClass" value={shipData.shipClass} onChange={handleInputChange} required className={styles.shipClassCreatorPanelInput} />
                 </label>
-
+                <label className={styles.shipClassCreatorPanelFieldLabel} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                  <input 
+                    type="checkbox" 
+                    name="isBaseForm" 
+                    checked={!!shipData.isBaseForm} 
+                    onChange={handleInputChange} 
+                  />
+                  <span>Is Base Form Class?</span>
+                </label>
                 <label className={styles.shipClassCreatorPanelFieldLabel}>
                   <span>Ship Type:</span>
                   <select name="shipType" value={shipData.shipType} onChange={handleInputChange} className={styles.shipClassCreatorPanelSelect}>

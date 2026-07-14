@@ -85,16 +85,13 @@
         ],
         "variants": [
             {
-                "name": "Furious",
-                "launchYear": 1916
+                "name": "Furious"
             },
             {
-                "name": "Courageous",
-                "launchYear": 1916
+                "name": "Courageous"
             },
             {
-                "name": "Glorious",
-                "launchYear": 1916
+                "name": "Glorious"
             }
         ]
     }

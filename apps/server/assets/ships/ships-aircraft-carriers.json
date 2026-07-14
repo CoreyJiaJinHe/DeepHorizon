@@ -97,6 +97,7 @@
         "shipClass": "Courageous Carrier",
         "shipType": "aircraft_carrier",
         "nationality": "United Kingdoms",
+        "isBaseForm": false,
         "launchYear": 1925,
         "rarity": 4,
         "slotCount": 4,

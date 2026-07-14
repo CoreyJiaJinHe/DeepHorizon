@@ -3,6 +3,7 @@ import {
     rosterEntries,
     shipTemplates,
     craftingPoolEnum,
+    playerAccountCaps,
     shipyardSlot,
     shipTemplateEquipmentSlots,
     playerBaseFacilities,
@@ -91,7 +92,7 @@ export class ShipCraftService {
      * Assesses a finished construction lock, cleans up temporary shipyard rows, and materializes 
      * the product into the user's operational roster via your existing internal factory methods.
      */
-    public async claimCompletedVessel(userId: number, shipyardIndex: number): Promise<any> {
+    public async claimCompletedVessel(userId: number, shipyardIndex: number): Promise<{ ship: any, shipName: string, shipDescription: string }> {
         return await db.transaction(async (tx) => {
             // 1. Locate the precise shipyard row matching parameters
             const slotRecord = await tx.query.shipyardSlot.findFirst({
@@ -248,7 +249,10 @@ export class ShipCraftService {
         // If the representative ship has a class name, fetch all sibling hulls from shipTemplates
         if (selectedNode.shipClass) {
             const sisterShips = await db.query.shipTemplates.findMany({
-                where: eq(shipTemplates.shipClass, selectedNode.shipClass)
+                where: and(
+                    eq(shipTemplates.shipClass, selectedNode.shipClass),
+                    eq(shipTemplates.isBaseForm, true) // Only grab un-upgraded base hulls
+                )
             });
 
             if (sisterShips.length > 0) {
@@ -269,43 +273,53 @@ export class ShipCraftService {
 
         // --- TIER 2: MODERN INJECTION LOOP ---
         if (rareEarths > 0) {
-            // Modern Light: Escorts / Frigates / DDGs
-            if (fuel > steel && fuel > bauxite && bauxite < 200) {
-                return "light";
+            // Modern Capital: 
+            if (rareEarths >= 300 && ammo > 500 && steel > 500 && total >= 1500) {
+                return "capital";
             }
+
             // Modern Aviation: Nuclear / Supercarriers
-            if (bauxite > 400 && fuel > 300) {
+            if (rareEarths >= 300 && bauxite > 400 && fuel > 300) {
                 return "aviation";
             }
             // Modern Heavy: CGs (Guided Missile Cruisers)
-            if (steel > 400 && ammo > 400) {
+            if (rareEarths >= 200 && steel > 400 && ammo > 400) {
                 return "heavy";
             }
-            // Modern Capital: SSNs / SSBNs (Nuclear Submarines)
-            if (rareEarths > 300 && ammo > 500) {
-                return "capital";
+
+            // Modern Light: Escorts / Frigates / DDGs
+            if (rareEarths >= 80 && steel > bauxite && fuel > bauxite && bauxite < 150) {
+                return "light";
             }
             return "misc";
         }
 
-        // Rule 1: Under 100 total resources is a guaranteed Light pool
-        if (total < 100) {
+        // Rule 1: Under 300 total resources is a guaranteed Light pool
+        if (total < 300) {
             return "light";
         }
 
-        // Rule 2: Tier 1 - Over 500 in steel, ammo, OR bauxite yields Capital
-        if (steel > 500 || ammo > 500 || bauxite > 500) {
+
+
+        // Rule 2 - Resource Specific Specializations (Mid-Tier)
+        if (bauxite >= 150 && fuel >= 150 && total < 700) {
+            return "aviation";
+        }
+        if (steel >= 150 && ammo >= 150 && total < 700) {
+            return "heavy";
+        }
+
+        // Rule 3: Tier 1 - Over 500 in steel, ammo, OR bauxite yields Capital
+        if (total >= 700) {
+            if (steel >= 500 || ammo >= 500 || bauxite >= 400) {
+                return "capital";
+            }
+            // If they spent 700+ total resources but didn't hit a specific high threshold, 
+            // it defaults to capital as a high-investment safety net.
             return "capital";
         }
 
-        // Rule 3: Tier 2 - Resource Specific Thresholds (> 100)
-        // Note: If they trigger both, you can decide priority, here Aviation takes priority over Heavy
-        if (bauxite > 100) {
-            return "aviation";
-        }
-        if (steel > 100 && ammo > 100) {
-            return "heavy";
-        }
+
 
         // Rule 4: Perfect Balance check (e.g., 300/300/300/300 or 150/150/150/150)
         if (fuel === ammo && ammo === steel && steel === bauxite) {
@@ -348,6 +362,9 @@ export class ShipCraftService {
         const defaultSlots = await tx.query.shipTemplateEquipmentSlots.findMany({
             where: eq(shipTemplateEquipmentSlots.shipTemplateCode, shipTemplateCode)
         });
+
+        const description = template.description
+        const name = template.name
 
         // 2. Compute the next sequential human-readable identifier for this player's fleet profile
         const nextPlayerShipID = await this.calculateHighestPlayerShipID(tx, userId);
@@ -427,6 +444,77 @@ export class ShipCraftService {
                     playerEquipmentId: newGearInstance.id
                 });
         }
-        return insertedShip;
+        return { 'ship': insertedShip, 'shipName': name, 'shipDescription': description };
     };
+
+    public async getShipyardsforPlayer(userId: number) {
+        // 1. Fetch player account capacities to calculate total allowed slots
+        const accountCaps = await db.query.playerAccountCaps.findFirst({
+            where: eq(playerAccountCaps.userId, userId) // Fixed: changed from shipyardSlot.userId
+        });
+
+        // Fallback to base values if no specific caps row exists yet
+        const baseSlots = accountCaps?.shipyardBuildBaseSlots ?? 1; // adjust default base as needed
+        const bonusSlots = accountCaps?.shipyardBuildBonusSlots ?? 0;
+
+        // Total unlocked slots clamped to a maximum of 10
+        const maxUnlockedSlots = Math.min(baseSlots + bonusSlots, 10);
+
+        // 2. Fetch the slots currently in use
+        const activeSlots = await db.query.shipyardSlot.findMany({
+            where: eq(shipyardSlot.userId, userId)
+        });
+
+        // Key the active slots by index for $O(1)$ lookups while building the array
+        const activeSlotsMap = new Map<number, typeof activeSlots[number]>(
+            activeSlots.map(slot => [slot.shipyardIndex, slot])
+        );
+
+        const now = Date.now();
+        const totalSlotsCount = 10;
+        const completeSlotsArray = [];
+
+        // 3. Build a deterministic array of exactly 10 slots
+        for (let index = 0; index < totalSlotsCount; index++) {
+            const isUnlocked = index < maxUnlockedSlots;
+
+            // Pure number lookup (no string coercion needed)
+            const activeBuilding = activeSlotsMap.get(index);
+
+            let availability = 'locked';
+            let shipTemplateCode = null;
+            let startedAt = null;
+            let endsAt = null;
+            let displayDurationSeconds = 0;
+            let isComplete = false;
+
+            if (isUnlocked) {
+                if (activeBuilding) {
+                    availability = 'occupied'; // Matches frontend's expected status
+
+                    const remainingMs = activeBuilding.endsAt.getTime() - now;
+
+                    shipTemplateCode = activeBuilding.shipTemplateCode;
+                    startedAt = activeBuilding.startedAt;
+                    endsAt = activeBuilding.endsAt;
+                    isComplete = remainingMs <= 0;
+                    displayDurationSeconds = remainingMs > 0 ? Math.floor(remainingMs / 1000) : 0;
+                } else {
+                    availability = 'available';
+                }
+            }
+
+            // Flatten properties directly on the object as expected by the frontend layout
+            completeSlotsArray.push({
+                shipyardIndex: index,
+                availability,
+                shipTemplateCode,
+                startedAt,
+                endsAt,
+                displayDurationSeconds,
+                isComplete
+            });
+        }
+        return completeSlotsArray
+    }
 }
