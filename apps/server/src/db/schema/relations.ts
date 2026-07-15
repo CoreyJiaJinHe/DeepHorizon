@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm";
 import { users } from "./users"; // Adjust paths to your actual files
-import { shipTemplates,
+import {
+    shipTemplates,
     classEvolutionRules,
     classEvolutionCosts,
     templateEvolutionRules,
@@ -9,15 +10,18 @@ import { shipTemplates,
 import { fleets, fleetMembers } from "./fleets";
 import { rosterEntries, shipLimitBreakEvents, shipLuckGrowthEvents } from "./roster";
 import { fleetPresetMembers, fleetPresets } from "./presets"
-import {equipmentTemplates, equipmentTemplateStats, 
-    equipmentTemplateUpgradeStats, equipmentTemplateUpgradeCosts, 
-    equipmentTemplateUpgradeFodderCosts, equipmentEvolutions, equipmentRecipes} from "./equipment"
-import { worldTemplates,worldStages ,worldStageNodes, worldStageRouteBranches, worldStageNodeDrops} from "./world";
-import {enemyTemplates,enemyTemplateEquipmentSlots, enemyFleets, enemyFleetMembers} from "./enemies"
-import {enemyEncounterPoolFleets, enemyEncounterPools} from "./enemyEncounter"
-import {dropPools} from "./ships-drop-pool"
-import {shipPoolAssignments, shipCraftingBiases} from "./ships-crafting"
-import { playerEquipment } from "./player-equipment";
+import {
+    equipmentTemplates, equipmentTemplateStats,
+    equipmentTemplateUpgradeStats, equipmentTemplateUpgradeCosts,
+    equipmentTemplateUpgradeFodderCosts, equipmentEvolutions, equipmentRecipes
+} from "./equipment"
+import { worldTemplates, worldStages, worldStageNodes, worldStageRouteBranches, worldStageNodeDrops } from "./world";
+import { enemyTemplates, enemyTemplateEquipmentSlots, enemyFleets, enemyFleetMembers } from "./enemies"
+import { enemyEncounterPoolFleets, enemyEncounterPools } from "./enemyEncounter"
+import { dropPools } from "./ships-drop-pool"
+import { shipPoolAssignments, shipCraftingBiases } from "./ships-crafting"
+import { playerEquipment, rosterEquipmentAssignments} from "./player-equipment";
+
 // 1. Fleets Relations
 export const fleetsRelations = relations(fleets, ({ many }) => ({
     fleetMembers: many(fleetMembers),
@@ -36,9 +40,26 @@ export const fleetMembersRelations = relations(fleetMembers, ({ one }) => ({
 }));
 
 // 3. Roster Entries Relations
-export const rosterEntriesRelations = relations(rosterEntries, ({ one }) => ({
+export const rosterEntriesRelations = relations(rosterEntries, ({ one, many }) => ({
     // The key here is singular: 'fleetMember'
-    fleetMember: one(fleetMembers), 
+    fleetMember: one(fleetMembers),
+    shipTemplate: one(shipTemplates, {
+        fields: [rosterEntries.shipTemplateCode],
+        references: [shipTemplates.code],
+    }),
+    equipmentAssignments: many(rosterEquipmentAssignments),
+}));
+
+// 1. An Assignment represents one Slot, which can hold one Player Equipment piece
+export const rosterEquipmentAssignmentsRelations = relations(rosterEquipmentAssignments, ({ one }) => ({
+    rosterEntry: one(rosterEntries, {
+        fields: [rosterEquipmentAssignments.userId, rosterEquipmentAssignments.playerShipId],
+        references: [rosterEntries.userId, rosterEntries.playerShipId],
+    }),
+    equipmentInstance: one(playerEquipment, {
+        fields: [rosterEquipmentAssignments.playerEquipmentId],
+        references: [playerEquipment.id],
+    }),
 }));
 
 
@@ -74,7 +95,7 @@ export const worldStagesRelations = relations(worldStages, ({ one, many }) => ({
     }),
     nodes: many(worldStageNodes),
     // Changed from routes to many branches
-    branches: many(worldStageRouteBranches), 
+    branches: many(worldStageRouteBranches),
 }));
 
 
@@ -120,13 +141,13 @@ export const worldStageNodeDropsRelations = relations(worldStageNodeDrops, ({ on
     // Points directly back to its unique parent node via its compound identity
     node: one(worldStageNodes, {
         fields: [
-            worldStageNodeDrops.worldTemplateId, 
-            worldStageNodeDrops.worldStageId, 
+            worldStageNodeDrops.worldTemplateId,
+            worldStageNodeDrops.worldStageId,
             worldStageNodeDrops.worldStageNodeId
         ],
         references: [
-            worldStageNodes.worldTemplateId, 
-            worldStageNodes.worldStageId, 
+            worldStageNodes.worldTemplateId,
+            worldStageNodes.worldStageId,
             worldStageNodes.id
         ],
     }),
@@ -191,7 +212,7 @@ export const enemyEncounterPoolFleetsRelations = relations(enemyEncounterPoolFle
 export const shipTemplatesRelations = relations(shipTemplates, ({ many }) => ({
     // Connects template to its explicit outbound mutation rules (System B)
     templateEvolutions: many(templateEvolutionRules, { relationName: "from_template" }),
-    
+
     // Connects template to its explicit inbound mutation rules (System B)
     templateDemotions: many(templateEvolutionRules, { relationName: "to_template" }),
 }));
@@ -222,14 +243,14 @@ export const templateEvolutionRulesRelations = relations(templateEvolutionRules,
         references: [shipTemplates.code],
         relationName: "from_template",
     }),
-    
+
     // Links back to the target destination template node
     toTemplate: one(shipTemplates, {
         fields: [templateEvolutionRules.toTemplateCode],
         references: [shipTemplates.code],
         relationName: "to_template",
     }),
-    
+
     // Relates an exception mutation rule to its specific costs
     costs: many(templateEvolutionCosts),
 }));
@@ -249,11 +270,11 @@ export const equipmentTemplatesRelations = relations(equipmentTemplates, ({ many
     upgradeStats: many(equipmentTemplateUpgradeStats),
     resourceCosts: many(equipmentTemplateUpgradeCosts),
     fodderCosts: many(equipmentTemplateUpgradeFodderCosts),
-    
+
     // Maps outward to all possible evolution paths branching from this equipment
     // 1. Forward paths: What can this gear evolve INTO?
     evolutions: many(equipmentEvolutions, { relationName: "sourceEquipment" }),
-    
+
     // 2. Backward paths: What gear did this evolve FROM?
     evolvedFrom: many(equipmentEvolutions, { relationName: "targetEquipment" }),
 }));
@@ -301,8 +322,8 @@ export const equipmentEvolutionsRelations = relations(equipmentEvolutions, ({ on
 
 export const equipmentRecipesRelations = relations(equipmentRecipes, ({ one }) => ({
     equipmentTemplate: one(equipmentTemplates, {
-        fields: [equipmentRecipes.equipmentTemplateCode], 
-        references: [equipmentTemplates.code],          
+        fields: [equipmentRecipes.equipmentTemplateCode],
+        references: [equipmentTemplates.code],
     }),
 }));
 
@@ -313,9 +334,9 @@ export const playerEquipmentRelations = relations(playerEquipment, ({ one }) => 
     // Links a player's distinct weapon instance back to the static dictionary data
     template: one(equipmentTemplates, {
         fields: [playerEquipment.equipmentTemplateCode],
-        references: [equipmentTemplates.code],           
+        references: [equipmentTemplates.code],
     }),
-    
+
     // Links the item instance to the user who owns it
     owner: one(users, {
         fields: [playerEquipment.userId],

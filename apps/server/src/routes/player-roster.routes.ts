@@ -27,11 +27,16 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
             const userId = request.user.id;
             try {
                 const playerShipRoster = await RosterService.getPlayerShipRoster(userId)
+                const safePayload = JSON.parse(
+                    JSON.stringify(playerShipRoster, (_, value) =>
+                        typeof value === "bigint" ? Number(value) : value
+                    )
+                );
 
                 return reply.status(200).send({
                     success: true,
                     message: "Full roster retrieved.",
-                    data: playerShipRoster
+                    data: safePayload
                 });
             } catch (error: any) {
                 fastify.log.error(error, `Failed to retrieve roster for user ${userId}`);

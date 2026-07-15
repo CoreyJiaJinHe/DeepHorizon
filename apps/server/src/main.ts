@@ -20,6 +20,7 @@ import {playerRoutes} from "./routes/player.routes"
 import {resourceRoutes} from "./routes/resource.routes";
 import {devRoutes} from "./routes/developer.routes";
 import {shipCraftRoutes} from "./routes/ship-craft.routes"
+import {playerRosterRoutes} from "./routes/player-roster.routes"
 
 
 const server = Fastify({ logger: process.env.NODE_ENV === 'development'
@@ -101,6 +102,8 @@ await server.register(authPlugin);
 await server.register(authRoutes);
 
 await server.register(playerRoutes);
+
+await server.register(playerRosterRoutes);
 
 await server.register(resourceRoutes);
 

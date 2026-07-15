@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import styles from './AssemblyGantry.module.css';
 import {ShipAssemblyPanel} from "./AssemblyGantry/ShipAssemblyPanel"
-//import {ShipDisassemblyPanel} from "./AssemblyGantry/ShipDisassemblyPanel"
+import {ShipDisassemblyPanel} from "./AssemblyGantry/ShipDisassemblyPanel"
 
 // --- Types & Interfaces ---
 type ActivePanel = 'NONE' | 'CONSTRUCT_SHIP' | 'DISASSEMBLE_SHIP' | 'CONSTRUCT_EQUIPMENT' | 'DISASSEMBLE_EQUIPMENT';
@@ -106,7 +106,7 @@ export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
           <div className={styles.gantryPanelHeader}>
             <h2 className={styles.gantryPanelTitle}>
               {activePanel === 'CONSTRUCT_SHIP' && 'Shipyard Bay'}
-              {activePanel === 'DISASSEMBLE_SHIP' && 'Deconstruction Matrix'}
+              {activePanel === 'DISASSEMBLE_SHIP' && 'Disassembly Yard'}
               {activePanel === 'CONSTRUCT_EQUIPMENT' && 'Hardware Foundry'}
               {activePanel === 'DISASSEMBLE_EQUIPMENT' && 'Salvage Converter'}
               <button onClick={() => setActivePanel('NONE')} className={styles.gantryDismissButton}>
@@ -126,7 +126,13 @@ export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
                 showRareEarths={true}
               />
             )}
-            {activePanel === 'DISASSEMBLE_SHIP' && <ShipDisassembly />}
+            {activePanel === 'DISASSEMBLE_SHIP' && <ShipDisassemblyPanel 
+              apiUrl={apiUrl}
+              error = {error}
+              setError ={setError}
+              isLoading={isLoading}
+              setIsLoading = {setIsLoading}
+            />}
             {activePanel === 'CONSTRUCT_EQUIPMENT' && <EquipmentAssembly />}
             {activePanel === 'DISASSEMBLE_EQUIPMENT' && <EquipmentDisassembly />}
           </div>
@@ -136,13 +142,6 @@ export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
   );
 };
 
-
-const ShipDisassembly: React.FC = () => (
-  <div className={styles.interfaceStubBox}>
-    <p className={styles.interfaceStubTitle}>Hull Scrap Interface</p>
-    <p className={styles.interfaceStubDetails}>Stub: Select anchored vessels to safely strip for components.</p>
-  </div>
-);
 
 const EquipmentAssembly: React.FC = () => (
   <div className={styles.interfaceStubBox}>
