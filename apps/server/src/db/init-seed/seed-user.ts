@@ -6,7 +6,7 @@ import { sql, type Table, and, eq, getTableColumns } from "drizzle-orm";
 
 import {
   userSessions,
-  playerBase,
+  playerProfiles,
   playerAccountCaps,
   
 } from "../schema";
@@ -33,7 +33,7 @@ export async function seedUserSession() {
 
 export async function seedPlayerBase(){
   const seededUser = await seedUsers()
-  await db.insert(playerBase).values({
+  await db.insert(playerProfiles).values({
       userId: seededUser.id,
       level: 1,
       experience: 0,

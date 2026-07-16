@@ -9,8 +9,13 @@ export async function equipItem(userId: number, rosterEntryId: number, playerEqu
     // 1. Destructure the joined tables out of the query result
     const [result] = await db.select()
         .from(rosterEntries)
-        .where(eq(rosterEntries.id, rosterEntryId))
-        .innerJoin(shipTemplates, eq(rosterEntries.shipTemplateId, shipTemplates.id));
+        .innerJoin(shipTemplates, eq(rosterEntries.shipTemplateCode, shipTemplates.code))
+        .where(
+            and(
+                eq(rosterEntries.id, rosterEntryId),
+                eq(rosterEntries.userId, userId) // Security Fix: Enforce ownership!
+            )
+        );
 
     if (!result) throw new Error("Roster entry not found.");
     
@@ -21,8 +26,13 @@ export async function equipItem(userId: number, rosterEntryId: number, playerEqu
     const [gearResult] = await db.select()
         .from(playerEquipment)
         .innerJoin(equipmentTemplates, eq(playerEquipment.equipmentTemplateCode, equipmentTemplates.code))
-        .where(eq(playerEquipment.id, playerEquipmentId));
-
+        .where(
+            and(
+                eq(playerEquipment.id, playerEquipmentId),
+                eq(playerEquipment.userId, userId) // Security Fix: Enforce ownership!
+            )
+        );
+        
     if (!gearResult) throw new Error("Equipment not found.");
     
     const gearTemplate = gearResult.equipment_templates;

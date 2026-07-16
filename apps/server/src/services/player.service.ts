@@ -1,7 +1,7 @@
 import { eq, desc, DrizzleError } from 'drizzle-orm';
 import {
     users,
-    playerBase,
+    playerProfiles,
     activeUserSessions,
     playerAccountCaps,
     playerResources,
@@ -37,8 +37,8 @@ export class PlayerService {
         // 1. Check if the player profile state already exists
         const [existingPlayer] = await db
             .select()
-            .from(playerBase)
-            .where(eq(playerBase.userId, userId))
+            .from(playerProfiles)
+            .where(eq(playerProfiles.userId, userId))
             .limit(1);
 
         if (!existingPlayer) {
@@ -91,8 +91,8 @@ export class PlayerService {
         console.log(`[PlayerService] Resuming existing game state for user ID: ${userId}`);
         const [updatedPlayer] = await db
             .select()
-            .from(playerBase)
-            .where(eq(playerBase.userId, userId))
+            .from(playerProfiles)
+            .where(eq(playerProfiles.userId, userId))
             .limit(1);
         const resources = await ResourceService.getPlayerResources(userId)
         return {
@@ -155,7 +155,7 @@ export class PlayerService {
         try {
             return await db.transaction(async (tx) => {
                 // 1. Seed Core Player Base Stats
-                await tx.insert(playerBase).values({
+                await tx.insert(playerProfiles).values({
                     userId: userId,
                     level: 1,
                     experience: 0,
@@ -193,11 +193,11 @@ export class PlayerService {
                         set: syncColumnsOnConflict(playerBaseFacilities, ['id', 'userId', 'facilityType'])
                     });
 
-                // Pull the final created playerBase state to return to the client
+                // Pull the final created playerProfiles state to return to the client
                 const [playerRow] = await tx
                     .select()
-                    .from(playerBase)
-                    .where(eq(playerBase.userId, userId))
+                    .from(playerProfiles)
+                    .where(eq(playerProfiles.userId, userId))
                     .limit(1);
                 if (!playerRow) {
                     throw new Error("Failed to fetch initialized player base record.");

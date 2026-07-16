@@ -9,16 +9,21 @@ import {
     equipmentTemplates,
     resourceTypes,
     shipTemplates,
-    
-    shipTemplateEquipmentSlots
+
+    shipTemplateEquipmentSlots,
+    playerProfiles,
+    rosterEntries,
+    playerDiscoveredEquipment,
+    playerEquipment
 } from '../db/schema';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 
 import fs from 'fs/promises';
 import path from 'path';
 import { UnifiedShipJsonClass } from '../db/init-seed/seed-ship';
-import {UnifiedJsonEquipmentGroup} from '../db/init-seed/seed-equipment'
+import { UnifiedJsonEquipmentGroup } from '../db/init-seed/seed-equipment'
 import { equipItem } from '../modules/sorties/equipment.service';
+import { max, and, eq, lt } from 'drizzle-orm';
 
 export async function getMetaData() {
     const shipTypes = (shipTypeEnum as any).enumValues || [];
@@ -51,73 +56,73 @@ export async function getMetaData() {
     };
 }
 export async function grabShipJsonSeed(rawInput: any): Promise<{ success: boolean; ships?: string; error?: string }> {
-        console.log(`[Retrieval Trace] Raw Input received:`, rawInput);
-        // 1. Runtime Validation: Extract the string and check it against the enum values
-        // If they passed an object like { type: 'cargo' }, extract it, otherwise assume it's a raw string
-        const incomingString = typeof rawInput === 'object' && rawInput !== null ? rawInput.type : rawInput;
+    console.log(`[Retrieval Trace] Raw Input received:`, rawInput);
+    // 1. Runtime Validation: Extract the string and check it against the enum values
+    // If they passed an object like { type: 'cargo' }, extract it, otherwise assume it's a raw string
+    const incomingString = typeof rawInput === 'object' && rawInput !== null ? rawInput.type : rawInput;
 
-        const validShipTypes = shipTypeEnum.enumValues
-        
-        if (!validShipTypes.includes(incomingString as any)) {
+    const validShipTypes = shipTypeEnum.enumValues
+
+    if (!validShipTypes.includes(incomingString as any)) {
+        return {
+            success: false,
+            error: `[Validation Failure] Invalid ship type: "${incomingString}". Allowed types: ${validShipTypes.join(', ')}`
+        };
+    }
+    // TypeScript now safely treats this as a validated shipTypeEnum
+    const shipType = incomingString as typeof shipTypeEnum;
+
+    // 2. Environment Path Verification. Resolve paths safely
+    const envPath = process.env.SHIP_DATA_PATH;
+    if (!envPath) {
+        console.error('[Configuration Failure] SHIP_DATA_PATH environment variable is missing.');
+        return {
+            success: false,
+            error: `[System Error] Severe backend misconfiguration: Data directory path is not set.`
+        };
+    }
+
+    const folderPath = path.resolve(envPath);
+    const formattedShipType = (shipType as unknown as string).replaceAll('_', '-');
+    const specifiedFile = `ships-${formattedShipType}s.json`;
+    const filePath = path.join(folderPath, specifiedFile);
+
+    console.log(`[Retrieval] Attempting to retrieve ship data from: ${filePath}`);
+
+    // 3. File I/O Phase with granular tracing
+    // Directly attempt to read the file.
+    // This is faster and more efficient than scanning the whole directory.
+    let fileContent: string;
+    try {
+        fileContent = await fs.readFile(filePath, 'utf8');
+    } catch (ioError: any) {
+        console.error(`[File System Error] IO operation crashed on path: ${filePath}`, ioError);
+        if (ioError.code === 'ENOENT') {
             return {
                 success: false,
-                error: `[Validation Failure] Invalid ship type: "${incomingString}". Allowed types: ${validShipTypes.join(', ')}`
+                error: `[File Not Found] Expected configuration file missing at destination path: "${specifiedFile}".`
             };
         }
-        // TypeScript now safely treats this as a validated shipTypeEnum
-        const shipType = incomingString as typeof shipTypeEnum;
+        return {
+            success: false,
+            error: `[Read Failure] OS block error accessing entity asset definitions: ${ioError.message}`
+        };
+    }
 
-        // 2. Environment Path Verification. Resolve paths safely
-        const envPath = process.env.SHIP_DATA_PATH;
-        if (!envPath) {
-            console.error('[Configuration Failure] SHIP_DATA_PATH environment variable is missing.');
-            return {
-                success: false,
-                error: `[System Error] Severe backend misconfiguration: Data directory path is not set.`
-            };
-        }
-
-        const folderPath = path.resolve(envPath);
-        const formattedShipType = (shipType as unknown as string).replaceAll('_', '-');
-        const specifiedFile = `ships-${formattedShipType}s.json`;
-        const filePath = path.join(folderPath, specifiedFile);
-
-        console.log(`[Retrieval] Attempting to retrieve ship data from: ${filePath}`);
-        
-        // 3. File I/O Phase with granular tracing
-        // Directly attempt to read the file.
-        // This is faster and more efficient than scanning the whole directory.
-        let fileContent: string;
-        try {
-            fileContent = await fs.readFile(filePath, 'utf8');
-        } catch (ioError: any) {
-            console.error(`[File System Error] IO operation crashed on path: ${filePath}`, ioError);
-            if (ioError.code === 'ENOENT') {
-                return {
-                    success: false,
-                    error: `[File Not Found] Expected configuration file missing at destination path: "${specifiedFile}".`
-                };
-            }
-            return {
-                success: false,
-                error: `[Read Failure] OS block error accessing entity asset definitions: ${ioError.message}`
-            };
-        }
-        
-        // 4. Content Verification Isolation Block
-        try {
-            const parsedObj = JSON.parse(fileContent);
-            return { 
-            success: true, 
+    // 4. Content Verification Isolation Block
+    try {
+        const parsedObj = JSON.parse(fileContent);
+        return {
+            success: true,
             ships: parsedObj // Fastify will stream this natively as a beautiful, clean JSON array
         };
-        } catch (parseError: any) {
-            console.error(`[Malformed JSON Corruption] Target file "${specifiedFile}" contains invalid formatting structure near offset positions:`, parseError);
-            return {
-                success: false,
-                error: `[Data Corruption] File loaded successfully, but failed formatting validation tests: ${parseError.message}`
-            };
-        }
+    } catch (parseError: any) {
+        console.error(`[Malformed JSON Corruption] Target file "${specifiedFile}" contains invalid formatting structure near offset positions:`, parseError);
+        return {
+            success: false,
+            error: `[Data Corruption] File loaded successfully, but failed formatting validation tests: ${parseError.message}`
+        };
+    }
 }
 
 
@@ -141,7 +146,7 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
     }
     // 2. Comprehensive Stat Cap Validation (Including HP)
     const cappedStats = ['firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'];
-    
+
     for (const stat of cappedStats) {
         const baseValue = formData[stat];
         const capKey = `cap${stat === 'aa' || stat === 'los' || stat === 'asw' ? stat.toUpperCase() : stat.charAt(0).toUpperCase() + stat.slice(1)}`;
@@ -152,9 +157,9 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
         }
 
         if (Number(baseValue) > Number(capValue)) {
-            return { 
-                success: false, 
-                error: `Validation Failed: Base stat '${stat}' (${baseValue}) cannot be greater than its cap '${capKey}' (${capValue}).` 
+            return {
+                success: false,
+                error: `Validation Failed: Base stat '${stat}' (${baseValue}) cannot be greater than its cap '${capKey}' (${capValue}).`
             };
         }
     }
@@ -162,9 +167,9 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
     const evolutions = formData.classEvolutions || [];
     for (const evo of evolutions) {
         if (evo.requiredShipLevel === undefined || evo.requiredShipLevel === null || Number(evo.requiredShipLevel) <= 0) {
-            return { 
-                success: false, 
-                error: `Validation Failed: Tier index ${evo.tierIndex} is missing a valid 'requiredShipLevel'. Every tier upgrade must specify a required level greater than 0.` 
+            return {
+                success: false,
+                error: `Validation Failed: Tier index ${evo.tierIndex} is missing a valid 'requiredShipLevel'. Every tier upgrade must specify a required level greater than 0.`
             };
         }
     }
@@ -216,9 +221,9 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
                 slotIndex: Number(slot.slotIndex),
                 equipmentCode: slot.equipmentCode
             })),
-        
+
         globalCustomEvolutions: (formData.globalCustomEvolutions || []),
-        
+
         // Reconstruct clean progression steps if built dynamically inside form workflows
         tiers: [
             // Only inject tierIndex 1 if it wasn't found in the incoming form data
@@ -253,20 +258,20 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
             return {
                 name: v.name,
                 launchYear: Number(v.launchYear),
-                
+
                 // Only save if array has items, otherwise mark undefined to drop the key
                 allowedEquipmentTypes: allowedEquipmentTypes.length > 0 ? allowedEquipmentTypes : undefined,
                 disabledTiers: disabledTiers.length > 0 ? disabledTiers.map((tier: any) => Number(tier)) : undefined,
-                defaultEquipmentSlots: defaultEquipmentSlots.length > 0 
+                defaultEquipmentSlots: defaultEquipmentSlots.length > 0
                     ? defaultEquipmentSlots.map((slot: any) => ({
                         slotIndex: Number(slot.slotIndex),
                         equipmentCode: slot.equipmentCode
                     }))
                     : undefined,
-                
+
                 // Only save if the object actually has override properties
                 statOverrides: Object.keys(statOverrides).length > 0 ? statOverrides : undefined,
-                
+
                 // Map custom evolutions using the exact same rule
                 customEvolutions: v.customEvolutions && v.customEvolutions.length > 0
                     ? v.customEvolutions.map((evo: any) => {
@@ -280,10 +285,10 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
                             requiredShipLevel: requiredShipLevel !== undefined && requiredShipLevel !== null ? Number(requiredShipLevel) : 1,
                             toSuffix: evo.toSuffix !== undefined ? evo.toSuffix : undefined,
                             toLaunchYear: toLaunchYear !== undefined && toLaunchYear !== null ? Number(toLaunchYear) : undefined,
-                            
+
                             statOverrides: Object.keys(evoStatOverrides).length > 0 ? evoStatOverrides : undefined,
                             defaultEquipmentSlots: evoEquipmentSlots.length > 0 ? evoEquipmentSlots : undefined,
-                            evolutionCosts: (evolutionCosts || []).length > 0 
+                            evolutionCosts: (evolutionCosts || []).length > 0
                                 ? (evolutionCosts || []).map((cost: any) => ({
                                     resourceType: cost.resourceType,
                                     amount: Number(cost.amount)
@@ -359,15 +364,15 @@ export async function grabEquipmentJsonSeed(rawInput: any): Promise<{ success: b
     }
 
     const folderPath = path.resolve(envPath);
-    
+
     // CURRENT ARCHITECTURE: Single unified file
     const specifiedFile = `equipment-unified.json`;
-    
+
     // /* 
     // // FUTURE SHARDED ARCHITECTURE: Swap the hardcoded file above for the dynamic variant below:
     // const specifiedFile = `equipment-${equipmentType}s.json`; 
     // */
-    
+
     const filePath = path.join(folderPath, specifiedFile);
     // const filePath = folderPath
 
@@ -394,9 +399,9 @@ export async function grabEquipmentJsonSeed(rawInput: any): Promise<{ success: b
     // 4. Content Verification Isolation Block
     try {
         const parsedObj = JSON.parse(fileContent);
-        
-        return { 
-            success: true, 
+
+        return {
+            success: true,
             equipment: parsedObj // Parsed tree shipped cleanly to the frontend
         };
     } catch (parseError: any) {
@@ -472,7 +477,7 @@ export async function appendEquipmentJsonSeed(
     try {
         // 6. Commit beautiful human-readable JSON onto drive storage
         await fs.writeFile(targetFilePath, JSON.stringify(outputCollection, null, 4), 'utf8');
-        
+
         return {
             success: true,
             filePath: targetFilePath
@@ -484,3 +489,80 @@ export async function appendEquipmentJsonSeed(
         };
     }
 }
+
+
+    /**
+ * DEV/ADMIN ONLY: Backfills and synchronizes the `nextShipId` counter 
+ * for all users based on their actual highest roster entry.
+ * 
+ * Run this to permanently align your database profile counters and 
+ * bypass the need for lazy-backfilling checks over time.
+ */
+
+export async function devBackfillAllPlayerShipCounters(tx: any): Promise < { updatedCount: number } > {
+    // 1. Fetch the absolute highest playerShipId currently in use for every single user
+    const actualRosterMaxes = await tx
+        .select({
+            userId: rosterEntries.userId,
+            realMax: max(rosterEntries.playerShipId),
+        })
+        .from(rosterEntries)
+        .groupBy(rosterEntries.userId);
+
+    let updatedCount = 0;
+
+    // 2. Update each user's profile to match their true next ship ID
+    for(const record of actualRosterMaxes) {
+        if (!record.userId || record.realMax === null) continue;
+
+        // The next ship ID should be (current maximum + 1)
+        const trueNextId = record.realMax + 1;
+
+        // Only update if the database counter is lagging behind the actual roster maximum
+        const result = await tx
+            .update(playerProfiles)
+            .set({ nextShipId: trueNextId })
+            .where(
+                and(
+                    eq(playerProfiles.userId, record.userId),
+                    lt(playerProfiles.nextShipId, trueNextId) // Protection: Don't downgrade any already-advanced counters
+                )
+            );
+
+        // If a row was affected, count it
+        if (result.rowCount && result.rowCount > 0) {
+            updatedCount++;
+        }
+    }
+
+        return { updatedCount };
+}
+
+
+    /**
+     * DEV/ADMIN ONLY: Scans the entire `playerEquipment` table and synchronizes 
+     * `playerDiscoveredEquipment` for all players in one optimized batch.
+     * 
+     * Run this when deploying this feature to instantly populate legacy profiles.
+     */
+export async function devBackfillAllDiscoveredEquipment(tx: any): Promise<{ insertedCount: number }> {
+        // 1. Grab all unique combinations of owned gear across all players
+        const uniqueOwnedGear = tx
+            .selectDistinct({
+                userId: playerEquipment.userId,
+                equipmentTemplateCode: playerEquipment.equipmentTemplateCode,
+            })
+            .from(playerEquipment)
+            .as('unique_owned_gear');
+
+        // 2. Insert them directly into the discovery tracking table
+        // Any existing records will be cleanly skipped via ON CONFLICT DO NOTHING
+        const result = await tx
+            .insert(playerDiscoveredEquipment)
+            .select(uniqueOwnedGear)
+            .onConflictDoNothing();
+
+        return {
+            insertedCount: result.rowCount ?? 0,
+        };
+    }

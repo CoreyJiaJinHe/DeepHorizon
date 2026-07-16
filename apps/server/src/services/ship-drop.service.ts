@@ -2,7 +2,7 @@ import { db } from '../db/client'; // Adjust path to your drizzle client
 import { sql, eq, and, inArray } from "drizzle-orm";
 import { dropPoolItems, rosterEntries, shipTemplates, worldStageNodeDrops } from '../db/schema';
 
-export async function rollDropFromNode(dropPoolId: number): Promise<number | null> {
+export async function rollDropFromNode(dropPoolId: number): Promise<string | null> {
     // 1. Fetch the drop pool structure
     const poolItems = await db
         .select()
@@ -24,15 +24,15 @@ export async function rollDropFromNode(dropPoolId: number): Promise<number | nul
         }
     }
 
-    // 3. Second-tier resolution: Figure out the actual ship template ID
+    // 3. Second-tier resolution: Figure out the actual ship template code
     if (selectedRule.targetType === "single_ship") {
-        return selectedRule.shipTemplateId ?? null; // Direct resolution
+        return selectedRule.shipTemplateCode ?? null; // Direct resolution
     }
 
     if (selectedRule.targetType === "ship_class" && selectedRule.shipClass) {
         // Fetch all available friendly template IDs belonging to this specific class
         const dynamicShips = await db
-            .select({ id: shipTemplates.id })
+            .select({ code: shipTemplates.code })
             .from(shipTemplates)
             .where(
                 and(
@@ -45,20 +45,20 @@ export async function rollDropFromNode(dropPoolId: number): Promise<number | nul
 
         // Pick an evenly distributed random index out of that class list
         const randomTemplateIndex = Math.floor(Math.random() * dynamicShips.length);
-        return dynamicShips[randomTemplateIndex].id;
+        return dynamicShips[randomTemplateIndex].code;
     }
 
     return null;
 }
 
 
-export async function awardShipToUser(userId: number, shipTemplateId: number): Promise<number> {
+export async function awardShipToUser(userId: number, shipTemplateCode: string): Promise<number> {
     return await db.transaction(async (tx) => {
         // 1. Fetch the base template to populate starter stats
         const [template] = await tx
             .select()
             .from(shipTemplates)
-            .where(eq(shipTemplates.id, shipTemplateId));
+            .where(eq(shipTemplates.code, shipTemplateCode));
 
         if (!template) throw new Error("Ship template does not exist");
 
@@ -79,7 +79,7 @@ export async function awardShipToUser(userId: number, shipTemplateId: number): P
         await tx.insert(rosterEntries).values({
             userId,
             playerShipId: nextPlayerShipId,
-            shipTemplateId: template.id,
+            shipTemplateCode: template.code,
             level: 1,
             maxLevel: 100, // Matches your constraint check: 100 + (0 limit breaks * 10)
             limitBreakCount: 0,
@@ -111,13 +111,13 @@ export async function awardShipToUser(userId: number, shipTemplateId: number): P
  * SPECIALIZED MINT SYSTEM: Safely handles specific monthly operational milestone rewards.
  * This bypasses normal drop logic to explicitly allow collectible Abyssal units.
  */
-export async function awardAbyssalShipToUser(userId: number, shipTemplateId: number): Promise<number> {
+export async function awardAbyssalShipToUser(userId: number, shipTemplateCode: string): Promise<number> {
     return await db.transaction(async (tx) => {
         // 1. Fetch the base template to populate starter stats
         const [template] = await tx
             .select()
             .from(shipTemplates)
-            .where(eq(shipTemplates.id, shipTemplateId));
+            .where(eq(shipTemplates.code, shipTemplateCode));
 
         if (!template) throw new Error("Ship template does not exist");
 
@@ -143,7 +143,7 @@ export async function awardAbyssalShipToUser(userId: number, shipTemplateId: num
         await tx.insert(rosterEntries).values({
             userId,
             playerShipId: nextPlayerShipId,
-            shipTemplateId: template.id,
+            shipTemplateCode: template.code,
             level: 1,
             maxLevel: 100, 
             limitBreakCount: 0,
@@ -182,19 +182,19 @@ export async function handleNodeClearanceDrops(
     achievedRank: BattleRank
 ) {
     // 1. Evaluate performance parameters to locate a matching pool, then roll the RNG drop template
-    const rolledTemplateId = await processNodeClearanceWithRank(node, achievedRank);
+    const rolledTemplateCode = await processNodeClearanceWithRank(node, achievedRank);
     
-    if (!rolledTemplateId) {
-        return { rewardAwarded: false, playerShipId: null, shipTemplateId: null };
+    if (!rolledTemplateCode) {
+        return { rewardAwarded: false, playerShipId: null, shipTemplateCode: null };
     }
 
     // 2. Mint the asset safely to user roster
-    const newPlayerShipId = await awardShipToUser(userId, rolledTemplateId);
+    const newPlayerShipId = await awardShipToUser(userId, rolledTemplateCode);
 
     return { 
         rewardAwarded: true, 
         playerShipId: newPlayerShipId, // Returns the specific dock position index number
-        shipTemplateId: rolledTemplateId 
+        shipTemplateCode: rolledTemplateCode 
     };
 }
 
@@ -219,7 +219,7 @@ interface NodeIdentity {
 export async function processNodeClearanceWithRank(
     node: NodeIdentity,
     achievedRank: BattleRank
-): Promise<number | null> {
+): Promise<string | null> {
     // 1. Fetch the map node tracking routes
     const targetNode = await db.query.worldStageNodes.findFirst({
         where: (nodes, { and, eq }) => and(
@@ -259,7 +259,10 @@ export async function processNodeClearanceWithRank(
 /**
  * COMBINED POOL RNG LAYER: Merges multiple database tables in memory to execute the roll.
  */
-export async function rollFromCombinedPools(dropPoolIds: number[]): Promise<number | null> {
+export async function rollFromCombinedPools(
+    dropPoolIds: number[]
+)
+: Promise<string | null> {
     // Fetch all items across ALL qualified target pools in a single batch query
     const combinedPoolItems = await db
         .select()
@@ -283,24 +286,25 @@ export async function rollFromCombinedPools(dropPoolIds: number[]): Promise<numb
 
     // Execute standard second-tier resolution (Your original polymorphic engine)
     if (selectedRule.targetType === "single_ship") {
-        return selectedRule.shipTemplateId ?? null;
+        return selectedRule.shipTemplateCode ?? null;
     }
 
     if (selectedRule.targetType === "ship_class" && selectedRule.shipClass) {
         const dynamicShips = await db
-            .select({ id: shipTemplates.id })
+            .select({ code: shipTemplates.code })
             .from(shipTemplates)
             .where(
                 and(
                     eq(shipTemplates.shipClass, selectedRule.shipClass),
-                    eq(shipTemplates.templateType, "friendly")
+                    eq(shipTemplates.templateType, "friendly"),
+                    eq(shipTemplates.tier, 1)
                 )
             );
 
         if (dynamicShips.length === 0) return null;
 
         const randomTemplateIndex = Math.floor(Math.random() * dynamicShips.length);
-        return dynamicShips[randomTemplateIndex].id;
+        return dynamicShips[randomTemplateIndex].code;
     }
 
     return null;

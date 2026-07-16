@@ -2,7 +2,7 @@ import { GLOBAL_BASE_CAP, PLAYER_LEVEL_MULTIPLIER } from "../db/gameConfig";
 import { FACILITY_CONFIG } from "../db/facilityConfig";
 import {
     UserSession,
-    playerBase,
+    playerProfiles,
     playerBaseFacilities,
     playerResources,
     resourceTypes,
@@ -43,7 +43,7 @@ export class ResourceService {
     public static async findResourceCap(user: { id: number }): Promise<number> {
         // Parallel lookup: Get player base metadata AND their warehouse facility status
         const [player, warehouseFacility] = await Promise.all([
-            db.query.playerBase.findFirst({ where: eq(playerBase.userId, user.id) }),
+            db.query.playerProfiles.findFirst({ where: eq(playerProfiles.userId, user.id) }),
             db.query.playerBaseFacilities.findFirst({
                 where: and(
                     eq(playerBaseFacilities.userId, user.id),
@@ -112,7 +112,7 @@ export class ResourceService {
         // 3. Parallel fetch: Get industries, warehouse upgrades, and current resource balances
         // Refactored to fetch player base, unified refinery facility, wallet data, and the singular max cap threshold
         const [player, refineryFacility, currentBalances, maxCap] = await Promise.all([
-            db.query.playerBase.findFirst({ where: eq(playerBase.userId, user.id) }),
+            db.query.playerProfiles.findFirst({ where: eq(playerProfiles.userId, user.id) }),
             db.query.playerBaseFacilities.findFirst({
                 where: and(
                     eq(playerBaseFacilities.userId, user.id),
@@ -131,7 +131,7 @@ export class ResourceService {
 
         const refineryLevel = refineryFacility ? refineryFacility.level : 1;
         const config = FACILITY_CONFIG.refinery.levels[refineryLevel];
-
+        
         if (!config) return;
 
         // 4. Map current resources to a dictionary for quick lookup: { fuel: 4500, ammo: 120 }
@@ -213,7 +213,7 @@ export class ResourceService {
     public static async getPlayerInventory(userId: number) {
         const excludedTypes = [
             ...coreResourceTypes.enumValues,
-            ...secondaryCoreResourceTypes.enumValues
+            // ...secondaryCoreResourceTypes.enumValues
         ];
 
         const rows = await db

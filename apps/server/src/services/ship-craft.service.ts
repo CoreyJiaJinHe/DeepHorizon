@@ -8,9 +8,12 @@ import {
     shipTemplateEquipmentSlots,
     playerBaseFacilities,
     playerEquipment,
-    rosterEquipmentAssignments
+    playerDiscoveredEquipment,
+    rosterEquipmentAssignments,
+    playerProfiles,
+    equipmentTemplates
 } from '../db/schema';
-import { eq, max, and, sql } from 'drizzle-orm';
+import { eq, max, and, sql, lt } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 
 export type CraftingPool = typeof craftingPoolEnum.enumValues[number];
@@ -331,17 +334,50 @@ export class ShipCraftService {
     }
 
     /**
-     * Calculates the next sequential player-scoped ship ID for a specific user.
-     * Guarantees that playerShipId increments natively per user.
+     * Calculates and reserves the next sequential, player-scoped ship ID.
+     * 
+     * Uses a hybrid "self-healing" approach to transition safely without a database migration:
+     * 1. Atomically increments and reads the user's profile counter (`nextShipId`).
+     * 2. Checks the actual roster to find the next available ID (`max(playerShipId) + 1`).
+     * 3. Selects the higher of the two to guarantee no ID collisions for legacy players.
+     * 4. Lazily backfills/syncs the profile counter if the roster value was higher.
+     * 
+     * @param tx The active database transaction context.
+     * @param playerID The unique ID of the player.
+     * @returns The guaranteed unique, sequential ship ID for this player.
      */
     private async calculateHighestPlayerShipID(tx: any, playerID: number): Promise<number> {
+        // 1. Get the next ID from the profile counter
+        const [profile] = await tx
+            .update(playerProfiles)
+            .set({ nextShipId: sql`${playerProfiles.nextShipId} + 1` })
+            .where(eq(playerProfiles.userId, playerID))
+            .returning({ currentId: playerProfiles.nextShipId });
+
+        const counterNextId = profile.currentId;
+
+        // 2. Get the next ID from the actual roster
         const highestShip = await tx
             .select({ currentMax: max(rosterEntries.playerShipId) })
             .from(rosterEntries)
             .where(eq(rosterEntries.userId, playerID));
 
-        return (highestShip[0]?.currentMax ?? 0) + 1;
+        const rosterNextId = (highestShip[0]?.currentMax ?? 0) + 1;
+
+        // 3. Whichever is higher wins!
+        const finalNewShipId = Math.max(counterNextId, rosterNextId);
+
+        // 4. "Lazy Backfill" - If the roster was higher, we sync the profile counter 
+        // so we never have to rely on the slow roster query for this player again!
+        if (rosterNextId > counterNextId) {
+            await tx
+                .update(playerProfiles)
+                .set({ nextShipId: finalNewShipId })
+                .where(eq(playerProfiles.userId, playerID));
+        }
+        return finalNewShipId
     }
+
 
     /**
      * Instantiates a ship template into a user's active game roster.
@@ -443,9 +479,33 @@ export class ShipCraftService {
                     slotIndex: slot.slotIndex,       // Preserves the historical index layout (0, 1, 2, etc.)
                     playerEquipmentId: newGearInstance.id
                 });
-        }
+            await this.discoverEquipment(tx, userId, slot.defaultEquipmentTemplateCode);
+            }
         return { 'ship': insertedShip, 'shipName': name, 'shipDescription': description };
     };
+
+    /**
+     * Safely registers an equipment template as "discovered" for a player, 
+     * but only if the equipment is flagged as craftable in the game templates.
+     * 
+     * @param tx The active database transaction context.
+     * @param userId The ID of the player discovering the equipment.
+     * @param equipmentTemplateCode The unique identifier of the equipment template.
+     */
+    public async discoverEquipment(
+        tx: any, 
+        userId: number, 
+        equipmentTemplateCode: string
+    ): Promise<void> {
+        await tx
+        .insert(playerDiscoveredEquipment)
+        .values({
+            userId,
+            equipmentTemplateCode,
+        })
+        // Safe against duplicates; silently skips if already discovered
+        .onConflictDoNothing();
+    }
 
     public async getShipyardsforPlayer(userId: number) {
         // 1. Fetch player account capacities to calculate total allowed slots

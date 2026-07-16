@@ -47,6 +47,31 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
             }
         }
     );
+    
+    fastify.post(
+        "api/player/disassemble-ships",
+        {preHandler:[fastify.authenticate]}
+        ,
+        async (request,reply) =>{
+            const userId= request.user.id
+            try{
+                
+
+
+            }
+            catch(error:any){
+                fastify.log.error(error, `Failed to delete ships from roster for user ${userId}`);
+                return reply.status(400).send({
+                    error: "Roster modification denied",
+                    message: error.message || "Unable to delete player ship from roster context."
+                })
+            }
+        }
+    )
+
+
+
+
 
     /**
  * OPTION A: Query Parameter Implementation

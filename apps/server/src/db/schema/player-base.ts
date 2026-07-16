@@ -35,21 +35,22 @@ export const accountCapTypeEnum = pgEnum("account_cap_type", [
     "equipment",
 ]);
 
-export const playerBase = pgTable(
-    "player_base",
+export const playerProfiles = pgTable(
+    "player_profiles",
     {
         id: serial("id").primaryKey(),
         userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
         level: integer("level").notNull().default(1),
         experience: integer("experience").notNull().default(0),
+        nextShipId: integer("current_ship_id").notNull().default(0),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
     (t) => [
-        index("player_base_user_idx").on(t.userId),
-        uniqueIndex("player_base_user_unique_idx").on(t.userId),
-        check("player_base_level_positive_chk", sql`${t.level} > 0`),
-        check("player_base_experience_non_negative_chk", sql`${t.experience} >= 0`),
+        index("player_profile_user_idx").on(t.userId),
+        uniqueIndex("player_profile_user_unique_idx").on(t.userId),
+        check("player_profile_level_positive_chk", sql`${t.level} > 0`),
+        check("player_profile_experience_non_negative_chk", sql`${t.experience} >= 0`),
     ]
 );
 

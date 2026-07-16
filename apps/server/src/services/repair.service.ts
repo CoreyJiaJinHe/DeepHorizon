@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { playerRepairRuns, rosterEntries, playerAccountCaps } from '../db/schema';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 
@@ -30,7 +30,11 @@ export async function finishRepair(chosenRepairId: number) {
     // 1. Restore the ship's HP to maximum in rosterEntries
     await db.update(rosterEntries)
         .set({ currentHp: rosterEntries.maxHp })
-        .where(eq(rosterEntries.id, repairRun.rosterEntryId));
+        .where(
+            and(
+                eq(rosterEntries.userId, repairRun.userId),
+                eq(rosterEntries.playerShipId, repairRun.playerShipId)
+        ));
 
     // 2. Delete the row to clean up the database and free the dock slot instantly
     await db.delete(playerRepairRuns)
