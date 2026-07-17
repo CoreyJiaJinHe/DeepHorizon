@@ -11,7 +11,7 @@ import {
     playerEquipment,
     rosterEquipmentAssignments
 } from '../db/schema';
-import { eq, max, and, sql, inArray, notInArray} from 'drizzle-orm';
+import { eq, max, and, sql, inArray, notInArray } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 
 
@@ -203,7 +203,7 @@ export class PlayerRosterService {
         });
     }
 
-    public async getPlayerEquipmentRoster(userId: number): Promise<any> {
+    public async getPlayerEquipmentRoster(userId: number, forScrap: boolean = false): Promise<any> {
         // 1. Fetch all equipment IDs currently assigned to any ship slot for this user
         const activeAssignments = await db.query.rosterEquipmentAssignments.findMany({
             columns: {
@@ -212,24 +212,76 @@ export class PlayerRosterService {
             where: eq(rosterEquipmentAssignments.userId, userId),
         });
 
-        // Extract the IDs into a flat array of numbers (filtering out nulls if any)
+        // Extract the IDs into a flat array of numbers
         const assignedEquipmentIds = activeAssignments
             .map((a) => a.playerEquipmentId)
             .filter((id): id is number => id !== null);
 
-        // 2. Query the playerEquipment table
-        // If there are assignments, omit them. Otherwise, pull the entire inventory.
-        const equipmentInventory = await db.query.playerEquipment.findMany({
-            where: and(
-                eq(playerEquipment.userId, userId),
-                assignedEquipmentIds.length > 0
-                    ? notInArray(playerEquipment.id, assignedEquipmentIds)
-                    : undefined // No assignments means nothing is filtered out
-            ),
+        // 2. Dynamically build the where conditions
+        const conditions = [eq(playerEquipment.userId, userId)];
+
+        // If filtering for the scrap screen, omit items actively in use on ships.
+        // Locked items (isLocked: true) REMAIN in the array so the UI can display them as locked.
+        if (forScrap && assignedEquipmentIds.length > 0) {
+            conditions.push(notInArray(playerEquipment.id, assignedEquipmentIds));
+        }
+        // 3. Query inventory with deep relations for base stats & level modifiers
+        const rawInventory = await db.query.playerEquipment.findMany({
+            where: and(...conditions),
+            with: {
+                template: {
+                    with: {
+                        stats: true,
+                        upgradeStats: true,
+                    }
+                }
+            }
         });
+        //console.dir(rawInventory, { depth: null });
+        // console.log("Next")
+        // 4. Map and separate base stats from accumulated upgrade deltas
+        return rawInventory.map((item) => {
+            const baseTemplate = item.template;
+            const currentLevel = item.upgradeLevel;
 
-        return equipmentInventory;
+            const baseStats: Record<string, number> = {};
+            const upgradeStatsDelta: Record<string, number> = {};
+            //console.log(baseTemplate)
+            // Populate base stats from the template dictionary
+            if (baseTemplate?.stats) {
+                for (const s of baseTemplate.stats) {
+                    baseStats[s.statKey] = s.statValue;
+                }
+                console.log(baseStats)
+            } 
 
+            // Accumulate the deltas up to the item's current level
+            if (baseTemplate?.upgradeStats && currentLevel > 0) {
+                for (const uStat of baseTemplate.upgradeStats) {
+                    if (uStat.upgradeLevel <= currentLevel) {
+                        upgradeStatsDelta[uStat.statKey] = (upgradeStatsDelta[uStat.statKey] || 0) + uStat.statDelta;
+                    }
+                }
+            }
+
+            return {
+                id: item.id,
+                userId: item.userId,
+                equipmentTemplateCode: item.equipmentTemplateCode,
+                upgradeLevel: item.upgradeLevel,
+                isLocked: item.isLocked,
+                name: baseTemplate?.name,
+                description: baseTemplate?.description,
+                type: baseTemplate?.type,
+                rarity: baseTemplate?.rarity,
+                speed: baseTemplate?.speed,
+                range: baseTemplate?.range,
+                nationality: baseTemplate?.nationality,
+                isEquipped: assignedEquipmentIds.includes(item.id),
+                baseStats,          // 👈 E.g., { FP: 25, AA: 10 }
+                upgradeStatsDelta,  // 👈 E.g., { FP: 6, AA: 2 } (The total bonus at level X)
+            };
+        });
     }
 
 

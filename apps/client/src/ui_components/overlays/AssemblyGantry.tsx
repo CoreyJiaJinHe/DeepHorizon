@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import styles from './AssemblyGantry.module.css';
-import {ShipAssemblyPanel} from "./AssemblyGantry/ShipAssemblyPanel"
-import {ShipDisassemblyPanel} from "./AssemblyGantry/ShipDisassemblyPanel"
+import { ShipAssemblyPanel } from "./AssemblyGantry/ShipAssemblyPanel"
+import { ShipDisassemblyPanel } from "./AssemblyGantry/ShipDisassemblyPanel"
+import { EquipmentDisassemblyPanel } from "./AssemblyGantry/EquipmentDisassemblyPanel"
 
 // --- Types & Interfaces ---
 type ActivePanel = 'NONE' | 'CONSTRUCT_SHIP' | 'DISASSEMBLE_SHIP' | 'CONSTRUCT_EQUIPMENT' | 'DISASSEMBLE_EQUIPMENT';
@@ -110,8 +111,8 @@ export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
               {activePanel === 'CONSTRUCT_EQUIPMENT' && 'Hardware Foundry'}
               {activePanel === 'DISASSEMBLE_EQUIPMENT' && 'Salvage Converter'}
               <button onClick={() => setActivePanel('NONE')} className={styles.gantryDismissButton}>
-              Dismiss
-            </button>
+                Dismiss
+              </button>
             </h2>
           </div>
 
@@ -126,15 +127,21 @@ export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
                 showRareEarths={true}
               />
             )}
-            {activePanel === 'DISASSEMBLE_SHIP' && <ShipDisassemblyPanel 
+            {activePanel === 'DISASSEMBLE_SHIP' && <ShipDisassemblyPanel
               apiUrl={apiUrl}
-              error = {error}
-              setError ={setError}
+              error={error}
+              setError={setError}
               isLoading={isLoading}
-              setIsLoading = {setIsLoading}
+              setIsLoading={setIsLoading}
             />}
             {activePanel === 'CONSTRUCT_EQUIPMENT' && <EquipmentAssembly />}
-            {activePanel === 'DISASSEMBLE_EQUIPMENT' && <EquipmentDisassembly />}
+            {activePanel === 'DISASSEMBLE_EQUIPMENT' && <EquipmentDisassemblyPanel
+              apiUrl={apiUrl}
+              isLoading={isLoading}
+              setIsLoading={setIsLoading}
+              error={error}
+              setError={setError}
+            />}
           </div>
         </div>
       </main>
@@ -147,12 +154,5 @@ const EquipmentAssembly: React.FC = () => (
   <div className={styles.interfaceStubBox}>
     <p className={styles.interfaceStubTitle}>Module Assembler</p>
     <p className={styles.interfaceStubDetails}>Stub: Select blueprints for weapons, shields, and warp drives.</p>
-  </div>
-);
-
-const EquipmentDisassembly: React.FC = () => (
-  <div className={styles.interfaceStubBox}>
-    <p className={styles.interfaceStubTitle}>Hardware Salvager</p>
-    <p className={styles.interfaceStubDetails}>Stub: Select excess modules to extract internal circuitry components.</p>
   </div>
 );

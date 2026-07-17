@@ -1,7 +1,7 @@
 import { FastifyInstance } from "fastify";
 import { db } from "../db/client";
 import { eq } from "drizzle-orm";
-import { PlayerRosterService } from "../services/ship-roster.service";
+import { PlayerRosterService } from "../services/player-roster.service";
 
 interface GetActiveEquipmentPathRequest {
     Params: {
@@ -17,11 +17,11 @@ interface GetActiveEquipmentQueryRequest {
 export async function playerRosterRoutes(fastify: FastifyInstance) {
     const RosterService = new PlayerRosterService()
     /**
-     * POST /api/player/get-roster
+     * POST /api/player/get-ship-roster
      * Get all the player owned ships
      */
     fastify.get(
-        "/api/player/get-roster",
+        "/api/player/get-ship-roster",
         { preHandler: [fastify.authenticate] },
         async (request, reply) => {
             const userId = request.user.id;
@@ -49,7 +49,7 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
     );
     
     fastify.post(
-        "api/player/disassemble-ships",
+        "/api/player/disassemble-ships",
         {preHandler:[fastify.authenticate]}
         ,
         async (request,reply) =>{
@@ -66,6 +66,37 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
                     message: error.message || "Unable to delete player ship from roster context."
                 })
             }
+        }
+    )
+
+    fastify.get(
+        "/api/player/get-equipment-roster",
+        {preHandler:[fastify.authenticate]},
+        async (request,reply)=>{
+            const userId= request.user.id
+            try{
+                const playerEquipmentRoster = await RosterService.getPlayerEquipmentRoster(userId, false)
+                const safePayload = JSON.parse(
+                    JSON.stringify(playerEquipmentRoster, (_, value) =>
+                        typeof value === "bigint" ? Number(value) : value
+                    )
+                );
+
+                return reply.status(200).send({
+                    success: true,
+                    message: "All equipment retrieved.",
+                    data: safePayload
+                });
+            }
+            catch (error:any){
+                fastify.log.error(error, `Failed to get equipment roster for user ${userId}`);
+                return reply.status(400).send({
+                    error: "Roster Request Denied",
+                    message: error.message || "Unable to retrieve player equipment roster context."
+                })
+            }
+
+
         }
     )
 
