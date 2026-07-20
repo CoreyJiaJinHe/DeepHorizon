@@ -88,17 +88,17 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
     const [selectedShipIds, setSelectedShipIds] = useState<number[]>([]);
 
     useEffect(() => {
-        const fetchPlayerRoster = async () => {
+        const fetchPlayerShipRoster = async () => {
             setIsLoading(true);
             setError(null);
             try {
-                const response = await fetch(`${apiUrl}/api/player/get-roster`, {
+                const response = await fetch(`${apiUrl}/api/player/get-ship-roster`, {
                     method: 'GET',
                     credentials: 'include',
                 });
 
                 if (!response.ok) {
-                    throw new Error(`Failed to fetch slots: ${response.statusText}`);
+                    throw new Error(`Failed to fetch ships: ${response.statusText}`);
                 }
 
                 const data = await response.json();
@@ -118,7 +118,7 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
                 setIsLoading(false);
             }
         };
-        fetchPlayerRoster();
+        fetchPlayerShipRoster();
     }, [apiUrl, setError]);
 
     // Handle Toggling selections with the strict 1-10 limit

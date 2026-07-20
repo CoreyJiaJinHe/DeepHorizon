@@ -1,17 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import styles from './ShipAssemblyPanel.module.css';
 import { ResourceInputPanel, type ResourceInputState } from '../components/ResourceInputPanel';
-
+import {PlusIcon} from '../components/PlusIcon'
+import {PadlockIcon} from '../components/PadlockIcon'
 
 
 const SlotTimer: React.FC<{ endsAt: string | number | null | undefined }> = ({ endsAt }) => {
-    if (endsAt == null || null == undefined)
-        return
+        
 
     const [timeLeft, setTimeLeft] = useState('');
-    const localEndTimeString = new Date(endsAt).toLocaleString();
 
+    // Safely format the local string, falling back to empty if endsAt is missing
+    const localEndTimeString = endsAt ? new Date(endsAt).toLocaleString() : '';
+    
     useEffect(() => {
+        // If there's no endsAt, we don't need to run an interval
+        if (!endsAt) return;
         const updateTimer = () => {
             const difference = +new Date(endsAt) - +new Date();
             if (difference <= 0) {
@@ -254,33 +258,36 @@ export const ShipAssemblyPanel: React.FC<ShipAssemblyProps> = ({
                         {shipyardSlots.map((slot, index) => {
                             const isLocked = slot?.availability === 'locked';
                             const isOccupied = slot?.availability === 'occupied' || !!slot?.endsAt;
+                            // Check if the timer has already expired based on current time
+                            const isAlreadyComplete = slot?.endsAt ? (new Date(slot.endsAt).getTime() - Date.now() <= 0) : false;
+
                             return (
                                 <div
                                     key={index}
                                     onClick={() => handleSlotClick(index, slot)}
                                     className={`${styles.drydockSlotBay} ${isLocked ? styles.drydockSlotLocked : ''} ${isOccupied ? styles.drydockSlotOccupied : styles.drydockSlotReady}`}
                                 >
-                                    <span className={styles.bayLabel}>
-                                        Bay {String(index + 1).padStart(2, '0')}
-                                    </span>
+                                    {!isOccupied && (
+                                        <span className={styles.bayLabel}>
+                                            Bay {String(index + 1).padStart(2, '0')}
+                                        </span>
+                                    )}
 
                                     {isLocked ? (
                                         <div className={styles.bayStatusIndicator}>
-                                            <svg xmlns="http://www.w3.org/2000/svg" className={styles.bayIcon} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                                            </svg>
+                                            <PadlockIcon className={styles.bayIcon} />
                                             <span>Locked</span>
                                         </div>
                                     ) : isOccupied ? (
                                         <div className={styles.bayStatusIndicator}>
+                                            <span className={styles.statusTextOccupied}>
+                                                {isAlreadyComplete ? 'Completed' : 'Constructing...'}
+                                            </span>
                                             <SlotTimer endsAt={slot.endsAt} />
-                                            <span className={styles.statusTextOccupied}>Constructing...</span>
                                         </div>
                                     ) : (
                                         <div className={styles.bayStatusIndicator}>
-                                            <svg xmlns="http://www.w3.org/2000/svg" className={styles.bayIcon} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                            </svg>
+                                            <PlusIcon className={styles.bayIcon} />
                                             <span className={styles.statusTextReady}>Ready</span>
                                         </div>
                                     )}
