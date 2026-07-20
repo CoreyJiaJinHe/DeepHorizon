@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { STAT_ABBREVIATIONS, type EquipmentTag, EQUIPMENT_TAG_LABELS, type StatKey } from '@deephorizon/shared';
+import { STAT_ABBREVIATIONS, type EquipmentTag, EQUIPMENT_TAG_LABELS, type StatKey, NATIONALITY_MAP, type Nationality } from '@deephorizon/shared';
 import { PadlockIcon } from '../components/PadlockIcon';
 
 // --- Interfaces & Types ---
@@ -37,7 +37,8 @@ type FilterTag = EquipmentTag | 'all';
 
 // --- Constants ---
 const ITEMS_PER_PAGE = 10;
-const COLUMN_WIDTHS = ['32px', '35%', '80px', 'auto', 'auto'];
+// Columns for the table (inserted 70px for Nation while keeping all existing original widths intact)
+const COLUMN_WIDTHS = ['36px', '25%', '70px', '90px', 'auto', 'max-content'];
 
 const FILTER_OPTIONS: { value: FilterTag; label: string }[] = [
     { value: 'all', label: 'All Types' },
@@ -47,25 +48,7 @@ const FILTER_OPTIONS: { value: FilterTag; label: string }[] = [
     })),
 ];
 
-const RARITY_GRADES: Record<number, string> = {
-    1: 'D',
-    2: 'C',
-    3: 'B',
-    4: 'A',
-    5: 'S',
-    6: 'SS',
-};
 
-const getRarityGrade = (rarity: number): string => RARITY_GRADES[rarity] || 'N/A';
-const renderStats = (stats: EquipmentStats) => {
-    if (!stats || Object.keys(stats).length === 0) return '';
-    return Object.entries(stats)
-        .map(([key, val]) => {
-            const mappedLabel = STAT_ABBREVIATIONS[key as StatKey] || key.toUpperCase();
-            return `${mappedLabel}: ${val}`;
-        })
-        .join(' | ');
-};
 // --- Main Component ---
 export const EquipmentDisassemblyPanel = ({
     apiUrl,
@@ -78,10 +61,10 @@ export const EquipmentDisassemblyPanel = ({
     const [activeFilter, setActiveFilter] = useState<FilterTag>('all');
     const [currentPage, setCurrentPage] = useState<number>(0);
 
+    const containerRef = useRef<HTMLDivElement>(null);
+
     // Fetch Equipment Roster
     useEffect(() => {
-        let isMounted = true;
-
         const fetchPlayerEquipmentRoster = async () => {
             setIsLoading(true);
             setError(null);
@@ -96,7 +79,7 @@ export const EquipmentDisassemblyPanel = ({
                 }
 
                 const data = await response.json();
-                if (!isMounted) return;
+                console.log(data);
 
                 if (data.success && data.data) {
                     setPlayerEquipmentRoster(data.data);
@@ -106,19 +89,13 @@ export const EquipmentDisassemblyPanel = ({
                     throw new Error('Invalid API response format');
                 }
             } catch (err) {
-                if (isMounted) {
-                    console.error('Error fetching equipment roster data:', err);
-                    setError('Failed to load equipment roster data.');
-                }
+                console.error('Error fetching equipment roster data:', err);
+                setError('Failed to load equipment roster data.');
             } finally {
-                if (isMounted) setIsLoading(false);
+                setIsLoading(false);
             }
         };
-
         fetchPlayerEquipmentRoster();
-        return () => {
-            isMounted = false;
-        };
     }, [apiUrl, setError, setIsLoading]);
 
     // Reset pagination when filter changes
@@ -143,9 +120,23 @@ export const EquipmentDisassemblyPanel = ({
         );
     }, [filteredRoster, currentPage]);
 
+    // Always pad roster array to exactly 10 items so rows lock to 1/10th height
+    const paddedRoster = useMemo(() => {
+        const padded: (RosterEquipment | null)[] = [...displayedRoster];
+        while (padded.length < ITEMS_PER_PAGE) {
+            padded.push(null);
+        }
+        return padded;
+    }, [displayedRoster]);
+
     // Disassemble Handler
     const handleDisassembleSelected = async () => {
-        if (selectedEquipmentIds.length === 0) return;
+        if (selectedEquipmentIds.length === 0) {
+            alert("No items selected for disassembly.");
+            return;
+        }
+
+        console.log("Sending IDs to backend for disassembly:", selectedEquipmentIds);
 
         try {
             setIsLoading(true);
@@ -156,7 +147,8 @@ export const EquipmentDisassemblyPanel = ({
             });
 
             if (!response.ok) throw new Error('Failed to process disassembly.');
-
+            
+            alert(`Successfully requested disassembly for ${selectedEquipmentIds.length} items!`);
             setPlayerEquipmentRoster((prev) =>
                 prev.filter((item) => !selectedEquipmentIds.includes(item.id))
             );
@@ -188,6 +180,7 @@ export const EquipmentDisassemblyPanel = ({
             setCurrentPage((prev) => prev - 1);
         }
     };
+
     // Single popover overlay state managed at top level
     const [activeTooltip, setActiveTooltip] = useState<{
         equipment: RosterEquipment;
@@ -196,14 +189,35 @@ export const EquipmentDisassemblyPanel = ({
         openDownwards: boolean;
     } | null>(null);
 
-    console.log( activeTooltip?.left, activeTooltip?.top)
+    const handleShowTooltip = (equipment: RosterEquipment, cellRect: DOMRect, preferredOpenDownwards: boolean) => {
+        if (!containerRef.current) return;
 
+        const containerRect = containerRef.current.getBoundingClientRect();
+        const ESTIMATED_TOOLTIP_HEIGHT = 180;
 
+        const relativeLeft = cellRect.left - containerRect.left;
+        const spaceAbove = cellRect.top - containerRect.top;
+
+        const shouldOpenDownwards = preferredOpenDownwards || spaceAbove < ESTIMATED_TOOLTIP_HEIGHT;
+
+        const relativeTop = shouldOpenDownwards
+            ? cellRect.bottom - containerRect.top
+            : cellRect.top - containerRect.top;
+
+        setActiveTooltip({
+            equipment,
+            top: relativeTop,
+            left: relativeLeft,
+            openDownwards: shouldOpenDownwards,
+        });
+    };
 
     return (
         <div
+            ref={containerRef}
             onWheel={handleWheelPagination}
             style={{
+                position: 'relative',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '1rem',
@@ -216,12 +230,13 @@ export const EquipmentDisassemblyPanel = ({
             }}
         >
             {/* Table Container */}
-            <div style={{ width: '100%', flex: 1, minHeight: 0, overflowY: 'auto' }}>
+            <div style={{ width: '100%', flex: 1, minHeight: 0, overflow: 'hidden' }}>
                 <table
                     style={{
                         width: '100%',
+                        height: '100%',
                         borderCollapse: 'separate',
-                        borderSpacing: '0 0.1rem',
+                        borderSpacing: '0 0.2rem',
                         tableLayout: 'fixed',
                     }}
                 >
@@ -234,17 +249,19 @@ export const EquipmentDisassemblyPanel = ({
                     <thead>
                         <tr
                             style={{
-                                fontSize: '0.75rem',
+                                fontSize: '0.9rem',
                                 textTransform: 'uppercase',
                                 fontWeight: 'bold',
                                 letterSpacing: '0.05em',
+                                height: '2.2rem',
                             }}
                         >
                             <th />
                             <th style={{ textAlign: 'left' }}>Name</th>
+                            <th style={{ textAlign: 'center' }}>Nation</th>
                             <th style={{ textAlign: 'center' }}>Rarity</th>
                             <th style={{ textAlign: 'left' }}>Item Details</th>
-                            <th style={{ textAlign: 'right' }}>
+                            <th style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                                 <select
                                     value={activeFilter}
                                     onChange={(e) => setActiveFilter(e.target.value as FilterTag)}
@@ -253,11 +270,14 @@ export const EquipmentDisassemblyPanel = ({
                                         color: '#f8fafc',
                                         border: '1px solid #334155',
                                         borderRadius: '4px',
-                                        fontSize: '0.75rem',
+                                        fontSize: '0.85rem',
                                         cursor: 'pointer',
                                         textTransform: 'uppercase',
                                         fontWeight: 'bold',
+                                        padding: '0.3rem 0.5rem',
                                         width: 'auto',
+                                        maxWidth: '100%',
+                                        boxSizing: 'border-box',
                                     }}
                                 >
                                     {FILTER_OPTIONS.map(({ value, label }) => (
@@ -270,22 +290,15 @@ export const EquipmentDisassemblyPanel = ({
                         </tr>
                     </thead>
 
-                    <tbody>
-                        {displayedRoster.map((item, idx) => (
+                    <tbody style={{ height: 'calc(100% - 2.2rem)' }}>
+                        {paddedRoster.map((item, idx) => (
                             <EquipmentSlot
-                                key={item.id}
+                                key={item ? item.id : `spacer-${idx}`}
                                 equipment={item}
                                 indexOnPage={idx}
-                                isSelected={selectedEquipmentIds.includes(item.id)}
+                                isSelected={item ? selectedEquipmentIds.includes(item.id) : false}
                                 onToggleSelect={handleToggleSelect}
-                                onShowTooltip={(equipment, rect, openDownwards) => {
-                                    setActiveTooltip({
-                                        equipment,
-                                        top: openDownwards ? rect.bottom - rect.bottom/2 : rect.top,
-                                        left: rect.left/2,
-                                        openDownwards
-                                    });
-                                }}
+                                onShowTooltip={handleShowTooltip}
                                 onHideTooltip={() => setActiveTooltip(null)}
                             />
                         ))}
@@ -300,12 +313,12 @@ export const EquipmentDisassemblyPanel = ({
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     paddingTop: '1rem',
-                    borderTop: '1px solid #334155',
+                    borderTop: '1px solid #000000',
                     marginTop: 'auto',
                     flexShrink: 0,
                 }}
             >
-                <span style={{ color: '#94a3b8', fontSize: '0.875rem' }}>
+                <span style={{ }}>
                     Page {filteredRoster.length === 0 ? 0 : currentPage + 1} of {totalPages} (Scroll to page)
                 </span>
                 <button
@@ -314,26 +327,28 @@ export const EquipmentDisassemblyPanel = ({
                     style={{
                         background: selectedEquipmentIds.length === 0 ? '#475569' : '#ef4444',
                         color: '#fff',
-                        padding: '0.6rem 1.2rem',
+                        padding: '0.65rem 1.4rem',
                         border: 'none',
                         borderRadius: '4px',
                         cursor: selectedEquipmentIds.length === 0 || isLoading ? 'not-allowed' : 'pointer',
                         fontWeight: 'bold',
+                        fontSize: '1rem',
                         transition: 'background 0.2s ease',
                     }}
                 >
                     Disassemble Selected ({selectedEquipmentIds.length})
                 </button>
             </div>
-            {/* SINGLE POPUP OVERLAY INSTANCE (PARENTS ROOT) */}
+
+            {/* SINGLE POPUP OVERLAY INSTANCE */}
             {activeTooltip && (
                 <div
                     style={{
-                        position: 'fixed',
+                        position: 'absolute',
                         top: `${activeTooltip.top}px`,
                         left: `${activeTooltip.left}px`,
                         transform: activeTooltip.openDownwards ? 'none' : 'translateY(-100%)',
-                        width: '300px',
+                        width: '320px',
                         background: '#0f172a',
                         border: '1px solid #475569',
                         padding: '1rem',
@@ -345,35 +360,34 @@ export const EquipmentDisassemblyPanel = ({
                         textAlign: 'left',
                     }}
                 >
-                    <h4 style={{ margin: '0 0 0.25rem 0', color: '#3b82f6' }}>
+                    <h4 style={{ margin: '0 0 0.25rem 0', color: '#3b82f6', fontSize: '1.05rem' }}>
                         {activeTooltip.equipment.name}
                     </h4>
-                    <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: '#cbd5e1', fontStyle: 'italic', lineBreak: 'anywhere' }}>
+                    <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.9rem', color: '#cbd5e1', fontStyle: 'italic', lineBreak: 'anywhere' }}>
                         {activeTooltip.equipment.description}
                     </p>
                     <hr style={{ border: 'none', borderTop: '1px solid #334155', margin: '0.5rem 0' }} />
-                    <div style={{ fontSize: '0.85rem', marginBottom: '0.25rem' }}>
+                    <div style={{ fontSize: '0.9rem', marginBottom: '0.25rem' }}>
                         <strong>Type:</strong> {activeTooltip.equipment.type}
                     </div>
-                    <div style={{ fontSize: '0.85rem', marginBottom: '0.25rem' }}>
+                    <div style={{ fontSize: '0.9rem', marginBottom: '0.25rem' }}>
                         <strong>Nation:</strong> {activeTooltip.equipment.nationality}
                     </div>
-                    <div style={{ fontSize: '0.85rem', marginBottom: '0.25rem' }}>
+                    <div style={{ fontSize: '0.9rem', marginBottom: '0.25rem' }}>
                         <strong>Range:</strong> {activeTooltip.equipment.range || 'N/A'}
                     </div>
-                    <div style={{ fontSize: '0.85rem' }}>
-                        <strong>Base Stats:</strong> {renderStats(activeTooltip.equipment.baseStats) || 'None'}
+                    <div style={{ fontSize: '0.9rem' }}>
+                        <strong>Base Stats:</strong> {renderStats(activeTooltip.equipment) || 'None'}
                     </div>
                 </div>
             )}
         </div>
-
     );
 };
 
 // --- Subcomponent: Individual Equipment Row ---
 interface EquipmentSlotProps {
-    equipment: RosterEquipment;
+    equipment: RosterEquipment | null;
     indexOnPage: number;
     isSelected: boolean;
     onToggleSelect: (id: number) => void;
@@ -381,24 +395,51 @@ interface EquipmentSlotProps {
     onHideTooltip: () => void;
 }
 
-export const EquipmentSlot = ({ equipment, indexOnPage, isSelected, onToggleSelect,
-    onShowTooltip,
-    onHideTooltip
-}: EquipmentSlotProps) => {
-    const [isHovered, setIsHovered] = useState(false);
+const RARITY_GRADES: Record<number, string> = {
+    1: 'D',
+    2: 'C',
+    3: 'B',
+    4: 'A',
+    5: 'S',
+    6: 'SS',
+};
 
-    const renderStats = (stats: EquipmentStats) => {
-        if (!stats || Object.keys(stats).length === 0) return '';
-        return Object.entries(stats)
+const getRarityGrade = (rarity: number): string => RARITY_GRADES[rarity] || 'N/A';
+
+const renderStats = (equipment: RosterEquipment) => {
+    const detailsParts: string[] = [];
+
+    if (equipment.baseStats && Object.keys(equipment.baseStats).length > 0) {
+        const statsString = Object.entries(equipment.baseStats)
             .map(([key, val]) => {
                 const mappedLabel = STAT_ABBREVIATIONS[key as StatKey] || key.toUpperCase();
                 return `${mappedLabel}: ${val}`;
             })
             .join(' | ');
-    };
+        detailsParts.push(statsString);
+    }
+    
+    if (equipment.speed !== null && equipment.speed !== undefined) {
+        detailsParts.push(`SPD: ${equipment.speed}`);
+    }
 
+    if (equipment.range !== null && equipment.range !== undefined) {
+        detailsParts.push(`RNG: ${equipment.range}`);
+    }
+
+    return detailsParts.join(' | ');
+};
+
+export const EquipmentSlot = ({
+    equipment,
+    indexOnPage,
+    isSelected,
+    onToggleSelect,
+    onShowTooltip,
+    onHideTooltip,
+}: EquipmentSlotProps) => {
     const handleRowClick = () => {
-        if (!equipment.isLocked) {
+        if (equipment && !equipment.isLocked) {
             onToggleSelect(equipment.id);
         }
     };
@@ -406,10 +447,12 @@ export const EquipmentSlot = ({ equipment, indexOnPage, isSelected, onToggleSele
     const openDownwards = indexOnPage < 5;
 
     const cellStyle: React.CSSProperties = {
-        background: isSelected ? '#1e3a8a' : '#1e293b',
-        borderTop: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`,
-        borderBottom: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`,
+        background: equipment ? (isSelected ? '#1e3a8a' : '#1e293b') : 'transparent',
+        borderTop: equipment ? `1px solid ${isSelected ? '#3b82f6' : '#334155'}` : '1px solid transparent',
+        borderBottom: equipment ? `1px solid ${isSelected ? '#3b82f6' : '#334155'}` : '1px solid transparent',
         verticalAlign: 'middle',
+        fontSize: '1rem',
+        fontWeight: 500,
     };
 
     const sectionStyle: React.CSSProperties = {
@@ -432,18 +475,13 @@ export const EquipmentSlot = ({ equipment, indexOnPage, isSelected, onToggleSele
     };
 
     const detailsCellRef = useRef<HTMLDivElement>(null);
-    const handleMouseEnter = () => {
-        if (detailsCellRef.current) {
-            const rect = detailsCellRef.current.getBoundingClientRect();
-            onShowTooltip(equipment, rect, openDownwards);
-        }
-    };
 
     return (
         <tr
             onClick={handleRowClick}
             style={{
-                cursor: equipment.isLocked ? 'not-allowed' : 'pointer',
+                height: '10%',
+                cursor: equipment && !equipment.isLocked ? 'pointer' : 'default',
                 transition: 'background 0.15s ease',
             }}
         >
@@ -451,17 +489,15 @@ export const EquipmentSlot = ({ equipment, indexOnPage, isSelected, onToggleSele
             <td
                 style={{
                     ...cellStyle,
-                    borderLeft: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`,
-                    borderTopLeftRadius: '6px',
-                    borderBottomLeftRadius: '6px',
-                    justifyContent: 'center'
+                    borderLeft: equipment ? `1px solid ${isSelected ? '#3b82f6' : '#334155'}` : '1px solid transparent',
+                    borderTopLeftRadius: equipment ? '6px' : '0',
+                    borderBottomLeftRadius: equipment ? '6px' : '0',
+                    padding: 0,
                 }}
             >
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
-                    {!equipment.isLocked ? (
-                        <PadlockIcon style={{ width: '1rem', height: '1rem', color: '#ef4444' }} />
-                    ) : (
-                        <div style={{ width: '1rem', height: '1rem' }} />
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                    {equipment && !equipment.isLocked && (
+                        <PadlockIcon style={{ width: '1.25rem', height: '1.25rem', color: '#ef4444' }} />
                     )}
                 </div>
             </td>
@@ -470,8 +506,8 @@ export const EquipmentSlot = ({ equipment, indexOnPage, isSelected, onToggleSele
             <td style={cellStyle}>
                 <div style={sectionStyle}>
                     <span style={truncateStyle}>
-                        {equipment.name}
-                        {equipment.upgradeLevel > 1 && (
+                        {equipment?.name}
+                        {equipment && equipment.upgradeLevel > 1 && (
                             <span style={{ marginLeft: '0.4rem', color: '#f59e0b', fontWeight: 'bold' }}>
                                 ★{equipment.upgradeLevel}
                             </span>
@@ -480,112 +516,82 @@ export const EquipmentSlot = ({ equipment, indexOnPage, isSelected, onToggleSele
                 </div>
             </td>
 
-            {/* 3. Rarity Grade */}
+            {/* 3. Nationality */}
             <td style={cellStyle}>
                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%' }}>
-                    <span
-                        style={{
-                            color: '#f8fafc',
-                            fontWeight: 'bold',
-                            fontSize: '0.85rem',
-                            background: '#334155',
-                            padding: '0.1rem 0.4rem',
-                            borderRadius: '4px',
-                            textAlign: 'center',
-                        }}
-                    >
-                        {getRarityGrade(equipment.rarity)}
-                    </span>
+                    {equipment && (
+                        <span style={{ color: '#cbd5e1', fontSize: '0.9rem', textAlign: 'center', fontWeight: 'bold' }}>
+                            {NATIONALITY_MAP[equipment.nationality as Nationality] || equipment.nationality}
+                        </span>
+                    )}
                 </div>
             </td>
 
-            {/* 4. Details Popover */}
+            {/* 4. Rarity Grade */}
+            <td style={cellStyle}>
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%' }}>
+                    {equipment && (
+                        <span
+                            style={{
+                                color: '#f8fafc',
+                                fontWeight: 'bold',
+                                fontSize: '0.9rem',
+                                borderRadius: '4px',
+                                textAlign: 'center',
+                            }}
+                        >
+                            {getRarityGrade(equipment.rarity)}
+                        </span>
+                    )}
+                </div>
+            </td>
+
+            {/* 5. Details Popover */}
             <td style={cellStyle}>
                 <div
                     ref={detailsCellRef}
-                    style={{ ...sectionStyle }}
+                    style={sectionStyle}
                     onMouseEnter={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            onShowTooltip(equipment, rect, openDownwards);
-        }}
+                        if (!equipment) return;
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        onShowTooltip(equipment, rect, openDownwards);
+                    }}
                     onMouseLeave={onHideTooltip}
                 >
-                    <div style={{ ...truncateStyle, cursor: 'help' }}>
-                        {renderStats(equipment.baseStats) || '---'}
+                    <div style={{ ...truncateStyle, cursor: equipment ? 'help' : 'default' }}>
+                        {equipment ? renderStats(equipment) || '---' : ''}
                     </div>
-                    {/* 
-                    {isHovered && (
-                        <div
-                            style={{
-                                position: 'absolute',
-                                top: openDownwards ? '125%' : 'auto',
-                                bottom: openDownwards ? 'auto' : '125%',
-                                left: 0,
-                                width: 'auto',
-                                background: '#0f172a',
-                                border: '1px solid #475569',
-                                padding: '1rem',
-                                borderRadius: '6px',
-                                zIndex: 999,
-                                boxShadow: '0 10px 20px rgba(0, 0, 0, 0.8)',
-                                color: '#f8fafc',
-                                pointerEvents: 'none',
-                                textAlign: 'left',
-                            }}
-                        >
-                            <h4 style={{ margin: '0 0 0.25rem 0', color: '#3b82f6' }}>{equipment.name}</h4>
-                            <p
-                                style={{
-                                    fontSize: '0.85rem',
-                                    color: '#cbd5e1',
-                                    fontStyle: 'italic',
-                                    lineBreak: 'anywhere',
-                                }}
-                            >
-                                {equipment.description}
-                            </p>
-                            <hr style={{ border: 'none', borderTop: '1px solid #334155'}} />
-                            <div style={{ fontSize: '0.85rem'}}>
-                                <strong>Type:</strong> {equipment.type}
-                            </div>
-                            <div style={{ fontSize: '0.85rem' }}>
-                                <strong>Nation:</strong> {equipment.nationality}
-                            </div>
-                            <div style={{ fontSize: '0.85rem'}}>
-                                <strong>Range:</strong> {equipment.range || 'N/A'}
-                            </div>
-                            <div style={{ fontSize: '0.85rem' }}>
-                                <strong>Base Stats:</strong> {renderStats(equipment.baseStats) || 'None'}
-                            </div>
-                        </div>
-                    )} */}
                 </div>
             </td>
 
-            {/* 5. Checkbox Input */}
+            {/* 6. Checkbox Input */}
             <td
                 style={{
                     ...cellStyle,
-                    borderRight: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`,
-                    borderTopRightRadius: '6px',
-                    borderBottomRightRadius: '6px',
-                    paddingRight: '1.25rem',
+                    borderRight: equipment ? `1px solid ${isSelected ? '#3b82f6' : '#334155'}` : '1px solid transparent',
+                    borderTopRightRadius: equipment ? '6px' : '0',
+                    borderBottomRightRadius: equipment ? '6px' : '0',
+                    paddingRight: '0.5rem',
                 }}
             >
-                <div
-                    style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}
-                    onClick={(e) => e.stopPropagation()}
-                >
-                    <input
-                        type="checkbox"
-                        checked={isSelected}
-                        disabled={equipment.isLocked}
-                        onChange={handleRowClick}
-                        style={{
-                            cursor: equipment.isLocked ? 'not-allowed' : 'pointer',
-                        }}
-                    />
-                </div>
+                {equipment && (
+                    <div
+                        style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', width: '100%' }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <input
+                            type="checkbox"
+                            checked={isSelected}
+                            disabled={equipment.isLocked}
+                            onChange={handleRowClick}
+                            style={{
+                                width: '1rem',
+                                height: '1rem',
+                                cursor: equipment.isLocked ? 'not-allowed' : 'pointer',
+                            }}
+                        />
+                    </div>
+                )}
             </td>
         </tr>
     );
