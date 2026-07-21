@@ -104,17 +104,18 @@ export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
             transform: activePanel !== 'NONE' ? 'translateX(0)' : 'translateX(100%)',
           }}
         >
-          <div className={styles.gantryPanelHeader}>
-            <h2 className={styles.gantryPanelTitle}>
+          {/* <div className={styles.gantryPanelHeader}>
+            <h2 className={styles.gantryPanelTitle}> 
+              <button onClick={() => setActivePanel('NONE')} className={styles.gantryDismissButton}>
+                Dismiss Panel
+              </button>
               {activePanel === 'CONSTRUCT_SHIP' && 'Shipyard Bay'}
               {activePanel === 'DISASSEMBLE_SHIP' && 'Disassembly Yard'}
               {activePanel === 'CONSTRUCT_EQUIPMENT' && 'Hardware Foundry'}
               {activePanel === 'DISASSEMBLE_EQUIPMENT' && 'Salvage Converter'}
-              <button onClick={() => setActivePanel('NONE')} className={styles.gantryDismissButton}>
-                Dismiss
-              </button>
+             
             </h2>
-          </div>
+          </div> */}
 
           <div className={styles.gantryPanelScrollBody}>
             {activePanel === 'CONSTRUCT_SHIP' && (

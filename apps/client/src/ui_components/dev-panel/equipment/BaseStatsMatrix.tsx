@@ -109,7 +109,7 @@ export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", basel
     const [showCustomTray, setShowCustomTray] = React.useState(false);
     const [customBase, setCustomBase] = React.useState(0);
     
-    const baseStats = ['firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'];
+    const baseStats = ['firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck', "accuracy"];
     // Helper function to apply adjustments to all base stats simultaneously
     const adjustAllStats = (baseDelta: number) => {
 

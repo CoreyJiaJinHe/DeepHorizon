@@ -20,6 +20,11 @@
   --border-color: #cbd5e1;
   --accent-color: #3b82f6;
 
+  /* --- SEMANTIC STATE TOKENS --- */
+  --color-error: #dc2626;
+  --color-success: #2563eb;
+  --color-warning: #d97706;
+
   /* --- FIXED: THEME PALETTE OVERLAY MATRIX ADDITIONS --- */
   --bg-overlay: #f8fafc;
   --bg-home-hub: radial-gradient(circle, #2563eb 0%, #1d4ed8 100%);
@@ -45,6 +50,11 @@
   --border-color: #1a2e5c;
   --accent-color: #38bdf8;
 
+  /* --- SEMANTIC STATE TOKENS --- */
+  --color-error: #ef4444;
+  --color-success: #38bdf8;
+  --color-warning: #f59e0b;
+
   /* --- FIXED: THEME PALETTE OVERLAY MATRIX ADDITIONS --- */
   --bg-overlay: #0c1427;
   --bg-home-hub: radial-gradient(circle, #2563eb 0%, #1d4ed8 100%);
@@ -69,6 +79,11 @@
   
   --border-color: #b5b48f;
   --accent-color: #c2410c;
+
+  /* --- SEMANTIC STATE TOKENS --- */
+  --color-error: #991b1b;
+  --color-success: #1d4ed8;
+  --color-warning: #b45309;
 
   /* --- FIXED: THEME PALETTE OVERLAY MATRIX ADDITIONS --- */
   --bg-overlay: #ededcf;

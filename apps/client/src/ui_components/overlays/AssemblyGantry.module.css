@@ -142,7 +142,7 @@
 }
 .gantryDismissButton {
     position: absolute;
-    right: 0; /* Pins it to the far right of .gantryPanelHeader */
+    left: 0; /* Pins it to the far right of .gantryPanelHeader */
     background: var(--bg-sub-bar, #1c2638);
     color: var(--color-text, #ffffff);
     border: 1px solid var(--border-color, #243146);

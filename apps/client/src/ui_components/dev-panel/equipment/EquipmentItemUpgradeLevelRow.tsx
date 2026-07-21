@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {FodderBlueprintTemplateBrowser} from './FodderBlueprintTemplateBrowser'
 import styles from './EquipmentItemUpgradeLevelRow.module.css'
 
-import { CORE_RESOURCES, SECONDARY_CORE_RESOURCES, OTHER_RESOURCES } from "@deephorizon/shared"
+import { CORE_RESOURCES, SECONDARY_CORE_RESOURCES, OTHER_RESOURCES, STAT_FIELDS_MATRIX} from "@deephorizon/shared"
 import type { EquipmentFamilyData, SchemaConfig } from './types';
 const CORE_UPGRADE_RESOURCES = [...CORE_RESOURCES, 'development_material', 'improvement_material'];
 
@@ -11,18 +11,6 @@ const ALL_POSSIBLE_RESOURCES = [
     ...CORE_RESOURCES, ...SECONDARY_CORE_RESOURCES, ...OTHER_RESOURCES
 ];
 
-
-const ALL_POSSIBLE_STATS = [
-    { key: 'hp', label: 'HP' },
-    { key: 'firepower', label: 'Firepower' },
-    { key: 'torpedo', label: 'Torpedo' },
-    { key: 'aa', label: 'Anti-Air' },
-    { key: 'armor', label: 'Armor' },
-    { key: 'evasion', label: 'Evasion' },
-    { key: 'asw', label: 'ASW' },
-    { key: 'los', label: 'LOS' },
-    { key: 'luck', label: 'Luck' }
-];
 
 interface EquipmentItemUpgradeLevelRowProps {
     uIdx: number;
@@ -220,17 +208,17 @@ export function EquipmentItemUpgradeLevelRow({
 
                         {/* TAB 2: COMBAT STATS */}
                         {sections.stats && currentActiveTab === 'stats' && (
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
-                                {ALL_POSSIBLE_STATS.map(({ key, label }) => (
-                                    <div key={key} style={{ display: 'flex', alignItems: 'center', background: '#1a202c', padding: '2px 6px', borderRadius: '3px', border: '1px solid #2d3748' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px' }}>
+                                {STAT_FIELDS_MATRIX.map(({ baseKey, label }) => (
+                                    <div key={baseKey} style={{ display: 'flex', alignItems: 'center', background: '#1a202c', padding: '2px 6px', borderRadius: '3px', border: '1px solid #2d3748' }}>
                                         <span style={{ fontSize: '10px', color: '#cbd5e0', flexGrow: 1 }}>{label}</span>
                                         <input
                                             type="number"
                                             placeholder="0"
-                                            value={upg.stats?.[key] ?? ''}
+                                            value={upg.stats?.[baseKey] ?? ''}
                                             onChange={(e) => {
                                                 const val = e.target.value === '' ? 0 : Number(e.target.value);
-                                                handleUpdateTierValue(uIdx, 'stats', key, val);
+                                                handleUpdateTierValue(uIdx, 'stats', baseKey, val);
                                             }}
                                             style={{ ...styles.input, width: '45px', padding: '2px', marginBottom: 0, fontSize: '11px', textAlign: 'center' }}
                                         />

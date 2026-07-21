@@ -45,6 +45,55 @@ export const STAT_KEY = [
     "asw",
     "los",
     "luck",
+    "accuracy"
 ] as const
 
 export type StatKey = typeof STAT_KEY[number];
+
+// 1. Full Display Labels mapped directly to StatKey
+export const STAT_LABELS: Record<StatKey, string> = {
+    hp: "HP",
+    firepower: "Firepower",
+    torpedo: "Torpedo",
+    aa: "Anti-Air",
+    armor: "Armor",
+    evasion: "Evasion",
+    asw: "Anti-Sub",
+    los: "Scout/LOS",
+    luck: "Luck Roll",
+    accuracy: "Accuracy",
+};
+
+export const STAT_CAP_KEYS = {
+    hp: 'capHP',
+    firepower: 'capFirepower',
+    torpedo: 'capTorpedo',
+    aa: 'capAA',
+    armor: 'capArmor',
+    evasion: 'capEvasion',
+    asw: 'capASW',
+    los: 'capLOS',
+    luck: 'capLuck',
+    accuracy: 'capAcc',
+} as const satisfies Record<StatKey, string>;
+
+export type CapStatKey = typeof STAT_CAP_KEYS[StatKey];
+
+export const STAT_FIELDS_MATRIX = STAT_KEY.map((baseKey) => ({
+    baseKey,
+    capKey: STAT_CAP_KEYS[baseKey],
+    label: STAT_LABELS[baseKey],
+}));
+
+export const STAT_ABBREVIATIONS: Record<StatKey, string> = {
+    hp: "HP",
+    firepower: "FP",
+    torpedo: "TRP",
+    aa: "AA",
+    armor: "AR",
+    evasion: "EVA",
+    asw: "ASW",
+    los: "LoS",
+    luck: "LCK",
+    accuracy: "ACC",
+};

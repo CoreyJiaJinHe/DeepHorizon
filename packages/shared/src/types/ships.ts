@@ -116,7 +116,7 @@ export const SHIP_FILTER_GROUPS: Record<Exclude<FilterCategory, "ALL">, FilterGr
         types: ["battleship", "battlecruiser"]
     },
     CARRIER: {
-        label: "Carriers",
+        label: "CV",
         types: ["aircraft_carrier", "light_aircraft_carrier", "modern_aircraft_carrier"] 
     },
     CA: {
@@ -129,11 +129,11 @@ export const SHIP_FILTER_GROUPS: Record<Exclude<FilterCategory, "ALL">, FilterGr
     },
     
     DD: {
-        label: "DD/DDG",
+        label: "DD/E",
         types: ["destroyer", "destroyer_escort"]
     },
     SUB: {
-        label: "SS/SSN",
+        label: "SS/N",
         types: ["submarine", "nuclear_submarine"]
     },
     COASTAL_TB: {

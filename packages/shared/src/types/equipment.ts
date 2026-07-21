@@ -81,3 +81,32 @@ export const EQUIPMENT_TAG = [
 ] as const
 
 export type EquipmentTag = typeof EQUIPMENT_TAG[number]
+
+export const EQUIPMENT_TAG_LABELS: Record<EquipmentTag, string> = {
+    airborne: "Airborne",
+    anti_sub: "Anti-Sub",
+    radar: "Radar",
+    recon: "Recon",
+    fighter: "Fighter",
+    dive_bomber: "Dive Bomber",
+    bomber: "Bomber",
+    torpedo_bomber: "Torpedo Bomber",
+    main_gun_small: "Main Gun (S)",
+    main_gun_medium: "Main Gun (M)",
+    main_gun_large: "Main Gun (L)",
+    torpedo: "Torpedo",
+    secondary_gun_small: "Secondary Gun (S)",
+    secondary_gun_medium: "Secondary Gun (M)",
+    highangle_gun: "High-Angle Gun",
+    aa_gun: "AA Gun",
+    landing_craft: "Landing Craft",
+    auxiliary: "Auxiliary",
+    auxiliary_resource: "Auxiliary Resource",
+    drum: "Drum",
+    special_ammo: "Special Ammo",
+    armor: "Armor",
+    crew: "Crew",
+    shell: "Shell",
+    other: "Other",
+    special: "Special"
+};
