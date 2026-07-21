@@ -229,6 +229,7 @@ export const EquipmentDisassemblyPanel = ({
                 boxSizing: 'border-box',
             }}
         >
+            <h2 style ={{fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0'}}>Equipment Recycler</h2>
             {/* Table Container */}
             <div style={{ width: '100%', flex: 1, minHeight: 0, overflow: 'hidden' }}>
                 <table

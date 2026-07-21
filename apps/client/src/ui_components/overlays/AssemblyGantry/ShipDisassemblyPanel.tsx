@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import styles from './ShipDisassemblyPanel.module.css';
 import { SHIP_FILTER_GROUPS, type FilterCategory } from '@deephorizon/shared'
 import { Toggle } from '../components/ReusableToggleButton'
@@ -91,6 +91,9 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
     const [selectedShipIds, setSelectedShipIds] = useState<number[]>([]);
     const [stripEquipment, setStripEquipment] = useState<boolean>(true);
 
+    const ITEMS_PER_PAGE = 10;
+    const [currentPage, setCurrentPage] = useState<number>(0);
+
     useEffect(() => {
         const fetchPlayerShipRoster = async () => {
             setIsLoading(true);
@@ -138,6 +141,7 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
             return [...prev, playerShipId];
         });
     };
+
     // Submit batch disassembly to backend
     const handleDisassembleBatch = async () => {
         if (selectedShipIds.length === 0) return;
@@ -168,15 +172,49 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
         }
     };
 
-
     // Use the exact FilterCategory type and keys from the shared object
     const allFilterKeys = Object.keys(SHIP_FILTER_GROUPS) as Exclude<FilterCategory, "ALL">[];
     const [activeFilters, setActiveFilters] = useState<Exclude<FilterCategory, "ALL">[]>(allFilterKeys);
 
+    useEffect(() => {
+        setCurrentPage(0);
+    }, [activeFilters]);
+
     // Filter the roster dynamically on render using activeFilters
-    const filteredRoster = playerRoster.filter(ship =>
-        activeFilters.some(key => SHIP_FILTER_GROUPS[key]?.types.includes(ship.shipType))
-    );
+    const filteredRoster = useMemo(() => {
+        return playerRoster.filter(ship =>
+            activeFilters.some(key => SHIP_FILTER_GROUPS[key]?.types.includes(ship.shipType))
+        );
+    }, [playerRoster, activeFilters]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredRoster.length / ITEMS_PER_PAGE));
+
+    const displayedRoster = useMemo(() => {
+        return filteredRoster.slice(
+            currentPage * ITEMS_PER_PAGE,
+            (currentPage + 1) * ITEMS_PER_PAGE
+        );
+    }, [filteredRoster, currentPage]);
+
+    const paddedRoster = useMemo(() => {
+        const padded: (RosterShip | null)[] = [...displayedRoster];
+        while (padded.length < ITEMS_PER_PAGE) {
+            padded.push(null);
+        }
+        return padded;
+    }, [displayedRoster]);
+
+    const handleWheelPagination = (e: React.WheelEvent) => {
+        if (totalPages <= 1) return;
+
+        if (e.deltaY > 0 && currentPage < totalPages - 1) {
+            e.preventDefault();
+            setCurrentPage((prev) => prev + 1);
+        } else if (e.deltaY < 0 && currentPage > 0) {
+            e.preventDefault();
+            setCurrentPage((prev) => prev - 1);
+        }
+    };
 
     // Master Toggle State for "All Ships"
     const isAllActive = activeFilters.length === allFilterKeys.length;
@@ -197,14 +235,27 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
                 : [...prev, key]
         );
     };
+
     console.log(stripEquipment)
+
     return (
         <>
-            <div style={{ display: 'flex' }}>
-                <div className="disassembly-panel" style={{}}>
+            <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr auto', // Sibling takes remaining space (1fr), right component auto-fits content width
+                alignItems: 'stretch',           // Forces ALL grid children to match the height of the tallest item
+                width: '100%',
+                height: '100%', // Use 100% so it fits strictly inside its parent frame
+                overflow: 'hidden'
+            }}>
+                <div className="disassembly-panel" onWheel={handleWheelPagination} style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    height: '100%',
+                    boxSizing: 'border-box'
+                }}>
                     <h2 style={{ fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0', color: 'var(--color-text, #0f172a)' }}>Disassembly Yard</h2>
-                    {/* <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
-                </div> */}
+
                     {/* Filter Buttons rendering in exact insertion order */}
                     <div className="disassembly-panel-filter-buttons-header" style={{
                         width: '100%',
@@ -239,7 +290,7 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
                     </div>
 
                     {error && <div style={{ color: 'var(--color-error, #dc2626)', marginBottom: '15px' }}>{error}</div>}
-                    {/* 4. Map filteredRoster to create the cards */}
+
                     {filteredRoster.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '30px', color: 'var(--color-text-muted, #888)' }}>
                             No ships matching this filter.
@@ -273,33 +324,45 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
                                 <div style={{ ...COL_WIDTHS.range, textAlign: 'center' }}>Range</div>
                             </div>
 
-                            {filteredRoster.map((ship) => (
-                                <ShipDisassemblyCard
-                                    key={ship.playerShipId}
-                                    playerShipId={ship.playerShipId}
-                                    isSelected={selectedShipIds.includes(ship.playerShipId)}
-                                    onClickCallback={handleSelectShip}
-                                    shipData={{
-                                        name: ship.name,
-                                        launchYear: ship.launchYear || 1900,
-                                        shipType: ship.shipType,
-                                        nationality: ship.nationality,
-                                        hp: ship.currentHp,
-                                        fp: ship.currentFirepower,
-                                        tp: ship.currentTorpedo,
-                                        aa: ship.currentAa,
-                                        armor: ship.currentArmor,
-                                        speed: ship.speed,
-                                        range: ship.range,
-                                        isLocked: ship.isLocked,
-                                        equipment: ship.equipment || []
-                                    }}
-                                />
-                            ))}
+                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '4px' }}>
+                                {paddedRoster.slice(0, 10).map((ship, idx) => (
+                                    ship ? (
+                                        <div key={ship.playerShipId} style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
+                                            <ShipDisassemblyCard
+                                                playerShipId={ship.playerShipId}
+                                                isSelected={selectedShipIds.includes(ship.playerShipId)}
+                                                onClickCallback={handleSelectShip}
+                                                shipData={{
+                                                    name: ship.name,
+                                                    launchYear: ship.launchYear || 1900,
+                                                    shipType: ship.shipType,
+                                                    nationality: ship.nationality,
+                                                    hp: ship.currentHp,
+                                                    fp: ship.currentFirepower,
+                                                    tp: ship.currentTorpedo,
+                                                    aa: ship.currentAa,
+                                                    armor: ship.currentArmor,
+                                                    speed: ship.speed,
+                                                    range: ship.range,
+                                                    isLocked: ship.isLocked,
+                                                    equipment: ship.equipment || []
+                                                }}
+                                            />
+                                        </div>
+                                    ) : (
+                                        <div style={{ ...ROW_STYLE, width: '100%', height: '100%', visibility: 'hidden' }} />
+                                    )
+                                ))}
+                            </div>
                         </div>
                     )}
+
+                    <div style={{ fontSize: '0.875rem', marginTop: 'auto', paddingTop: '8px', color: 'var(--color-text-muted, #666)' }}>
+                        Page {filteredRoster.length === 0 ? 0 : currentPage + 1} of {totalPages} (Scroll to page)
+                    </div>
                 </div>
-                <div style={{ width: '100%', border: '1px solid var(--border-color, #ccc)', padding: '10px', display: 'flex', flexDirection: 'column', background: 'var(--bg-surface, transparent)' }}>
+
+                <div style={{ minWidth: '350px', boxSizing: 'border-box', border: '1px solid var(--border-color, #ccc)', padding: '10px', display: 'flex', flexDirection: 'column', background: 'var(--bg-surface, transparent)' }}>
                     {/* Resources Header Row with Toggle Switch placed at the end */}
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0.5rem 0' }}>
                         <h2 style={{ fontSize: '1.25rem', fontWeight: '700', margin: 0, color: 'var(--color-text, #0f172a)' }}>Resources</h2>
