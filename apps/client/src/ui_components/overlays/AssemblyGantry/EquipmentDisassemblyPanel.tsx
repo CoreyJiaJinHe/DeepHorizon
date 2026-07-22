@@ -1,15 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { STAT_ABBREVIATIONS, type EquipmentTag, EQUIPMENT_TAG_LABELS, type StatKey, NATIONALITY_MAP, type Nationality } from '@deephorizon/shared';
 import { PadlockIcon } from '../components/PadlockIcon';
-
-// --- Interfaces & Types ---
-interface EquipmentDisassemblyProps {
-    apiUrl: string;
-    isLoading: boolean;
-    setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
-    error: string | null;
-    setError: React.Dispatch<React.SetStateAction<string | null>>;
-}
+import {type BaseApiProps} from './types'
+import {usePagination} from './hooks/useTablePagination.ts'
 
 interface EquipmentStats {
     [key: string]: number | undefined;
@@ -35,8 +28,6 @@ interface RosterEquipment {
 
 type FilterTag = EquipmentTag | 'all';
 
-// --- Constants ---
-const ITEMS_PER_PAGE = 10;
 // Columns for the table (inserted 70px for Nation while keeping all existing original widths intact)
 const COLUMN_WIDTHS = ['36px', '25%', '70px', '90px', 'auto', 'max-content'];
 
@@ -55,11 +46,11 @@ export const EquipmentDisassemblyPanel = ({
     isLoading,
     setIsLoading,
     setError,
-}: EquipmentDisassemblyProps) => {
+}: BaseApiProps) => {
     const [playerEquipmentRoster, setPlayerEquipmentRoster] = useState<RosterEquipment[]>([]);
     const [selectedEquipmentIds, setSelectedEquipmentIds] = useState<number[]>([]);
     const [activeFilter, setActiveFilter] = useState<FilterTag>('all');
-    const [currentPage, setCurrentPage] = useState<number>(0);
+    // const [currentPage, setCurrentPage] = useState<number>(0);
 
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -110,24 +101,34 @@ export const EquipmentDisassemblyPanel = ({
         );
     }, [playerEquipmentRoster, activeFilter]);
 
-    // Pagination Calculations
-    const totalPages = Math.max(1, Math.ceil(filteredRoster.length / ITEMS_PER_PAGE));
 
-    const displayedRoster = useMemo(() => {
-        return filteredRoster.slice(
-            currentPage * ITEMS_PER_PAGE,
-            (currentPage + 1) * ITEMS_PER_PAGE
-        );
-    }, [filteredRoster, currentPage]);
+    const {
+        currentPage,
+        setCurrentPage,
+        totalPages,
+        paddedItems: paddedRoster,
+        handleWheelPagination,
+    } = usePagination({
+        items: filteredRoster,
+    });
+    // // Pagination Calculations
+    // const totalPages = Math.max(1, Math.ceil(filteredRoster.length / ITEMS_PER_PAGE));
 
-    // Always pad roster array to exactly 10 items so rows lock to 1/10th height
-    const paddedRoster = useMemo(() => {
-        const padded: (RosterEquipment | null)[] = [...displayedRoster];
-        while (padded.length < ITEMS_PER_PAGE) {
-            padded.push(null);
-        }
-        return padded;
-    }, [displayedRoster]);
+    // const displayedRoster = useMemo(() => {
+    //     return filteredRoster.slice(
+    //         currentPage * ITEMS_PER_PAGE,
+    //         (currentPage + 1) * ITEMS_PER_PAGE
+    //     );
+    // }, [filteredRoster, currentPage]);
+
+    // // Always pad roster array to exactly 10 items so rows lock to 1/10th height
+    // const paddedRoster = useMemo(() => {
+    //     const padded: (RosterEquipment | null)[] = [...displayedRoster];
+    //     while (padded.length < ITEMS_PER_PAGE) {
+    //         padded.push(null);
+    //     }
+    //     return padded;
+    // }, [displayedRoster]);
 
     // Disassemble Handler
     const handleDisassembleSelected = async () => {
@@ -168,18 +169,18 @@ export const EquipmentDisassemblyPanel = ({
         );
     };
 
-    // Mouse Wheel Scroll Pagination Handler
-    const handleWheelPagination = (e: React.WheelEvent) => {
-        if (totalPages <= 1) return;
+    // // Mouse Wheel Scroll Pagination Handler
+    // const handleWheelPagination = (e: React.WheelEvent) => {
+    //     if (totalPages <= 1) return;
 
-        if (e.deltaY > 0 && currentPage < totalPages - 1) {
-            e.preventDefault();
-            setCurrentPage((prev) => prev + 1);
-        } else if (e.deltaY < 0 && currentPage > 0) {
-            e.preventDefault();
-            setCurrentPage((prev) => prev - 1);
-        }
-    };
+    //     if (e.deltaY > 0 && currentPage < totalPages - 1) {
+    //         e.preventDefault();
+    //         setCurrentPage((prev) => prev + 1);
+    //     } else if (e.deltaY < 0 && currentPage > 0) {
+    //         e.preventDefault();
+    //         setCurrentPage((prev) => prev - 1);
+    //     }
+    // };
 
     // Single popover overlay state managed at top level
     const [activeTooltip, setActiveTooltip] = useState<{
@@ -359,27 +360,26 @@ export const EquipmentDisassemblyPanel = ({
                         color: '#f8fafc',
                         pointerEvents: 'none',
                         textAlign: 'left',
+                        fontSize: '0.9rem',
+
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.75rem'
                     }}
                 >
-                    <h4 style={{ margin: '0 0 0.25rem 0', color: '#3b82f6', fontSize: '1.05rem' }}>
+                    <div>
+                        <h4 style={{margin: 0, color: '#3b82f6', fontSize: '1.05rem', }}>
                         {activeTooltip.equipment.name}
                     </h4>
-                    <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.9rem', color: '#cbd5e1', fontStyle: 'italic', lineBreak: 'anywhere' }}>
+                    <p style={{ color: '#cbd5e1', fontStyle: 'italic',wordBreak:'keep-all', overflowWrap: 'break-word',}}>
                         {activeTooltip.equipment.description}
                     </p>
-                    <hr style={{ border: 'none', borderTop: '1px solid #334155', margin: '0.5rem 0' }} />
-                    <div style={{ fontSize: '0.9rem', marginBottom: '0.25rem' }}>
-                        <strong>Type:</strong> {activeTooltip.equipment.type}
                     </div>
-                    <div style={{ fontSize: '0.9rem', marginBottom: '0.25rem' }}>
-                        <strong>Nation:</strong> {activeTooltip.equipment.nationality}
-                    </div>
-                    <div style={{ fontSize: '0.9rem', marginBottom: '0.25rem' }}>
-                        <strong>Range:</strong> {activeTooltip.equipment.range || 'N/A'}
-                    </div>
-                    <div style={{ fontSize: '0.9rem' }}>
-                        <strong>Base Stats:</strong> {renderStats(activeTooltip.equipment) || 'None'}
-                    </div>
+                    <hr style={{ border: 'none', borderTop: '1px solid #334155', margin: '0.1rem' }} />
+                        <span><strong>Type:</strong> {activeTooltip.equipment.type}</span>
+                        <span><strong>Nation:</strong> {activeTooltip.equipment.nationality}</span>
+                        <span><strong>Range:</strong> {activeTooltip.equipment.range || 'N/A'}</span>
+                        <span><strong>Base Stats:</strong> {renderStats(activeTooltip.equipment) || 'None'}</span>
                 </div>
             )}
         </div>
@@ -497,7 +497,7 @@ export const EquipmentSlot = ({
                 }}
             >
                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                    {equipment && !equipment.isLocked && (
+                    {equipment && equipment.isLocked && (
                         <PadlockIcon style={{ width: '1.25rem', height: '1.25rem', color: '#ef4444' }} />
                     )}
                 </div>

@@ -2,6 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import styles from './ShipDisassemblyPanel.module.css';
 import { SHIP_FILTER_GROUPS, type FilterCategory } from '@deephorizon/shared'
 import { Toggle } from '../components/ReusableToggleButton'
+
+import {type BaseApiProps} from './types'
+import {usePagination} from './hooks/useTablePagination.ts'
+
+
 // Shared row style to keep the containers identical
 const ROW_STYLE: React.CSSProperties = {
     display: 'flex',
@@ -49,13 +54,7 @@ const getFilterButtonStyle = (isActive: boolean): React.CSSProperties => ({
     transition: 'all 0.1s ease-in-out'
 });
 
-interface ShipDisassemblyProps {
-    apiUrl: string;
-    error: string | null;
-    setError: React.Dispatch<React.SetStateAction<string | null>>;
-    isLoading: boolean;
-    setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
-}
+
 
 // Flat structure matching the backend payload
 interface RosterShip {
@@ -80,7 +79,7 @@ interface RosterShip {
     equipment: { slotIndex: number; id: number | null; code: string | null; isLocked: boolean }[];
 }
 
-export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
+export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
     apiUrl,
     error,
     setError,
@@ -91,8 +90,6 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
     const [selectedShipIds, setSelectedShipIds] = useState<number[]>([]);
     const [stripEquipment, setStripEquipment] = useState<boolean>(true);
 
-    const ITEMS_PER_PAGE = 10;
-    const [currentPage, setCurrentPage] = useState<number>(0);
 
     useEffect(() => {
         const fetchPlayerShipRoster = async () => {
@@ -176,9 +173,13 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
     const allFilterKeys = Object.keys(SHIP_FILTER_GROUPS) as Exclude<FilterCategory, "ALL">[];
     const [activeFilters, setActiveFilters] = useState<Exclude<FilterCategory, "ALL">[]>(allFilterKeys);
 
-    useEffect(() => {
-        setCurrentPage(0);
-    }, [activeFilters]);
+
+    
+    // const ITEMS_PER_PAGE = 10;
+    // const [currentPage, setCurrentPage] = useState<number>(0);
+    // useEffect(() => {
+    //     setCurrentPage(0);
+    // }, [activeFilters]);
 
     // Filter the roster dynamically on render using activeFilters
     const filteredRoster = useMemo(() => {
@@ -187,34 +188,44 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
         );
     }, [playerRoster, activeFilters]);
 
-    const totalPages = Math.max(1, Math.ceil(filteredRoster.length / ITEMS_PER_PAGE));
+    const {
+        currentPage,
+        setCurrentPage,
+        totalPages,
+        paddedItems: paddedRoster,
+        handleWheelPagination,
+    } = usePagination({
+        items: filteredRoster
+    });
 
-    const displayedRoster = useMemo(() => {
-        return filteredRoster.slice(
-            currentPage * ITEMS_PER_PAGE,
-            (currentPage + 1) * ITEMS_PER_PAGE
-        );
-    }, [filteredRoster, currentPage]);
+    // const totalPages = Math.max(1, Math.ceil(filteredRoster.length / ITEMS_PER_PAGE));
 
-    const paddedRoster = useMemo(() => {
-        const padded: (RosterShip | null)[] = [...displayedRoster];
-        while (padded.length < ITEMS_PER_PAGE) {
-            padded.push(null);
-        }
-        return padded;
-    }, [displayedRoster]);
+    // const displayedRoster = useMemo(() => {
+    //     return filteredRoster.slice(
+    //         currentPage * ITEMS_PER_PAGE,
+    //         (currentPage + 1) * ITEMS_PER_PAGE
+    //     );
+    // }, [filteredRoster, currentPage]);
 
-    const handleWheelPagination = (e: React.WheelEvent) => {
-        if (totalPages <= 1) return;
+    // const paddedRoster = useMemo(() => {
+    //     const padded: (RosterShip | null)[] = [...displayedRoster];
+    //     while (padded.length < ITEMS_PER_PAGE) {
+    //         padded.push(null);
+    //     }
+    //     return padded;
+    // }, [displayedRoster]);
 
-        if (e.deltaY > 0 && currentPage < totalPages - 1) {
-            e.preventDefault();
-            setCurrentPage((prev) => prev + 1);
-        } else if (e.deltaY < 0 && currentPage > 0) {
-            e.preventDefault();
-            setCurrentPage((prev) => prev - 1);
-        }
-    };
+    // const handleWheelPagination = (e: React.WheelEvent) => {
+    //     if (totalPages <= 1) return;
+
+    //     if (e.deltaY > 0 && currentPage < totalPages - 1) {
+    //         e.preventDefault();
+    //         setCurrentPage((prev) => prev + 1);
+    //     } else if (e.deltaY < 0 && currentPage > 0) {
+    //         e.preventDefault();
+    //         setCurrentPage((prev) => prev - 1);
+    //     }
+    // };
 
     // Master Toggle State for "All Ships"
     const isAllActive = activeFilters.length === allFilterKeys.length;
@@ -332,21 +343,7 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyProps> = ({
                                                 playerShipId={ship.playerShipId}
                                                 isSelected={selectedShipIds.includes(ship.playerShipId)}
                                                 onClickCallback={handleSelectShip}
-                                                shipData={{
-                                                    name: ship.name,
-                                                    launchYear: ship.launchYear || 1900,
-                                                    shipType: ship.shipType,
-                                                    nationality: ship.nationality,
-                                                    hp: ship.currentHp,
-                                                    fp: ship.currentFirepower,
-                                                    tp: ship.currentTorpedo,
-                                                    aa: ship.currentAa,
-                                                    armor: ship.currentArmor,
-                                                    speed: ship.speed,
-                                                    range: ship.range,
-                                                    isLocked: ship.isLocked,
-                                                    equipment: ship.equipment || []
-                                                }}
+                                                shipData={ship}
                                             />
                                         </div>
                                     ) : (
@@ -435,22 +432,7 @@ import { NATIONALITY_MAP, type Nationality, SHIP_TYPE_MAP, type ShipType } from 
 
 interface ShipDisassemblyCardProps {
     playerShipId: number;
-    shipData: {
-        shipType: ShipType;
-        name: string;
-        launchYear: number;
-        hp: number;
-        fp: number;
-        tp: number;
-        aa: number;
-        armor: number;
-        speed: string;
-        range: string;
-        nationality: Nationality;
-        // The only two fields we added to enforce the lock constraints:
-        isLocked: boolean;
-        equipment: { isLocked: boolean }[];
-    };
+    shipData: RosterShip;
     isSelected: boolean;
     onClickCallback: (playerShipId: number) => void;
 }
@@ -467,15 +449,7 @@ export const ShipDisassemblyCard: React.FC<ShipDisassemblyCardProps> = ({
 
     // 2. Convert keys to abbreviated versions
     const shipCardData = {
-        name: shipData.name,
-        launchYear: shipData.launchYear,
-        hp: shipData.hp,
-        fp: shipData.fp,
-        tp: shipData.tp,
-        aa: shipData.aa,
-        armor: shipData.armor,
-        speed: shipData.speed,
-        range: shipData.range,
+        ...shipData,
         shipType: SHIP_TYPE_MAP[shipData.shipType] || shipData.shipType || '??',
         nationality: NATIONALITY_MAP[shipData.nationality] || shipData.nationality || 'UNK',
     };
@@ -539,11 +513,11 @@ export const ShipDisassemblyCard: React.FC<ShipDisassemblyCardProps> = ({
             </div>
             {/* Columns 5 through 12: Remaining Stats */}
             <div style={{ ...COL_WIDTHS.year, textAlign: 'center', color: 'var(--color-text-muted, inherit)' }}>({shipCardData.launchYear})</div>
-            <div style={{ ...COL_WIDTHS.hp, textAlign: 'center' }}>{shipCardData.hp}</div>
-            <div style={{ ...COL_WIDTHS.fp, textAlign: 'center' }}>{shipCardData.fp}</div>
-            <div style={{ ...COL_WIDTHS.tp, textAlign: 'center' }}>{shipCardData.tp}</div>
-            <div style={{ ...COL_WIDTHS.aa, textAlign: 'center' }}>{shipCardData.aa}</div>
-            <div style={{ ...COL_WIDTHS.armor, textAlign: 'center' }}>{shipCardData.armor}</div>
+            <div style={{ ...COL_WIDTHS.hp, textAlign: 'center' }}>{shipCardData.maxHp}</div>
+            <div style={{ ...COL_WIDTHS.fp, textAlign: 'center' }}>{shipCardData.currentFirepower}</div>
+            <div style={{ ...COL_WIDTHS.tp, textAlign: 'center' }}>{shipCardData.currentTorpedo}</div>
+            <div style={{ ...COL_WIDTHS.aa, textAlign: 'center' }}>{shipCardData.currentAa}</div>
+            <div style={{ ...COL_WIDTHS.armor, textAlign: 'center' }}>{shipCardData.currentArmor}</div>
             <div style={{ ...COL_WIDTHS.speed, textAlign: 'center' }}>{shipCardData.speed}</div>
             <div style={{ ...COL_WIDTHS.range, textAlign: 'center' }}>{shipCardData.range}</div>
             {/* Visual lock indicators */}
