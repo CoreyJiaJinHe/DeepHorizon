@@ -103,7 +103,7 @@ export class AuthService {
 
     static async logout(sessionToken: string) {
         // FIXED: Using SHA-256 hash token helper instead of slow Argon2
-        const sessionTokenHash = this.hashToken(sessionToken);
+        const sessionTokenHash = AuthService.hashToken(sessionToken);
 
         // Wrapped in a transaction for database consistency
         await db.transaction(async (tx) => {
@@ -135,7 +135,7 @@ export class AuthService {
     }
 
     static async getCurrentUser(sessionToken: string) {
-        const sessionTokenHash = this.hashToken(sessionToken);
+        const sessionTokenHash = AuthService.hashToken(sessionToken);
 
         // 1. Check the ACTIVE table only
         const [activeSession] = await db

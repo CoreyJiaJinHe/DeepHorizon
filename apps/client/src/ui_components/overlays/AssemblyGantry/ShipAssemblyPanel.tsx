@@ -1,37 +1,43 @@
 import React, { useState, useEffect } from 'react';
 import styles from './ShipAssemblyPanel.module.css';
 import { ResourceInputPanel, type ResourceInputState } from '../components/ResourceInputPanel';
-import {PlusIcon} from '../components/PlusIcon'
-import {PadlockIcon} from '../components/PadlockIcon'
-import {type BaseApiPropsRareEarthsExtended} from './types'
+import { PlusIcon } from '../components/PlusIcon'
+import { PadlockIcon } from '../components/PadlockIcon'
+import { type BaseApiPropsRareEarthsExtended } from './types'
 
 
 const SlotTimer: React.FC<{ endsAt: string | number | null | undefined }> = ({ endsAt }) => {
-        
+    // 1. Pass target endsAt explicitly to avoid referencing out-of-scope variables
+    const calculateTimeLeft = (targetEndsAt: string | number | null | undefined) => {
+        if (!targetEndsAt) return '';
+        const difference = +new Date(targetEndsAt) - +new Date();
+        if (difference <= 0) return 'Complete';
 
-    const [timeLeft, setTimeLeft] = useState('');
+        const hrs = Math.floor(difference / (1000 * 60 * 60));
+        const mins = Math.floor((difference / 1000 / 60) % 60);
+        const secs = Math.floor((difference / 1000) % 60);
+
+        return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    };
+
+    // 2. Wrap in an inline arrow function so calculateTimeLeft receives the 'endsAt' prop on mount
+    const [timeLeft, setTimeLeft] = useState(() => calculateTimeLeft(endsAt));
 
     // Safely format the local string, falling back to empty if endsAt is missing
     const localEndTimeString = endsAt ? new Date(endsAt).toLocaleString() : '';
-    
+
     useEffect(() => {
         // If there's no endsAt, we don't need to run an interval
+        
         if (!endsAt) return;
-        const updateTimer = () => {
-            const difference = +new Date(endsAt) - +new Date();
-            if (difference <= 0) {
-                setTimeLeft('Complete');
-                return;
-            }
-            const hrs = Math.floor(difference / (1000 * 60 * 60));
-            const mins = Math.floor((difference / 1000 / 60) % 60);
-            const secs = Math.floor((difference / 1000) % 60);
 
-            setTimeLeft(`${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`);
-        };
+        // Recalculate immediately when endsAt prop updates
+        setTimeLeft(calculateTimeLeft(endsAt));
 
-        updateTimer();
-        const interval = setInterval(updateTimer, 1000);
+        const interval = setInterval(() => {
+            setTimeLeft(calculateTimeLeft(endsAt));
+        }, 1000);
+
         return () => clearInterval(interval);
     }, [endsAt]);
 
@@ -41,7 +47,6 @@ const SlotTimer: React.FC<{ endsAt: string | number | null | undefined }> = ({ e
         </div>
     );
 };
-
 
 export interface ShipyardSlot {
     shipyardIndex: number;
@@ -74,12 +79,13 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
                     method: 'GET',
                     credentials: 'include',
                 });
-                
+
                 if (!response.ok) {
                     throw new Error(`Failed to fetch slots: ${response.statusText}`);
                 }
 
                 const data = await response.json();
+                    console.log(data.slots)
 
                 if (data.success && Array.isArray(data.slots)) {
                     // Store the full array of 10 slots
@@ -89,7 +95,6 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
                     const unlockedCount = data.slots.filter(
                         (slot: any) => slot.availability !== 'locked'
                     ).length;
-                    console.log(shipyardSlots)
                     setUnlockedSlotsCount(unlockedCount);
                 } else {
                     throw new Error("Invalid API response format");
@@ -127,9 +132,15 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
     };
     const handleOccupiedSlotClick = (index: number, slot: any) => {
         console.log(`Occupied Bay Clicked (Index: ${index}). Hook endpoint for cancellation/acceleration next here.`, slot);
-        // This is prepared for your next route requirement.
-        claimConstruct(index)
-        console.log("A ship has been constructed.")
+
+        const isAlreadyComplete = slot?.endsAt ? (new Date(slot.endsAt).getTime() - Date.now() <= 0) : false;
+        if (isAlreadyComplete) {
+            claimConstruct(index);
+            console.log("A ship has been constructed.");
+        } else {
+            // Reuse selectedSlotIndex to track the clicked occupied bay
+            setSelectedSlotIndex(index);
+        }
     };
 
 
@@ -152,21 +163,29 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
             }
 
             const data = await response.json();
+            const slot = data.data
+            const targetIndex = slot.shipyardIndex ?? selectedSlotIndex;
 
             // Expected Data return format structure:
             // { shipyardIndex: X, startedAt: ISO, endsAt: ISO, displayDurationSeconds: Y }
             setShipyardSlots((prevSlots) => {
                 const copy = [...prevSlots];
-                copy[data.shipyardIndex] = {
-                    ...copy[data.shipyardIndex],
+
+                copy[targetIndex] = {
+                    ...copy[targetIndex],
                     availability: 'occupied',
-                    startedAt: data.startedAt,
-                    endsAt: data.endsAt,
-                    displayDurationSeconds: data.displayDurationSeconds
+                    // Explicitly fall back to data fields or structural payload if nested
+                    startedAt: slot.startedAt ?? new Date().toISOString(),
+                    endsAt: slot.endsAt,
+                    displayDurationSeconds: slot.displayDurationSeconds ?? 0,
+                    shipTemplateCode: slot.shipTemplateCode ?? copy[targetIndex].shipTemplateCode,
                 };
                 return copy;
             });
 
+            // Close the panel after starting construction
+            setIsPanelOpen(false);
+            setSelectedSlotIndex(null);
         } catch (err) {
             console.error("Error creating hull sequence:", err);
             throw err;
@@ -174,8 +193,19 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
     };
 
     const instantConstruct = async () => {
+        if (selectedSlotIndex === null) return;
 
-    }
+        console.log(`Executing instantConstruct for slot ${selectedSlotIndex}...`);
+
+        try {
+            // TODO: Hook up API endpoint here
+
+            // Reset slot selection and close overlay
+            setSelectedSlotIndex(null);
+        } catch (err) {
+            console.error("Error executing instant construct sequence:", err);
+        }
+    };
 
     const claimConstruct = async (index: number) => {
         console.log(index)
@@ -221,7 +251,7 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
 
     return (
         <div className={styles.shipAssemblyWrapper}>
-            <h2 style ={{fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0'}}>Shipyard</h2>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0' }}>Shipyard</h2>
             {/* Slide-out input panel element container overlay */}
             {isPanelOpen && (
                 <ResourceInputPanel
@@ -230,6 +260,14 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
                     showRareEarths={showRareEarths}
                     allowFastBuild={true}
                     onSubmit={beginConstruct}
+                />
+            )}
+            {/* Instant Finish Modal Panel */}
+            {!isPanelOpen && selectedSlotIndex !== null && (
+                <InstantConstructModal
+                    bayIndex={selectedSlotIndex}
+                    onConfirm={instantConstruct}
+                    onClose={() => setSelectedSlotIndex(null)}
                 />
             )}
             <div className={styles.shipAssemblyMetaHeader}>
@@ -276,7 +314,11 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
                                             <span className={styles.statusTextOccupied}>
                                                 {isAlreadyComplete ? 'Completed' : 'Constructing...'}
                                             </span>
-                                            <SlotTimer endsAt={slot.endsAt} />
+                                            {!isAlreadyComplete ? (
+                                                <SlotTimer endsAt={slot.endsAt} />
+                                            ) : (
+                                                <span className={styles.slotTimerCountdown}>00:00:00</span>
+                                            )}
                                         </div>
                                     ) : (
                                         <div className={styles.bayStatusIndicator}>
@@ -291,6 +333,43 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
                 </div>
             )}
 
+        </div>
+    );
+};
+
+interface InstantConstructModalProps {
+    bayIndex: number;
+    onConfirm: () => void;
+    onClose: () => void;
+}
+
+export const InstantConstructModal: React.FC<InstantConstructModalProps> = ({
+    bayIndex,
+    onConfirm,
+    onClose,
+}) => {
+    return (
+        <div className={styles.shipAssemblyOverlayBackdrop} onClick={onClose}>
+            <div className={styles.shipAssemblyOverlayCard} onClick={(e) => e.stopPropagation()}>
+                <h3 className={styles.shipAssemblyOverlayTitle}>Accelerate Construction</h3>
+
+                <p className={styles.shipAssemblyOverlayDescription}>
+                    Do you want to finish construction immediately in Bay {String(bayIndex + 1)}?
+                </p>
+
+                <div className={styles.shipAssemblyCostDisplay}>
+                    Cost: <strong>1 Instant Construct Material</strong>
+                </div>
+
+                <div className={styles.shipAssemblyOverlayButtonGroup}>
+                    <button className={styles.shipAssemblyConfirmBtn} onClick={onConfirm}>
+                        Yes
+                    </button>
+                    <button className={styles.shipAssemblyCancelBtn} onClick={onClose}>
+                        No
+                    </button>
+                </div>
+            </div>
         </div>
     );
 };

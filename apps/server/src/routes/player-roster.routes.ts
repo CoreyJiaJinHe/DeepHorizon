@@ -54,10 +54,32 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
         ,
         async (request,reply) =>{
             const userId= request.user.id
+            const { playerShipIds, stripEquipment } = request.body as {
+                playerShipIds?: number[];
+                stripEquipment?: boolean;
+            };
+            // Input Validation
+            if (!Array.isArray(playerShipIds) || playerShipIds.length === 0) {
+                return reply.status(400).send({
+                    success: false,
+                    error: "Invalid payload",
+                    message: "playerShipIds must be a non-empty array."
+                });
+            }
+
             try{
+                const response = await RosterService.deleteShipFromPlayerRoster(
+                    userId,
+                    playerShipIds,
+                    Boolean(stripEquipment)
+                );
                 
 
-
+                return reply.status(200).send({
+                    success: true,
+                    message: "Ships diassembled.",
+                    data: response
+                })
             }
             catch(error:any){
                 fastify.log.error(error, `Failed to delete ships from roster for user ${userId}`);
@@ -75,7 +97,9 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
         async (request,reply)=>{
             const userId= request.user.id
             try{
-                const playerEquipmentRoster = await RosterService.getPlayerEquipmentRoster(userId, false)
+                const playerEquipmentRoster = await RosterService.getPlayerEquipmentRoster(userId, true) 
+                //True for the disassembly equipment panel overlay.
+                //It essentially means, don't show if it is currently equipped.
                 const safePayload = JSON.parse(
                     JSON.stringify(playerEquipmentRoster, (_, value) =>
                         typeof value === "bigint" ? Number(value) : value

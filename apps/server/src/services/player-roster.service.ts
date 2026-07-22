@@ -112,12 +112,11 @@ export class PlayerRosterService {
         }
         // Wrap the entire flow in a transaction to guarantee atomic execution
         return await db.transaction(async (tx) => {
-
             // 1. Fetch matching roster entries to check lock statuses
             const matchingShips = await tx.query.rosterEntries.findMany({
                 where: and(
                     eq(rosterEntries.userId, userId),
-                    inArray(rosterEntries.id, playerShipIds)
+                    inArray(rosterEntries.playerShipId, playerShipIds)
                 )
             });
 

@@ -100,3 +100,84 @@
     height: 1.1rem;
     stroke: currentColor;
 }
+
+
+
+
+
+
+
+
+
+.shipAssemblyOverlayBackdrop {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+.shipAssemblyOverlayCard {
+    /* Fallback order: --bg-overlay -> --bg-main -> #14171d */
+    background: var(--bg-overlay, var(--bg-main, #14171d));
+    border: 1px solid var(--border-color, #2a2f3d);
+    border-radius: 6px;
+    padding: 1.5rem;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    color: var(--color-text, #ffffff);
+}
+
+.shipAssemblyOverlayTitle {
+    margin: 0 0 0.75rem 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--color-text, #ffffff);
+}
+
+.shipAssemblyOverlayDescription {
+    margin: 0 0 1rem 0;
+    font-size: 0.9rem;
+    color: var(--color-text-muted, #94a3b8);
+}
+
+.shipAssemblyCostDisplay {
+    margin-bottom: 1.25rem;
+    padding: 0.6rem 0.8rem;
+    background: var(--bg-resource, rgba(15, 23, 42, 0.6));
+    border: 1px solid var(--border-color, #2a2f3d);
+    border-radius: 4px;
+    font-size: 0.85rem;
+    color: var(--color-text, #ffffff);
+}
+
+.shipAssemblyCostDisplay strong {
+    color: var(--color-warning, #f59e0b);
+}
+
+.shipAssemblyOverlayButtonGroup {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: flex-end;
+}
+
+.shipAssemblyConfirmBtn,
+.shipAssemblyCancelBtn {
+    padding: 0.5rem 1.25rem;
+    font-weight: 600;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid transparent;
+}
+
+.shipAssemblyConfirmBtn {
+    background: var(--accent-color, #2563eb);
+    color: #ffffff;
+}
+
+.shipAssemblyCancelBtn {
+    background: var(--bg-sub-bar, rgba(0, 0, 0, 0.2));
+    border-color: var(--border-color, #2a2f3d);
+    color: var(--color-text, #ffffff);
+}
