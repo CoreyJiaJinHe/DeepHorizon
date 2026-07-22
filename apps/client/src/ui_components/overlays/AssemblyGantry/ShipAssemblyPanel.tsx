@@ -3,6 +3,7 @@ import styles from './ShipAssemblyPanel.module.css';
 import { ResourceInputPanel, type ResourceInputState } from '../components/ResourceInputPanel';
 import {PlusIcon} from '../components/PlusIcon'
 import {PadlockIcon} from '../components/PadlockIcon'
+import {type BaseApiPropsRareEarthsExtended} from './types'
 
 
 const SlotTimer: React.FC<{ endsAt: string | number | null | undefined }> = ({ endsAt }) => {
@@ -52,16 +53,7 @@ export interface ShipyardSlot {
     isComplete?: boolean;
 }
 
-interface ShipAssemblyProps {
-    apiUrl: string;
-    isLoading: boolean;
-    setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
-    error: string | null;
-    setError: React.Dispatch<React.SetStateAction<string | null>>;
-    showRareEarths: boolean; // Control flag for rare earths visibility
-}
-
-export const ShipAssemblyPanel: React.FC<ShipAssemblyProps> = ({
+export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
     apiUrl,
     isLoading,
     setIsLoading,
