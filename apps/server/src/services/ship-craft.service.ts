@@ -18,6 +18,7 @@ import { db } from '../db/client'; // Adjust path to your drizzle client
 
 export type CraftingPool = typeof craftingPoolEnum.enumValues[number];
 
+import { playerDiscoveryService } from '../utils/player-discovery.utils';
 interface CraftingInput {
     fuel: number;
     ammo: number;
@@ -447,6 +448,10 @@ export class ShipCraftService {
                 isLocked: false,
             })
             .returning();
+
+        // 1. Collect unique equipment template codes to avoid duplicate discovery calls
+        const codesToDiscover = new Set<string>();
+
         // 4. Loop through the slots and mint default items if configured
         for (const slot of defaultSlots) {
             // Some slots might be structurally open but empty by default
@@ -479,33 +484,42 @@ export class ShipCraftService {
                     slotIndex: slot.slotIndex,       // Preserves the historical index layout (0, 1, 2, etc.)
                     playerEquipmentId: newGearInstance.id
                 });
-            await this.discoverEquipment(tx, userId, slot.defaultEquipmentTemplateCode);
-            }
+            codesToDiscover.add(slot.defaultEquipmentTemplateCode);
+
+        }
+        // 5. Batch discover all unique equipment templates loaded onto this ship in a single query
+        if (codesToDiscover.size > 0) {
+            await playerDiscoveryService.discoverEquipmentBatch(
+                tx,
+                userId,
+                Array.from(codesToDiscover)
+            );
+        }
         return { 'ship': insertedShip, 'shipName': name, 'shipDescription': description };
     };
 
-    /**
-     * Safely registers an equipment template as "discovered" for a player, 
-     * but only if the equipment is flagged as craftable in the game templates.
-     * 
-     * @param tx The active database transaction context.
-     * @param userId The ID of the player discovering the equipment.
-     * @param equipmentTemplateCode The unique identifier of the equipment template.
-     */
-    public async discoverEquipment(
-        tx: any, 
-        userId: number, 
-        equipmentTemplateCode: string
-    ): Promise<void> {
-        await tx
-        .insert(playerDiscoveredEquipment)
-        .values({
-            userId,
-            equipmentTemplateCode,
-        })
-        // Safe against duplicates; silently skips if already discovered
-        .onConflictDoNothing();
-    }
+    // /**
+    //  * Safely registers an equipment template as "discovered" for a player, 
+    //  * but only if the equipment is flagged as craftable in the game templates.
+    //  * 
+    //  * @param tx The active database transaction context.
+    //  * @param userId The ID of the player discovering the equipment.
+    //  * @param equipmentTemplateCode The unique identifier of the equipment template.
+    //  */
+    // public async discoverEquipment(
+    //     tx: any, 
+    //     userId: number, 
+    //     equipmentTemplateCode: string
+    // ): Promise<void> {
+    //     await tx
+    //     .insert(playerDiscoveredEquipment)
+    //     .values({
+    //         userId,
+    //         equipmentTemplateCode,
+    //     })
+    //     // Safe against duplicates; silently skips if already discovered
+    //     .onConflictDoNothing();
+    // }
 
     public async getShipyardsforPlayer(userId: number) {
         // 1. Fetch player account capacities to calculate total allowed slots

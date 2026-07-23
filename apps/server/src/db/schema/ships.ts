@@ -55,7 +55,6 @@ export const shipTemplates = pgTable(
         rarity: integer("rarity").notNull(),
         shipType: shipTypeEnum("ship_type")
             .notNull(),
-            // .references(() => shipTypeSlotRules.shipType, { onDelete: "restrict" }),
 
         shipClass: text("ship_class"),
         isBaseForm: boolean("is_base_form").notNull().default(true),
@@ -88,9 +87,6 @@ export const shipTemplates = pgTable(
         totalAmmo: integer("total_ammo").notNull().default(0),
         weight: integer("weight").default(0),
         slotCount: integer("slot_count").notNull(),
-
-        // --- ENEMY-SPECIFIC DATA (Nullable for Players) ---
-        //baseExpWorth: integer("base_exp_worth").default(0),
 
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },
@@ -184,47 +180,6 @@ export const shipLevelExpThresholds = pgTable(
         ),
     ]
 );
-
-//I need to revisit this. Our seed-ship.ts works and inserts tiers, but we do not touch this table.
-// export const shipEvolution = pgTable(
-//     "ship_evolution",
-//     {
-//         id: serial("id").primaryKey(),
-//         fromTemplateCode: text("from_template_code")
-//             .notNull()
-//             .references(() => shipTemplates.code, { onDelete: "cascade" }),
-            
-//         toTemplateCode: text("to_template_code")
-//             .notNull()
-//             .references(() => shipTemplates.code, { onDelete: "cascade" }),
-        
-//         requiredShipLevel: integer("required_ship_level").notNull().default(1),
-//     },
-//     (t) => [
-//         uniqueIndex("ship_evolution_path_idx").on(t.fromTemplateCode, t.toTemplateCode),
-//         check("ship_evolution_level_positive_chk", sql`${t.requiredShipLevel} > 0`),
-//     ]
-// );
-
-// export const shipEvolutionUpgradeCosts = pgTable(
-//     "ship_evolution_upgrade_costs",
-//     {
-//         shipEvolutionId: integer("ship_evolution_id")
-//             .notNull()
-//             .references(() => shipEvolution.id, { onDelete: "cascade" }),
-//         resourceType: resourceTypes("resource_type").notNull(),
-//         amount: integer("amount").notNull(),
-//     },
-//     (t) => [
-//         // Composite PK: An evolution path can require multiple different resources, but only one entry per resource type
-//         primaryKey({ columns: [t.shipEvolutionId, t.resourceType] }),
-        
-//         check(
-//             "ship_evolution_upgrade_costs_amount_positive_chk",
-//             sql`${t.amount} > 0`
-//         ),
-//     ]
-// );
 
 import { resourceTypes } from "./resources";
 // =========================================================================

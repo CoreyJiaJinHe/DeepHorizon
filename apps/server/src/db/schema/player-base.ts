@@ -118,8 +118,8 @@ export const playerAccountCaps = pgTable(
         dockyardRepairBaseSlots: integer("dockyard_repair_base_slots").notNull().default(1),   // From Dockyard Level
         dockyardRepairBonusSlots: integer("dockyard_repair_bonus_slots").notNull().default(0),  // From Quests/Items
 
-        shipyardBuildBaseSlots: integer("shipyard_repair_base_slots").notNull().default(1), 
-        shipyardBuildBonusSlots: integer("shipyard_repair_bonus_slots").notNull().default(0),
+        shipyardBuildBaseSlots: integer("shipyard_build_base_slots").notNull().default(1), 
+        shipyardBuildBonusSlots: integer("shipyard_build_bonus_slots").notNull().default(0),
 
         // Expedition Auto-Rerun Duration Split (In Hours)
         expeditionAutoRerunBaseHours: integer("expedition_auto_rerun_base_hours").notNull().default(0),  // 0 means locked, scales up to 72 based on comms_hub level

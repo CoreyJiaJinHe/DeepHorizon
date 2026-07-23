@@ -272,10 +272,6 @@ export const equipmentRecipes = pgTable(
             .notNull()
             .unique()
             .references(() => equipmentTemplates.code, { onDelete: "cascade", onUpdate: "cascade" }),
-
-        // equipmentTemplateId: integer("equipment_template_id")
-        //     .primaryKey() // One row per equipment template
-        //     .references(() => equipmentTemplates.id, { onDelete: "cascade" }),
             
         fuel: integer("fuel").notNull().default(0),
         ammo: integer("ammo").notNull().default(0),

@@ -15,10 +15,7 @@ import { CORE_RESOURCES, SECONDARY_CORE_RESOURCES, OTHER_RESOURCES } from "@deep
 // 2. Safely spread them into your Drizzle enums
 // export const coreResourceTypes = pgEnum("core_resource_types", CORE_RESOURCES);
 
-// export const secondaryCoreResourceTypes = pgEnum(
-//   "secondary_core_resource_types",
-//   SECONDARY_CORE_RESOURCES
-// );
+
 
 export const resourceTypes = pgEnum("resource_types", [
   ...CORE_RESOURCES,

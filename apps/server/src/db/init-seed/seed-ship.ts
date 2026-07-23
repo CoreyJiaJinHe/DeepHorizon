@@ -69,7 +69,6 @@ export function resolveEvolutionCosts(
     explicitCosts: JsonEvolutionCost[] | undefined,
     variantCosts: JsonEvolutionCost[] | undefined,
     globalTiers: any[] | undefined,
-    classNodeCosts: JsonEvolutionCost[] | undefined
 ): JsonEvolutionCost[] {
     // 1. If explicitly defined on the mutation/tier itself, use it
     if (explicitCosts && explicitCosts.length > 0) return explicitCosts;
@@ -81,11 +80,6 @@ export function resolveEvolutionCosts(
     const matchingGlobalTier = globalTiers?.find(t => t.tierIndex === targetTierIndex);
     if (matchingGlobalTier?.evolutionCosts && matchingGlobalTier.evolutionCosts.length > 0) {
         return matchingGlobalTier.evolutionCosts;
-    }
-
-    // 4. Specifically for Tier 1, fall back to global base classNode costs if they exist
-    if (targetTierIndex === 1 && classNodeCosts && classNodeCosts.length > 0) {
-        return classNodeCosts;
     }
 
     // 5. Absolute fallback: Generic hardcoded structural tier costs
@@ -138,8 +132,6 @@ export interface UnifiedShipJsonClass {
     allowedEquipmentTypes: typeof equipmentTagEnum.enumValues[number][];
     defaultEquipmentSlots?: JsonSlotAssignment[];
 
-
-    evolutionCosts?: JsonEvolutionCost[]; // Default base costs if tiers don't specify them
     // ==========================================
     // Global Modification Blueprints
     // ==========================================
@@ -157,10 +149,10 @@ export interface UnifiedShipJsonClass {
 
     globalCustomEvolutions?: {
         tierIndex: number;
-        toClassName?: string;   
-        toVariantName?: string; 
-        toSuffix?: string;      
-        toLaunchYear?: number;  
+        toClassName: string;
+        toVariantName?: string;
+        toSuffix?: string;
+        toLaunchYear?: number;
         toNationality?: typeof nationalityEnum.enumValues[number];
         requiredShipLevel?: number;
         evolutionCosts?: JsonEvolutionCost[];
@@ -582,7 +574,6 @@ export async function seedShipFromJSON(fileContent: string) {
                 nextTier.evolutionCosts,
                 undefined, // System A is variant-agnostic
                 classNode.tiers,
-                classNode.evolutionCosts
             );
 
             if (thresholdCosts.length > 0) {
@@ -658,7 +649,6 @@ export async function seedShipFromJSON(fileContent: string) {
                     override.evolutionCosts,         // Local surgical mutations
                     variant.evolutionCosts,         // Variant-wide baseline config
                     classNode.tiers,                // Global tier blueprint arrays
-                    classNode.evolutionCosts        // Base class default fallback structures
                 );
                 
                 pendingTemplateRules.push({
