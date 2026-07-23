@@ -1,0 +1,199 @@
+# ==============================================================================
+# MASTER SHIP CLASS CONFIGURATION & SEEDING SPECIFICATION
+# ==============================================================================
+# This template documents the structural JSON layout consumed by the ship seeding
+# engine. It defines base hulls, linear progression matrices, global mutations, 
+# and localized sister-ship exception pathways.
+
+- # ============================================================================
+  # BASE CLASS PARAMETERS & FALLBACK CONTEXT (REQUIRED)
+  # ============================================================================
+  # Core identity definitions used as the layout anchor for all variants.
+  
+  shipClass: "String (Name of the hull class)"
+  shipType: "ShipTypeEnum (The baseline hull classification designation)" 
+  nationality: "nationalityEnum (The alignment or nation group)"
+  launchYear: "Number (Used as baseline calendar coordinate and fallback for all tiers)" 
+  rarity: "Number (Baseline numeric rarity scale bound)" 
+  slotCount: "Number (Total active hardware layout slots available)" 
+  speed: "ShipSpeedEnum (Class mobility rating)"
+  range: "ShipRangeEnum (Class firing range rating)"
+  
+  # --- Hull Scale Expenditure Metrics (Required) ---
+  totalFuel: "Number (Operations resource expenditure baseline)" 
+  totalAmmo: "Number (Operations resource expenditure baseline)" 
+  weight: "Number (Hull displacement tonnage scale)" 
+  
+  # --- Core Initial Performance Matrix (Required Baseline) ---
+  hp: "Number"
+  firepower: "Number"
+  torpedo: "Number"
+  aa: "Number" 
+  armor: "Number"
+  evasion: "Number"
+  asw: "Number"
+  los: "Number"
+  luck: "Number"
+  
+  # --- Hard Performance Cap Ceiling Limits (Required Baseline) ---
+  capFirepower: "Number"
+  capTorpedo: "Number"
+  capAA: "Number"
+  capArmor: "Number" 
+  capEvasion: "Number"
+  capASW: "Number"
+  capLOS: "Number"
+  capLuck: "Number"
+  
+  # --- Optional Root-Level Constraints & Flags ---
+  airplaneCount: "Number (Optional. Hangar ceiling capacity constraint; defaults to 0 if omitted)" 
+  isBaseForm: "Boolean (Optional. Manual override for base form flag; auto-derived as true for Tier 1 without mutations if omitted)"
+  
+  # --- Deployment & Layout Configurations ---
+  allowedEquipmentTypes:
+    - "EquipmentTypeEnum (Array of valid category tags permitted on this chassis)"
+    
+  defaultEquipmentSlots: 
+    - slotIndex: "Number (0-indexed layout position)" 
+      equipmentCode: "String (Valid matching equipment code)"
+      
+  # Flexible Format: Accepts Array [{ resourceType, amount }] OR Object Map { steel: 200, ammo: 200 }
+  evolutionCosts:
+    - resourceType: "ResourceTypesEnum (Target currency code)"
+      amount: "Number (Quantity required)"
+      
+  # ============================================================================
+  # SYSTEM A: GLOBAL MODIFICATION BLUEPRINTS (LINEAR MATRIX)
+  # ============================================================================
+  # Maps standard, linear progressions that apply uniformly to all sister hulls 
+  # inside this class unless explicitly bypassed or disabled by a variant.
+  
+  tiers:
+    - tierIndex: "Number (Required. Framework index; Tier 1 represents base model)" 
+      suffix: "String (Optional. Trailing modifier text appended to ship name; defaults to '')" 
+      launchYearFallback: "Number (Optional. Default target year if variant omits one; defaults to root launchYear)" 
+      requiredShipLevel: "Number (Optional. Minimum level required to unlock progression)"
+      
+      # Flexible Format: Array [{ resourceType, amount }] OR Object Map { steel: 200, ammo: 200 }
+      evolutionCosts:
+        - resourceType: "ResourceTypesEnum"
+          amount: "Number"
+          
+      statOverrides: "Partial<StatBlock> (Optional. Selective stat modifications injected into waterfall cascade)"
+      
+      defaultEquipmentSlots: 
+        - slotIndex: "Number" 
+          equipmentCode: "String" 
+          
+      allowedEquipmentTypes:
+        - "EquipmentTypeEnum (Optional. Broadens or overrides allowed equipment tags at this tier)"
+        
+      comment: "String (Optional. Structural developer or historical metadata note mapped directly into database description)" 
+
+  globalCustomEvolutions:
+    - tierIndex: "Number (Required. Global structural transition rule target index)"
+      
+      # ========================================================================
+      # CAVEAT: CLASS-WIDE TOTAL CONVERSIONS & CROSS-FILE ROUTING
+      # ========================================================================
+      # Defines a class-wide structural transformation (e.g., Battlecruiser -> Aircraft Carrier).
+      # Unlike System B's customEvolutions which targets a single ship name, this rule applies 
+      # across ALL variants in the class at this tier.
+      #
+      # If toClassName/toVariantName/toNationality are OMITTED, the rule executes a standard 
+      # class-wide refit keeping the original hull identity.
+      # Provide these fields when the entire class morphs or redirects to a layout seeded 
+      # in an entirely separate data file.
+      
+      toClassName: "String (Optional. Cross-class redirection target for class-wide hull conversions)"
+      toVariantName: "String (Optional. Cross-sister identity swap target)"
+      toNationality: "nationalityEnum (Optional. Target nation slug override for cross-file routing)"
+      
+      toSuffix: "String (Optional. Custom morph naming modifier; e.g., 'Carrier Conversion')"
+      toLaunchYear: "Number (Optional. Modernization calendar target placement year)"
+      requiredShipLevel: "Number (Optional. Minimum level standard required to unlock conversion)"
+      
+      evolutionCosts:
+        - resourceType: "ResourceTypesEnum"
+          amount: "Number"
+          
+      statOverrides: "Partial<StatBlock> (Optional. Morph variance transformations applied to converted baseline)"
+      defaultEquipmentSlots:
+        - slotIndex: "Number"
+          equipmentCode: "String"
+      comment: "String (Optional. Structural developer note mapped into database description)"
+
+  # ============================================================================
+  # SYSTEM B: VARIATIONS / SISTER VESSELS (OPTIONAL ARRAY)
+  # ============================================================================
+  # Defines independent unique units. Captures individual historical quirks and 
+  # contains localized graph rules to execute surgical redirects out of System A.
+  # IF OMITTED: Engine automatically constructs a single variant using root class parameters.
+  
+  variants:
+    - name: "String (Required. The specific vessel's distinct identity name)"
+      launchYear: "Number (Required. Explicit historical launch calendar date for this unique hull)" 
+      suffix: "String (Optional. Localized naming modifier)"
+      nationality: "nationalityEnum (Optional. Variant nation overwrite)"
+      
+      # --- Sister-Specific Flat Performance Quirks (Optional) ---
+      # Accepts ANY stat property override (e.g., hp, firepower, luck, capLuck, speed, totalFuel).
+      luck: "Number (Optional localized adjustment variance mapping)" 
+      capLuck: "Number (Optional localized adjustment variance mapping)"
+      
+      # --- Structural Routing Overrides ---
+      disabledTiers:
+        - "Number (Optional. Array of tierIndexes this specific hull terminates before or skips)"
+        
+      tierLaunchYears:
+        string_tierIndex: "Number (Optional. Key-value overwrite supplying explicit dates per refit tier state)" 
+        
+      allowedEquipmentTypes:
+        - "EquipmentTypeEnum (Optional. Localized slot category overrides)"
+        
+      defaultEquipmentSlots:
+        - slotIndex: "Number"
+          equipmentCode: "String"
+          
+      evolutionCosts:
+        - resourceType: "ResourceTypesEnum"
+          amount: "Number"
+          
+      customEvolutions: 
+        - tierIndex: "Number (Required. Explicit tier index this localized exception pathway mutates)" 
+          
+          # ====================================================================
+          # CAVEAT: SURGICAL / SINGLE-SHIP HYBRID ROUTING RULES
+          # ====================================================================
+          # Defines a targeted conversion for ONLY this specific ship variant (e.g., Rule-breaker
+          # end-tier refit or single-vessel conversion).
+          # 
+          # If the fields below are OMITTED, the engine naturally defaults to the current 
+          # variant's name, class, and nationality. Use this default behavior for standard 
+          # refits that keep the ship's original identity.
+          # 
+          # Provide these fields ONLY if this specific unit morphs or redirects to a layout 
+          # seeded in an entirely separate data file.
+          
+          toClassName: "String (Optional. Cross-class redirection target to shift file layout anchors completely)"
+          toVariantName: "String (Optional. Cross-sister identity swap target)"
+          toNationality: "nationalityEnum (Optional. Explicit lookup helper to accurately derive external target code slugs)"
+          
+          toSuffix: "String (Optional. Custom morph naming modifier; e.g., 'Kai' or 'Ultra')" 
+          toLaunchYear: "Number (Optional. Precise chronology timeline adjustment year overwrite)" 
+          requiredShipLevel: "Number (Optional)"
+          
+          evolutionCosts:
+            - resourceType: "ResourceTypesEnum" 
+              amount: "Number" 
+              
+          statOverrides: "Partial<StatBlock> (Optional. Morph variance transformations applied to upgraded chassis baseline)"
+          
+          defaultEquipmentSlots:
+            - slotIndex: "Number" 
+              equipmentCode: "String" 
+              
+          allowedEquipmentTypes:
+            - "EquipmentTypeEnum (Optional)"
+            
+          comment: "String (Optional. Structural developer or historical metadata note mapped directly into database description)"
