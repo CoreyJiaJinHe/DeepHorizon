@@ -12,10 +12,9 @@ import {
     unique
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { resourceTypes } from "./resources";
 import { users } from "./users";
 
-import {facilityTypeEnum} from './enums'
+import {facilityTypeEnum, allResourceTypes as ResourceTypes} from './enums'
 
 // export const facilityTypeEnum = pgEnum("facility_type", [
 //     "armoury",        // Controls equipment storage capacity
@@ -90,7 +89,7 @@ export const facilityUpgradeCosts = pgTable(
         facilityUpgradeTemplateId: integer("facility_upgrade_template_id")
             .notNull()
             .references(() => facilityUpgradeTemplates.id, { onDelete: "cascade" }),
-        resourceType: resourceTypes("resource_type").notNull(),
+        resourceType: ResourceTypes("resource_type").notNull(),
         amount: integer("amount").notNull(),
     },
     (t) => ({

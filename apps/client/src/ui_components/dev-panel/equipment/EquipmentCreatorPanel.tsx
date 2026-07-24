@@ -3,7 +3,12 @@ import { EquipmentItemManager } from './EquipmentItemManager';
 import { EvolutionLinksManager } from './EvolutionLinksManager'
 import { type Nationality } from "@deephorizon/shared"
 import styles from './EquipmentCreatorPanel.module.css';
-import { type EquipmentData, type EquipmentFamilyData, type EvolutionLink, type SchemaConfig } from './types'
+import {
+    type EquipmentData,
+    type EquipmentFamilyData,
+    type EvolutionLink,
+    type SchemaConfig
+} from './types';
 
 interface EquipmentCreatorPanelProps {
     apiUrl: string;
@@ -12,7 +17,7 @@ interface EquipmentCreatorPanelProps {
 export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
 
     const [statusMsg, setStatusMsg] = useState('');
-    const [equipmentFamilyList, setEquipmentFamilyList] = useState<any[]>([]);
+    const [equipmentFamilyList, setEquipmentFamilyList] = useState<EquipmentFamilyData[]>([]);
 
     const [schema, setSchema] = useState<SchemaConfig>({
         nationalities: [],
@@ -24,16 +29,16 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         resourceTypes: []
     });
 
-    const [equipmentData, setEquipmentData] = useState({
+    const [equipmentData, setEquipmentData] = useState<EquipmentFamilyData>({
         groupCode: '',
         type: '',
         behaviorKey: 'none',
-        range: '',
-        speed: '',
+        range: undefined,
+        speed: undefined,
         serviceYear: 1900,
         nationality: 'Unknown' as Nationality,
-        items: [] as EquipmentData[],
-        evolutionLinks: [] as EvolutionLink[]
+        items: [],
+        evolutionLinks: []
     });
 
     useEffect(() => {
@@ -90,26 +95,26 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         fetchEquipment();
     }, [apiUrl, equipmentData.type]);
 
-    const handleLoadEquipmentToWorkspace = (family: any) => {
+    const handleLoadEquipmentToWorkspace = (family: EquipmentFamilyData) => {
         // Rehydrate state + restore transient UI block flags for nested equipment items
-        const hydratedItems = (family.items || []).map((item: any) => ({
+        const hydratedItems: EquipmentData[] = (family.items || []).map((item) => ({
             ...item,
-            hasStats: !!item.stats && Object.keys(item.stats).length > 0,
-            hasRecipe: !!item.recipe && Object.keys(item.recipe).length > 0,
-            hasUpgrades: Array.isArray(item.upgrades) && item.upgrades.length > 0,
+            baseStats: item.baseStats || {},
+            recipeCosts: item.recipeCosts || {},
+            upgradeTiers: item.upgradeTiers || [],
+            fodderCosts: item.fodderCosts || [],
         }));
 
         setEquipmentData({
             ...family,
             items: hydratedItems,
-            // Fallback default arrays if omitted from raw json data
             evolutionLinks: family.evolutionLinks || [],
             behaviorKey: family.behaviorKey || 'none',
-            range: family.range || '',
-            speed: family.speed || ''
+            range: family.range ?? undefined,
+            speed: family.speed ?? undefined,
         });
 
-        setStatusMsg(`Loaded ${family.groupCode} equipment family into configuration workspace.`);
+        setStatusMsg(`Loaded ${family.groupCode} equipment family into workspace.`);
     };
 
     // Handlers for Items
@@ -148,13 +153,22 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         e.preventDefault();
         setStatusMsg('Compiling layout to target unified schema...');
 
-        const groupCodePrefix = equipmentData.groupCode;
         // Map evolution codes seamlessly into: `${groupCode}_${itemSubCode}`
-        const finalizedEvolutionLinks: EvolutionLink[] = equipmentData.evolutionLinks
-            .map((link) => ({
-                from: link.from ? `${groupCodePrefix}_${link.from}` : '',
-                to: link.to ? `${groupCodePrefix}_${link.to}` : ''
-            }))
+        // Clean links: Avoid double prefixing if code already starts with groupCode
+        const rawEvolutionLinks = equipmentData.evolutionLinks ?? [];
+        const groupCode = equipmentData.groupCode.toLowerCase();
+
+        const finalizedEvolutionLinks: EvolutionLink[] = rawEvolutionLinks
+            .map((link) => {
+                const formatCode = (code: string) => {
+                    if (!code) return '';
+                    return code.startsWith(groupCode) ? code : `${groupCode}_${code}`;
+                };
+                return {
+                    from: formatCode(link.from),
+                    to: formatCode(link.to),
+                };
+            })
             .filter((l) => l.from !== '' && l.to !== '');
 
         // Map component form fields to accurate API fields
@@ -210,50 +224,48 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
 
     // Simple fuzzy matching helper: checks if all characters of 'query' 
     // appear sequentially within 'targetStr'
-    const fuzzyMatch = (query: string, targetStr: string | undefined | null): boolean => {
-        if (!targetStr) return false;
-        const target = targetStr.toLowerCase();
-        const search = query.toLowerCase();
+    // const fuzzyMatch = (query: string, targetStr: string | undefined | null): boolean => {
+    //     if (!targetStr) return false;
+    //     const target = targetStr.toLowerCase();
+    //     const search = query.toLowerCase();
 
-        let searchIdx = 0;
-        for (let targetIdx = 0; targetIdx < target.length; targetIdx++) {
-            if (target[targetIdx] === search[searchIdx]) {
-                searchIdx++;
-            }
-            // Move this check to the moment it matches so we don't drop out of the loop early
-            if (searchIdx === search.length) {
-                return true;
-            }
-        }
-        return false;
-    };
+    //     let searchIdx = 0;
+    //     for (let targetIdx = 0; targetIdx < target.length; targetIdx++) {
+    //         if (target[targetIdx] === search[searchIdx]) {
+    //             searchIdx++;
+    //         }
+    //         // Move this check to the moment it matches so we don't drop out of the loop early
+    //         if (searchIdx === search.length) {
+    //             return true;
+    //         }
+    //     }
+    //     return false;
+    // };
 
     const filteredEquipmentFamilies = useMemo(() => {
-    return equipmentFamilyList.filter((family) => {
-        // 1. Handle Type Filter (Enforced ONLY if showAllTypes is false AND equipmentData.type is not empty)
-        if (!showAllTypes && equipmentData.type && equipmentData.type.trim() !== '') {
-            if (family.type !== equipmentData.type) {
-                return false;
+        return equipmentFamilyList.filter((family) => {
+            // 1. Handle Type Filter (Enforced ONLY if showAllTypes is false AND equipmentData.type is not empty)
+            if (!showAllTypes && equipmentData.type && equipmentData.type.trim() !== '') {
+                if (family.type !== equipmentData.type) {
+                    return false;
+                }
             }
-        }
 
-        // 2. Handle Search Filter (Driven by the delayed debounced term)
-        const query = equipmentSearchTerm.trim().toLowerCase();
-        if (!query) return true;
+            // 2. Handle Search Filter (Driven by the delayed debounced term)
+            const query = equipmentSearchTerm.trim().toLowerCase();
+            if (!query) return true;
 
-        const matchesGroupCode = family.groupCode?.toLowerCase().includes(query);
-        const matchesNestedItems = Array.isArray(family.items) && family.items.some((item: { name: string; code: string; }) => {
-            const matchesName = item.name?.toLowerCase().includes(query);
-            const matchesCode = item.code?.toLowerCase().includes(query);
-            return matchesName || matchesCode;
+            const matchesGroupCode = family.groupCode?.toLowerCase().includes(query);
+            const matchesNestedItems = Array.isArray(family.items) && family.items.some((item: { name: string; code: string; }) => {
+                const matchesName = item.name?.toLowerCase().includes(query);
+                const matchesCode = item.code?.toLowerCase().includes(query);
+                return matchesName || matchesCode;
+            });
+
+            return matchesGroupCode || matchesNestedItems;
         });
+    }, [equipmentFamilyList, equipmentData.type, equipmentSearchTerm, showAllTypes]);
 
-        return matchesGroupCode || matchesNestedItems;
-    });
-}, [equipmentFamilyList, equipmentData.type, equipmentSearchTerm, showAllTypes]);
-
-
-    console.log("Here is the filtered list:" +filteredEquipmentFamilies)
     return (
         <div className={styles.equipmentCreatorRoot}>
             <div className={styles.equipmentCreatorHeader}>
@@ -376,7 +388,7 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                                     <input
                                         type="text"
                                         name="range"
-                                        value={equipmentData.range}
+                                        value={equipmentData.range || ''}
                                         onChange={handleInputChange}
                                         required
                                         className={styles.equipmentCreatorInput}
@@ -412,7 +424,7 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                                     <EvolutionLinksManager
                                         evolutionLinks={equipmentData.evolutionLinks || []}
                                         availableItems={equipmentData.items || []}
-                                        onUpdateLinks={(nextLinks) => setEquipmentData((prev: any) => ({ ...prev, evolutionLinks: nextLinks }))}
+                                        onUpdateLinks={(nextLinks) => setEquipmentData((prev) => ({ ...prev, evolutionLinks: nextLinks }))}
                                     />
                                 </div>
                             </div>

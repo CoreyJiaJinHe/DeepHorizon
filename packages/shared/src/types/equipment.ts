@@ -18,20 +18,6 @@ export const EQUIPMENT_RANGE = [
 ] as const
 export type EquipmentRange = typeof EQUIPMENT_RANGE[number]
 
-// export const EQUIPMENT_STAT_KEY = [
-//     "hp",
-//     "firepower",
-//     "torpedo",
-//     "aa",
-//     "armor",
-//     "evasion",
-//     "asw",
-//     "los",
-//     "luck",
-// ] as const
-
-// export type EquipmentStatkey = typeof EQUIPMENT_STAT_KEY[number];
-
 // Shared mechanic hook for unique gameplay behavior.
 // Multiple items can map to the same behavior key.
 export const EQUIPMENT_BEHAVIOR_KEY = [

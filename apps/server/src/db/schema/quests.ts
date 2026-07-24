@@ -13,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { equipmentTemplates } from "./equipment";
-import { resourceTypes } from "./resources";
+import { allResourceTypes } from "./enums";
 import { shipTemplates } from "./ships";
 
 // Quest cadence determines reset/assignment behavior.
@@ -149,7 +149,7 @@ export const questRewards = pgTable(
             .notNull()
             .references(() => questDefinitions.id, { onDelete: "cascade" }),
         rewardType: questRewardTypeEnum("reward_type").notNull(),
-        resourceType: resourceTypes("resource_type"),
+        resourceType: allResourceTypes("resource_type"),
         equipmentTemplateCode: text("equipment_template_code").references(() => equipmentTemplates.code, { onDelete: "restrict" }),
         shipTemplateCode: text("ship_template_code").references(() => shipTemplates.code, { onDelete: "restrict" }),
         amount: integer("amount").notNull().default(1),

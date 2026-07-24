@@ -1,11 +1,13 @@
 import { relations } from "drizzle-orm";
-import { shipEquipmentRestrictions, shipTemplateEquipmentSlots, shipTemplates, templateEvolutionRules } from "./ships-v2";
-import { equipmentTemplates } from "./equipment-v2";
+import { shipEquipmentRestrictions, shipTemplateEquipmentSlots, shipTemplates, classEvolutionRules, templateEvolutionRules, } from "./ships";
+import { equipmentTemplates } from "./equipment";
 
 // =========================================================================
 // RELATIONS
 // =========================================================================
-
+// =========================================================================
+// 1. SHIP TEMPLATE RELATIONS
+// =========================================================================
 export const shipTemplatesRelations = relations(shipTemplates, ({ many }) => ({
   equipmentSlots: many(shipTemplateEquipmentSlots),
   equipmentRestrictions: many(shipEquipmentRestrictions),
@@ -16,7 +18,9 @@ export const shipTemplatesRelations = relations(shipTemplates, ({ many }) => ({
     relationName: "toTemplateEvolutions",
   }),
 }));
-
+// =========================================================================
+// 2. EQUIPMENT SLOTS RELATIONS
+// =========================================================================
 export const shipTemplateEquipmentSlotsRelations = relations(
   shipTemplateEquipmentSlots,
   ({ one }) => ({
@@ -30,7 +34,10 @@ export const shipTemplateEquipmentSlotsRelations = relations(
     }),
   })
 );
-
+// =========================================================================
+// 3. TEMPLATE EVOLUTION RULES (SYSTEM B)
+// =========================================================================
+// System A is omitted because it is not needed. 
 export const templateEvolutionRulesRelations = relations(
   templateEvolutionRules,
   ({ one }) => ({
@@ -46,7 +53,9 @@ export const templateEvolutionRulesRelations = relations(
     }),
   })
 );
-
+// =========================================================================
+// 4. RESTRICTIONS RELATIONS
+// =========================================================================
 export const shipEquipmentRestrictionsRelations = relations(
   shipEquipmentRestrictions,
   ({ one }) => ({

@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { EquipmentItemCard } from './EquipmentItemCard'
 
-import { type EquipmentData, type EquipmentFamilyData, type SchemaConfig } from './types'
+import { type EquipmentData, type EquipmentFamilyData, type SchemaConfig } from './types';
 import styles from './EquipmentItemManager.module.css';
 
 interface EquipmentItemManagerProps {
@@ -26,17 +26,20 @@ export function EquipmentItemManager({ equipmentData, equipmentFamily, schema, s
                 code: '',
                 name: '',
                 description: '',
+                type: equipmentFamily.type || '', // Inherits family type by default if available
                 rarity: 1,
                 isCraftable: true,
-                stats: {}, // Correct generic Record<string, number> initialization
-                recipe: {}, // Clean optional generic Record mapping
-                upgrades: [] // Explicit tier-level arrays handling mixed levels down the chain
-            }
+                isAbyssalGear: false,
+                maxUpgradeLevel: 10,
+                statMultiplierPerLevel: 0,
+                baseStats: {},               // ✅ New: EquipmentStatsMap
+                statMilestones: [],          // ✅ New: StatMilestone[]
+                upgradeTiers: [],            // ✅ New: UpgradeTierRequirement[]
+                recipeCosts: {},             // ✅ New: ResourceCostRequirement[]
+                fodderCosts: [],             // ✅ New: FodderCostRequirement[]
+            },
         ]);
     };
-
-    // console.log("Schema")
-    // console.log(schema)
 
     return (
         <div className={styles.equipmentItemManagerRoot}>

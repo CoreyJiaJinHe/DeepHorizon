@@ -7,7 +7,8 @@ import {
     equipmentTagEnum,
     equipmentBehaviorKeyEnum,
     equipmentTemplates,
-    resourceTypes,
+    allResourceTypes as ResourceTypes,
+    ResourceTypeEnum,
     shipTemplates,
 
     shipTemplateEquipmentSlots,
@@ -22,7 +23,6 @@ import fs from 'fs/promises';
 import path from 'path';
 import { UnifiedShipJsonClass } from '../db/init-seed/seed-ship';
 import { UnifiedJsonEquipmentGroup } from '../db/init-seed/seed-equipment'
-import { equipItem } from '../modules/sorties/equipment.service';
 import { max, and, eq, lt } from 'drizzle-orm';
 
 export async function getMetaData() {
@@ -37,7 +37,7 @@ export async function getMetaData() {
         type: equipmentTemplates.type,
         name: equipmentTemplates.name
     }).from(equipmentTemplates);
-    const resourceValues = (resourceTypes as any).enumValues || [];
+    const resourceValues = (ResourceTypes as any).enumValues || [];
     // Extract the direct weapon codes array safely
     const availableTemplates = rawTemplates.map(item => ({
         code: item.code,
@@ -55,6 +55,7 @@ export async function getMetaData() {
         resourceTypes: resourceValues
     };
 }
+
 export async function grabShipJsonSeed(rawInput: any): Promise<{ success: boolean; ships?: string; error?: string }> {
     console.log(`[Retrieval Trace] Raw Input received:`, rawInput);
     // 1. Runtime Validation: Extract the string and check it against the enum values
@@ -126,57 +127,85 @@ export async function grabShipJsonSeed(rawInput: any): Promise<{ success: boolea
 }
 
 
-export async function appendShipJsonSeed(formData: any): Promise<{ success: boolean; filePath?: string; error?: string }> {
+export async function appendShipJsonSeed(
+    formData: any
+): Promise<{ success: boolean; filePath?: string; error?: string }> {
     const envPath = process.env.SHIP_DATA_PATH;
     if (!envPath) {
-        throw new Error('Missing target execution environment key: SHIP_DATA_PATH');
+        throw new Error("Missing target execution environment key: SHIP_DATA_PATH");
     }
 
+    // -------------------------------------------------------------------------
     // 1. Core Structural Validation
-    const requiredFields = ['shipClass', 'shipType', 'nationality', 'launchYear', 'rarity', 'slotCount'];
+    // -------------------------------------------------------------------------
+    const requiredFields = ["shipClass", "shipType", "nationality", "launchYear", "rarity", "slotCount"];
     for (const field of requiredFields) {
-        if (formData[field] === undefined || formData[field] === null || formData[field] === '') {
+        if (formData[field] === undefined || formData[field] === null || formData[field] === "") {
             return { success: false, error: `Validation Failed: Missing required core value '${field}'.` };
         }
     }
 
-    // Explicit validation guardrail for HP
     if (formData.hp === undefined || formData.hp === null || Number(formData.hp) <= 0) {
-        return { success: false, error: `Validation Failed: 'hp' must be provided and must be a value greater than 0.` };
+        return { success: false, error: `Validation Failed: 'hp' must be provided and must be greater than 0.` };
     }
-    // 2. Comprehensive Stat Cap Validation (Including HP)
-    const cappedStats = ['firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'];
 
+    // Comprehensive Stat Cap Validation
+    const cappedStats = ["firepower", "torpedo", "aa", "armor", "evasion", "asw", "los", "luck"];
     for (const stat of cappedStats) {
         const baseValue = formData[stat];
-        const capKey = `cap${stat === 'aa' || stat === 'los' || stat === 'asw' ? stat.toUpperCase() : stat.charAt(0).toUpperCase() + stat.slice(1)}`;
+        const capKey = `cap${stat === "aa" || stat === "los" || stat === "asw" ? stat.toUpperCase() : stat.charAt(0).toUpperCase() + stat.slice(1)}`;
         const capValue = formData[capKey];
 
         if (baseValue === undefined || baseValue === null || capValue === undefined || capValue === null) {
-            return { success: false, error: `Validation Failed: Missing stat or cap value for '${stat}'.` };
+            return { success: false, error: `Validation Failed: Missing base stat or cap value for '${stat}'.` };
         }
 
         if (Number(baseValue) > Number(capValue)) {
             return {
                 success: false,
-                error: `Validation Failed: Base stat '${stat}' (${baseValue}) cannot be greater than its cap '${capKey}' (${capValue}).`
+                error: `Validation Failed: Base stat '${stat}' (${baseValue}) exceeds its ceiling cap '${capKey}' (${capValue}).`,
             };
         }
     }
-    // 3. Tier Upgrade Path Validation
-    const evolutions = formData.classEvolutions || [];
-    for (const evo of evolutions) {
-        if (evo.requiredShipLevel === undefined || evo.requiredShipLevel === null || Number(evo.requiredShipLevel) <= 0) {
+
+    // -------------------------------------------------------------------------
+    // 2. Progression Tier & Evolution Validation
+    // -------------------------------------------------------------------------
+    const rawTiers = formData.tiers || [];
+    for (const tier of rawTiers) {
+        if (Number(tier.tierIndex) > 1 && (!tier.requiredShipLevel || Number(tier.requiredShipLevel) <= 0)) {
             return {
                 success: false,
-                error: `Validation Failed: Tier index ${evo.tierIndex} is missing a valid 'requiredShipLevel'. Every tier upgrade must specify a required level greater than 0.`
+                error: `Validation Failed: Tier index ${tier.tierIndex} requires a valid 'requiredShipLevel' greater than 0.`,
             };
         }
     }
-    const tiersExist = (formData.tiers || []).some((t: any) => Number(t.tierIndex) === 1);
+
+    // -------------------------------------------------------------------------
+    // 3. Payload Normalization
+    // -------------------------------------------------------------------------
+    const tiersExist = rawTiers.some((t: any) => Number(t.tierIndex) === 1);
+
+    const mapCosts = (costs: any) => {
+        if (!costs || !Array.isArray(costs) || costs.length === 0) return undefined;
+        return costs.map((cost: any) => ({
+            resourceType: cost.resourceType as ResourceTypeEnum,
+            amount: Number(cost.amount),
+        }));
+    };
+
+    const mapSlots = (slots: any, maxSlots: number) => {
+        if (!slots || !Array.isArray(slots) || slots.length === 0) return undefined;
+        return slots
+            .filter((slot: any) => Number(slot.slotIndex) < maxSlots)
+            .map((slot: any) => ({
+                slotIndex: Number(slot.slotIndex),
+                equipmentCode: String(slot.equipmentCode),
+            }));
+    };
 
     const unifiedClassPayload: UnifiedShipJsonClass = {
-        shipClass: formData.shipClass,
+        shipClass: String(formData.shipClass),
         shipType: formData.shipType,
         nationality: formData.nationality,
         launchYear: Number(formData.launchYear),
@@ -188,9 +217,8 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
         totalAmmo: Number(formData.totalAmmo || 0),
         weight: Number(formData.weight || 0),
         airplaneCount: Number(formData.airplaneCount || 0),
-
-        // Handle optional base form override if explicitly passed in from user form interaction
         isBaseForm: formData.isBaseForm !== undefined && formData.isBaseForm !== null ? Boolean(formData.isBaseForm) : undefined,
+
         // Base Stats
         hp: Number(formData.hp),
         firepower: Number(formData.firepower),
@@ -213,124 +241,128 @@ export async function appendShipJsonSeed(formData: any): Promise<{ success: bool
         capLuck: Number(formData.capLuck),
 
         allowedEquipmentTypes: formData.allowedEquipmentTypes || [],
+        defaultEquipmentSlots: mapSlots(formData.defaultEquipmentSlots, Number(formData.slotCount)) || [],
 
-        // Ensure slot assignments filter explicitly to match current slot count constraints
-        defaultEquipmentSlots: (formData.defaultEquipmentSlots || [])
-            .filter((slot: any) => slot.slotIndex < Number(formData.slotCount))
-            .map((slot: any) => ({
-                slotIndex: Number(slot.slotIndex),
-                equipmentCode: slot.equipmentCode
-            })),
+        // System A: Global Custom Evolutions (Total Conversions / Class Overrides)
+        globalCustomEvolutions: (formData.globalCustomEvolutions || []).length > 0
+            ? (formData.globalCustomEvolutions || []).map((evo: any) => ({
+                tierIndex: Number(evo.tierIndex),
+                toClassName: evo.toClassName || undefined,
+                toVariantName: evo.toVariantName || undefined,
+                toNationality: evo.toNationality || undefined,
+                toSuffix: evo.toSuffix || undefined,
+                toLaunchYear: evo.toLaunchYear ? Number(evo.toLaunchYear) : undefined,
+                requiredShipLevel: evo.requiredShipLevel ? Number(evo.requiredShipLevel) : undefined,
+                evolutionCosts: mapCosts(evo.evolutionCosts),
+                statOverrides: evo.statOverrides && Object.keys(evo.statOverrides).length > 0 ? evo.statOverrides : {},
+                defaultEquipmentSlots: mapSlots(evo.defaultEquipmentSlots, Number(formData.slotCount)),
+                comment: evo.comment || undefined,
+            }))
+            : undefined,
 
-        globalCustomEvolutions: (formData.globalCustomEvolutions || []),
-
-        // Reconstruct clean progression steps if built dynamically inside form workflows
+        // System A: Progression Tiers
         tiers: [
-            // Only inject tierIndex 1 if it wasn't found in the incoming form data
-            ...(!tiersExist ? [{
-                tierIndex: 1,
-                suffix: "",
-                launchYearFallback: Number(formData.launchYear),
-                statOverrides: {}
-            }] : []),
-
-            // Map and spread the rest of the dynamic elements
-            ...(formData.tiers || []).map((t: any) => ({
+            ...(!tiersExist
+                ? [
+                    {
+                        tierIndex: 1,
+                        suffix: "",
+                        launchYearFallback: Number(formData.launchYear),
+                        statOverrides: {},
+                    },
+                ]
+                : []),
+            ...rawTiers.map((t: any) => ({
                 tierIndex: Number(t.tierIndex),
                 suffix: t.suffix || "",
                 launchYearFallback: Number(t.launchYearFallback || formData.launchYear),
                 requiredShipLevel: t.requiredShipLevel ? Number(t.requiredShipLevel) : undefined,
-                evolutionCosts: (t.evolutionCosts || []).map((cost: any) => ({
-                    resourceType: cost.resourceType,
-                    amount: Number(cost.amount)
-                })),
-                allowedEquipmentTypes: t.allowedEquipmentTypes || undefined,
-                statOverrides: t.statOverrides || {}
-            }))
+                evolutionCosts: mapCosts(t.evolutionCosts),
+                allowedEquipmentTypes: t.allowedEquipmentTypes?.length > 0 ? t.allowedEquipmentTypes : undefined,
+                statOverrides: t.statOverrides || {},
+                comment: t.comment || undefined,
+            })),
         ],
 
+        // System B: Variants (Sister Ships & Localized Exception Pathways)
         variants: (formData.variants || []).map((v: any) => {
-            const allowedEquipmentTypes = v.allowedEquipmentTypes || [];
-            const disabledTiers = v.disabledTiers || [];
-            const defaultEquipmentSlots = v.defaultEquipmentSlots || [];
-            const statOverrides = v.statOverrides || {};
+            const {
+                name,
+                launchYear,
+                suffix,
+                nationality,
+                allowedEquipmentTypes,
+                disabledTiers,
+                defaultEquipmentSlots,
+                customEvolutions,
+                tierLaunchYears,
+                evolutionCosts,
+                statOverrides,
+                ...flatStatQuirks // Collects direct stat quirks like luck, capLuck, etc.
+            } = v;
 
             return {
-                name: v.name,
-                launchYear: Number(v.launchYear),
+                name: String(name),
+                launchYear: Number(launchYear),
+                suffix: suffix || undefined,
+                nationality: nationality || undefined,
+                tierLaunchYears: tierLaunchYears && Object.keys(tierLaunchYears).length > 0 ? tierLaunchYears : undefined,
+                allowedEquipmentTypes: allowedEquipmentTypes?.length > 0 ? allowedEquipmentTypes : undefined,
+                disabledTiers: disabledTiers?.length > 0 ? disabledTiers.map((tier: any) => Number(tier)) : undefined,
+                defaultEquipmentSlots: mapSlots(defaultEquipmentSlots, Number(formData.slotCount)),
+                evolutionCosts: mapCosts(evolutionCosts),
 
-                // Only save if array has items, otherwise mark undefined to drop the key
-                allowedEquipmentTypes: allowedEquipmentTypes.length > 0 ? allowedEquipmentTypes : undefined,
-                disabledTiers: disabledTiers.length > 0 ? disabledTiers.map((tier: any) => Number(tier)) : undefined,
-                defaultEquipmentSlots: defaultEquipmentSlots.length > 0
-                    ? defaultEquipmentSlots.map((slot: any) => ({
-                        slotIndex: Number(slot.slotIndex),
-                        equipmentCode: slot.equipmentCode
+                // Preserve flat stat overrides if user assigned properties directly on variant
+                ...flatStatQuirks,
+
+                customEvolutions: customEvolutions?.length > 0
+                    ? customEvolutions.map((evo: any) => ({
+                        tierIndex: Number(evo.tierIndex),
+                        toClassName: evo.toClassName || undefined,
+                        toVariantName: evo.toVariantName || undefined,
+                        toNationality: evo.toNationality || undefined,
+                        toSuffix: evo.toSuffix || undefined,
+                        toLaunchYear: evo.toLaunchYear ? Number(evo.toLaunchYear) : undefined,
+                        requiredShipLevel: evo.requiredShipLevel !== undefined && evo.requiredShipLevel !== null ? Number(evo.requiredShipLevel) : 1,
+                        evolutionCosts: mapCosts(evo.evolutionCosts),
+                        statOverrides: evo.statOverrides && Object.keys(evo.statOverrides).length > 0 ? evo.statOverrides : undefined,
+                        defaultEquipmentSlots: mapSlots(evo.defaultEquipmentSlots, Number(formData.slotCount)),
+                        allowedEquipmentTypes: evo.allowedEquipmentTypes?.length > 0 ? evo.allowedEquipmentTypes : undefined,
+                        comment: evo.comment || undefined,
                     }))
                     : undefined,
-
-                // Only save if the object actually has override properties
-                statOverrides: Object.keys(statOverrides).length > 0 ? statOverrides : undefined,
-
-                // Map custom evolutions using the exact same rule
-                customEvolutions: v.customEvolutions && v.customEvolutions.length > 0
-                    ? v.customEvolutions.map((evo: any) => {
-                        const { suffix, tierIndex, requiredShipLevel, evolutionCosts, toLaunchYear, ...restEvo } = evo;
-                        const evoStatOverrides = evo.statOverrides || {};
-                        const evoEquipmentSlots = evo.defaultEquipmentSlots || [];
-
-                        return {
-                            ...restEvo,
-                            tierIndex: Number(tierIndex),
-                            requiredShipLevel: requiredShipLevel !== undefined && requiredShipLevel !== null ? Number(requiredShipLevel) : 1,
-                            toSuffix: evo.toSuffix !== undefined ? evo.toSuffix : undefined,
-                            toLaunchYear: toLaunchYear !== undefined && toLaunchYear !== null ? Number(toLaunchYear) : undefined,
-
-                            statOverrides: Object.keys(evoStatOverrides).length > 0 ? evoStatOverrides : undefined,
-                            defaultEquipmentSlots: evoEquipmentSlots.length > 0 ? evoEquipmentSlots : undefined,
-                            evolutionCosts: (evolutionCosts || []).length > 0
-                                ? (evolutionCosts || []).map((cost: any) => ({
-                                    resourceType: cost.resourceType,
-                                    amount: Number(cost.amount)
-                                }))
-                                : undefined
-                        };
-                    })
-                    : undefined
             };
-        })
+        }),
     };
 
-    // 4. Persistence Block
-    // Resolve safe target paths using your design layout configuration parameters
+    // -------------------------------------------------------------------------
+    // 4. File System Persistence
+    // -------------------------------------------------------------------------
     const targetFolder = path.resolve(envPath);
-    const safeFileName = `${formData.shipType.toLowerCase().replace(/[\s-]/g, '_')}_generation.json`;
+    const safeFileName = `${formData.shipType.toLowerCase().replace(/[\s-]/g, "_")}_generation.json`;
     const targetFilePath = path.join(targetFolder, safeFileName);
 
     let outputCollection: UnifiedShipJsonClass[] = [];
 
     try {
-        // If file already exists, maintain file-group architecture by appending inside it
-        const fileContent = await fs.readFile(targetFilePath, 'utf8');
+        const fileContent = await fs.readFile(targetFilePath, "utf8");
         outputCollection = JSON.parse(fileContent);
     } catch {
-        // Falls back seamlessly to clean instance container initialization if file is missing
         outputCollection = [];
     }
-    // Upsert tracking
-    const existingIndex = outputCollection.findIndex(item => item.shipClass === unifiedClassPayload.shipClass);
+
+    const existingIndex = outputCollection.findIndex((item) => item.shipClass === unifiedClassPayload.shipClass);
     if (existingIndex !== -1) {
         outputCollection[existingIndex] = unifiedClassPayload;
     } else {
         outputCollection.push(unifiedClassPayload);
     }
 
-    // 3. Commit beautiful human-readable JSON onto your drive storage block
-    await fs.writeFile(targetFilePath, JSON.stringify(outputCollection, null, 4), 'utf8');
+    await fs.writeFile(targetFilePath, JSON.stringify(outputCollection, null, 4), "utf8");
 
     return {
         success: true,
-        filePath: targetFilePath
+        filePath: targetFilePath,
     };
 }
 

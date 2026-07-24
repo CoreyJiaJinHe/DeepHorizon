@@ -34,3 +34,10 @@ export const OTHER_RESOURCES = [
   "hangar_expansion_material",
   "slot_expansion_material",
 ] as const;
+
+
+export const allResourceTypes = [
+  ...CORE_RESOURCES, 
+  ...SECONDARY_CORE_RESOURCES,
+  ...OTHER_RESOURCES
+] as const;

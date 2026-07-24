@@ -10,26 +10,16 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { users } from "./users";
-import { CORE_RESOURCES, SECONDARY_CORE_RESOURCES, OTHER_RESOURCES } from "@deephorizon/shared"
+import { allResourceTypes as ResourceTypes } from "./enums"
 
 // 2. Safely spread them into your Drizzle enums
-// export const coreResourceTypes = pgEnum("core_resource_types", CORE_RESOURCES);
-
-
-
-export const resourceTypes = pgEnum("resource_types", [
-  ...CORE_RESOURCES,
-  ...SECONDARY_CORE_RESOURCES,
-  ...OTHER_RESOURCES,
-]);
-
 
 export const playerResources = pgTable(
     "player_resources",
     {
         id: serial("id").primaryKey(),
         userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-        resourceType: resourceTypes("resource_type").notNull(),
+        resourceType: ResourceTypes("resource_type").notNull(),
         amount: integer("amount").notNull().default(0),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

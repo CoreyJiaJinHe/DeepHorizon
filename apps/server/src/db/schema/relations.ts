@@ -3,17 +3,13 @@ import { users } from "./users"; // Adjust paths to your actual files
 import {
     shipTemplates,
     classEvolutionRules,
-    classEvolutionCosts,
     templateEvolutionRules,
-    templateEvolutionCosts
 } from "./ships";
 import { fleets, fleetMembers } from "./fleets";
 import { rosterEntries, shipLimitBreakEvents, shipLuckGrowthEvents } from "./roster";
 import { fleetPresetMembers, fleetPresets } from "./presets"
 import {
-    equipmentTemplates, equipmentTemplateStats,
-    equipmentTemplateUpgradeStats, equipmentTemplateUpgradeCosts,
-    equipmentTemplateUpgradeFodderCosts, equipmentEvolutions, equipmentRecipes
+    equipmentTemplates,
 } from "./equipment"
 import { worldTemplates, worldStages, worldStageNodes, worldStageRouteBranches, worldStageNodeDrops } from "./world";
 import { enemyTemplates, enemyTemplateEquipmentSlots, enemyFleets, enemyFleetMembers } from "./enemies"
@@ -209,124 +205,9 @@ export const enemyEncounterPoolFleetsRelations = relations(enemyEncounterPoolFle
 // =========================================================================
 // 1. SHIP TEMPLATE RELATIONS
 // =========================================================================
-export const shipTemplatesRelations = relations(shipTemplates, ({ many }) => ({
-    // Connects template to its explicit outbound mutation rules (System B)
-    templateEvolutions: many(templateEvolutionRules, { relationName: "from_template" }),
+export * from './ships.relations'
 
-    // Connects template to its explicit inbound mutation rules (System B)
-    templateDemotions: many(templateEvolutionRules, { relationName: "to_template" }),
-}));
-
-// =========================================================================
-// 2. SYSTEM A: CLASS EVOLUTION RELATIONS
-// =========================================================================
-export const classEvolutionRulesRelations = relations(classEvolutionRules, ({ many }) => ({
-    // Relates a class progression rule to its multi-resource costs
-    costs: many(classEvolutionCosts),
-}));
-
-export const classEvolutionCostsRelations = relations(classEvolutionCosts, ({ one }) => ({
-    // Links the specific cost line item back to its parent class rule
-    rule: one(classEvolutionRules, {
-        fields: [classEvolutionCosts.ruleId],
-        references: [classEvolutionRules.id],
-    }),
-}));
-
-// =========================================================================
-// 3. SYSTEM B: TEMPLATE EXCEPTION GRAPH RELATIONS
-// =========================================================================
-export const templateEvolutionRulesRelations = relations(templateEvolutionRules, ({ one, many }) => ({
-    // Links back to the source ship template node
-    fromTemplate: one(shipTemplates, {
-        fields: [templateEvolutionRules.fromTemplateCode],
-        references: [shipTemplates.code],
-        relationName: "from_template",
-    }),
-
-    // Links back to the target destination template node
-    toTemplate: one(shipTemplates, {
-        fields: [templateEvolutionRules.toTemplateCode],
-        references: [shipTemplates.code],
-        relationName: "to_template",
-    }),
-
-    // Relates an exception mutation rule to its specific costs
-    costs: many(templateEvolutionCosts),
-}));
-
-export const templateEvolutionCostsRelations = relations(templateEvolutionCosts, ({ one }) => ({
-    // Links the specific cost line item back to its parent template rule
-    rule: one(templateEvolutionRules, {
-        fields: [templateEvolutionCosts.ruleId],
-        references: [templateEvolutionRules.id],
-    }),
-}));
-
-
-//Equipment Upgrade/Evolution Tables
-export const equipmentTemplatesRelations = relations(equipmentTemplates, ({ many }) => ({
-    stats: many(equipmentTemplateStats),
-    upgradeStats: many(equipmentTemplateUpgradeStats),
-    resourceCosts: many(equipmentTemplateUpgradeCosts),
-    fodderCosts: many(equipmentTemplateUpgradeFodderCosts),
-
-    // Maps outward to all possible evolution paths branching from this equipment
-    // 1. Forward paths: What can this gear evolve INTO?
-    evolutions: many(equipmentEvolutions, { relationName: "sourceEquipment" }),
-
-    // 2. Backward paths: What gear did this evolve FROM?
-    evolvedFrom: many(equipmentEvolutions, { relationName: "targetEquipment" }),
-}));
-
-export const equipmentTemplateStatsRelations = relations(equipmentTemplateStats, ({ one }) => ({
-    equipmentTemplate: one(equipmentTemplates, {
-        fields: [equipmentTemplateStats.equipmentTemplateCode],
-        references: [equipmentTemplates.code],
-    }),
-}));
-
-export const equipmentTemplateUpgradeStatsRelations = relations(equipmentTemplateUpgradeStats, ({ one }) => ({
-    equipmentTemplate: one(equipmentTemplates, {
-        fields: [equipmentTemplateUpgradeStats.equipmentTemplateCode],
-        references: [equipmentTemplates.code],
-    }),
-}));
-
-export const equipmentTemplateUpgradeCostsRelations = relations(equipmentTemplateUpgradeCosts, ({ one }) => ({
-    equipmentTemplate: one(equipmentTemplates, {
-        fields: [equipmentTemplateUpgradeCosts.equipmentTemplateCode],
-        references: [equipmentTemplates.code],
-    }),
-}));
-
-export const equipmentTemplateUpgradeFodderCostsRelations = relations(equipmentTemplateUpgradeFodderCosts, ({ one }) => ({
-    equipmentTemplate: one(equipmentTemplates, {
-        fields: [equipmentTemplateUpgradeFodderCosts.equipmentTemplateCode],
-        references: [equipmentTemplates.code],
-    }),
-}));
-
-export const equipmentEvolutionsRelations = relations(equipmentEvolutions, ({ one }) => ({
-    sourceEquipment: one(equipmentTemplates, {
-        fields: [equipmentEvolutions.sourceEquipmentTemplateCode],
-        references: [equipmentTemplates.code],
-        relationName: "sourceEquipment" // Matches 'evolutions'
-    }),
-    targetEquipment: one(equipmentTemplates, {
-        fields: [equipmentEvolutions.targetEquipmentTemplateCode],
-        references: [equipmentTemplates.code],
-        relationName: "targetEquipment" // Matches 'evolvedFrom'
-    }),
-}));
-
-export const equipmentRecipesRelations = relations(equipmentRecipes, ({ one }) => ({
-    equipmentTemplate: one(equipmentTemplates, {
-        fields: [equipmentRecipes.equipmentTemplateCode],
-        references: [equipmentTemplates.code],
-    }),
-}));
-
+export * from './equipment.relations'
 
 
 //Player Equipment Relations

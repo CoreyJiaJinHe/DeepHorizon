@@ -13,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { fleets } from "./fleets";
-import { resourceTypes } from "./resources";
+import { allResourceTypes as ResourceTypes } from "./enums";
 import { users } from "./users";
 import {shipTypeEnum, equipmentTagEnum, shipStatEnum as expeditionStatKeyEnum } from './enums'
 
@@ -63,7 +63,7 @@ export const expeditionRewards = pgTable(
         expeditionTemplateId: integer("expedition_template_id")
             .notNull()
             .references(() => expeditionTemplates.id, { onDelete: "cascade" }),
-        resourceType: resourceTypes("resource_type").notNull(),
+        resourceType: ResourceTypes("resource_type").notNull(),
         baseAmount: integer("base_amount").notNull(),
     },
     (t) => ({
@@ -141,7 +141,7 @@ export const expeditionRewardModifiers = pgTable(
             .references(() => expeditionTemplates.id, { onDelete: "cascade" }),
         triggerEquipmentTag: equipmentTagEnum("trigger_equipment_tag").notNull(),
         minimumTagCount: integer("minimum_tag_count").notNull(),
-        resourceType: resourceTypes("resource_type"),
+        resourceType: ResourceTypes("resource_type"),
         bonusPercentBps: integer("bonus_percent_bps").notNull(),
         maxBonusPercentBps: integer("max_bonus_percent_bps"),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -228,7 +228,7 @@ export const playerExpeditionRunRewards = pgTable(
         playerExpeditionRunId: integer("player_expedition_run_id")
             .notNull()
             .references(() => playerExpeditionRuns.id, { onDelete: "cascade" }),
-        resourceType: resourceTypes("resource_type").notNull(),
+        resourceType: ResourceTypes("resource_type").notNull(),
         baseAmount: integer("base_amount").notNull(),
         bonusAmount: integer("bonus_amount").notNull().default(0),
         totalAmount: integer("total_amount").notNull(),

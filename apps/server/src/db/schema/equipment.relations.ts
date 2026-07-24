@@ -3,13 +3,14 @@
 // ======================================================================
 
 import { relations } from "drizzle-orm";
-import { equipmentTemplates, equipmentRecipes, equipmentTemplateUpgradeFodderCosts, equipmentEvolutions } from "./equipment-v2";
+import { equipmentTemplates, equipmentRecipes, equipmentTemplateUpgradeFodderCosts, equipmentEvolutions } from "./equipment";
 
 export const equipmentTemplatesRelations = relations(equipmentTemplates, ({ one, many }) => ({
     // 1. Crafting Recipe (1-to-1)
     recipe: one(equipmentRecipes, {
         fields: [equipmentTemplates.code],
         references: [equipmentRecipes.equipmentTemplateCode],
+        relationName: "equipmentRecipe",
     }),
 
     // 2. Fodder Costs where THIS gear is the one being upgraded (1-to-many)
@@ -32,7 +33,9 @@ export const equipmentTemplatesRelations = relations(equipmentTemplates, ({ one,
         relationName: "targetEvolution",
     }),
 }));
-
+// ----------------------------------------------------------------------
+// 2. Equipment Evolutions Relations
+// ----------------------------------------------------------------------
 export const equipmentEvolutionsRelations = relations(equipmentEvolutions, ({ one }) => ({
     sourceEquipment: one(equipmentTemplates, {
         fields: [equipmentEvolutions.sourceEquipmentTemplateCode],
@@ -45,7 +48,9 @@ export const equipmentEvolutionsRelations = relations(equipmentEvolutions, ({ on
         relationName: "targetEvolution",
     }),
 }));
-
+// ----------------------------------------------------------------------
+// 3. Fodder Costs Relations
+// ----------------------------------------------------------------------
 export const equipmentTemplateUpgradeFodderCostsRelations = relations(
     equipmentTemplateUpgradeFodderCosts,
     ({ one }) => ({
@@ -61,10 +66,13 @@ export const equipmentTemplateUpgradeFodderCostsRelations = relations(
         }),
     })
 );
-
+// ----------------------------------------------------------------------
+// 4. Recipe Relations
+// ----------------------------------------------------------------------
 export const equipmentRecipesRelations = relations(equipmentRecipes, ({ one }) => ({
     equipmentTemplate: one(equipmentTemplates, {
         fields: [equipmentRecipes.equipmentTemplateCode],
         references: [equipmentTemplates.code],
+        relationName: "equipmentRecipe",
     }),
 }));

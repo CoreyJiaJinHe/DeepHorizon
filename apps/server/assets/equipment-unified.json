@@ -1,575 +1,601 @@
 [
-    {
-        "groupCode": "wpn_dd_127mm",
-        "type": "main_gun_small",
-        "behaviorKey": "none",
-        "range": "short",
-        "serviceYear": 1928,
-        "nationality": "Japan",
-        "items": [
-            {
-                "code": "twin",
-                "name": "12.7cm Twin Gun Mount",
-                "description": "Upgradeable starter main gun vintage 1928.",
-                "rarity": 2,
-                "isCraftable": true,
-                "stats": {
-                    "firepower": 2,
-                    "aa": 1
-                },
-                "recipe": {
-                    "fuel": 100,
-                    "ammo": 150,
-                    "steel": 200,
-                    "bauxite": 0
-                },
-                "upgrades": [
-                    {
-                        "levels": "1-10",
-                        "costs": {
-                            "fuel": 30,
-                            "steel": 40
-                        }
-                    },
-                    {
-                        "levels": "10",
-                        "stats": {
-                            "firepower": 1
-                        },
-                        "fodderCosts": {
-                            "wpn_dd_127mm_twin": 1
-                        }
-                    }
-                ]
-            },
-            {
-                "code": "twin_mk2",
-                "name": "12.7cm Twin Gun Mount Mk2",
-                "description": "Advanced tracking anti-air dual purpose variant.",
-                "rarity": 3,
-                "serviceYear": 1943,
-                "isCraftable": false,
-                "stats": {
-                    "firepower": 3,
-                    "aa": 3
-                },
-                "upgrades": [
-                    {
-                        "levels": "1-6",
-                        "costs": {
-                            "fuel": 40,
-                            "steel": 60
-                        }
-                    }
-                ]
+  {
+    "groupCode": "wpn_dd_127mm",
+    "type": "main_gun_small",
+    "behaviorKey": "none",
+    "range": "short",
+    "serviceYear": 1928,
+    "nationality": "Japan",
+    "items": [
+      {
+        "code": "twin",
+        "name": "12.7cm Twin Gun Mount",
+        "description": "Upgradeable starter main gun vintage 1928.",
+        "rarity": 2,
+        "isCraftable": true,
+        "baseStats": {
+          "firepower": 2,
+          "aa": 1
+        },
+        "recipeCosts": {
+          "fuel": 100,
+          "ammo": 150,
+          "steel": 200,
+          "bauxite": 0
+        },
+        "upgradeTiers": [
+          {
+            "fromLevel": 1,
+            "toLevel": 10,
+            "resourceCosts": {
+              "fuel": 30,
+              "steel": 40
             }
+          }
         ],
-        "evolutionLinks": [
-            {
-                "from": "wpn_dd_127mm_twin",
-                "to": "wpn_dd_127mm_twin_mk2"
+        "statMilestones": [
+          {
+            "level": 10,
+            "stats": {
+              "firepower": 1
             }
-        ]
-    },
-    {
-        "groupCode": "wpn_ic_dahlgren",
-        "type": "main_gun_small",
-        "behaviorKey": "none",
-        "range": "shortest",
-        "serviceYear": 1866,
-        "nationality": "United States",
-        "items": [
-            {
-                "code": "32in_pounder",
-                "name": "32-Inch Dahlgren Pounder Cannon",
-                "description": "Start main gun vintage 1866.",
-                "rarity": 1,
-                "isCraftable": true,
-                "stats": {
-                    "firepower": 2
-                },
-                "recipe": {
-                    "fuel": 1,
-                    "ammo": 5,
-                    "steel": 10,
-                    "bauxite": 0
-                },
-                "upgrades": [
-                    {
-                        "levels": "1-10",
-                        "costs": {
-                            "ammo": 10,
-                            "steel": 10
-                        }
-                    },
-                    {
-                        "levels": "10",
-                        "stats": {
-                            "firepower": 1
-                        }
-                    }
-                ]
-            },
-            {
-                "code": "32in_pounder_mk2",
-                "name": "32-Inch Dahlgren Pounder Cannon Mk2",
-                "description": "Slightly upgraded gun vintage 1866.",
-                "rarity": 1,
-                "isCraftable": false,
-                "stats": {
-                    "firepower": 3
-                },
-                "upgrades": [
-                    {
-                        "levels": "1-10",
-                        "costs": {
-                            "ammo": 10,
-                            "steel": 10
-                        }
-                    },
-                    {
-                        "levels": "10",
-                        "stats": {
-                            "firepower": 2
-                        }
-                    }
-                ]
-            },
-            {
-                "code": "8in_pounder",
-                "name": "IX-inch Dahlgren Shell Gun",
-                "description": "The more popular Dahlgren of the time period.",
-                "rarity": 1,
-                "serviceYear": 1864,
-                "isCraftable": true,
-                "stats": {
-                    "firepower": 2
-                },
-                "recipe": {
-                    "fuel": 1,
-                    "ammo": 5,
-                    "steel": 10,
-                    "bauxite": 0
-                },
-                "upgrades": [
-                    {
-                        "levels": "1-10",
-                        "costs": {
-                            "ammo": 10,
-                            "steel": 10
-                        }
-                    },
-                    {
-                        "levels": "10",
-                        "stats": {
-                            "firepower": 1
-                        }
-                    }
-                ]
-            }
+          }
         ],
-        "evolutionLinks": [
-            {
-                "from": "wpn_ic_dahlgren_32in_pounder",
-                "to": "wpn_ic_dahlgren_32in_pounder_mk2"
-            }
+        "fodderCosts": [
+          {
+            "fromLevel": 10,
+            "toLevel": 10,
+            "fodderEquipmentTemplateCode": "wpn_dd_127mm_twin",
+            "quantity": 1
+          }
         ]
-    },
-    {
-        "groupCode": "aux_log_drum_canister",
-        "type": "auxiliary",
-        "serviceYear": 1900,
-        "nationality": "Unknown",
-        "items": [
-            {
-                "code": "",
-                "name": "Drum Canister",
-                "description": "Auxiliary logistics equipment",
-                "rarity": 2,
-                "maxUpgradeLevel": 0,
-                "isCraftable": true,
-                "recipe": {
-                    "fuel": 50,
-                    "ammo": 0,
-                    "steel": 50,
-                    "bauxite": 0
-                },
-                "stats": {}
+      },
+      {
+        "code": "twin_mk2",
+        "name": "12.7cm Twin Gun Mount Mk2",
+        "description": "Advanced tracking anti-air dual purpose variant.",
+        "rarity": 3,
+        "serviceYear": 1943,
+        "isCraftable": false,
+        "baseStats": {
+          "firepower": 3,
+          "aa": 3
+        },
+        "upgradeTiers": [
+          {
+            "fromLevel": 1,
+            "toLevel": 6,
+            "resourceCosts": {
+              "fuel": 40,
+              "steel": 60
             }
+          }
         ]
-    },
-    {
-        "groupCode": "aux_con_repair_team",
-        "type": "special",
-        "serviceYear": 1900,
-        "nationality": "Unknown",
-        "items": [
-            {
-                "code": "basic",
-                "name": "Basic Repair Team",
-                "description": "Emergency repair consumable",
-                "rarity": 3,
-                "maxUpgradeLevel": 0,
-                "isCraftable": false,
-                "stats": {}
-            },
-            {
-                "code": "advanced",
-                "name": "advanced Repair Team",
-                "description": "Emergency repair consumable",
-                "rarity": 4,
-                "maxUpgradeLevel": 0,
-                "isCraftable": false,
-                "stats": {}
-            },
-            {
-                "code": "superior",
-                "name": "Superior Repair Team",
-                "description": "Emergency repair consumable",
-                "rarity": 5,
-                "maxUpgradeLevel": 0,
-                "isCraftable": false,
-                "stats": {}
+      }
+    ],
+    "evolutionLinks": [
+      {
+        "from": "wpn_dd_127mm_twin",
+        "to": "wpn_dd_127mm_twin_mk2"
+      }
+    ]
+  },
+  {
+    "groupCode": "wpn_ic_dahlgren",
+    "type": "main_gun_small",
+    "behaviorKey": "none",
+    "range": "shortest",
+    "serviceYear": 1866,
+    "nationality": "United States",
+    "items": [
+      {
+        "code": "32in_pounder",
+        "name": "32-Inch Dahlgren Pounder Cannon",
+        "description": "Start main gun vintage 1866.",
+        "rarity": 1,
+        "isCraftable": true,
+        "baseStats": {
+          "firepower": 2
+        },
+        "recipeCosts": {
+          "fuel": 1,
+          "ammo": 5,
+          "steel": 10,
+          "bauxite": 0
+        },
+        "upgradeTiers": [
+          {
+            "fromLevel": 1,
+            "toLevel": 10,
+            "resourceCosts": {
+              "ammo": 10,
+              "steel": 10
             }
-        ]
-    },
-    {
-        "groupCode": "pln_ftr_mitsubishi_a6m",
-        "type": "fighter",
-        "behaviorKey": "initial_air_battle",
-        "serviceYear": 1940,
-        "nationality": "Japan",
-        "items": [
-            {
-                "code": "zero_t21",
-                "name": "Type 0 Fighter Model 21",
-                "description": "Legendary carrier-based fleet fighter airplane.",
-                "rarity": 3,
-                "maxUpgradeLevel": 10,
-                "isCraftable": true,
-                "recipe": {
-                    "fuel": 50,
-                    "ammo": 50,
-                    "steel": 0,
-                    "bauxite": 150
-                },
-                "stats": {
-                    "aa": 6,
-                    "evasion": 2
-                }
-            }
-        ]
-    },
-    {
-        "groupCode": "wpn_aby_127mm",
-        "type": "main_gun_small",
-        "serviceYear": 1941,
-        "nationality": "Abyssal",
-        "items": [
-            {
-                "code": "single",
-                "name": "Abyssal 12.7cm Single Gun Mount",
-                "description": "A Basic Enemy main gun",
-                "rarity": 1,
-                "maxUpgradeLevel": 10,
-                "isAbyssalGear": true,
-                "isCraftable": false,
-                "stats": {
-                    "firepower": 1
-                }
-            }
-        ]
-    },
-    {
-        "groupCode": "wpn_aby_410mm",
-        "type": "main_gun_large",
-        "behaviorKey": "none",
-        "range": "long",
-        "serviceYear": 1941,
-        "nationality": "Abyssal",
-        "items": [
-            {
-                "code": "twin",
-                "name": "Abyssal 41cm Twin Gun Mount",
-                "description": "Heavy caliber main battery utilized by Abyssal capital ships.",
-                "rarity": 4,
-                "maxUpgradeLevel": 10,
-                "isAbyssalGear": true,
-                "isCraftable": false,
-                "stats": {
-                    "firepower": 20,
-                    "aa": 4,
-                    "los": 1
-                }
-            },
-            {
-                "code": "twin_kai",
-                "name": "Abyssal 41cm Twin Gun Mount Kai",
-                "description": "An ominous, deep-sea modification of the capital battery with enhanced fire control.",
-                "rarity": 5,
-                "maxUpgradeLevel": 10,
-                "isAbyssalGear": true,
-                "isCraftable": false,
-                "stats": {
-                    "firepower": 26,
-                    "aa": 6,
-                    "los": 3,
-                    "luck": 2
-                }
-            }
+          }
         ],
-        "evolutionLinks": [
-            {
-                "from": "wpn_aby_410mm_twin",
-                "to": "wpn_aby_410mm_twin_kai"
+        "statMilestones": [
+          {
+            "level": 10,
+            "stats": {
+              "firepower": 1
             }
+          }
         ]
-    },
-    {
-        "groupCode": "pln_ftr_nakajima_a4n",
-        "type": "fighter",
-        "behaviorKey": "initial_air_battle",
-        "serviceYear": 1935,
-        "nationality": "Japan",
-        "items": [
-            {
-                "code": "type96",
-                "name": "Type 96 Fighter",
-                "description": "Pre-war operational carrier biplane fighter layout.",
-                "rarity": 2,
-                "maxUpgradeLevel": 10,
-                "isCraftable": true,
-                "recipe": {
-                    "fuel": 40,
-                    "ammo": 30,
-                    "steel": 0,
-                    "bauxite": 100
-                },
-                "stats": {
-                    "aa": 3,
-                    "evasion": 1
-                }
+      },
+      {
+        "code": "32in_pounder_mk2",
+        "name": "32-Inch Dahlgren Pounder Cannon Mk2",
+        "description": "Slightly upgraded gun vintage 1866.",
+        "rarity": 1,
+        "isCraftable": false,
+        "baseStats": {
+          "firepower": 3
+        },
+        "upgradeTiers": [
+          {
+            "fromLevel": 1,
+            "toLevel": 10,
+            "resourceCosts": {
+              "ammo": 10,
+              "steel": 10
             }
-        ]
-    },
-    {
-        "groupCode": "pln_bmr_aichi_d1a",
-        "type": "dive_bomber",
-        "behaviorKey": "surface_strike",
-        "serviceYear": 1934,
-        "nationality": "Japan",
-        "items": [
-            {
-                "code": "type96",
-                "name": "Type 96 Carrier Bomber",
-                "description": "Early dive-bomber configuration support airplane.",
-                "rarity": 2,
-                "maxUpgradeLevel": 10,
-                "isCraftable": true,
-                "recipe": {
-                    "fuel": 40,
-                    "ammo": 50,
-                    "steel": 0,
-                    "bauxite": 120
-                },
-                "stats": {
-                    "firepower": 4,
-                    "los": 1
-                }
-            },
-            {
-                "code": "val_t11",
-                "name": "Type 99 Bomber Model 11",
-                "description": "High-accuracy monoplane carrier dive bomber blueprint.",
-                "rarity": 3,
-                "maxUpgradeLevel": 10,
-                "isCraftable": true,
-                "recipe": {
-                    "fuel": 50,
-                    "ammo": 60,
-                    "steel": 10,
-                    "bauxite": 160
-                },
-                "stats": {
-                    "firepower": 7,
-                    "los": 2,
-                    "asw": 3
-                }
-            }
-        ]
-    },
-    {
-        "groupCode": "pln_torp_nakajima_b5n",
-        "type": "torpedo_bomber",
-        "behaviorKey": "torpedo_strike",
-        "serviceYear": 1937,
-        "nationality": "Japan",
-        "items": [
-            {
-                "code": "kate_t97",
-                "name": "Type 97 Torpedo Bomber",
-                "description": "Standard carrier-borne flagship torpedo strike airplane.",
-                "rarity": 3,
-                "maxUpgradeLevel": 10,
-                "isCraftable": true,
-                "recipe": {
-                    "fuel": 60,
-                    "ammo": 70,
-                    "steel": 10,
-                    "bauxite": 180
-                },
-                "stats": {
-                    "torpedo": 8,
-                    "los": 4,
-                    "asw": 2
-                }
-            }
-        ]
-    },
-    {
-        "groupCode": "wpn_ic_krupp",
-        "type": "main_gun_small",
-        "behaviorKey": "none",
-        "range": "shortest",
-        "serviceYear": 1880,
-        "nationality": "Germany",
-        "items": [
-            {
-                "code": "30.5cm_mrk_l/25",
-                "name": "30.5 cm Mantel Ring Kanone L/25",
-                "description": "Primarily used aboard the Dingyuan-class Ironclads. These guns were exceptionally large for their time and represented the advancements created as a result of an arms race between artillery and armour. ",
-                "rarity": 1,
-                "isCraftable": true,
-                "stats": {
-                    "firepower": 3
-                },
-                "recipe": {
-                    "fuel": 5,
-                    "ammo": 20,
-                    "steel": 20,
-                    "bauxite": 0
-                },
-                "upgrades": [
-                    {
-                        "levels": "1-10",
-                        "costs": {
-                            "ammo": 10,
-                            "steel": 10,
-                            "improvement_material": 1,
-                            "development_material": 1
-                        },
-                        "stats": {}
-                    },
-                    {
-                        "levels": "10",
-                        "costs": {},
-                        "stats": {
-                            "firepower": 1
-                        }
-                    }
-                ]
-            },
-            {
-                "code": "15cm_mrk_l/35",
-                "name": "15 cm Mantel Ring Kanone L/35",
-                "description": "Widely used by various navies during the late 1800s, the 15cm MRK L/35 served as a highly agile, medium-caliber counterpart for its bigger brother. It was a transitionary piece towards quick-firing artillery.",
-                "rarity": 1,
-                "isCraftable": true,
-                "stats": {},
-                "recipe": {
-                    "fuel": 5,
-                    "ammo": 20,
-                    "steel": 20,
-                    "bauxite": 0
-                },
-                "upgrades": [
-                    {
-                        "levels": "1-10",
-                        "costs": {
-                            "ammo": 10,
-                            "development_material": 1,
-                            "improvement_material": 1,
-                            "steel": 10
-                        },
-                        "stats": {}
-                    },
-                    {
-                        "levels": "10",
-                        "costs": {},
-                        "stats": {
-                            "firepower": 1
-                        }
-                    }
-                ]
-            },
-            {
-                "code": "15cm_sk_l/35",
-                "name": "15 cm Schnelladekanone Länge 35",
-                "description": "A true evolutionary milestone for the Krupp's. It is historically recognized as one of the earlier true quick-firing naval artillery pieces, turning the rate of fire from one per few minutes, to several per minute. This made the gun highly desirable in the late 1800s.",
-                "rarity": 1,
-                "isCraftable": true,
-                "stats": {
-                    "firepower": 3
-                },
-                "recipe": {
-                    "fuel": 10,
-                    "ammo": 30,
-                    "steel": 30,
-                    "bauxite": 0
-                },
-                "upgrades": [
-                    {
-                        "levels": "1-10",
-                        "costs": {
-                            "ammo": 20,
-                            "steel": 20,
-                            "improvement_material": 2,
-                            "development_material": 1
-                        },
-                        "stats": {}
-                    },
-                    {
-                        "levels": "5, 10",
-                        "costs": {},
-                        "stats": {
-                            "firepower": 1
-                        }
-                    }
-                ],
-                "serviceYear": 1892
-            }
+          }
         ],
-        "evolutionLinks": [
-            {
-                "from": "wpn_ic_krupp_15cm_mrk_l/35",
-                "to": "wpn_ic_krupp_15cm_sk_l/35"
+        "statMilestones": [
+          {
+            "level": 10,
+            "stats": {
+              "firepower": 2
             }
+          }
         ]
-    },
-    {
-        "groupCode": "wpn_aa_qf",
-        "type": "aa_gun",
-        "serviceYear": 1900,
-        "nationality": "Japan",
-        "items": [
-            {
-                "code": "1_ponder_pom_pom",
-                "name": "QF 1-pounder pom-pom",
-                "description": "The world's first autocannon, designed by Hiram Maxim in the 1890s to shatter infantry and torpedo boats. It later found a higher purpose tearing apart the skies, unleashing a steady stream of one-pound explosive shells. Its iconic 'pom-pom' rhythm strikes fear into pilots, though its canvas ammunition belts demand careful management to prevent jamming.\"",
-                "rarity": 1,
-                "isCraftable": true,
-                "stats": {
-                    "firepower": 1,
-                    "aa": 2
-                },
-                "recipe": {
-                    "fuel": 10,
-                    "ammo": 20,
-                    "steel": 10
-                },
-                "upgrades": []
+      },
+      {
+        "code": "8in_pounder",
+        "name": "IX-inch Dahlgren Shell Gun",
+        "description": "The more popular Dahlgren of the time period.",
+        "rarity": 1,
+        "serviceYear": 1864,
+        "isCraftable": true,
+        "baseStats": {
+          "firepower": 2
+        },
+        "recipeCosts": {
+          "fuel": 1,
+          "ammo": 5,
+          "steel": 10,
+          "bauxite": 0
+        },
+        "upgradeTiers": [
+          {
+            "fromLevel": 1,
+            "toLevel": 10,
+            "resourceCosts": {
+              "ammo": 10,
+              "steel": 10
             }
+          }
         ],
-        "range": "shortest"
-    }
+        "statMilestones": [
+          {
+            "level": 10,
+            "stats": {
+              "firepower": 1
+            }
+          }
+        ]
+      }
+    ],
+    "evolutionLinks": [
+      {
+        "from": "wpn_ic_dahlgren_32in_pounder",
+        "to": "wpn_ic_dahlgren_32in_pounder_mk2"
+      }
+    ]
+  },
+  {
+    "groupCode": "aux_log_drum_canister",
+    "type": "auxiliary",
+    "serviceYear": 1900,
+    "nationality": "Unknown",
+    "items": [
+      {
+        "code": "",
+        "name": "Drum Canister",
+        "description": "Auxiliary logistics equipment",
+        "rarity": 2,
+        "maxUpgradeLevel": 0,
+        "isCraftable": true,
+        "recipeCosts": {
+          "fuel": 50,
+          "ammo": 0,
+          "steel": 50,
+          "bauxite": 0
+        },
+        "baseStats": {}
+      }
+    ]
+  },
+  {
+    "groupCode": "aux_con_repair_team",
+    "type": "special",
+    "serviceYear": 1900,
+    "nationality": "Unknown",
+    "items": [
+      {
+        "code": "basic",
+        "name": "Basic Repair Team",
+        "description": "Emergency repair consumable",
+        "rarity": 3,
+        "maxUpgradeLevel": 0,
+        "isCraftable": false,
+        "baseStats": {}
+      },
+      {
+        "code": "advanced",
+        "name": "advanced Repair Team",
+        "description": "Emergency repair consumable",
+        "rarity": 4,
+        "maxUpgradeLevel": 0,
+        "isCraftable": false,
+        "baseStats": {}
+      },
+      {
+        "code": "superior",
+        "name": "Superior Repair Team",
+        "description": "Emergency repair consumable",
+        "rarity": 5,
+        "maxUpgradeLevel": 0,
+        "isCraftable": false,
+        "baseStats": {}
+      }
+    ]
+  },
+  {
+    "groupCode": "pln_ftr_mitsubishi_a6m",
+    "type": "fighter",
+    "behaviorKey": "initial_air_battle",
+    "serviceYear": 1940,
+    "nationality": "Japan",
+    "items": [
+      {
+        "code": "zero_t21",
+        "name": "Type 0 Fighter Model 21",
+        "description": "Legendary carrier-based fleet fighter airplane.",
+        "rarity": 3,
+        "maxUpgradeLevel": 10,
+        "isCraftable": true,
+        "recipeCosts": {
+          "fuel": 50,
+          "ammo": 50,
+          "steel": 0,
+          "bauxite": 150
+        },
+        "baseStats": {
+          "aa": 6,
+          "evasion": 2
+        }
+      }
+    ]
+  },
+  {
+    "groupCode": "wpn_aby_127mm",
+    "type": "main_gun_small",
+    "serviceYear": 1941,
+    "nationality": "Abyssal",
+    "items": [
+      {
+        "code": "single",
+        "name": "Abyssal 12.7cm Single Gun Mount",
+        "description": "A Basic Enemy main gun",
+        "rarity": 1,
+        "maxUpgradeLevel": 10,
+        "isAbyssalGear": true,
+        "isCraftable": false,
+        "baseStats": {
+          "firepower": 1
+        }
+      }
+    ]
+  },
+  {
+    "groupCode": "wpn_aby_410mm",
+    "type": "main_gun_large",
+    "behaviorKey": "none",
+    "range": "long",
+    "serviceYear": 1941,
+    "nationality": "Abyssal",
+    "items": [
+      {
+        "code": "twin",
+        "name": "Abyssal 41cm Twin Gun Mount",
+        "description": "Heavy caliber main battery utilized by Abyssal capital ships.",
+        "rarity": 4,
+        "maxUpgradeLevel": 10,
+        "isAbyssalGear": true,
+        "isCraftable": false,
+        "baseStats": {
+          "firepower": 20,
+          "aa": 4,
+          "los": 1
+        }
+      },
+      {
+        "code": "twin_kai",
+        "name": "Abyssal 41cm Twin Gun Mount Kai",
+        "description": "An ominous, deep-sea modification of the capital battery with enhanced fire control.",
+        "rarity": 5,
+        "maxUpgradeLevel": 10,
+        "isAbyssalGear": true,
+        "isCraftable": false,
+        "baseStats": {
+          "firepower": 26,
+          "aa": 6,
+          "los": 3,
+          "luck": 2
+        }
+      }
+    ],
+    "evolutionLinks": [
+      {
+        "from": "wpn_aby_410mm_twin",
+        "to": "wpn_aby_410mm_twin_kai"
+      }
+    ]
+  },
+  {
+    "groupCode": "pln_ftr_nakajima_a4n",
+    "type": "fighter",
+    "behaviorKey": "initial_air_battle",
+    "serviceYear": 1935,
+    "nationality": "Japan",
+    "items": [
+      {
+        "code": "type96",
+        "name": "Type 96 Fighter",
+        "description": "Pre-war operational carrier biplane fighter layout.",
+        "rarity": 2,
+        "maxUpgradeLevel": 10,
+        "isCraftable": true,
+        "recipeCosts": {
+          "fuel": 40,
+          "ammo": 30,
+          "steel": 0,
+          "bauxite": 100
+        },
+        "baseStats": {
+          "aa": 3,
+          "evasion": 1
+        }
+      }
+    ]
+  },
+  {
+    "groupCode": "pln_bmr_aichi_d1a",
+    "type": "dive_bomber",
+    "behaviorKey": "surface_strike",
+    "serviceYear": 1934,
+    "nationality": "Japan",
+    "items": [
+      {
+        "code": "type96",
+        "name": "Type 96 Carrier Bomber",
+        "description": "Early dive-bomber configuration support airplane.",
+        "rarity": 2,
+        "maxUpgradeLevel": 10,
+        "isCraftable": true,
+        "recipeCosts": {
+          "fuel": 40,
+          "ammo": 50,
+          "steel": 0,
+          "bauxite": 120
+        },
+        "baseStats": {
+          "firepower": 4,
+          "los": 1
+        }
+      },
+      {
+        "code": "val_t11",
+        "name": "Type 99 Bomber Model 11",
+        "description": "High-accuracy monoplane carrier dive bomber blueprint.",
+        "rarity": 3,
+        "maxUpgradeLevel": 10,
+        "isCraftable": true,
+        "recipeCosts": {
+          "fuel": 50,
+          "ammo": 60,
+          "steel": 10,
+          "bauxite": 160
+        },
+        "baseStats": {
+          "firepower": 7,
+          "los": 2,
+          "asw": 3
+        }
+      }
+    ]
+  },
+  {
+    "groupCode": "pln_torp_nakajima_b5n",
+    "type": "torpedo_bomber",
+    "behaviorKey": "torpedo_strike",
+    "serviceYear": 1937,
+    "nationality": "Japan",
+    "items": [
+      {
+        "code": "kate_t97",
+        "name": "Type 97 Torpedo Bomber",
+        "description": "Standard carrier-borne flagship torpedo strike airplane.",
+        "rarity": 3,
+        "maxUpgradeLevel": 10,
+        "isCraftable": true,
+        "recipeCosts": {
+          "fuel": 60,
+          "ammo": 70,
+          "steel": 10,
+          "bauxite": 180
+        },
+        "baseStats": {
+          "torpedo": 8,
+          "los": 4,
+          "asw": 2
+        }
+      }
+    ]
+  },
+  {
+    "groupCode": "wpn_ic_krupp",
+    "type": "main_gun_small",
+    "behaviorKey": "none",
+    "range": "shortest",
+    "serviceYear": 1880,
+    "nationality": "Germany",
+    "items": [
+      {
+        "code": "30.5cm_mrk_l/25",
+        "name": "30.5 cm Mantel Ring Kanone L/25",
+        "description": "Primarily used aboard the Dingyuan-class Ironclads. These guns were exceptionally large for their time and represented the advancements created as a result of an arms race between artillery and armour. ",
+        "rarity": 1,
+        "isCraftable": true,
+        "baseStats": {
+          "firepower": 3
+        },
+        "recipeCosts": {
+          "fuel": 5,
+          "ammo": 20,
+          "steel": 20,
+          "bauxite": 0
+        },
+        "upgradeTiers": [
+          {
+            "fromLevel": 1,
+            "toLevel": 10,
+            "resourceCosts": {
+              "ammo": 10,
+              "steel": 10,
+              "improvement_material": 1,
+              "development_material": 1
+            }
+          }
+        ],
+        "statMilestones": [
+          {
+            "level": 10,
+            "stats": {
+              "firepower": 1
+            }
+          }
+        ]
+      },
+      {
+        "code": "15cm_mrk_l/35",
+        "name": "15 cm Mantel Ring Kanone L/35",
+        "description": "Widely used by various navies during the late 1800s, the 15cm MRK L/35 served as a highly agile, medium-caliber counterpart for its bigger brother. It was a transitionary piece towards quick-firing artillery.",
+        "rarity": 1,
+        "isCraftable": true,
+        "baseStats": {},
+        "recipeCosts": {
+          "fuel": 5,
+          "ammo": 20,
+          "steel": 20,
+          "bauxite": 0
+        },
+        "upgradeTiers": [
+          {
+            "fromLevel": 1,
+            "toLevel": 10,
+            "resourceCosts": {
+              "ammo": 10,
+              "development_material": 1,
+              "improvement_material": 1,
+              "steel": 10
+            }
+          }
+        ],
+        "statMilestones": [
+          {
+            "level": 10,
+            "stats": {
+              "firepower": 1
+            }
+          }
+        ]
+      },
+      {
+        "code": "15cm_sk_l/35",
+        "name": "15 cm Schnelladekanone Länge 35",
+        "description": "A true evolutionary milestone for the Krupp's. It is historically recognized as one of the earlier true quick-firing naval artillery pieces, turning the rate of fire from one per few minutes, to several per minute. This made the gun highly desirable in the late 1800s.",
+        "rarity": 1,
+        "isCraftable": true,
+        "baseStats": {
+          "firepower": 3
+        },
+        "recipeCosts": {
+          "fuel": 10,
+          "ammo": 30,
+          "steel": 30,
+          "bauxite": 0
+        },
+        "upgradeTiers": [
+          {
+            "fromLevel": 1,
+            "toLevel": 10,
+            "resourceCosts": {
+              "ammo": 20,
+              "steel": 20,
+              "improvement_material": 2,
+              "development_material": 1
+            }
+          }
+        ],
+        "statMilestones": [
+          {
+            "level": 5,
+            "stats": {
+              "firepower": 1
+            }
+          },
+          {
+            "level": 10,
+            "stats": {
+              "firepower": 1
+            }
+          }
+        ],
+        "serviceYear": 1892
+      }
+    ],
+    "evolutionLinks": [
+      {
+        "from": "wpn_ic_krupp_15cm_mrk_l/35",
+        "to": "wpn_ic_krupp_15cm_sk_l/35"
+      }
+    ]
+  },
+  {
+    "groupCode": "wpn_aa_qf",
+    "type": "aa_gun",
+    "serviceYear": 1900,
+    "nationality": "Japan",
+    "items": [
+      {
+        "code": "1_ponder_pom_pom",
+        "name": "QF 1-pounder pom-pom",
+        "description": "The world's first autocannon, designed by Hiram Maxim in the 1890s to shatter infantry and torpedo boats. It later found a higher purpose tearing apart the skies, unleashing a steady stream of one-pound explosive shells. Its iconic 'pom-pom' rhythm strikes fear into pilots, though its canvas ammunition belts demand careful management to prevent jamming.",
+        "rarity": 1,
+        "isCraftable": true,
+        "baseStats": {
+          "firepower": 1,
+          "aa": 2
+        },
+        "recipeCosts": {
+          "fuel": 10,
+          "ammo": 20,
+          "steel": 10
+        }
+      }
+    ],
+    "range": "shortest"
+  }
 ]
