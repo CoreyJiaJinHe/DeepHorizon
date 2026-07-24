@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import styles from './FodderBlueprintTemplateBrowser.module.css';
+import type { EvolutionFodderCostRequirement } from './types';
 
 interface FodderBlueprintTemplateBrowserProps {
     isOpen: boolean;
     onClose: () => void;
     onSelect: (code: string) => void;
     schema: any;
-    currentFodderCosts: Record<string, number>;
+    currentFodderCosts: EvolutionFodderCostRequirement[];
 }
 
 export function FodderBlueprintTemplateBrowser({
@@ -14,7 +15,7 @@ export function FodderBlueprintTemplateBrowser({
     onClose,
     onSelect,
     schema,
-    currentFodderCosts = {}
+    currentFodderCosts
 }: FodderBlueprintTemplateBrowserProps) {
     const [searchQuery, setSearchQuery] = useState('');
 

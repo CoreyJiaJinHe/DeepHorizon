@@ -422,7 +422,9 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                                 {/* Evolution Links Node Manager */}
                                 <div className={styles.equipmentCreatorEvolutionLinks}>
                                     <EvolutionLinksManager
+                                        schema = {schema}
                                         evolutionLinks={equipmentData.evolutionLinks || []}
+                                        equipmentFamily ={equipmentData}
                                         availableItems={equipmentData.items || []}
                                         onUpdateLinks={(nextLinks) => setEquipmentData((prev) => ({ ...prev, evolutionLinks: nextLinks }))}
                                     />

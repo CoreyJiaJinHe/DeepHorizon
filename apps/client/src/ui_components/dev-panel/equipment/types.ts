@@ -35,6 +35,10 @@ export interface FodderCostRequirement {
     fodderEquipmentTemplateCode: string;
     quantity: number;
 }
+export interface EvolutionFodderCostRequirement {
+    fodderEquipmentTemplateCode: string;
+    quantity: number;
+}
 
 // ----------------------------------------------------------------------
 // 2. Front-End Equipment Generator Schemas
@@ -72,6 +76,8 @@ export interface EquipmentData {
 export interface EvolutionLink {
     from: string; // Source template code
     to: string;   // Target template code
+    resourceCosts?: ResourceCostsMap;        // Populates `equipment_evolutions.resourceCosts`
+    fodderCosts?: EvolutionFodderCostRequirement[]; // Populates `equipment_evolution_fodder_costs`
 }
 
 export interface EquipmentFamilyData {

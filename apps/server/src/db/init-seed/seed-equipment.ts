@@ -4,6 +4,7 @@ import {
     equipmentTemplates,
     equipmentRecipes,
     equipmentEvolutions,
+    equipmentEvolutionFodderCosts,
     equipmentTemplateUpgradeFodderCosts,
     type StatMilestone,
     type UpgradeTierRequirement,
@@ -23,7 +24,6 @@ export type ResourceKey = typeof allResourceTypes.enumValues[number];
 
 // JSON Importer Interfaces
 export interface JsonCraftingRecipe extends Partial<Record<ResourceKey, number>> {}
-
 export interface JsonFodderCostEntry {
     fromLevel: number;
     toLevel: number;
@@ -44,28 +44,40 @@ export interface JsonEquipmentItem {
     description: string;
     rarity: number;
     serviceYear?: number;
-    type?: typeof equipmentTagEnum.enumValues[number]; // Item override (e.g., if groups bundle multiple types)
+    type?: (typeof equipmentTagEnum.enumValues)[number]; // Item override
     isCraftable?: boolean;
-    isAbyssalGear?: boolean;     // Item override
-    maxUpgradeLevel?: number;    // Item override
+    isAbyssalGear?: boolean; // Item override
+    maxUpgradeLevel?: number; // Item override
     statMultiplierPerLevel?: number;
-    behaviorKey?: typeof equipmentBehaviorKeyEnum.enumValues[number];           // Item override
-    nationality?: string;        // Item override
+    behaviorKey?: (typeof equipmentBehaviorKeyEnum.enumValues)[number]; // Item override
+    nationality?: string; // Item override
     stats: Record<string, number>;
     recipe?: JsonCraftingRecipe;
     upgrades?: JsonEquipmentUpgradeStep[];
 }
 
+export interface JsonEvolutionFodderCost {
+    fodderEquipmentTemplateCode: string;
+    quantity: number;
+}
+
+export interface JsonEvolutionLink {
+    from: string;
+    to: string;
+    resourceCosts?: Partial<Record<ResourceKey, number>>;
+    fodderCosts?: JsonEvolutionFodderCost[];
+}
+
 export interface UnifiedJsonEquipmentGroup {
     groupCode: string;
-    type: typeof equipmentTagEnum.enumValues[number];
-    behaviorKey?: typeof equipmentBehaviorKeyEnum.enumValues[number];
-    range?: typeof equipmentRangeEnum.enumValues[number];
-    speed?: typeof equipmentSpeedEnum.enumValues[number];
+    type: (typeof equipmentTagEnum.enumValues)[number];
+    behaviorKey?: (typeof equipmentBehaviorKeyEnum.enumValues)[number];
+    range?: (typeof equipmentRangeEnum.enumValues)[number];
+    speed?: (typeof equipmentSpeedEnum.enumValues)[number];
     serviceYear: number; // Group baseline technology era
-    nationality: typeof nationalityEnum.enumValues[number]; // Faction default for everything in this family block
+    nationality: (typeof nationalityEnum.enumValues)[number]; // Faction default
     items: JsonEquipmentItem[];
-    evolutionLinks?: { from: string; to: string }[];
+    evolutionLinks?: JsonEvolutionLink[];
 }
 
 /**
@@ -94,7 +106,7 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
     console.log("🛠️ Compiling hardware armory matrices...");
     const activeItemCodes: string[] = [];
 
-    // Batch registries for remaining relational tables
+    // Batch registries for relational tables
     const upgradeFodderToInsert: {
         equipmentTemplateCode: string;
         fromLevel: number;
@@ -103,10 +115,15 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
         quantity: number;
     }[] = [];
 
-    const evolutionsToInsert: any[] = [];
+    const evolutionsToInsert: {
+        sourceEquipmentTemplateCode: string;
+        targetEquipmentTemplateCode: string;
+        resourceCosts: ResourceCostsMap;
+        fodderCosts?: JsonEvolutionFodderCost[];
+    }[] = [];
 
     // ==========================================
-    // STAGE 1: INGEST TEMPLATES (WITH JSONB DATA) & RECIPES
+    // STAGE 1: INGEST TEMPLATES & MAP EVOLUTIONS
     // ==========================================
     for (const group of rawData) {
         for (const item of group.items) {
@@ -151,32 +168,41 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
 
                     // Capture Resource Upgrade Costs using range buckets
                     if (step.costs && Object.keys(step.costs).length > 0) {
-                        const minLvl = Math.min(...validLevels);
-                        const maxLvl = Math.max(...validLevels);
-
                         upgradeTiers.push({
                             fromLevel: minLvl > 1 ? minLvl - 1 : 1,
                             toLevel: maxLvl,
-                            resourceCosts: step.costs as ResourceCostsMap, // Pass dictionary directly: { steel: 300 }
+                            resourceCosts: step.costs as ResourceCostsMap,
                         });
                     }
 
-                    // Collect Fodder Gear Requirements for separate relational insert
-                    if (step.fodderCosts && Object.keys(step.fodderCosts).length > 0) {
-                        for (const [fodderCode, qty] of Object.entries(step.fodderCosts)) {
-                            upgradeFodderToInsert.push({
-                                equipmentTemplateCode: generatedCode,
-                                fromLevel: minLvl,
-                                toLevel: maxLvl,
-                                fodderEquipmentTemplateCode: fodderCode,
-                                quantity: qty,
-                            });
+                    // Collect Linear Upgrade Fodder Gear Requirements
+                    if (step.fodderCosts) {
+                        if (Array.isArray(step.fodderCosts)) {
+                            for (const fodderEntry of step.fodderCosts) {
+                                upgradeFodderToInsert.push({
+                                    equipmentTemplateCode: generatedCode,
+                                    fromLevel: fodderEntry.fromLevel,
+                                    toLevel: fodderEntry.toLevel,
+                                    fodderEquipmentTemplateCode: fodderEntry.fodderEquipmentTemplateCode,
+                                    quantity: fodderEntry.quantity,
+                                });
+                            }
+                        } else if (typeof step.fodderCosts === "object") {
+                            for (const [fodderCode, qty] of Object.entries(step.fodderCosts)) {
+                                upgradeFodderToInsert.push({
+                                    equipmentTemplateCode: generatedCode,
+                                    fromLevel: minLvl,
+                                    toLevel: maxLvl,
+                                    fodderEquipmentTemplateCode: fodderCode,
+                                    quantity: qty,
+                                });
+                            }
                         }
                     }
                 }
             }
 
-            // 2. Insert or Update Primary Equipment Record (Includes JSONB Columns)
+            // 2. Insert or Update Primary Equipment Record
             const [inserted] = await db
                 .insert(equipmentTemplates)
                 .values({
@@ -210,13 +236,13 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
                 );
             }
 
-            // 3. Crafting Recipes (Mapped to JSONB costs array)
+            // 3. Crafting Recipes
             if (item.isCraftable && item.recipe && Object.keys(item.recipe).length > 0) {
                 await db
                     .insert(equipmentRecipes)
                     .values({
                         equipmentTemplateCode: inserted.code,
-                        costs: item.recipe as ResourceCostsMap, // Pass key-value object directly
+                        costs: item.recipe as ResourceCostsMap,
                     })
                     .onConflictDoUpdate({
                         target: equipmentRecipes.equipmentTemplateCode,
@@ -225,7 +251,7 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
             }
         }
 
-        // Collect Level 10 Evolutions
+        // Collect Level 10 Branching Evolutions
         if (group.evolutionLinks) {
             for (const link of group.evolutionLinks) {
                 const resolveLinkCode = (token: string) => {
@@ -238,6 +264,8 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
                 evolutionsToInsert.push({
                     sourceEquipmentTemplateCode: resolveLinkCode(link.from),
                     targetEquipmentTemplateCode: resolveLinkCode(link.to),
+                    resourceCosts: (link.resourceCosts as ResourceCostsMap) ?? {},
+                    fodderCosts: link.fodderCosts,
                 });
             }
         }
@@ -253,11 +281,51 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
             .onConflictDoNothing();
     }
 
+    // Process Evolution Transitions and associated Fodder Costs
     if (evolutionsToInsert.length > 0) {
-        await db
-            .insert(equipmentEvolutions)
-            .values(evolutionsToInsert)
-            .onConflictDoNothing();
+        const evolutionFodderToInsert: {
+            evolutionId: number;
+            fodderEquipmentTemplateCode: string;
+            quantity: number;
+        }[] = [];
+
+        for (const evo of evolutionsToInsert) {
+            const [upsertedEvo] = await db
+                .insert(equipmentEvolutions)
+                .values({
+                    sourceEquipmentTemplateCode: evo.sourceEquipmentTemplateCode,
+                    targetEquipmentTemplateCode: evo.targetEquipmentTemplateCode,
+                    resourceCosts: evo.resourceCosts,
+                })
+                .onConflictDoUpdate({
+                    target: [
+                        equipmentEvolutions.sourceEquipmentTemplateCode,
+                        equipmentEvolutions.targetEquipmentTemplateCode,
+                    ],
+                    set: syncColumnsOnConflict(equipmentEvolutions, [
+                        "sourceEquipmentTemplateCode",
+                        "targetEquipmentTemplateCode",
+                    ]),
+                })
+                .returning({ id: equipmentEvolutions.id });
+
+            if (upsertedEvo && evo.fodderCosts && evo.fodderCosts.length > 0) {
+                for (const fodder of evo.fodderCosts) {
+                    evolutionFodderToInsert.push({
+                        evolutionId: upsertedEvo.id,
+                        fodderEquipmentTemplateCode: fodder.fodderEquipmentTemplateCode,
+                        quantity: fodder.quantity,
+                    });
+                }
+            }
+        }
+
+        if (evolutionFodderToInsert.length > 0) {
+            await db
+                .insert(equipmentEvolutionFodderCosts)
+                .values(evolutionFodderToInsert)
+                .onConflictDoNothing();
+        }
     }
 
     // ==========================================
@@ -269,9 +337,8 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
             .where(notInArray(equipmentTemplates.code, activeItemCodes));
     }
 
-    console.log("✅ Armory components successfully synchronized via JSONB structure!");
+    console.log("✅ Armory components and evolution links successfully synchronized!");
 }
-
 
 import { promises as fs } from 'fs';
 import * as path from 'path';

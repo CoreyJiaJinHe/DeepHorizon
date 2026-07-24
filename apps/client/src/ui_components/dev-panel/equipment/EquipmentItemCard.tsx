@@ -401,26 +401,31 @@ export function EquipmentItemCard({ equipment, vIdx, equipmentFamily, schema, on
         </div>
     );
 }
-
 import type { FodderCostRequirement } from './types';
 import { FodderBlueprintTemplateBrowser } from './FodderBlueprintTemplateBrowser';
+
 interface FodderCostsManagerProps {
     fodderCosts: FodderCostRequirement[];
     schema: SchemaConfig;
     equipmentFamily: EquipmentFamilyData;
     onUpdateFodderCosts: (updatedFodderCosts: FodderCostRequirement[]) => void;
 }
+
 export function FodderCostsManager({
     fodderCosts,
     schema,
     equipmentFamily,
     onUpdateFodderCosts,
 }: FodderCostsManagerProps) {
+    // Minimize state for the entire section
+    const [minimized, setMinimized] = useState(false);
+
     // Localized state per row for manual text input mode
     const [manualModes, setManualModes] = useState<Record<number, boolean>>({});
 
     // Modal state for template browsing
     const [activeModalIndex, setActiveModalIndex] = useState<number | null>(null);
+
     // Helper to clamp values strictly between 1 and 10
     const clampLevel = (val: number): number => {
         if (isNaN(val)) return 1;
@@ -469,8 +474,18 @@ export function FodderCostsManager({
 
     return (
         <div style={{ background: '#16192b', padding: '12px', borderRadius: '4px', marginTop: '16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <h4 style={{ margin: 0, color: '#e2e8f0', fontSize: '13px' }}>Gear Fodder Requirements</h4>
+            {/* Header section with toggle control */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: minimized ? '0px' : '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span 
+                        onClick={() => setMinimized(!minimized)} 
+                        style={{ cursor: 'pointer', userSelect: 'none', color: '#e2e8f0', fontSize: '11px' }}
+                    >
+                        {minimized ? '▶' : '▼'}
+                    </span>
+                    <h4 style={{ margin: 0, color: '#e2e8f0', fontSize: '13px' }}>Gear Fodder Requirements</h4>
+                </div>
+
                 <button
                     type="button"
                     onClick={() => handleAddItem('')}
@@ -480,121 +495,126 @@ export function FodderCostsManager({
                 </button>
             </div>
 
-            {fodderCosts.map((item, idx) => {
-                const isManual = !!manualModes[idx];
+            {/* Collapsible Content Area */}
+            {!minimized && (
+                <>
+                    {fodderCosts.map((item, idx) => {
+                        const isManual = !!manualModes[idx];
 
-                return (
-                    <div key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px', background: '#2d3748', padding: '6px', borderRadius: '3px' }}>
-                        <span style={{ fontSize: '11px', color: '#a0aec0' }}>Levels:</span>
-                        <input
-                            type="number"
-                            placeholder="From"
-                            value={item.fromLevel ?? ''}
-                            onChange={(e) => handleUpdateItem(idx, { ...item, fromLevel: clampLevel(Number(e.target.value)) })}
-                            style={{ width: '45px', background: '#1a202c', color: '#fff', border: '1px solid #4a5568', padding: '2px', fontSize: '11px' }}
-                        />
-                        <span style={{ fontSize: '11px', color: '#a0aec0' }}>-</span>
-                        <input
-                            type="number"
-                            placeholder="To"
-                            value={item.toLevel ?? ''}
-                            onChange={(e) => handleUpdateItem(idx, { ...item, toLevel: clampLevel(Number(e.target.value)) })}
-                            style={{ width: '45px', background: '#1a202c', color: '#fff', border: '1px solid #4a5568', padding: '2px', fontSize: '11px' }}
-                        />
-
-                        <span style={{ fontSize: '11px', color: '#a0aec0', marginLeft: '6px' }}>Code:</span>
-
-                        {isManual ? (
-                            <div style={{ display: 'flex', gap: '4px', flexGrow: 1, alignItems: 'center' }}>
+                        return (
+                            <div key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px', background: '#2d3748', padding: '6px', borderRadius: '3px' }}>
+                                <span style={{ fontSize: '11px', color: '#a0aec0' }}>Levels:</span>
                                 <input
-                                    type="text"
-                                    placeholder="Enter Custom Code String..."
-                                    value={item.fodderEquipmentTemplateCode}
-                                    onChange={(e) => handleUpdateItem(idx, { ...item, fodderEquipmentTemplateCode: e.target.value })}
-                                    style={{ flexGrow: 1, background: '#1a202c', color: '#fff', border: '1px solid #4a5568', padding: '2px', fontSize: '11px', height: '22px' }}
+                                    type="number"
+                                    placeholder="From"
+                                    value={item.fromLevel ?? ''}
+                                    onChange={(e) => handleUpdateItem(idx, { ...item, fromLevel: clampLevel(Number(e.target.value)) })}
+                                    style={{ width: '45px', background: '#1a202c', color: '#fff', border: '1px solid #4a5568', padding: '2px', fontSize: '11px' }}
                                 />
+                                <span style={{ fontSize: '11px', color: '#a0aec0' }}>-</span>
+                                <input
+                                    type="number"
+                                    placeholder="To"
+                                    value={item.toLevel ?? ''}
+                                    onChange={(e) => handleUpdateItem(idx, { ...item, toLevel: clampLevel(Number(e.target.value)) })}
+                                    style={{ width: '45px', background: '#1a202c', color: '#fff', border: '1px solid #4a5568', padding: '2px', fontSize: '11px' }}
+                                />
+
+                                <span style={{ fontSize: '11px', color: '#a0aec0', marginLeft: '6px' }}>Code:</span>
+
+                                {isManual ? (
+                                    <div style={{ display: 'flex', gap: '4px', flexGrow: 1, alignItems: 'center' }}>
+                                        <input
+                                            type="text"
+                                            placeholder="Enter Custom Code String..."
+                                            value={item.fodderEquipmentTemplateCode}
+                                            onChange={(e) => handleUpdateItem(idx, { ...item, fodderEquipmentTemplateCode: e.target.value })}
+                                            style={{ flexGrow: 1, background: '#1a202c', color: '#fff', border: '1px solid #4a5568', padding: '2px', fontSize: '11px', height: '22px' }}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleManualMode(idx, false)}
+                                            style={{ background: '#4a5568', border: 'none', padding: '2px 6px', fontSize: '10px', color: '#fff', borderRadius: '3px', cursor: 'pointer' }}
+                                        >
+                                            Select Options
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <select
+                                        value={item.fodderEquipmentTemplateCode}
+                                        onChange={(e) => {
+                                            const val = e.target.value;
+                                            if (val === '__MANUAL_CUSTOM_STRING__') {
+                                                toggleManualMode(idx, true);
+                                            } else if (val === '__GLOBAL_POPUP_EXPLORER__') {
+                                                setActiveModalIndex(idx);
+                                            } else {
+                                                handleUpdateItem(idx, { ...item, fodderEquipmentTemplateCode: val });
+                                            }
+                                        }}
+                                        style={{ flexGrow: 1, background: '#1a202c', color: '#fff', border: '1px solid #4a5568', padding: '2px', fontSize: '11px', height: '26px' }}
+                                    >
+                                        <option value="">-- Add Filtered Fodder Template --</option>
+                                        <option value="__MANUAL_CUSTOM_STRING__" style={{ color: '#ecc94b', fontWeight: 'bold' }}>
+                                            [Manual Input Custom String...]
+                                        </option>
+                                        <option value="__GLOBAL_POPUP_EXPLORER__" style={{ color: '#4fd1c5', fontWeight: 'bold' }}>
+                                            [Global Template Browser Modal...]
+                                        </option>
+
+                                        {(equipmentFamily?.items || []).map((famItem: any, itemIdx: number) => (
+                                            <option key={`fam-opt-${famItem.code}-${itemIdx}`} value={`${equipmentFamily.groupCode}_${famItem.code}`} style={{ color: '#fc8181' }}>
+                                                {famItem.name} ({famItem.code})
+                                            </option>
+                                        ))}
+
+                                        {(schema?.equipmentTemplates || [])
+                                            .filter((tmpl: any) => !equipmentFamily?.type || tmpl?.type === equipmentFamily.type)
+                                            .map((tmpl: any) => (
+                                                <option key={tmpl.code} value={tmpl.code}>
+                                                    {tmpl.name || tmpl.code} ({tmpl.code})
+                                                </option>
+                                            ))}
+                                    </select>
+                                )}
+
+                                <span style={{ fontSize: '11px', color: '#a0aec0', marginLeft: '6px' }}>Qty:</span>
+                                <input
+                                    type="number"
+                                    min={1}
+                                    value={item.quantity}
+                                    onChange={(e) => handleUpdateItem(idx, { ...item, quantity: Math.max(1, Number(e.target.value)) })}
+                                    style={{ width: '45px', background: '#1a202c', color: '#fff', border: '1px solid #4a5568', padding: '2px', fontSize: '11px' }}
+                                />
+
                                 <button
                                     type="button"
-                                    onClick={() => toggleManualMode(idx, false)}
-                                    style={{ background: '#4a5568', border: 'none', padding: '2px 6px', fontSize: '10px', color: '#fff', borderRadius: '3px', cursor: 'pointer' }}
+                                    onClick={() => handleRemoveItem(idx)}
+                                    style={{ background: 'none', border: 'none', color: '#e53e3e', cursor: 'pointer', fontSize: '12px', marginLeft: '4px' }}
                                 >
-                                    Select Options
+                                    ✕
                                 </button>
                             </div>
-                        ) : (
-                            <select
-                                value={item.fodderEquipmentTemplateCode}
-                                onChange={(e) => {
-                                    const val = e.target.value;
-                                    if (val === '__MANUAL_CUSTOM_STRING__') {
-                                        toggleManualMode(idx, true);
-                                    } else if (val === '__GLOBAL_POPUP_EXPLORER__') {
-                                        setActiveModalIndex(idx);
-                                    } else {
-                                        handleUpdateItem(idx, { ...item, fodderEquipmentTemplateCode: val });
-                                    }
-                                }}
-                                style={{ flexGrow: 1, background: '#1a202c', color: '#fff', border: '1px solid #4a5568', padding: '2px', fontSize: '11px', height: '26px' }}
-                            >
-                                <option value="">-- Add Filtered Fodder Template --</option>
-                                <option value="__MANUAL_CUSTOM_STRING__" style={{ color: '#ecc94b', fontWeight: 'bold' }}>
-                                    [Manual Input Custom String...]
-                                </option>
-                                <option value="__GLOBAL_POPUP_EXPLORER__" style={{ color: '#4fd1c5', fontWeight: 'bold' }}>
-                                    [Global Template Browser Modal...]
-                                </option>
+                        );
+                    })}
 
-                                {(equipmentFamily?.items || []).map((famItem: any, itemIdx: number) => (
-                                    <option key={`fam-opt-${famItem.code}-${itemIdx}`} value={`${equipmentFamily.groupCode}_${famItem.code}`} style={{ color: '#fc8181' }}>
-                                        {famItem.name} ({famItem.code})
-                                    </option>
-                                ))}
-
-                                {(schema?.equipmentTemplates || [])
-                                    .filter((tmpl: any) => !equipmentFamily?.type || tmpl?.type === equipmentFamily.type)
-                                    .map((tmpl: any) => (
-                                        <option key={tmpl.code} value={tmpl.code}>
-                                            {tmpl.name || tmpl.code} ({tmpl.code})
-                                        </option>
-                                    ))}
-                            </select>
-                        )}
-
-                        <span style={{ fontSize: '11px', color: '#a0aec0', marginLeft: '6px' }}>Qty:</span>
-                        <input
-                            type="number"
-                            min={1}
-                            value={item.quantity}
-                            onChange={(e) => handleUpdateItem(idx, { ...item, quantity: Math.max(1, Number(e.target.value)) })}
-                            style={{ width: '45px', background: '#1a202c', color: '#fff', border: '1px solid #4a5568', padding: '2px', fontSize: '11px' }}
-                        />
-
-                        <button
-                            type="button"
-                            onClick={() => handleRemoveItem(idx)}
-                            style={{ background: 'none', border: 'none', color: '#e53e3e', cursor: 'pointer', fontSize: '12px', marginLeft: '4px' }}
-                        >
-                            ✕
-                        </button>
-                    </div>
-                );
-            })}
-
-            <FodderBlueprintTemplateBrowser
-                isOpen={activeModalIndex !== null}
-                onClose={() => setActiveModalIndex(null)}
-                schema={schema}
-                currentFodderCosts={currentFodderObject}
-                onSelect={(chosenCode) => {
-                    if (activeModalIndex !== null && fodderCosts[activeModalIndex]) {
-                        handleUpdateItem(activeModalIndex, {
-                            ...fodderCosts[activeModalIndex],
-                            fodderEquipmentTemplateCode: chosenCode,
-                        });
-                    }
-                    setActiveModalIndex(null);
-                }}
-            />
+                    <FodderBlueprintTemplateBrowser
+                        isOpen={activeModalIndex !== null}
+                        onClose={() => setActiveModalIndex(null)}
+                        schema={schema}
+                        currentFodderCosts={fodderCosts}
+                        onSelect={(chosenCode) => {
+                            if (activeModalIndex !== null && fodderCosts[activeModalIndex]) {
+                                handleUpdateItem(activeModalIndex, {
+                                    ...fodderCosts[activeModalIndex],
+                                    fodderEquipmentTemplateCode: chosenCode,
+                                });
+                            }
+                            setActiveModalIndex(null);
+                        }}
+                    />
+                </>
+            )}
         </div>
     );
 }

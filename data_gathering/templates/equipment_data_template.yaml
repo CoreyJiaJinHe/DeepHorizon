@@ -66,11 +66,22 @@
       }
     ],
     
-    // OPTIONAL: Remodeling links mapping evolution paths between items inside the matrix
+    # OPTIONAL: Remodeling links mapping branching evolution paths between items inside the group matrix
     "evolutionLinks": [
       {
-        "from": "String (Expected as full generated database template strings or local item codes if resolved via parsing engine)",
-        "to": "String (Expected as full generated database template strings or local item codes if resolved via parsing engine)"
+        from: "String (Source item code, e.g. 'wpn_dd_127mm_twin' or local key)",
+        to: "String (Target item code, e.g. 'wpn_dd_127mm_twin_mk2')",
+        # OPTIONAL: Raw resource costs required specifically for performing this evolution
+        resourceCosts: [{
+          fuel: "Integer (Optional)",
+          ammo: "Integer (Optional)",
+          steel: "Integer (Optional)",
+          bauxite: "Integer (Optional)",
+          rare_earths: "Integer (Optional)"}],
+        # OPTIONAL: Specific fodder gear or catalyst blueprints consumed during evolution
+        fodderCosts:[{
+          fodderEquipmentTemplateCode: "String (Full database template code or local item code of required item)",
+          quantity: "Integer (Default: 1, amount required)"}]
       }
     ]
   }

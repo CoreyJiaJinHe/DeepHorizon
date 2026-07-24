@@ -115,6 +115,7 @@ export const equipmentTemplates = pgTable(
 export const equipmentEvolutions = pgTable(
     "equipment_evolutions",
     {
+        id: serial("id").primaryKey(),
         // Max level source equipment (e.g., Base Gun Level 10)
         sourceEquipmentTemplateCode: text("source_equipment_template_code")
             .notNull()
@@ -124,22 +125,39 @@ export const equipmentEvolutions = pgTable(
         targetEquipmentTemplateCode: text("target_equipment_template_code")
             .notNull()
             .references(() => equipmentTemplates.code, { onDelete: "cascade" }),
+
+        // 🌟 Evolution Resource Costs (Fuel, Steel, Bauxite, etc.)
+        resourceCosts: jsonb("resource_costs")
+            .$type<ResourceCostsMap>()
+            .notNull()
+            .default({}),
+    },
+    (t) => [
+        uniqueIndex("eq_evo_source_target_idx").on(
+            t.sourceEquipmentTemplateCode, 
+            t.targetEquipmentTemplateCode
+        ),
+    ]
+);
+
+export const equipmentEvolutionFodderCosts = pgTable(
+    "equipment_evolution_fodder_costs",
+    {
+        evolutionId: integer("evolution_id")
+            .notNull()
+            .references(() => equipmentEvolutions.id, { onDelete: "cascade" }),
+
+        fodderEquipmentTemplateCode: text("fodder_equipment_template_code")
+            .notNull()
+            .references(() => equipmentTemplates.code, { onDelete: "cascade" }),
+
+        quantity: integer("quantity").notNull().default(1),
     },
     (t) => [
         primaryKey({
-            name: "pk_equipment_evolutions",
-            columns: [t.sourceEquipmentTemplateCode, t.targetEquipmentTemplateCode],
+            name: "pk_eq_evo_fodder_costs",
+            columns: [t.evolutionId, t.fodderEquipmentTemplateCode],
         }),
-        foreignKey({
-            name: "fk_eq_evo_source",
-            columns: [t.sourceEquipmentTemplateCode],
-            foreignColumns: [equipmentTemplates.code],
-        }).onDelete("cascade"),
-        foreignKey({
-            name: "fk_eq_evo_target",
-            columns: [t.targetEquipmentTemplateCode],
-            foreignColumns: [equipmentTemplates.code],
-        }).onDelete("cascade"),
     ]
 );
 

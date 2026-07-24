@@ -3,32 +3,42 @@
 // ======================================================================
 
 import { relations } from "drizzle-orm";
-import { equipmentTemplates, equipmentRecipes, equipmentTemplateUpgradeFodderCosts, equipmentEvolutions } from "./equipment";
+import { equipmentTemplates,
+    equipmentRecipes,
+    equipmentTemplateUpgradeFodderCosts,
+    equipmentEvolutions,
+    equipmentEvolutionFodderCosts,
+ } from "./equipment";
 
 export const equipmentTemplatesRelations = relations(equipmentTemplates, ({ one, many }) => ({
-    // 1. Crafting Recipe (1-to-1)
+    // Crafting Recipe (1-to-1)
     recipe: one(equipmentRecipes, {
         fields: [equipmentTemplates.code],
         references: [equipmentRecipes.equipmentTemplateCode],
         relationName: "equipmentRecipe",
     }),
 
-    // 2. Fodder Costs where THIS gear is the one being upgraded (1-to-many)
+    // Fodder Costs where THIS gear is being upgraded (1-to-many)
     upgradeFodderCosts: many(equipmentTemplateUpgradeFodderCosts, {
         relationName: "mainEquipmentFodderCosts",
     }),
 
-    // 3. Fodder Usage where THIS gear is being sacrificed/consumed for another item (1-to-many)
-    usedAsFodderIn: many(equipmentTemplateUpgradeFodderCosts, {
+    // Fodder Usage where THIS gear is sacrificed/consumed during linear upgrades (1-to-many)
+    usedAsFodderInUpgrade: many(equipmentTemplateUpgradeFodderCosts, {
         relationName: "sacrificedFodderEquipment",
     }),
 
-    // 4. Branching Evolutions where THIS item is the source (evolves INTO target)
+    // 🌟 Fodder Usage where THIS gear is sacrificed/consumed during evolution (1-to-many)
+    usedAsFodderInEvolution: many(equipmentEvolutionFodderCosts, {
+        relationName: "sacrificedEvolutionFodderEquipment",
+    }),
+
+    // Branching Evolutions where THIS item is the source (evolves INTO target)
     evolvesInto: many(equipmentEvolutions, {
         relationName: "sourceEvolution",
     }),
 
-    // 5. Branching Evolutions where THIS item is the target (evolved FROM source)
+    // Branching Evolutions where THIS item is the target (evolved FROM source)
     evolvedFrom: many(equipmentEvolutions, {
         relationName: "targetEvolution",
     }),
@@ -36,7 +46,7 @@ export const equipmentTemplatesRelations = relations(equipmentTemplates, ({ one,
 // ----------------------------------------------------------------------
 // 2. Equipment Evolutions Relations
 // ----------------------------------------------------------------------
-export const equipmentEvolutionsRelations = relations(equipmentEvolutions, ({ one }) => ({
+export const equipmentEvolutionsRelations = relations(equipmentEvolutions, ({ one, many }) => ({
     sourceEquipment: one(equipmentTemplates, {
         fields: [equipmentEvolutions.sourceEquipmentTemplateCode],
         references: [equipmentTemplates.code],
@@ -46,6 +56,10 @@ export const equipmentEvolutionsRelations = relations(equipmentEvolutions, ({ on
         fields: [equipmentEvolutions.targetEquipmentTemplateCode],
         references: [equipmentTemplates.code],
         relationName: "targetEvolution",
+    }),
+    // 🌟 Specific item/fodder requirements needed for THIS evolution path
+    evolutionFodderCosts: many(equipmentEvolutionFodderCosts, {
+        relationName: "evolutionFodderRequirements",
     }),
 }));
 // ----------------------------------------------------------------------
