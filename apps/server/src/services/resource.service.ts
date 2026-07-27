@@ -5,7 +5,7 @@ import {
     playerProfiles,
     playerBaseFacilities,
     playerResources,
-    resourceTypes,
+    allResourceTypes,
     coreResourceTypes,
     secondaryCoreResourceTypes,
     activeGameSessions
@@ -19,7 +19,7 @@ import { db } from "../db/client";
 // The four resource types you need to calculate
 type CoreResourceType = typeof coreResourceTypes.enumValues[number];
 type SecondaryResourceType = typeof secondaryCoreResourceTypes.enumValues[number];
-type ResourceType = typeof resourceTypes.enumValues[number];
+type ResourceType = typeof allResourceTypes.enumValues[number];
 
 interface CapCalculationParams {
     playerLevel: number;
@@ -270,7 +270,7 @@ export class ResourceService {
             if (finalAwardAmount <= 0) return;
         }
 
-        // 3. Perform the Upsert operation using your accumulation helper
+        // 3. Perform the Upsert operation using the accumulation helper
         await db.insert(playerResources)
             .values({
                 userId: user.id,

@@ -31,12 +31,13 @@ export interface JsonFodderCostEntry {
     quantity: number;
 }
 
-export interface JsonEquipmentUpgradeStep {
-    levels: string | number; // "1-5", "10", or 1
-    stats?: Partial<Record<StatKey, number>>;
-    costs?: Partial<Record<ResourceKey, number>>;
-    fodderCosts?: Record<string, number> | JsonFodderCostEntry[]; // Maps fodder code string -> quantity needed
-}
+
+// export interface JsonEquipmentUpgradeStep {
+//     levels: string | number; // "1-5", "10", or 1
+//     stats?: Partial<Record<StatKey, number>>;
+//     costs?: Partial<Record<ResourceKey, number>>;
+//     fodderCosts?: Record<string, number> | JsonFodderCostEntry[]; // Maps fodder code string -> quantity needed
+// }
 
 export interface JsonEquipmentItem {
     code: string;
@@ -51,9 +52,11 @@ export interface JsonEquipmentItem {
     statMultiplierPerLevel?: number;
     behaviorKey?: (typeof equipmentBehaviorKeyEnum.enumValues)[number]; // Item override
     nationality?: string; // Item override
-    stats: Record<string, number>;
-    recipe?: JsonCraftingRecipe;
-    upgrades?: JsonEquipmentUpgradeStep[];
+    baseStats: Record<string, number>;
+    recipeCosts?: JsonCraftingRecipe;
+    upgradeTiers?: UpgradeTierRequirement[];
+    statMilestones?: StatMilestone[];
+    fodderCosts?: JsonFodderCostEntry[];
 }
 
 export interface JsonEvolutionFodderCost {
@@ -126,148 +129,101 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
     // STAGE 1: INGEST TEMPLATES & MAP EVOLUTIONS
     // ==========================================
     for (const group of rawData) {
-        for (const item of group.items) {
-            const generatedCode =
-                !item.code || item.code === "" || item.code === group.groupCode
-                    ? group.groupCode
-                    : `${group.groupCode}_${item.code}`;
+    for (const item of group.items) {
+        const generatedCode =
+            !item.code || item.code === "" || item.code === group.groupCode
+                ? group.groupCode
+                : `${group.groupCode}_${item.code}`;
 
-            activeItemCodes.push(generatedCode);
+        activeItemCodes.push(generatedCode);
 
-            const resolvedNationality = item.nationality ?? group.nationality;
-            const resolvedType = item.type ?? group.type;
-            const resolvedBehavior = item.behaviorKey ?? group.behaviorKey ?? "none";
-            const resolvedMaxLevel = item.maxUpgradeLevel ?? 10;
-            const resolvedIsAbyssal = item.isAbyssalGear ?? false;
-            const resolvedMultiplier = item.statMultiplierPerLevel ?? 0;
-            const resolvedYear = item.serviceYear ?? group.serviceYear ?? 1900;
+        const resolvedNationality = item.nationality ?? group.nationality;
+        const resolvedType = item.type ?? group.type;
+        const resolvedBehavior = item.behaviorKey ?? group.behaviorKey ?? "none";
+        const resolvedMaxLevel = item.maxUpgradeLevel ?? 10;
+        const resolvedIsAbyssal = item.isAbyssalGear ?? false;
+        const resolvedMultiplier = item.statMultiplierPerLevel ?? 0;
+        const resolvedYear = item.serviceYear ?? group.serviceYear ?? 1900;
 
-            // 1. Transform raw JSON upgrade steps into structured JSONB arrays
-            const statMilestones: StatMilestone[] = [];
-            const upgradeTiers: UpgradeTierRequirement[] = [];
+        // 2. Insert or Update Primary Equipment Record directly from new attributes
+        const [inserted] = await db
+            .insert(equipmentTemplates)
+            .values({
+                code: generatedCode,
+                name: item.name,
+                description: item.description,
+                type: resolvedType,
+                rarity: item.rarity,
+                behaviorKey: resolvedBehavior,
+                range: group.range,
+                speed: group.speed,
+                serviceYear: resolvedYear,
+                nationality: resolvedNationality as any,
+                isCraftable: item.isCraftable ?? false,
+                isAbyssalGear: resolvedIsAbyssal,
+                maxUpgradeLevel: resolvedMaxLevel,
+                statMultiplierPerLevel: resolvedMultiplier,
+                baseStats: item.baseStats || {},
+                statMilestones: item.statMilestones || [],
+                upgradeTiers: item.upgradeTiers || [],
+            })
+            .onConflictDoUpdate({
+                target: equipmentTemplates.code,
+                set: syncColumnsOnConflict(equipmentTemplates, ["code"]),
+            })
+            .returning({ code: equipmentTemplates.code });
 
-            if (item.upgrades && resolvedMaxLevel > 0) {
-                for (const step of item.upgrades) {
-                    const targetLevels = parseTargetLevels(step.levels);
-                    if (targetLevels.length === 0) continue;
-
-                    const validLevels = targetLevels.filter((lvl) => lvl <= resolvedMaxLevel);
-                    if (validLevels.length === 0) continue;
-                    const minLvl = Math.min(...validLevels);
-                    const maxLvl = Math.max(...validLevels);
-
-                    // Capture Stat Milestones per target level
-                    if (step.stats) {
-                        for (const lvl of validLevels) {
-                            statMilestones.push({
-                                level: lvl,
-                                stats: step.stats as Partial<Record<EquipmentStatKey, number>>,
-                            });
-                        }
-                    }
-
-                    // Capture Resource Upgrade Costs using range buckets
-                    if (step.costs && Object.keys(step.costs).length > 0) {
-                        upgradeTiers.push({
-                            fromLevel: minLvl > 1 ? minLvl - 1 : 1,
-                            toLevel: maxLvl,
-                            resourceCosts: step.costs as ResourceCostsMap,
-                        });
-                    }
-
-                    // Collect Linear Upgrade Fodder Gear Requirements
-                    if (step.fodderCosts) {
-                        if (Array.isArray(step.fodderCosts)) {
-                            for (const fodderEntry of step.fodderCosts) {
-                                upgradeFodderToInsert.push({
-                                    equipmentTemplateCode: generatedCode,
-                                    fromLevel: fodderEntry.fromLevel,
-                                    toLevel: fodderEntry.toLevel,
-                                    fodderEquipmentTemplateCode: fodderEntry.fodderEquipmentTemplateCode,
-                                    quantity: fodderEntry.quantity,
-                                });
-                            }
-                        } else if (typeof step.fodderCosts === "object") {
-                            for (const [fodderCode, qty] of Object.entries(step.fodderCosts)) {
-                                upgradeFodderToInsert.push({
-                                    equipmentTemplateCode: generatedCode,
-                                    fromLevel: minLvl,
-                                    toLevel: maxLvl,
-                                    fodderEquipmentTemplateCode: fodderCode,
-                                    quantity: qty,
-                                });
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 2. Insert or Update Primary Equipment Record
-            const [inserted] = await db
-                .insert(equipmentTemplates)
-                .values({
-                    code: generatedCode,
-                    name: item.name,
-                    description: item.description,
-                    type: resolvedType,
-                    rarity: item.rarity,
-                    behaviorKey: resolvedBehavior,
-                    range: group.range,
-                    speed: group.speed,
-                    serviceYear: resolvedYear,
-                    nationality: resolvedNationality as any,
-                    isCraftable: item.isCraftable ?? false,
-                    isAbyssalGear: resolvedIsAbyssal,
-                    maxUpgradeLevel: resolvedMaxLevel,
-                    statMultiplierPerLevel: resolvedMultiplier,
-                    baseStats: item.stats || {},
-                    statMilestones: statMilestones,
-                    upgradeTiers: upgradeTiers,
-                })
-                .onConflictDoUpdate({
-                    target: equipmentTemplates.code,
-                    set: syncColumnsOnConflict(equipmentTemplates, ["code"]),
-                })
-                .returning({ code: equipmentTemplates.code });
-
-            if (!inserted) {
-                throw new Error(
-                    `Seed Failure: Database failed to return a valid mapping for item code '${item.code}'`
-                );
-            }
-
-            // 3. Crafting Recipes
-            if (item.isCraftable && item.recipe && Object.keys(item.recipe).length > 0) {
-                await db
-                    .insert(equipmentRecipes)
-                    .values({
-                        equipmentTemplateCode: inserted.code,
-                        costs: item.recipe as ResourceCostsMap,
-                    })
-                    .onConflictDoUpdate({
-                        target: equipmentRecipes.equipmentTemplateCode,
-                        set: syncColumnsOnConflict(equipmentRecipes, ["equipmentTemplateCode"]),
-                    });
-            }
+        if (!inserted) {
+            throw new Error(
+                `Seed Failure: Database failed to return a valid mapping for item code '${item.code}'`
+            );
         }
 
-        // Collect Level 10 Branching Evolutions
-        if (group.evolutionLinks) {
-            for (const link of group.evolutionLinks) {
-                const resolveLinkCode = (token: string) => {
-                    if (token.startsWith(group.groupCode)) return token;
-                    return !token || token === group.groupCode
-                        ? group.groupCode
-                        : `${group.groupCode}_${token}`;
-                };
+        // 3. Crafting Recipes using recipeCosts
+        if (item.isCraftable && item.recipeCosts && Object.keys(item.recipeCosts).length > 0) {
+            await db
+                .insert(equipmentRecipes)
+                .values({
+                    equipmentTemplateCode: inserted.code,
+                    costs: item.recipeCosts as ResourceCostsMap,
+                })
+                .onConflictDoUpdate({
+                    target: equipmentRecipes.equipmentTemplateCode,
+                    set: syncColumnsOnConflict(equipmentRecipes, ["equipmentTemplateCode"]),
+                });
+        }
 
-                evolutionsToInsert.push({
-                    sourceEquipmentTemplateCode: resolveLinkCode(link.from),
-                    targetEquipmentTemplateCode: resolveLinkCode(link.to),
-                    resourceCosts: (link.resourceCosts as ResourceCostsMap) ?? {},
-                    fodderCosts: link.fodderCosts,
+        // 4. Collect Upgrade Fodder Costs
+        if (item.fodderCosts && item.fodderCosts.length > 0) {
+            for (const fodderEntry of item.fodderCosts) {
+                upgradeFodderToInsert.push({
+                    equipmentTemplateCode: generatedCode,
+                    fromLevel: fodderEntry.fromLevel,
+                    toLevel: fodderEntry.toLevel,
+                    fodderEquipmentTemplateCode: fodderEntry.fodderEquipmentTemplateCode,
+                    quantity: fodderEntry.quantity,
                 });
             }
+        }
+    }
+
+    // Collect Level 10 Branching Evolutions
+    if (group.evolutionLinks) {
+        for (const link of group.evolutionLinks) {
+            const resolveLinkCode = (token: string) => {
+                if (token.startsWith(group.groupCode)) return token;
+                return !token || token === group.groupCode
+                    ? group.groupCode
+                    : `${group.groupCode}_${token}`;
+            };
+
+            evolutionsToInsert.push({
+                sourceEquipmentTemplateCode: resolveLinkCode(link.from),
+                targetEquipmentTemplateCode: resolveLinkCode(link.to),
+                resourceCosts: (link.resourceCosts as ResourceCostsMap) ?? {},
+                fodderCosts: link.fodderCosts,
+            });
+        }
         }
     }
 

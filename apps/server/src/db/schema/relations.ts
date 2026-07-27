@@ -9,6 +9,7 @@ import { fleets, fleetMembers } from "./fleets";
 import { rosterEntries, shipLimitBreakEvents, shipLuckGrowthEvents } from "./roster";
 import { fleetPresetMembers, fleetPresets } from "./presets"
 import {
+    equipmentRecipes,
     equipmentTemplates,
 } from "./equipment"
 import { worldTemplates, worldStages, worldStageNodes, worldStageRouteBranches, worldStageNodeDrops } from "./world";
@@ -16,7 +17,7 @@ import { enemyTemplates, enemyTemplateEquipmentSlots, enemyFleets, enemyFleetMem
 import { enemyEncounterPoolFleets, enemyEncounterPools } from "./enemyEncounter"
 import { dropPools } from "./ships-drop-pool"
 import { shipPoolAssignments, shipCraftingBiases } from "./ships-crafting"
-import { playerEquipment, rosterEquipmentAssignments} from "./player-equipment";
+import { playerDiscoveredEquipment, playerEquipment, rosterEquipmentAssignments} from "./player-equipment";
 
 // 1. Fleets Relations
 export const fleetsRelations = relations(fleets, ({ many }) => ({
@@ -225,7 +226,22 @@ export const playerEquipmentRelations = relations(playerEquipment, ({ one }) => 
     }),
 }));
 
+// 1. Relate playerDiscoveredEquipment to equipmentTemplates
+export const playerDiscoveredEquipmentRelations = relations(playerDiscoveredEquipment, ({ one }) => ({
+    equipmentTemplate: one(equipmentTemplates, {
+        fields: [playerDiscoveredEquipment.equipmentTemplateCode],
+        references: [equipmentTemplates.code],
+    }),
+}));
 
+// 2. Relate equipmentTemplates to recipes and player discoveries
+export const equipmentTemplatesRelations = relations(equipmentTemplates, ({ one, many }) => ({
+    recipe: one(equipmentRecipes, {
+        fields: [equipmentTemplates.code],
+        references: [equipmentRecipes.equipmentTemplateCode],
+    }),
+    playerDiscoveries: many(playerDiscoveredEquipment),
+}));
 
 //Ship Crafting Relations
 export const shipPoolAssignmentsRelations = relations(shipPoolAssignments, ({ many, one }) => ({

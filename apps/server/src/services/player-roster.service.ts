@@ -228,12 +228,7 @@ export class PlayerRosterService {
         const rawInventory = await db.query.playerEquipment.findMany({
             where: and(...conditions),
             with: {
-                template: {
-                    with: {
-                        stats: true,
-                        upgradeStats: true,
-                    }
-                }
+                template: true, // equipmentTemplates contains baseStats and statMilestones as JSONB
             }
         });
         //console.dir(rawInventory, { depth: null });
@@ -245,20 +240,23 @@ export class PlayerRosterService {
 
             const baseStats: Record<string, number> = {};
             const upgradeStatsDelta: Record<string, number> = {};
-            //console.log(baseTemplate)
-            // Populate base stats from the template dictionary
-            if (baseTemplate?.stats) {
-                for (const s of baseTemplate.stats) {
-                    baseStats[s.statKey] = s.statValue;
-                }
-                console.log(baseStats)
-            } 
 
-            // Accumulate the deltas up to the item's current level
-            if (baseTemplate?.upgradeStats && currentLevel > 0) {
-                for (const uStat of baseTemplate.upgradeStats) {
-                    if (uStat.upgradeLevel <= currentLevel) {
-                        upgradeStatsDelta[uStat.statKey] = (upgradeStatsDelta[uStat.statKey] || 0) + uStat.statDelta;
+            // Populate base stats from the template JSONB dictionary
+            if (baseTemplate?.baseStats) {
+                for (const [statKey, statValue] of Object.entries(baseTemplate.baseStats)) {
+                    baseStats[statKey] = Number(statValue);
+                }
+            }
+
+            // Accumulate the milestone deltas up to the item's current level
+            if (baseTemplate?.statMilestones && currentLevel > 0) {
+                for (const milestone of baseTemplate.statMilestones) {
+                    if (milestone.level <= currentLevel && milestone.stats) {
+                        for (const [statKey, statDelta] of Object.entries(milestone.stats)) {
+                            if (statDelta != null) {
+                                upgradeStatsDelta[statKey] = (upgradeStatsDelta[statKey] || 0) + Number(statDelta);
+                            }
+                        }
                     }
                 }
             }
@@ -277,8 +275,8 @@ export class PlayerRosterService {
                 range: baseTemplate?.range,
                 nationality: baseTemplate?.nationality,
                 isEquipped: assignedEquipmentIds.includes(item.id),
-                baseStats,          // 👈 E.g., { FP: 25, AA: 10 }
-                upgradeStatsDelta,  // 👈 E.g., { FP: 6, AA: 2 } (The total bonus at level X)
+                baseStats,
+                upgradeStatsDelta,
             };
         });
     }

@@ -8,7 +8,7 @@ import {
     expeditionStatRequirements,
     expeditionEquipmentRequirements,
     expeditionRewardModifiers,
-    resourceTypes as resourceTypeEnum,
+    allResourceTypes as resourceTypeEnum,
     shipTypeEnum,
     shipStatKeyEnum,
     shipSpeedEnum,

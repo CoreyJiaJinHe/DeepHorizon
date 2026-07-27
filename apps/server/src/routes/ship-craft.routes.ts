@@ -2,6 +2,8 @@ import { FastifyInstance } from "fastify";
 import { db } from "../db/client";
 import { eq } from "drizzle-orm";
 import { ShipCraftService } from "../services/ship-craft.service";
+import { PlayerProgressionService } from "../utils/player-progression.utils";
+import { PlayerDiscoveryService } from "../utils/player-discovery.utils";
 
 interface CraftShipRequest {
     Body: {
@@ -21,7 +23,12 @@ interface ClaimShipRequest {
 }
 
 export async function shipCraftRoutes(fastify: FastifyInstance) {
-    const CraftService = new ShipCraftService();
+    // 1. Instantiate the dependencies here inside the plugin scope
+    const progressionService = new PlayerProgressionService();
+    const playerDiscoveryService = new PlayerDiscoveryService();
+    // Assuming db is accessible or imported in this file
+    const craftService = new ShipCraftService(progressionService, playerDiscoveryService);
+    
     /**
      * POST /api/player/craft-ship
      * Initiates construction. Passes request elements down to the service validation pipeline.
@@ -51,7 +58,7 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
             const { fuel, ammo, steel, bauxite, rareEarths, shipyardIndex } = request.body;
 
             try {
-                const constructionState = await CraftService.startShipConstruction(userId, {
+                const constructionState = await craftService.startShipConstruction(userId, {
                     fuel, ammo, steel, bauxite, rareEarths, shipyardIndex
                 });
 
@@ -81,7 +88,7 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
             const userId = request.user.id;
             console.log(userId)
             try {
-                const completeSlotsArray= await CraftService.getShipyardsforPlayer(userId)
+                const completeSlotsArray= await craftService.getShipyardsforPlayer(userId)
 
                 return reply.status(200).send({
                     success: true,
@@ -120,7 +127,7 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
             const { shipyardIndex } = request.body;
             console.log("Attempting to claim")
             try {
-                const claimedShip = await CraftService.claimCompletedVessel(userId, shipyardIndex);
+                const claimedShip = await craftService.claimCompletedVessel(userId, shipyardIndex);
                 const responsePayload = {
                     success: true,
                     message: "New vessel successfully added to fleet operations ledger.",

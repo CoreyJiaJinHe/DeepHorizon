@@ -187,7 +187,18 @@
     "evolutionLinks": [
       {
         "from": "wpn_ic_dahlgren_32in_pounder",
-        "to": "wpn_ic_dahlgren_32in_pounder_mk2"
+        "to": "wpn_ic_dahlgren_32in_pounder_mk2",
+        "fodderCosts": {
+          "fodderEquipmentTemplateCode": "wpn_ic_dahlgren_32in_pounder",
+          "quantity": 1
+        },
+        "resourceCosts": {
+          "ammo": 50,
+          "steel": 50,
+          "fuel": 20,
+          "development_material": 1,
+          "improvement_material": 1
+        }
       }
     ]
   },
@@ -505,9 +516,9 @@
             "toLevel": 10,
             "resourceCosts": {
               "ammo": 10,
+              "steel": 10,
               "development_material": 1,
-              "improvement_material": 1,
-              "steel": 10
+              "improvement_material": 1
             }
           }
         ],
@@ -567,7 +578,18 @@
     "evolutionLinks": [
       {
         "from": "wpn_ic_krupp_15cm_mrk_l/35",
-        "to": "wpn_ic_krupp_15cm_sk_l/35"
+        "to": "wpn_ic_krupp_15cm_sk_l/35",
+        "fodderCosts": {
+          "fodderEquipmentTemplateCode": "wpn_ic_krupp_15cm_mrk_l/35",
+          "quantity": 1
+        },
+        "resourceCosts": {
+          "ammo": 50,
+          "steel": 50,
+          "fuel": 20,
+          "development_material": 1,
+          "improvement_material": 1
+        }
       }
     ]
   },

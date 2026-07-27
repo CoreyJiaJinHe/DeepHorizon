@@ -54,4 +54,4 @@ export class PlayerDiscoveryService{
     }
 }
 
-export const playerDiscoveryService = new PlayerDiscoveryService();
+// export const playerDiscoveryService = new PlayerDiscoveryService();

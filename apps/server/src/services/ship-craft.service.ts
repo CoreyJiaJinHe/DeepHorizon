@@ -18,7 +18,8 @@ import { db } from '../db/client'; // Adjust path to your drizzle client
 
 export type CraftingPool = typeof craftingPoolEnum.enumValues[number];
 
-import { playerDiscoveryService } from '../utils/player-discovery.utils';
+import { PlayerDiscoveryService } from '../utils/player-discovery.utils';
+import { PlayerProgressionService } from '../utils/player-progression.utils';
 interface CraftingInput {
     fuel: number;
     ammo: number;
@@ -27,6 +28,11 @@ interface CraftingInput {
     rareEarths: number;
 }
 export class ShipCraftService {
+    constructor(
+            private readonly progressionService: PlayerProgressionService, // Inject progression service
+            private readonly playerDiscoveryService: PlayerDiscoveryService
+        ) {}
+        
     /**
      * Entrypoint for initiating a shipyard build lock session.
      * Validates availability boundaries, calculates drop metrics, maps correct pool timings, 
@@ -49,14 +55,9 @@ export class ShipCraftService {
             }
             // 2. Progression Gate Check: Verify modern tech capability if fifth resource is chosen
             if (rareEarths > 0) {
-                const facility = await tx.query.playerBaseFacilities.findFirst({
-                    where: and(
-                        eq(playerBaseFacilities.userId, userId),
-                        eq(playerBaseFacilities.facilityType, "rare_earth_refinery")
-                    )
-                });
+                const hasUnlocked = await this.progressionService.hasUnlockedRareEarths(userId);
 
-                if (!facility || facility.level < 1) {
+                if (!hasUnlocked) {
                     throw new Error("Cannot use Rare Earths: Modern Era facility tier is locked or uninitialized.");
                 }
             }
@@ -489,7 +490,7 @@ export class ShipCraftService {
         }
         // 5. Batch discover all unique equipment templates loaded onto this ship in a single query
         if (codesToDiscover.size > 0) {
-            await playerDiscoveryService.discoverEquipmentBatch(
+            await this.playerDiscoveryService.discoverEquipmentBatch(
                 tx,
                 userId,
                 Array.from(codesToDiscover)
@@ -497,29 +498,6 @@ export class ShipCraftService {
         }
         return { 'ship': insertedShip, 'shipName': name, 'shipDescription': description };
     };
-
-    // /**
-    //  * Safely registers an equipment template as "discovered" for a player, 
-    //  * but only if the equipment is flagged as craftable in the game templates.
-    //  * 
-    //  * @param tx The active database transaction context.
-    //  * @param userId The ID of the player discovering the equipment.
-    //  * @param equipmentTemplateCode The unique identifier of the equipment template.
-    //  */
-    // public async discoverEquipment(
-    //     tx: any, 
-    //     userId: number, 
-    //     equipmentTemplateCode: string
-    // ): Promise<void> {
-    //     await tx
-    //     .insert(playerDiscoveredEquipment)
-    //     .values({
-    //         userId,
-    //         equipmentTemplateCode,
-    //     })
-    //     // Safe against duplicates; silently skips if already discovered
-    //     .onConflictDoNothing();
-    // }
 
     public async getShipyardsforPlayer(userId: number) {
         // 1. Fetch player account capacities to calculate total allowed slots

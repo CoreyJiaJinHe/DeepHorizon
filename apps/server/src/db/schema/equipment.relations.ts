@@ -90,3 +90,4 @@ export const equipmentRecipesRelations = relations(equipmentRecipes, ({ one }) =
         relationName: "equipmentRecipe",
     }),
 }));
+
