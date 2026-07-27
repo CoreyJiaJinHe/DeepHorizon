@@ -3,8 +3,8 @@ import styles from './ShipDisassemblyPanel.module.css';
 import { SHIP_FILTER_GROUPS, type FilterCategory } from '@deephorizon/shared'
 import { Toggle } from '../components/ReusableToggleButton'
 
-import {type BaseApiProps} from './types'
-import {usePagination} from './hooks/useTablePagination.ts'
+import { type BaseApiProps } from './types'
+import { usePagination } from './hooks/useTablePagination.ts'
 
 
 // Shared row style to keep the containers identical
@@ -109,15 +109,16 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
                 console.log(data)
 
                 if (data.success) {
-                    setPlayerRoster(data.data);
-                } else if (data.success && Array.isArray(data.roster)) {
-                    setPlayerRoster(data.roster);
+                    const rosterData = Array.isArray(data.data) ? data.data : (Array.isArray(data.roster) ? data.roster : []);
+                    setPlayerRoster(rosterData);
                 } else {
+                    setPlayerRoster([]);
                     throw new Error("Invalid API response format");
                 }
             } catch (err) {
                 console.error("Error fetching roster data:", err);
                 setError("Failed to load roster data.");
+                setPlayerRoster([]);
             } finally {
                 setIsLoading(false);
             }
@@ -173,21 +174,14 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
     const allFilterKeys = Object.keys(SHIP_FILTER_GROUPS) as Exclude<FilterCategory, "ALL">[];
     const [activeFilters, setActiveFilters] = useState<Exclude<FilterCategory, "ALL">[]>(allFilterKeys);
 
-
-    
-    // const ITEMS_PER_PAGE = 10;
-    // const [currentPage, setCurrentPage] = useState<number>(0);
-    // useEffect(() => {
-    //     setCurrentPage(0);
-    // }, [activeFilters]);
-
     // Filter the roster dynamically on render using activeFilters
     const filteredRoster = useMemo(() => {
+        if (!Array.isArray(playerRoster)) return [];
+
         return playerRoster.filter(ship =>
             activeFilters.some(key => SHIP_FILTER_GROUPS[key]?.types.includes(ship.shipType))
         );
     }, [playerRoster, activeFilters]);
-
     const {
         currentPage,
         setCurrentPage,
@@ -197,35 +191,6 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
     } = usePagination({
         items: filteredRoster
     });
-
-    // const totalPages = Math.max(1, Math.ceil(filteredRoster.length / ITEMS_PER_PAGE));
-
-    // const displayedRoster = useMemo(() => {
-    //     return filteredRoster.slice(
-    //         currentPage * ITEMS_PER_PAGE,
-    //         (currentPage + 1) * ITEMS_PER_PAGE
-    //     );
-    // }, [filteredRoster, currentPage]);
-
-    // const paddedRoster = useMemo(() => {
-    //     const padded: (RosterShip | null)[] = [...displayedRoster];
-    //     while (padded.length < ITEMS_PER_PAGE) {
-    //         padded.push(null);
-    //     }
-    //     return padded;
-    // }, [displayedRoster]);
-
-    // const handleWheelPagination = (e: React.WheelEvent) => {
-    //     if (totalPages <= 1) return;
-
-    //     if (e.deltaY > 0 && currentPage < totalPages - 1) {
-    //         e.preventDefault();
-    //         setCurrentPage((prev) => prev + 1);
-    //     } else if (e.deltaY < 0 && currentPage > 0) {
-    //         e.preventDefault();
-    //         setCurrentPage((prev) => prev - 1);
-    //     }
-    // };
 
     // Master Toggle State for "All Ships"
     const isAllActive = activeFilters.length === allFilterKeys.length;
@@ -444,7 +409,8 @@ export const ShipDisassemblyCard: React.FC<ShipDisassemblyCardProps> = ({
     onClickCallback
 }) => {
     // 1. Enforce constraints: Block if ship itself is locked OR if any equipped gear is locked
-    const hasLockedEquipment = shipData.equipment.some(item => item.isLocked);
+    const equipmentList = shipData?.equipment || [];
+    const hasLockedEquipment = equipmentList.some(item => item.isLocked);
     const isProtected = shipData.isLocked || hasLockedEquipment;
 
     // 2. Convert keys to abbreviated versions

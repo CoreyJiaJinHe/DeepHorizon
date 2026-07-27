@@ -9,22 +9,25 @@ export function usePagination<T>({
     items,
     itemsPerPage = 10,
 }: UsePaginationOptions<T>) {
+    // Ensure items is always an array to prevent runtime crashes
+    const safeItems = Array.isArray(items) ? items : [];
+
     const [currentPage, setCurrentPage] = useState<number>(0);
 
     // Automatically reset to the first page when the filtered dataset length changes
     useEffect(() => {
         setCurrentPage(0);
-    }, [items.length]);
+    }, [safeItems.length]);
 
     // Page Calculations
-    const totalPages = Math.max(1, Math.ceil(items.length / itemsPerPage));
+    const totalPages = Math.max(1, Math.ceil(safeItems.length / itemsPerPage));
 
     const displayedItems = useMemo(() => {
-        return items.slice(
+        return safeItems.slice(
             currentPage * itemsPerPage,
             (currentPage + 1) * itemsPerPage
         );
-    }, [items, currentPage, itemsPerPage]);
+    }, [safeItems, currentPage, itemsPerPage]);
 
     // Fill remaining slots with null to maintain exact grid height
     const paddedItems = useMemo(() => {

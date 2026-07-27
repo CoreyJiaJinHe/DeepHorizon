@@ -141,6 +141,7 @@
                 "tierIndex": 2,
                 "suffix": " Refit",
                 "launchYearFallback": 1936,
+                "requiredShipLevel": 50,
                 "statOverrides": {
                     "rarity": 5,
                     "hp": 66,
@@ -162,16 +163,16 @@
         ],
         "variants": [
             {
-                "name": "Furious",
-                "launchYear": 1925
-            },
-            {
                 "name": "Courageous",
                 "launchYear": 1928
             },
             {
                 "name": "Glorious",
-                "launchYear": 1928
+                "launchYear": 1930
+            },
+            {
+                "name": "Furious",
+                "launchYear": 1925
             }
         ]
     }

@@ -68,7 +68,9 @@
         { "tierIndex": 3,
         "suffix": " Kai Ni",
         "launchYearFallback": 1941,
-        "statOverrides": {}}
+        "statOverrides": {},
+        "requiredShipLevel": 60
+      }
     ],
     "variants": [
       {

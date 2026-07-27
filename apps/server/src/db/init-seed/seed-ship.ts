@@ -213,11 +213,11 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
 
         for (const variant of activeVariants) {
             const localCustomTierIndices = variant.customEvolutions?.map(e => e.tierIndex) || [];
-            const globalCustomTierIndices = classNode.globalCustomEvolutions?.map(e => e.tierIndex) || [];
+            // const globalCustomTierIndices = classNode.globalCustomEvolutions?.map(e => e.tierIndex) || [];
             
             const allTierIndices = Array.from(new Set([
                 ...activeTiers.map(t => t.tierIndex),
-                ...globalCustomTierIndices,
+                // ...globalCustomTierIndices,
                 ...localCustomTierIndices
             ])).sort((a, b) => a - b);
 
@@ -226,48 +226,53 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
                 if (cutOffTier !== null && currentTierIndex >= cutOffTier) continue;
 
                 const globalTier = activeTiers.find(t => t.tierIndex === currentTierIndex);
-                const globalCustomMutation = classNode.globalCustomEvolutions?.find(e => e.tierIndex === currentTierIndex);
+                // const globalCustomMutation = classNode.globalCustomEvolutions?.find(e => e.tierIndex === currentTierIndex);
                 const specificMutation = variant.customEvolutions?.find(e => e.tierIndex === currentTierIndex);
 
                 const dynamicChain = [
                     specificMutation?.statOverrides, 
-                    globalCustomMutation?.statOverrides, 
+                    // globalCustomMutation?.statOverrides, 
                     globalTier?.statOverrides, 
                     variant, 
                     classNode
                 ];
 
                 const finalNation = variant.nationality ?? classNode.nationality;
-                const finalSuffix = specificMutation?.toSuffix ?? globalCustomMutation?.toSuffix ?? globalTier?.suffix ?? "";
+                // const finalSuffix = specificMutation?.toSuffix ?? globalCustomMutation?.toSuffix ?? globalTier?.suffix ?? "";
+                const finalSuffix = specificMutation?.toSuffix ?? globalTier?.suffix ?? "";
                 const computedName = finalSuffix.trim() ? `${variant.name} ${finalSuffix.trim()}` : variant.name;
-                const resolvedComment = specificMutation?.comment ?? globalCustomMutation?.comment ?? (globalTier as any)?.comment ?? null;
+                // const resolvedComment = specificMutation?.comment ?? globalCustomMutation?.comment ?? (globalTier as any)?.comment ?? null;
+                const resolvedComment = specificMutation?.comment ?? (globalTier as any)?.comment ?? null;
 
                 let computedLaunchYear = currentTierIndex === 1 
                     ? (variant.launchYear ?? classNode.launchYear) 
-                    : (globalTier?.launchYearFallback ?? classNode.launchYear);
+                    : (globalTier?.launchYearFallback ?? variant.launchYear ?? classNode.launchYear);
                 
-                computedLaunchYear = specificMutation?.toLaunchYear ?? globalCustomMutation?.toLaunchYear ?? variant.tierLaunchYears?.[String(currentTierIndex)] ?? computedLaunchYear;
+                // computedLaunchYear = specificMutation?.toLaunchYear ?? globalCustomMutation?.toLaunchYear ?? variant.tierLaunchYears?.[String(currentTierIndex)] ?? computedLaunchYear;
+                computedLaunchYear = specificMutation?.toLaunchYear ?? variant.tierLaunchYears?.[String(currentTierIndex)] ?? computedLaunchYear;
 
                 const resolvedStats: any = {};
                 for (const key of STAT_KEYS) {
                     resolvedStats[key] = resolveStatWaterfall(dynamicChain, key, (classNode as any)[key]);
                 }
                 resolvedStats.airplaneCount = resolveStatWaterfall(
-                    [specificMutation?.statOverrides, globalCustomMutation?.statOverrides, globalTier?.statOverrides, variant],
+                    [specificMutation?.statOverrides, globalTier?.statOverrides, variant],
+                    // [specificMutation?.statOverrides, globalCustomMutation?.statOverrides, globalTier?.statOverrides, variant],
                     'airplaneCount',
                     classNode.airplaneCount ?? 0
                 );
 
                 const computedSlots = variant.defaultEquipmentSlots 
                     ?? specificMutation?.defaultEquipmentSlots 
-                    ?? globalCustomMutation?.defaultEquipmentSlots 
+                    // ?? globalCustomMutation?.defaultEquipmentSlots 
                     ?? globalTier?.defaultEquipmentSlots 
                     ?? classNode.defaultEquipmentSlots 
                     ?? [];
 
                 const isBaseForm = classNode.isBaseForm !== undefined 
                     ? classNode.isBaseForm 
-                    : (currentTierIndex === 1 && !specificMutation && !globalCustomMutation);
+                    : (currentTierIndex === 1 && !specificMutation);
+                    // : (currentTierIndex === 1 && !specificMutation && !globalCustomMutation);
 
                 const fallbackDescription = `The historical ${classNode.shipClass}-class ${classNode.shipType}, ${computedName}.`;
 
@@ -329,7 +334,13 @@ export async function seedShipFromJSON(fileContent: string) {
     const validGearCodes = new Set<string>(gearRows.map((r) => r.code));
 
     console.log(`🚀 Bulk upserting ${extractions.length} ship templates...`);
-
+    //console.table(
+    //   extractions.map((e, index) => ({
+    //     index,
+    //     code: e.modelRow.code,
+    //   }))
+    // );
+    // return
     // 1. BULK INSERT SHIPS
     const insertedShips = await db
         .insert(shipTemplates)
@@ -417,7 +428,6 @@ export async function seedShipFromJSON(fileContent: string) {
             const currentTier = sortedTiers[i];
             const nextTier = sortedTiers[i + 1];
             const costs = resolveEvolutionCosts(nextTier.tierIndex, nextTier.evolutionCosts, undefined, classNode.tiers);
-                //classNode.evolutionCosts);
 
             if (Object.keys(costs).length > 0) {
                 const key = `${classNode.shipClass}_${currentTier.tierIndex}_${nextTier.tierIndex}`;
@@ -425,7 +435,7 @@ export async function seedShipFromJSON(fileContent: string) {
                     shipClass: classNode.shipClass,
                     fromTier: currentTier.tierIndex,
                     toTier: nextTier.tierIndex,
-                    requiredShipLevel: currentTier.requiredShipLevel ?? 1,
+                    requiredShipLevel: nextTier.requiredShipLevel ?? 1,
                     toSuffix: nextTier.suffix ?? "",
                     toLaunchYearFallback: nextTier.launchYearFallback ?? classNode.launchYear,
                     costs,
@@ -546,10 +556,42 @@ export async function seedShipDatabase() {
             })
         );
 
-        // 4. Combine the data into one single payload
-        const unifiedShipsData = allShipsData.flat(); 
+        // Flatten the array in case some files contain arrays and others are single objects
+        // const rawClasses = allShipsData.flat();
 
-        console.log(`[Seed] Successfully merged ${jsonFiles.length} files. Total ships to seed: ${unifiedShipsData.length}`);
+        // Extract only the relevant properties needed for ship template flattening
+        // const classesList: any[] = rawClasses.map(cls => ({
+        //     shipClass: cls.shipClass,
+        //     shipType: cls.shipType,
+        //     nationality: cls.nationality,
+        //     launchYear: cls.launchYear,
+        //     isBaseForm: cls.isBaseForm,
+        //     tiers: cls.tiers?.map((t: any) => ({
+        //         tierIndex: t.tierIndex,
+        //         suffix: t.suffix,
+        //         launchYearFallback: t.launchYearFallback
+        //     })),
+        //     variants: cls.variants?.map((v: any) => ({
+        //         name: v.name,
+        //         nationality: v.nationality,
+        //         launchYear: v.launchYear,
+        //         tierLaunchYears: v.tierLaunchYears,
+        //         disabledTiers: v.disabledTiers,
+        //         customEvolutions: v.customEvolutions?.map((ce: any) => ({
+        //             tierIndex: ce.tierIndex,
+        //             toSuffix: ce.toSuffix,
+        //             toLaunchYear: ce.toLaunchYear,
+        //         }))
+        //     })),
+        // }));
+        // console.log(JSON.stringify(classesList, null, 2));
+
+        // console.log(allShipsData)
+        // // 4. Combine the data into one single payload
+         const unifiedShipsData = allShipsData.flat(); 
+        // console.log(unifiedShipsData)
+        // return 
+        // console.log(`[Seed] Successfully merged ${jsonFiles.length} files. Total ships to seed: ${unifiedShipsData.length}`);
         
         // 5. Convert back to text payload string to maintain step execution bindings
         const stringifiedPayload = JSON.stringify(unifiedShipsData);
