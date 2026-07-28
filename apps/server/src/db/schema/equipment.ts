@@ -20,35 +20,8 @@ import {
     equipmentSpeedEnum,
     equipmentTagEnum,
     equipmentBehaviorKeyEnum,
-    equipmentStatKeyEnum,
-    allResourceTypes,
 } from "../schema/enums";
-
-// ----------------------------------------------------------------------
-// 1. TypeScript Types for JSONB Structures
-// ----------------------------------------------------------------------
-
-export type EquipmentStatKey = typeof equipmentStatKeyEnum.enumValues[number];
-export type ResourceTypeKey = typeof allResourceTypes.enumValues[number];
-
-/** Base stats map (e.g., { firepower: 12, torpedo: 5, aa: 2 }) */
-export type EquipmentStatsMap = Partial<Record<EquipmentStatKey, number>>;
-
-/** Discrete Stat Boost triggered at a specific upgrade level (e.g., Level 4 -> +2 Firepower) */
-export type StatMilestone = {
-    level: number;
-    stats: EquipmentStatsMap;
-};
-
-/** Individual resource cost entry */
-export type ResourceCostsMap = Partial<Record<ResourceTypeKey, number>>;
-
-/** Resource cost tiers spanning level bands (e.g., levels 1 to 5 cost X per level) */
-export type UpgradeTierRequirement = {
-    fromLevel: number;
-    toLevel: number;
-    resourceCosts: ResourceCostsMap;
-};
+import { EquipmentStatsMap, ResourceCostsMap, StatMilestone, UpgradeTierRequirement } from "@deephorizon/shared";
 
 // ----------------------------------------------------------------------
 // 2. Main Equipment Templates Table

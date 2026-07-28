@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { EquipmentItemManager } from './EquipmentItemManager';
 import { EvolutionLinksManager } from './EvolutionLinksManager'
-import { type Nationality } from "@deephorizon/shared"
-import styles from './EquipmentCreatorPanel.module.css';
-import {
+import { type Nationality,
     type EquipmentData,
     type EquipmentFamilyData,
     type EvolutionLink,
+} from "@deephorizon/shared"
+import styles from './EquipmentCreatorPanel.module.css';
+import {
     type SchemaConfig
 } from './types';
 
@@ -31,7 +32,7 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
 
     const [equipmentData, setEquipmentData] = useState<EquipmentFamilyData>({
         groupCode: '',
-        type: '',
+        type: 'none',
         behaviorKey: 'none',
         range: undefined,
         speed: undefined,
@@ -364,7 +365,7 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                                         required
                                         className={styles.equipmentCreatorSelect}
                                     >
-                                        {equipmentData.type === '' && <option value="">-- Select Type --</option>}
+                                        {equipmentData.type === 'none' && <option value="">-- Select Type --</option>}
                                         {schema.equipmentTypes.map(t => (
                                             <option key={t} value={t}>
                                                 {t}

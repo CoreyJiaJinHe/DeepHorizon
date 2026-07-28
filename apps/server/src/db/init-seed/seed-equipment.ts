@@ -6,82 +6,75 @@ import {
     equipmentEvolutions,
     equipmentEvolutionFodderCosts,
     equipmentTemplateUpgradeFodderCosts,
-    type StatMilestone,
-    type UpgradeTierRequirement,
-    type ResourceCostsMap,
-    type EquipmentStatKey,
-    allResourceTypes,
-    equipmentBehaviorKeyEnum,
-    equipmentRangeEnum,
-    equipmentSpeedEnum,
-    equipmentStatKeyEnum,
-    equipmentTagEnum,
-    nationalityEnum
+    // allResourceTypes,
+    // equipmentBehaviorKeyEnum,
+    // equipmentRangeEnum,
+    // equipmentSpeedEnum,
+    // equipmentStatKeyEnum,
+    // equipmentTagEnum,
+    // nationalityEnum
 } from "../schema";
+import {
+    type ResourceCostsMap,
+    type EquipmentFamilyData,
+    type EvolutionFodderCostRequirement
+} from '@deephorizon/shared'
 import {syncColumnsOnConflict} from "./utils"
-export type StatKey = typeof equipmentStatKeyEnum.enumValues[number];
-export type ResourceKey = typeof allResourceTypes.enumValues[number];
+// export type StatKey = EquipmentStatKey;
+// export type ResourceKey = typeof allResourceTypes.enumValues[number];
 
 // JSON Importer Interfaces
-export interface JsonCraftingRecipe extends Partial<Record<ResourceKey, number>> {}
-export interface JsonFodderCostEntry {
-    fromLevel: number;
-    toLevel: number;
-    fodderEquipmentTemplateCode: string;
-    quantity: number;
-}
-
-
-// export interface JsonEquipmentUpgradeStep {
-//     levels: string | number; // "1-5", "10", or 1
-//     stats?: Partial<Record<StatKey, number>>;
-//     costs?: Partial<Record<ResourceKey, number>>;
-//     fodderCosts?: Record<string, number> | JsonFodderCostEntry[]; // Maps fodder code string -> quantity needed
+// export interface JsonCraftingRecipe extends Partial<Record<ResourceKey, number>> {}
+// export interface JsonFodderCostEntry {
+//     fromLevel: number;
+//     toLevel: number;
+//     fodderEquipmentTemplateCode: string;
+//     quantity: number;
 // }
 
-export interface JsonEquipmentItem {
-    code: string;
-    name: string;
-    description: string;
-    rarity: number;
-    serviceYear?: number;
-    type?: (typeof equipmentTagEnum.enumValues)[number]; // Item override
-    isCraftable?: boolean;
-    isAbyssalGear?: boolean; // Item override
-    maxUpgradeLevel?: number; // Item override
-    statMultiplierPerLevel?: number;
-    behaviorKey?: (typeof equipmentBehaviorKeyEnum.enumValues)[number]; // Item override
-    nationality?: string; // Item override
-    baseStats: Record<string, number>;
-    recipeCosts?: JsonCraftingRecipe;
-    upgradeTiers?: UpgradeTierRequirement[];
-    statMilestones?: StatMilestone[];
-    fodderCosts?: JsonFodderCostEntry[];
-}
+// export interface JsonEquipmentItem {
+//     code: string;
+//     name: string;
+//     description: string;
+//     rarity: number;
+//     serviceYear?: number;
+//     type?: (typeof equipmentTagEnum.enumValues)[number]; // Item override
+//     isCraftable?: boolean;
+//     isAbyssalGear?: boolean; // Item override
+//     maxUpgradeLevel?: number; // Item override
+//     statMultiplierPerLevel?: number;
+//     behaviorKey?: (typeof equipmentBehaviorKeyEnum.enumValues)[number]; // Item override
+//     nationality?: string; // Item override
+//     baseStats: Record<string, number>;
+//     recipeCosts?: JsonCraftingRecipe;
+//     upgradeTiers?: UpgradeTierRequirement[];
+//     statMilestones?: StatMilestone[];
+//     fodderCosts?: JsonFodderCostEntry[];
+// }
 
-export interface JsonEvolutionFodderCost {
-    fodderEquipmentTemplateCode: string;
-    quantity: number;
-}
+// export interface JsonEvolutionFodderCost {
+//     fodderEquipmentTemplateCode: string;
+//     quantity: number;
+// }
 
-export interface JsonEvolutionLink {
-    from: string;
-    to: string;
-    resourceCosts?: Partial<Record<ResourceKey, number>>;
-    fodderCosts?: JsonEvolutionFodderCost[];
-}
+// export interface JsonEvolutionLink {
+//     from: string;
+//     to: string;
+//     resourceCosts?: Partial<Record<ResourceKey, number>>;
+//     fodderCosts?: JsonEvolutionFodderCost[];
+// }
 
-export interface UnifiedJsonEquipmentGroup {
-    groupCode: string;
-    type: (typeof equipmentTagEnum.enumValues)[number];
-    behaviorKey?: (typeof equipmentBehaviorKeyEnum.enumValues)[number];
-    range?: (typeof equipmentRangeEnum.enumValues)[number];
-    speed?: (typeof equipmentSpeedEnum.enumValues)[number];
-    serviceYear: number; // Group baseline technology era
-    nationality: (typeof nationalityEnum.enumValues)[number]; // Faction default
-    items: JsonEquipmentItem[];
-    evolutionLinks?: JsonEvolutionLink[];
-}
+// export interface UnifiedJsonEquipmentGroup {
+//     groupCode: string;
+//     type: (typeof equipmentTagEnum.enumValues)[number];
+//     behaviorKey?: (typeof equipmentBehaviorKeyEnum.enumValues)[number];
+//     range?: (typeof equipmentRangeEnum.enumValues)[number];
+//     speed?: (typeof equipmentSpeedEnum.enumValues)[number];
+//     serviceYear: number; // Group baseline technology era
+//     nationality: (typeof nationalityEnum.enumValues)[number]; // Faction default
+//     items: JsonEquipmentItem[];
+//     evolutionLinks?: JsonEvolutionLink[];
+// }
 
 /**
  * Utility to map "1-9", "10", or "3,6,9" designations into flat level arrays
@@ -104,7 +97,7 @@ function parseTargetLevels(levelsInput: string | number): number[] {
 }
 
 export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
-    const rawData = JSON.parse(jsonContent) as UnifiedJsonEquipmentGroup[];
+    const rawData = JSON.parse(jsonContent) as EquipmentFamilyData[];
 
     console.log("🛠️ Compiling hardware armory matrices...");
     const activeItemCodes: string[] = [];
@@ -122,7 +115,7 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
         sourceEquipmentTemplateCode: string;
         targetEquipmentTemplateCode: string;
         resourceCosts: ResourceCostsMap;
-        fodderCosts?: JsonEvolutionFodderCost[];
+        fodderCosts?: EvolutionFodderCostRequirement[];
     }[] = [];
 
     // ==========================================
@@ -158,7 +151,7 @@ export async function seedEquipmentFromUnifiedJSON(jsonContent: string) {
                 range: group.range,
                 speed: group.speed,
                 serviceYear: resolvedYear,
-                nationality: resolvedNationality as any,
+                nationality: resolvedNationality,
                 isCraftable: item.isCraftable ?? false,
                 isAbyssalGear: resolvedIsAbyssal,
                 maxUpgradeLevel: resolvedMaxLevel,

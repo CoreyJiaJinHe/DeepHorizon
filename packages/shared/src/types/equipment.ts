@@ -1,22 +1,8 @@
 
+import {RANGE_OPTIONS, SPEED_OPTIONS} from './shared'
 
-export const EQUIPMENT_SPEED = [
-    "fastest",
-    "fast",
-    "slow",
-    "slowest",
-] as const
-
-export type EquipmentSpeed = typeof EQUIPMENT_SPEED[number]
-
-export const EQUIPMENT_RANGE = [
-    "shortest",
-    "short",
-    "medium",
-    "long",
-    "very_long",
-] as const
-export type EquipmentRange = typeof EQUIPMENT_RANGE[number]
+export type EquipmentRange = typeof RANGE_OPTIONS[number]
+export type EquipmentSpeed = typeof SPEED_OPTIONS[number];
 
 // Shared mechanic hook for unique gameplay behavior.
 // Multiple items can map to the same behavior key.
@@ -63,7 +49,8 @@ export const EQUIPMENT_TAG = [
     "crew",
     "shell",
     "other",
-    "special"
+    "special",
+    "none"
 ] as const
 
 export type EquipmentTag = typeof EQUIPMENT_TAG[number]
@@ -94,5 +81,99 @@ export const EQUIPMENT_TAG_LABELS: Record<EquipmentTag, string> = {
     crew: "Crew",
     shell: "Shell",
     other: "Other",
-    special: "Special"
+    special: "Special",
+    none: "None"
 };
+
+// ----------------------------------------------------------------------
+// 1. TypeScript Types for JSONB Structures
+// ----------------------------------------------------------------------
+import { STAT_KEY, type Nationality } from './shared'
+import { allResourceTypes } from './resources'
+
+export type EquipmentStatKey = typeof STAT_KEY[number];
+export type ResourceTypeKey = typeof allResourceTypes[number];
+
+/** Base stats map (e.g., { firepower: 12, torpedo: 5, aa: 2 }) */
+export type EquipmentStatsMap = Partial<Record<EquipmentStatKey, number>>;
+
+/** Discrete Stat Boost triggered at a specific upgrade level (e.g., Level 4 -> +2 Firepower) */
+export type StatMilestone = {
+    level: number;
+    stats: EquipmentStatsMap;
+};
+
+/** Individual resource cost entry */
+export type ResourceCostsMap = Partial<Record<ResourceTypeKey, number>>;
+
+/** Resource cost tiers spanning level bands (e.g., levels 1 to 5 cost X per level) */
+export type UpgradeTierRequirement = {
+    fromLevel: number;
+    toLevel: number;
+    resourceCosts: ResourceCostsMap;
+};
+
+export interface FodderCostRequirement {
+    fromLevel: number;
+    toLevel: number;
+    fodderEquipmentTemplateCode: string;
+    quantity: number;
+}
+
+export interface EvolutionFodderCostRequirement {
+    fodderEquipmentTemplateCode: string;
+    quantity: number;
+}
+
+export interface EquipmentData {
+    code: string;
+    name: string;
+    description: string;
+    rarity: number;
+    serviceYear?: number;
+
+    type: EquipmentTag;
+    
+    isCraftable?: boolean;
+    isAbyssalGear?: boolean;
+
+    maxUpgradeLevel?: number;
+    statMultiplierPerLevel?: number;
+
+    speed?: EquipmentSpeed;
+    range?: EquipmentRange;
+
+    behaviorKey?: EquipmentBehaviorKey;
+    nationality?: Nationality;
+    
+    // 🌟 Mirrors DB JSONB Columns 1:1
+    baseStats: EquipmentStatsMap;
+    statMilestones?: StatMilestone[];
+    upgradeTiers?: UpgradeTierRequirement[];
+
+    // 🌟 Separate fields for relational seed tables
+    recipeCosts?: ResourceCostsMap; // Populates `equipment_recipes`
+    fodderCosts?: FodderCostRequirement[];   // Populates `equipment_template_upgrade_fodder_costs`
+
+}
+
+export interface EvolutionLink {
+    from: string; // Source template code
+    to: string;   // Target template code
+    resourceCosts?: ResourceCostsMap;        // Populates `equipment_evolutions.resourceCosts`
+    fodderCosts?: EvolutionFodderCostRequirement[]; // Populates `equipment_evolution_fodder_costs`
+}
+
+export interface EquipmentFamilyData {
+    groupCode: string;
+    type: EquipmentTag;
+    behaviorKey?: EquipmentBehaviorKey;
+    speed?: EquipmentSpeed;
+    range?: EquipmentRange;
+    serviceYear: number;
+    nationality: Nationality;
+
+    items: EquipmentData[];
+    evolutionLinks?: EvolutionLink[]; // Populates `equipment_evolutions`
+}
+

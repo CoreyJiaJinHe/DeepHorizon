@@ -7,8 +7,8 @@ import {NATIONALITY, STAT_KEY} from '@deephorizon/shared'
 export const nationalityEnum = pgEnum("ship_nationality", NATIONALITY)
 export const shipStatEnum = pgEnum("ship_stats", STAT_KEY);
 import {
-    SHIP_RANGE,
-    SHIP_SPEED,
+    RANGE_OPTIONS, 
+    SPEED_OPTIONS,
     SHIP_TEMPLATE_TYPE,
     SHIP_TYPE,
 } 
@@ -18,9 +18,8 @@ export const templateTypeEnum = pgEnum("template_type", SHIP_TEMPLATE_TYPE);
 
 export const shipTypeEnum = pgEnum("ship_type", SHIP_TYPE);
 
-export const shipSpeedEnum = pgEnum("ship_speed", SHIP_SPEED);
-
-export const shipRangeEnum = pgEnum("ship_range", SHIP_RANGE);
+export const shipSpeedEnum = pgEnum("ship_speed", SPEED_OPTIONS);
+export const shipRangeEnum = pgEnum("ship_range", RANGE_OPTIONS);
 
 
 import { CORE_RESOURCES, SECONDARY_CORE_RESOURCES, OTHER_RESOURCES } from "@deephorizon/shared"
@@ -40,17 +39,14 @@ export const allResourceTypes = pgEnum("all_resource_types", [
 
 export type ResourceTypeEnum = (typeof allResourceTypes.enumValues)[number];
 
-import {EQUIPMENT_SPEED, EQUIPMENT_RANGE, EQUIPMENT_BEHAVIOR_KEY, EQUIPMENT_TAG} from '@deephorizon/shared'
+import {EQUIPMENT_BEHAVIOR_KEY, EQUIPMENT_TAG} from '@deephorizon/shared'
 
 // Categorical stats
-export const equipmentSpeedEnum = pgEnum("equipment_speed", EQUIPMENT_SPEED);
-
-export const equipmentRangeEnum = pgEnum("equipment_range", EQUIPMENT_RANGE);
+export const equipmentSpeedEnum = pgEnum("equipment_speed", SPEED_OPTIONS);
+export const equipmentRangeEnum = pgEnum("equipment_range", RANGE_OPTIONS);
 
 // Numeric stat keys (create rows only for stats the item actually has)
 export const equipmentStatKeyEnum = pgEnum("equipment_stat_key", STAT_KEY);
-
-import {StatKey} from "@deephorizon/shared"
 
 // Shared mechanic hook for unique gameplay behavior.
 // Multiple items can map to the same behavior key.

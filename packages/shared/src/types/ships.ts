@@ -1,23 +1,7 @@
+import {RANGE_OPTIONS, SPEED_OPTIONS} from './shared'
 
-export const SHIP_SPEED=[
-    "slowest",
-    "slow",
-    "fast",
-    "fastest"
-] as const
-
-export type ShipSpeed = typeof SHIP_SPEED[number]
-
-export const SHIP_RANGE = [
-    "shortest",
-    "short",
-    "medium",
-    "long",
-    "very_long",
-    "super_long",
-] as const
-
-export type ShipRange = typeof SHIP_RANGE[number]
+export type ShipRange = typeof RANGE_OPTIONS[number]
+export type ShipSpeed = typeof SPEED_OPTIONS[number];
 
 export const SHIP_TEMPLATE_TYPE = [
     "friendly",

@@ -97,3 +97,23 @@ export const STAT_ABBREVIATIONS: Record<StatKey, string> = {
     luck: "LCK",
     accuracy: "ACC",
 };
+
+
+// --- Ranges ---
+export const RANGE_OPTIONS = [
+    "shortest",
+    "short",
+    "medium",
+    "long",
+    "very_long",
+    "super_long",
+] as const;
+
+
+// --- Speeds ---
+export const SPEED_OPTIONS = [
+    "slowest",
+    "slow",
+    "fast",
+    "fastest",
+] as const;

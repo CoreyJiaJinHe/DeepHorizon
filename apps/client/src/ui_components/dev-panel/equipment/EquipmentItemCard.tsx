@@ -2,22 +2,24 @@ import { useState } from 'react';
 import { BaseStatsMatrix } from './BaseStatsMatrix';
 import { EquipmentItemUpgradeLevelRow } from './EquipmentItemUpgradeLevelRow'
 
-import { CORE_RESOURCES } from "@deephorizon/shared"
-import styles from './EquipmentItemCard.module.css';
-
-// Global Registry definitions for all permissible attributes
-const CORE_RECIPE_RESOURCES = CORE_RESOURCES
-
 import {
+    CORE_RESOURCES,
     type EquipmentData,
     type EquipmentFamilyData,
-    type SchemaConfig,
     type UpgradeTierRequirement,
     type StatMilestone,
     type ResourceTypeKey,
     type ResourceCostsMap,
     type EquipmentStatsMap,
     type EquipmentStatKey
+ } from "@deephorizon/shared"
+import styles from './EquipmentItemCard.module.css';
+
+// Global Registry definitions for all permissible attributes
+const CORE_RECIPE_RESOURCES = CORE_RESOURCES
+
+import {
+    type SchemaConfig,
 } from './types';
 
 
@@ -401,7 +403,7 @@ export function EquipmentItemCard({ equipment, vIdx, equipmentFamily, schema, on
         </div>
     );
 }
-import type { FodderCostRequirement } from './types';
+import type { FodderCostRequirement } from '@deephorizon/shared';
 import { FodderBlueprintTemplateBrowser } from './FodderBlueprintTemplateBrowser';
 
 interface FodderCostsManagerProps {
@@ -464,13 +466,13 @@ export function FodderCostsManager({
         setManualModes((prev) => ({ ...prev, [index]: enabled }));
     };
 
-    // Convert active fodder costs array to an object format compatible with FodderBlueprintTemplateBrowser
-    const currentFodderObject = fodderCosts.reduce<Record<string, number>>((acc, item) => {
-        if (item.fodderEquipmentTemplateCode) {
-            acc[item.fodderEquipmentTemplateCode] = item.quantity;
-        }
-        return acc;
-    }, {});
+    // // Convert active fodder costs array to an object format compatible with FodderBlueprintTemplateBrowser
+    // const currentFodderObject = fodderCosts.reduce<Record<string, number>>((acc, item) => {
+    //     if (item.fodderEquipmentTemplateCode) {
+    //         acc[item.fodderEquipmentTemplateCode] = item.quantity;
+    //     }
+    //     return acc;
+    // }, {});
 
     return (
         <div style={{ background: '#16192b', padding: '12px', borderRadius: '4px', marginTop: '16px' }}>
