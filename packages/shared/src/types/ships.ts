@@ -138,3 +138,102 @@ export const SHIP_FILTER_GROUPS: Record<Exclude<FilterCategory, "ALL">, FilterGr
         types: ["guided_missile_destroyer", "guided_missile_cruiser"] // Adjust if you have a distinct missile boat type
     }
 };
+import {allResourceTypes} from './resources'
+
+
+//This one is up to date.
+export type JsonEvolutionCost = Partial<Record<typeof allResourceTypes[number], number>>;
+
+//This one is legacy
+// export interface JsonEvolutionCostItem {
+//     resourceType: typeof allResourceTypes[number];
+//     amount: number; 
+// }
+
+// export type RawEvolutionCosts = JsonEvolutionCost | JsonEvolutionCostItem[];
+
+export interface JsonSlotAssignment {
+    slotIndex: number;
+    equipmentCode: string; 
+}
+
+import {Nationality, BaseStatBlock, StatBlock} from './shared'
+import {EquipmentTag} from './equipment'
+
+
+
+// 3. Shared Custom Evolution Structure
+export interface CustomEvolutionDefinition {
+  tierIndex: number;
+  toClassName?: string;
+  toVariantName?: string;
+  toSuffix?: string;
+  toLaunchYear?: number;
+  toNationality?: Nationality;
+  requiredShipLevel?: number;
+  evolutionCosts?: JsonEvolutionCost;
+  statOverrides?: Record<string, number>;
+  defaultEquipmentSlots?: JsonSlotAssignment[];
+  allowedEquipmentTypes?: EquipmentTag[];
+  comment?: string;
+}
+
+// 4. Base Class Tier Definition
+export interface ClassTierDefinition {
+  tierIndex: number;
+  suffix: string;
+  launchYearFallback: number;
+  requiredShipLevel: number;
+  evolutionCosts?: JsonEvolutionCost;
+  statOverrides?: Record<string, number>;
+  defaultEquipmentSlots?: JsonSlotAssignment[];
+  allowedEquipmentTypes?: EquipmentTag[];
+  comment?: string;
+}
+
+// 5. Ship Variant Definition
+export interface VariantDefinition {
+  name: string;
+  launchYear: number;
+  suffix?: string;
+  nationality?: Nationality;
+  statOverrides?: Record<string, number>;
+  allowedEquipmentTypes?: EquipmentTag[];
+  defaultEquipmentSlots?: JsonSlotAssignment[];
+  evolutionCosts?: JsonEvolutionCost;
+  customEvolutions?: CustomEvolutionDefinition[];
+  disabledTiers?: number[];
+  tierLaunchYears?: Record<number, number>;
+}
+
+// 6. Complete Root Entity Contract
+export interface UnifiedShipJsonClass extends BaseStatBlock {
+  // DB Primary Identification & Enums
+  shipClass: string;
+  templateType?: ShipTemplateType;
+  shipType: ShipType;
+  nationality: Nationality;
+  launchYear: number;
+  rarity: number;
+  slotCount: number;
+
+  // Logistics & Mobility
+  speed: ShipSpeed;
+  range: ShipRange;
+  totalFuel: number;
+  totalAmmo: number;
+  weight: number;
+
+  // Base Equipment & Setup
+  allowedEquipmentTypes: EquipmentTag[];
+  defaultEquipmentSlots?: JsonSlotAssignment[];
+
+  // Optional Metadata & Root Evolutions
+  isBaseForm?: boolean;
+  evolutionCosts?: JsonEvolutionCost;
+
+  // Progression Networks
+  tiers?: ClassTierDefinition[];
+  globalCustomEvolutions?: CustomEvolutionDefinition[];
+  variants?: VariantDefinition[];
+}

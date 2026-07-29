@@ -21,8 +21,7 @@ import { db } from '../db/client'; // Adjust path to your drizzle client
 
 import fs from 'fs/promises';
 import path from 'path';
-import { UnifiedShipJsonClass } from '../db/init-seed/seed-ship';
-import {EquipmentFamilyData as UnifiedJsonEquipmentGroup} from '@deephorizon/shared'
+import {EquipmentFamilyData as UnifiedJsonEquipmentGroup, UnifiedShipJsonClass} from '@deephorizon/shared'
 import { max, and, eq, lt } from 'drizzle-orm';
 
 export async function getMetaData() {

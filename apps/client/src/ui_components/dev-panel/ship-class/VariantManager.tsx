@@ -1,19 +1,13 @@
 import React, { useState } from 'react';
 import { VariantCard } from './VariantCard';
-import { type Variant } from "../types";
+import { type VariantProps, type SchemaConfig } from "../types";
 import styles from './VariantManager.module.css';
 interface VariantManagerProps {
-    variants: Variant[];
+    variants: VariantProps[];
     shipData: any;
-    schema: {
-        resourceTypes: string[];
-        equipmentTypes: string[];
-        equipmentTemplates: { code: string; type: string }[];
-        speeds: string[];
-        ranges: string[];
-    };
-    setVariants: (updater: (prevVariants: Variant[]) => Variant[]) => void;
-    handleVariantChange: (vIdx: number, field: keyof Variant, value: any) => void;
+    schema: SchemaConfig;
+    setVariants: (updater: (prevVariants: VariantProps[]) => VariantProps[]) => void;
+    handleVariantChange: (vIdx: number, field: keyof VariantProps, value: any) => void;
     handleRemoveVariant: (vIdx: number) => void;
     toggleVariantDisabledTier: (vIdx: number, tierIndex: number) => void;
     toggleVariantOverrideType: (vIdx: number, type: 'stats' | 'allowedEquipmentTypes' | 'equipment' | 'variantEvolutions' | 'customEvolutions') => void;
@@ -38,7 +32,7 @@ export function VariantManager({
 
         // Split by lines and parse "Name, Year" or just "Name"
         const lines = bulkText.split('\n');
-        const newVariants: Variant[] = [];
+        const newVariants: VariantProps[] = [];
 
         lines.forEach(line => {
             const trimmed = line.trim();
@@ -66,7 +60,7 @@ export function VariantManager({
                 name,
                 launchYear,
                 // Add other default Variant properties if your type requires them
-            } as Variant);
+            } as VariantProps);
         });
 
         if (newVariants.length > 0) {
@@ -94,7 +88,7 @@ export function VariantManager({
                     </button>
                     <button
                         type="button"
-                        onClick={() => setVariants((prev) => [...prev, { name: '', launchYear: shipData.launchYear } as Variant])}
+                        onClick={() => setVariants((prev) => [...prev, { name: '', launchYear: shipData.launchYear } as VariantProps])}
                         className={styles.variantManagerAddBtn}
                     >
                         + Add Sister Variant
@@ -153,8 +147,8 @@ export function VariantManager({
                     vIdx={vIdx}
                     shipData={shipData}
                     schema={schema}
-                    onUpdateVariant={(updatedFields: Partial<Variant>) => {
-                        (Object.keys(updatedFields) as Array<keyof Variant>).forEach((field) => {
+                    onUpdateVariant={(updatedFields: Partial<VariantProps>) => {
+                        (Object.keys(updatedFields) as Array<keyof VariantProps>).forEach((field) => {
                             const val = updatedFields[field];
                             handleVariantChange(vIdx, field, val);
                         });

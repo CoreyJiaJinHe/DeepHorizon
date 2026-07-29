@@ -7,11 +7,8 @@ import {
     equipmentTemplates,
     equipmentTagEnum,
     shipTypeEnum,
-    shipSpeedEnum,
-    shipRangeEnum,
-    nationalityEnum,
     shipEquipmentRestrictions,
-    allResourceTypes,
+    //allResourceTypes,
     ResourceTypeEnum,
     classEvolutionRules,
     templateEvolutionRules
@@ -24,117 +21,119 @@ import path from 'path';
 // 1. Interfaces & Types
 // -------------------------------------------------------------------------
 // export type ResourceTypeEnum = (typeof allResourceTypes.enumValues)[number];
-export type JsonEvolutionCost = Partial<Record<ResourceTypeEnum, number>>;
-export interface JsonEvolutionCostItem { resourceType: ResourceTypeEnum; amount: number; }
-export type RawEvolutionCosts = JsonEvolutionCost | JsonEvolutionCostItem[];
+// export type JsonEvolutionCost = Partial<Record<ResourceTypeEnum, number>>;
+// export interface JsonEvolutionCostItem { resourceType: ResourceTypeEnum; amount: number; }
+// export type RawEvolutionCosts = JsonEvolutionCost | JsonEvolutionCostItem[];
 
-export interface JsonSlotAssignment { slotIndex: number; equipmentCode: string; }
+// export interface JsonSlotAssignment { slotIndex: number; equipmentCode: string; }
 // 1. Mandatory Baseline Combat & Cap Stats (Required for DB Root Instantiation)
-export interface BaseStatBlock {
-  hp: number;
-  firepower: number;
-  torpedo: number;
-  aa: number;
-  armor: number;
-  evasion: number;
-  asw: number;
-  los: number;
-  luck: number;
-  airplaneCount: number;
-  capFirepower: number;
-  capTorpedo: number;
-  capAA: number;
-  capArmor: number;
-  capEvasion: number;
-  capASW: number;
-  capLOS: number;
-  capLuck: number;
-}
+// export interface BaseStatBlock {
+//   hp: number;
+//   firepower: number;
+//   torpedo: number;
+//   aa: number;
+//   armor: number;
+//   evasion: number;
+//   asw: number;
+//   los: number;
+//   luck: number;
+//   airplaneCount: number;
+//   capFirepower: number;
+//   capTorpedo: number;
+//   capAA: number;
+//   capArmor: number;
+//   capEvasion: number;
+//   capASW: number;
+//   capLOS: number;
+//   capLuck: number;
+// }
 
 // 2. Partial Stat Overrides (Used ONLY for Tiers, Variants, and Evolutions)
-export type StatBlock = Partial<BaseStatBlock>;
+// export type StatBlock = Partial<BaseStatBlock>;
 
 // 3. Shared Custom Evolution Structure
-export interface CustomEvolutionDefinition {
-  tierIndex: number;
-  toClassName?: string;
-  toVariantName?: string;
-  toSuffix?: string;
-  toLaunchYear?: number;
-  toNationality?: (typeof nationalityEnum.enumValues)[number];
-  requiredShipLevel?: number;
-  evolutionCosts?: RawEvolutionCosts;
-  statOverrides?: StatBlock;
-  defaultEquipmentSlots?: JsonSlotAssignment[];
-  allowedEquipmentTypes?: (typeof equipmentTagEnum.enumValues)[number][];
-  comment?: string;
-}
+// export interface CustomEvolutionDefinition {
+//   tierIndex: number;
+//   toClassName?: string;
+//   toVariantName?: string;
+//   toSuffix?: string;
+//   toLaunchYear?: number;
+//   toNationality?: (typeof nationalityEnum.enumValues)[number];
+//   requiredShipLevel?: number;
+//   evolutionCosts?: RawEvolutionCosts;
+//   statOverrides?: StatBlock;
+//   defaultEquipmentSlots?: JsonSlotAssignment[];
+//   allowedEquipmentTypes?: (typeof equipmentTagEnum.enumValues)[number][];
+//   comment?: string;
+// }
 
 // 4. Base Class Tier Definition
-export interface TierDefinition {
-  tierIndex: number;
-  suffix: string;
-  launchYearFallback: number;
-  requiredShipLevel?: number;
-  evolutionCosts?: RawEvolutionCosts;
-  statOverrides?: StatBlock;
-  defaultEquipmentSlots?: JsonSlotAssignment[];
-  allowedEquipmentTypes?: (typeof equipmentTagEnum.enumValues)[number][];
-  comment?: string;
-}
+// export interface TierDefinition {
+//   tierIndex: number;
+//   suffix: string;
+//   launchYearFallback: number;
+//   requiredShipLevel?: number;
+//   evolutionCosts?: RawEvolutionCosts;
+//   statOverrides?: StatBlock;
+//   defaultEquipmentSlots?: JsonSlotAssignment[];
+//   allowedEquipmentTypes?: (typeof equipmentTagEnum.enumValues)[number][];
+//   comment?: string;
+// }
 
 // 5. Ship Variant Definition
-export interface VariantDefinition {
-  name: string;
-  launchYear: number;
-  suffix?: string;
-  nationality?: (typeof nationalityEnum.enumValues)[number];
-  statOverrides?: StatBlock;
-  allowedEquipmentTypes?: (typeof equipmentTagEnum.enumValues)[number][];
-  defaultEquipmentSlots?: JsonSlotAssignment[];
-  evolutionCosts?: RawEvolutionCosts;
-  customEvolutions?: CustomEvolutionDefinition[];
-  disabledTiers?: number[];
-  tierLaunchYears?: Record<string, number>;
-}
+// export interface VariantDefinition {
+//   name: string;
+//   launchYear: number;
+//   suffix?: string;
+//   nationality?: (typeof nationalityEnum.enumValues)[number];
+//   statOverrides?: StatBlock;
+//   allowedEquipmentTypes?: (typeof equipmentTagEnum.enumValues)[number][];
+//   defaultEquipmentSlots?: JsonSlotAssignment[];
+//   evolutionCosts?: RawEvolutionCosts;
+//   customEvolutions?: CustomEvolutionDefinition[];
+//   disabledTiers?: number[];
+//   tierLaunchYears?: Record<string, number>;
+// }
 
 // 6. Complete Root Entity Contract
-export interface UnifiedShipJsonClass extends BaseStatBlock {
-  // DB Primary Identification & Enums
-  shipClass: string;
-  shipType: (typeof shipTypeEnum.enumValues)[number];
-  nationality: (typeof nationalityEnum.enumValues)[number];
-  launchYear: number;
-  rarity: number;
-  slotCount: number;
+// export interface UnifiedShipJsonClass extends BaseStatBlock {
+//   // DB Primary Identification & Enums
+//   shipClass: string;
+//   shipType: (typeof shipTypeEnum.enumValues)[number];
+//   nationality: (typeof nationalityEnum.enumValues)[number];
+//   launchYear: number;
+//   rarity: number;
+//   slotCount: number;
 
-  // Logistics & Mobility
-  speed: (typeof shipSpeedEnum.enumValues)[number];
-  range: (typeof shipRangeEnum.enumValues)[number];
-  totalFuel: number;
-  totalAmmo: number;
-  weight: number;
+//   // Logistics & Mobility
+//   speed: (typeof shipSpeedEnum.enumValues)[number];
+//   range: (typeof shipRangeEnum.enumValues)[number];
+//   totalFuel: number;
+//   totalAmmo: number;
+//   weight: number;
 
-  // Base Equipment & Setup
-  allowedEquipmentTypes: (typeof equipmentTagEnum.enumValues)[number][];
-  defaultEquipmentSlots?: JsonSlotAssignment[];
+//   // Base Equipment & Setup
+//   allowedEquipmentTypes: (typeof equipmentTagEnum.enumValues)[number][];
+//   defaultEquipmentSlots?: JsonSlotAssignment[];
 
-  // Optional Metadata & Root Evolutions
-  isBaseForm?: boolean;
-  evolutionCosts?: RawEvolutionCosts;
+//   // Optional Metadata & Root Evolutions
+//   isBaseForm?: boolean;
+//   evolutionCosts?: RawEvolutionCosts;
 
-  // Progression Networks
-  tiers?: TierDefinition[];
-  globalCustomEvolutions?: CustomEvolutionDefinition[];
-  variants?: VariantDefinition[];
-}
-
+//   // Progression Networks
+//   tiers?: TierDefinition[];
+//   globalCustomEvolutions?: CustomEvolutionDefinition[];
+//   variants?: VariantDefinition[];
+// }
+import { JsonEvolutionCost, JsonSlotAssignment, UnifiedShipJsonClass, ClassTierDefinition } from '@deephorizon/shared'
 
 export interface FlatShipExtraction {
     modelRow: typeof shipTemplates.$inferInsert;
     equipmentSlots: JsonSlotAssignment[];
     allowedEquipmentTypes: (typeof equipmentTagEnum.enumValues)[number][];
-}// -------------------------------------------------------------------------
+}
+
+// -------------------------------------------------------------------------
 // 2. Helpers & Utility Compilers
 // -------------------------------------------------------------------------
 export function deriveDbCode(nation: string, rawName: string, year: number, suffix?: string): string {
@@ -208,7 +207,7 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
     const extractions: FlatShipExtraction[] = [];
 
     for (const classNode of classesList) {
-        const activeTiers = classNode.tiers?.length ? classNode.tiers : [{ tierIndex: 1, suffix: "", launchYearFallback: classNode.launchYear, statOverrides: {} }];
+        const activeTiers = classNode.tiers?.length ? classNode.tiers : [{ tierIndex: 1, suffix: "", launchYearFallback: classNode.launchYear, statOverrides: {}, requiredShipLevel: 1 }];
         const activeVariants = classNode.variants?.length ? classNode.variants : [{ name: classNode.shipClass, launchYear: classNode.launchYear }];
 
         for (const variant of activeVariants) {
@@ -249,7 +248,7 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
                     : (globalTier?.launchYearFallback ?? variant.launchYear ?? classNode.launchYear);
                 
                 // computedLaunchYear = specificMutation?.toLaunchYear ?? globalCustomMutation?.toLaunchYear ?? variant.tierLaunchYears?.[String(currentTierIndex)] ?? computedLaunchYear;
-                computedLaunchYear = specificMutation?.toLaunchYear ?? variant.tierLaunchYears?.[String(currentTierIndex)] ?? computedLaunchYear;
+                computedLaunchYear = specificMutation?.toLaunchYear ?? variant.tierLaunchYears?.[currentTierIndex] ?? computedLaunchYear;
 
                 const resolvedStats: any = {};
                 for (const key of STAT_KEYS) {
@@ -420,7 +419,7 @@ export async function seedShipFromJSON(fileContent: string) {
     const pendingTemplateRulesMap = new Map<string, any>();
 
     for (const classNode of masterJsonList) {
-        const activeTiers = classNode.tiers?.length ? classNode.tiers : [{ tierIndex: 1, suffix: "", launchYearFallback: classNode.launchYear, statOverrides: {} }];
+        const activeTiers = classNode.tiers?.length ? classNode.tiers : [{ tierIndex: 1, suffix: "", launchYearFallback: classNode.launchYear, statOverrides: {}, requiredShipLevel: 1 }];
         const activeVariants = classNode.variants?.length ? classNode.variants : [{ name: classNode.shipClass, launchYear: classNode.launchYear }];
         const sortedTiers = [...activeTiers].sort((a, b) => a.tierIndex - b.tierIndex);
 
@@ -456,7 +455,7 @@ export async function seedShipFromJSON(fileContent: string) {
                 let currentYear = sourceTierIndex === 1 ? (variant.launchYear ?? classNode.launchYear) : (prevGlobalTier?.launchYearFallback ?? classNode.launchYear);
                 currentYear = prevCustom?.toLaunchYear ?? currentYear;
 
-                const currentSlugYear = variant.tierLaunchYears?.[String(sourceTierIndex)] ?? currentYear;
+                const currentSlugYear = variant.tierLaunchYears?.[sourceTierIndex] ?? currentYear;
                 const currentSuffix = prevCustom?.toSuffix ?? prevGlobalTier?.suffix ?? "";
                 const currentCode = deriveDbCode(variant.nationality ?? classNode.nationality, variant.name, currentSlugYear, currentSuffix);
 

@@ -1,18 +1,14 @@
 import { ProgressionTierCard, } from './ProgressionTierCard';
-import { type ClassTierDefinition } from "../types"
+import { type ClassTierDefinition } from "@deephorizon/shared"
 import styles from './ProgressionTierManager.module.css';
+
+import {type SchemaConfig} from "../types"
 interface ProgressionTierManagerProps {
   tiers: ClassTierDefinition[];
   fallbackSlotCount: number;
   title?: string;
   shipData: Record<string, any>;
-  schema: {
-    resourceTypes: string[];
-    equipmentTypes: string[];
-    equipmentTemplates: { code: string; type: string }[];
-    speeds: string[];
-    ranges: string[];
-  };
+  schema: SchemaConfig;
   onChange: (updatedTiers: ClassTierDefinition[]) => void;
 }
 
@@ -62,6 +58,7 @@ export function ProgressionTierManager({
 
     const newTier: ClassTierDefinition = {
       tierIndex: nextTierIndex,
+      launchYearFallback: shipData.launchYear,
       requiredShipLevel: nextTierIndex * 10,
       suffix: 'Refit',
       evolutionCosts: [

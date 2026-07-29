@@ -20,7 +20,7 @@ const CORE_RECIPE_RESOURCES = CORE_RESOURCES
 
 import {
     type SchemaConfig,
-} from './types';
+} from '../types';
 
 
 interface EquipmentItemCardProps {

@@ -9,7 +9,7 @@ import { type Nationality,
 import styles from './EquipmentCreatorPanel.module.css';
 import {
     type SchemaConfig
-} from './types';
+} from '../types';
 
 interface EquipmentCreatorPanelProps {
     apiUrl: string;
@@ -21,6 +21,7 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
     const [equipmentFamilyList, setEquipmentFamilyList] = useState<EquipmentFamilyData[]>([]);
 
     const [schema, setSchema] = useState<SchemaConfig>({
+        shipTypes:[],
         nationalities: [],
         speeds: [],
         ranges: [],

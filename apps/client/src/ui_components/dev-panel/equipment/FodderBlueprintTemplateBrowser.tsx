@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import styles from './FodderBlueprintTemplateBrowser.module.css';
-import type { EvolutionFodderCostRequirement } from './types';
+import type { EvolutionFodderCostRequirement } from '@deephorizon/shared';
 
 interface FodderBlueprintTemplateBrowserProps {
     isOpen: boolean;

@@ -9,6 +9,7 @@ export const FACILITY_TYPE_KEY = [
     "warehouse",      // Controls resource caps
     "dispatch_hub",      // Controls expedition auto-rerun duration limits (NEW)
     "shipyard",
+    "recreation" // Controls morale regen and maximum
 ] as const;
 
 export type FacilityTypeKey= typeof FACILITY_TYPE_KEY[number];

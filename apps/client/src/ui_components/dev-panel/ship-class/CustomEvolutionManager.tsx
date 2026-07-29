@@ -1,13 +1,14 @@
-import {type CustomEvolution} from "../types"
+import { type CustomEvolutionDefinition, type JsonEvolutionCost } from "@deephorizon/shared"
 import styles from './CustomEvolutionManager.module.css';
+
 interface CustomEvolutionManagerProps {
     title?: string;
     buttonText?: string;
-    customEvolutions: CustomEvolution[];
+    customEvolutions: CustomEvolutionDefinition[];
     schema: {
         resourceTypes: string[];
     };
-    onChange: (updatedEvolutions: CustomEvolution[]) => void;
+    onChange: (updatedEvolutions: CustomEvolutionDefinition[]) => void;
 }
 
 export function CustomEvolutionManager({
@@ -18,17 +19,17 @@ export function CustomEvolutionManager({
     onChange
 }: CustomEvolutionManagerProps) {
 
-    const handleUpdateField = (evoIdx: number, field: keyof CustomEvolution, value: any) => {
+    const handleUpdateField = (evoIdx: number, field: keyof CustomEvolutionDefinition, value: any) => {
         const updated = [...customEvolutions];
         updated[evoIdx] = { ...updated[evoIdx], [field]: value };
         onChange(updated);
     };
 
     const handleAppendFork = () => {
-        const newFork: CustomEvolution = {
+        const newFork: CustomEvolutionDefinition = {
             tierIndex: 2,
             statOverrides: {},
-            evolutionCosts: [],
+            evolutionCosts: {} as JsonEvolutionCost,
             requiredShipLevel: 1,
             comment: ""
         };
@@ -53,7 +54,8 @@ export function CustomEvolutionManager({
             </div>
 
             {customEvolutions.map((evo, evoIdx) => {
-                const selectedResources = (evo.evolutionCosts || []).map(c => c.resourceType);
+                const costsObj = (evo.evolutionCosts || {}) as Record<string, number>;
+                const selectedResources = Object.keys(costsObj);
                 const availableResources = schema.resourceTypes.filter(res => !selectedResources.includes(res));
                 const isCostDisabled = availableResources.length === 0;
 
@@ -104,8 +106,10 @@ export function CustomEvolutionManager({
                                     type="button"
                                     disabled={isCostDisabled}
                                     onClick={() => {
-                                        const currentCosts = evo.evolutionCosts || [];
-                                        handleUpdateField(evoIdx, 'evolutionCosts', [...currentCosts, { resourceType: availableResources[0] || '', amount: 0 }]);
+                                        const nextResource = availableResources[0];
+                                        if (!nextResource) return;
+                                        const updatedCosts: JsonEvolutionCost = { ...costsObj, [nextResource]: 0 } as unknown as JsonEvolutionCost;
+                                        handleUpdateField(evoIdx, 'evolutionCosts', updatedCosts);
                                     }}
                                     className={`${styles.customEvolutionManagerAddCostButton} ${isCostDisabled ? styles.customEvolutionManagerAddCostButtonDisabled : styles.customEvolutionManagerAddCostButtonAvailable}`}
                                 >
@@ -113,27 +117,32 @@ export function CustomEvolutionManager({
                                 </button>
                             </div>
 
-                            {(evo.evolutionCosts || []).map((cost, cIdx) => (
-                                <div key={`cost-${evoIdx}-${cost.resourceType || cIdx}`} className={styles.customEvolutionManagerCostRow}>
+                            {Object.entries(costsObj).map(([resourceType, amount]) => (
+                                <div key={`cost-${evoIdx}-${resourceType}`} className={styles.customEvolutionManagerCostRow}>
                                     <select
-                                        value={cost.resourceType}
+                                        value={resourceType}
                                         onChange={(e) => {
-                                            const updatedCosts = [...(evo.evolutionCosts || [])];
-                                            updatedCosts[cIdx].resourceType = e.target.value;
-                                            handleUpdateField(evoIdx, 'evolutionCosts', updatedCosts);
+                                            const newResourceType = e.target.value;
+                                            const updatedCosts = { ...costsObj };
+                                            const currentAmount = updatedCosts[resourceType] ?? 0;
+                                            delete updatedCosts[resourceType];
+                                            updatedCosts[newResourceType] = currentAmount;
+                                            handleUpdateField(evoIdx, 'evolutionCosts', updatedCosts as unknown as JsonEvolutionCost);
                                         }}
                                         className={styles.customEvolutionManagerSelect}
                                     >
-                                        {schema.resourceTypes.filter(r => r === cost.resourceType || !selectedResources.includes(r)).map(res => (
+                                        {schema.resourceTypes.filter(r => r === resourceType || !selectedResources.includes(r)).map(res => (
                                             <option key={res} value={res}>{res}</option>
                                         ))}
                                     </select>
                                     <input
                                         type="number"
-                                        value={cost.amount}
+                                        value={amount}
                                         onChange={(e) => {
-                                            const updatedCosts = [...(evo.evolutionCosts || [])];
-                                            updatedCosts[cIdx].amount = Number(e.target.value);
+                                            const updatedCosts: JsonEvolutionCost = {
+                                                ...costsObj,
+                                                [resourceType]: Number(e.target.value)
+                                            } as unknown as JsonEvolutionCost;
                                             handleUpdateField(evoIdx, 'evolutionCosts', updatedCosts);
                                         }}
                                         className={styles.customEvolutionManagerAmountInput}
@@ -141,8 +150,9 @@ export function CustomEvolutionManager({
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            const updatedCosts = (evo.evolutionCosts || []).filter((_, idx) => idx !== cIdx);
-                                            handleUpdateField(evoIdx, 'evolutionCosts', updatedCosts);
+                                            const updatedCosts = { ...costsObj };
+                                            delete updatedCosts[resourceType];
+                                            handleUpdateField(evoIdx, 'evolutionCosts', updatedCosts as unknown as JsonEvolutionCost);
                                         }}
                                         className={styles.customEvolutionManagerRemoveCostButton}
                                     >

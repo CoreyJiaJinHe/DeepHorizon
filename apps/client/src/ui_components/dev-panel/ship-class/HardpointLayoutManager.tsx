@@ -1,4 +1,4 @@
-import {type JsonSlotAssignment} from "../types"
+import {type JsonSlotAssignment} from "@deephorizon/shared"
 import styles from './HardpointLayoutManager.module.css';
 
 interface HardpointLayoutManagerProps {

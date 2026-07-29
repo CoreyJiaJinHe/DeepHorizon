@@ -6,7 +6,8 @@ import { AllowedEquipmentManager } from './AllowedEquipmentManager';
 import { ProgressionTierManager } from './ProgressionTierManager';
 import { VariantManager } from './VariantManager';
 import { CustomEvolutionManager } from './CustomEvolutionManager';
-import { type Variant, type JsonSlotAssignment, type ClassTierDefinition } from "../types";
+import  {type VariantProps, type SchemaConfig } from '../types';
+import { type JsonSlotAssignment, type ClassTierDefinition } from "@deephorizon/shared";
 
 import styles from './ShipClassCreatorPanel.module.css';
 interface ShipClassCreatorPanelProps {
@@ -17,16 +18,15 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
   const [statusMsg, setStatusMsg] = useState('');
   const [shipsList, setShipsList] = useState<any[]>([]);
 
-  const [schema, setSchema] = useState<{
-    shipTypes: string[];
-    nationalities: string[];
-    speeds: string[];
-    ranges: string[];
-    equipmentTypes: string[];
-    equipmentTemplates: { code: string; type: string }[];
-    resourceTypes: string[];
-  }>({
-    shipTypes: [], nationalities: [], speeds: [], ranges: [], equipmentTypes: [], equipmentTemplates: [], resourceTypes: []
+  const [schema, setSchema] = useState<SchemaConfig>({
+          shipTypes:[],
+          nationalities: [],
+          speeds: [],
+          ranges: [],
+          equipBehaviorKeyTypes: [],
+          equipmentTypes: [],
+          equipmentTemplates: [],
+          resourceTypes: []
   });
 
   const [shipData, setShipData] = useState<any>({
@@ -39,7 +39,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
     allowedEquipmentTypes: [],
     defaultEquipmentSlots: [] as JsonSlotAssignment[],
     tiers: [] as ClassTierDefinition[], // Type your nested arrays so they aren't 'never[]'
-    variants: [] as Variant[],
+    variants: [] as VariantProps[],
   });
 
   useEffect(() => {
@@ -147,7 +147,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
 
   // 3. Consolidated Variant Action Engine (Combines updates, removals, and structural toggles)
   type VariantAction =
-    | { type: 'UPDATE'; index: number; field: keyof Variant; value: any }
+    | { type: 'UPDATE'; index: number; field: keyof VariantProps; value: any }
     | { type: 'REMOVE'; index: number }
     | { type: 'TOGGLE_OVERRIDE'; index: number; overrideType: 'stats' | 'allowedEquipmentTypes' | 'equipment' | 'variantEvolutions' | 'customEvolutions' }
     | { type: 'TOGGLE_TIER'; index: number; tierIndex: number };
@@ -158,7 +158,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
         return { ...prev, variants: prev.variants.filter((_: any, idx: number) => idx !== action.index) };
       }
 
-      const updatedVariants = prev.variants.map((v: Variant, idx: number) => {
+      const updatedVariants = prev.variants.map((v: VariantProps, idx: number) => {
         if (idx !== action.index) return v;
 
         switch (action.type) {
@@ -539,13 +539,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
                 fallbackSlotCount={shipData.slotCount}
                 title="🛠️ Class-Wide Standard Evolution Tiers (Applies to all unless overridden)"
                 shipData={shipData}
-                schema={{
-                  resourceTypes: schema.resourceTypes,
-                  equipmentTypes: schema.equipmentTypes,
-                  equipmentTemplates: schema.equipmentTemplates,
-                  speeds: schema.speeds,
-                  ranges: schema.ranges,
-                }}
+                schema={schema}
                 onChange={(updatedTiers) => {
                   setShipData((prev: any) => ({ ...prev, tiers: updatedTiers }));
                 }}
@@ -576,7 +570,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
                 variants: typeof updater === 'function' ? updater(prev.variants) : updater
               }));
             }}
-            handleVariantChange={(idx, field, val) => dispatchVariantAction({ type: 'UPDATE', index: idx, field, value: val })}
+            handleVariantChange={(idx, field, val) => dispatchVariantAction({ type: 'UPDATE', index: idx, field: field as keyof VariantProps, value: val })}
             handleRemoveVariant={(idx) => dispatchVariantAction({ type: 'REMOVE', index: idx })}
             toggleVariantDisabledTier={(idx, tierIdx) => dispatchVariantAction({ type: 'TOGGLE_TIER', index: idx, tierIndex: tierIdx })}
             toggleVariantOverrideType={(idx, oType) => dispatchVariantAction({ type: 'TOGGLE_OVERRIDE', index: idx, overrideType: oType })}

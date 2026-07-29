@@ -5,64 +5,62 @@ import { AllowedEquipmentManager } from './AllowedEquipmentManager';
 import { HardpointLayoutManager, } from './HardpointLayoutManager';
 import { CustomEvolutionManager, } from './CustomEvolutionManager';
 
-import { type CustomEvolution, type Variant, type ClassTierDefinition } from "../types"
+import { type SchemaConfig, type VariantProps,  } from "../types"
+import {type CustomEvolutionDefinition, type ClassTierDefinition, type StatBlock, type JsonEvolutionCost} from '@deephorizon/shared'
 import styles from './VariantCard.module.css';
 // --- Types & Constants ---
 interface VariantCardProps {
-    variant: Variant;
+    variant: VariantProps;
     vIdx: number;
     shipData: any;
-    schema: {
-        resourceTypes: string[];
-        equipmentTypes: string[];
-        equipmentTemplates: { code: string; type: string }[];
-        speeds: string[];
-        ranges: string[];
-    };
-    onUpdateVariant: (updatedFields: Partial<Variant>) => void;
+    schema: SchemaConfig;
+    onUpdateVariant: (updatedFields: Partial<VariantProps>) => void;
     onRemoveVariant: () => void;
     onToggleDisabledTier: (tierIndex: number) => void;
     onToggleOverrideType: (type: 'stats' | 'allowedEquipmentTypes' | 'equipment' | 'variantEvolutions' | 'customEvolutions') => void;
 }
 const BASE_STATS = ['hp', 'firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'];
 const CAP_STATS = ['capFirepower', 'capTorpedo', 'capAA', 'capArmor', 'capEvasion', 'capASW', 'capLOS', 'capLuck'];
+/** Helper to check if RawEvolutionCosts contains any active entries */
+function hasEvolutionCosts(costs?: JsonEvolutionCost): boolean {
+    if (!costs || !Array.isArray(costs)) return false;
+    return costs.some(costObj => Object.values(costObj).some(val => val !== undefined && Number(val) > 0));
+}
 
 // --- Pure Transformer Helpers ---
-/** Maps CustomEvolution schemas into UI layout expectations (ClassTierDefinition) */
-function mapToUIAdapter(customEvo: CustomEvolution, tIdx: number, baselineYear: number): ClassTierDefinition {
+/** Maps CustomEvolutionDefinition schemas into UI layout expectations (ClassTierDefinition) */
+function mapToUIAdapter(customEvo: CustomEvolutionDefinition, tIdx: number, baselineYear: number): ClassTierDefinition {
     return {
         tierIndex: customEvo.tierIndex ?? (tIdx + 1),
         requiredShipLevel: customEvo.requiredShipLevel ?? ((tIdx + 1) * 10),
-        evolutionCosts: customEvo.evolutionCosts && customEvo.evolutionCosts.length
-            ? customEvo.evolutionCosts
-            : [
-                { resourceType: 'fuel', amount: 100 },
-                { resourceType: 'ammo', amount: 100 }
-            ],
-        // Inject toLaunchYear safely into stat overrides for the UI form field
+        launchYearFallback: baselineYear,
+        evolutionCosts: hasEvolutionCosts(customEvo.evolutionCosts)
+            ? customEvo.evolutionCosts!
+            : { fuel: 100, ammo: 100 },
         statOverrides: {
             ...(customEvo.statOverrides || {}),
             launchYear: customEvo.toLaunchYear ?? baselineYear,
         },
         defaultEquipmentSlots: customEvo.defaultEquipmentSlots,
-        suffix: customEvo.toSuffix || 'Refit', // Send toSuffix value down to UI 'suffix' slot
-        // Pass down variant definitions if specified, otherwise fall back gracefully
+        suffix: customEvo.toSuffix || 'Refit',
         allowedEquipmentTypes: customEvo.allowedEquipmentTypes
     };
 }
 
 /** Sanitizes and enforces structural type purity on updated tier states */
-function createSterileEvo(updatedTier: any, customEvo: CustomEvolution, fallbackYear: number): CustomEvolution {
+function createSterileEvo(updatedTier: any, customEvo: CustomEvolutionDefinition, fallbackYear: number): CustomEvolutionDefinition {
     // 1. Clean out the launchYear tracking from statOverrides
     const { launchYear, ...cleanStatOverrides } = updatedTier.statOverrides || {};
 
     // 2. Build a completely fresh item reference, explicitly choosing what keys are allowed
-    const sterileEvo: CustomEvolution = {
+    const sterileEvo: CustomEvolutionDefinition = {
         tierIndex: updatedTier.tierIndex,
         requiredShipLevel: updatedTier.requiredShipLevel,
-        evolutionCosts: updatedTier.evolutionCosts?.length
+        
+        evolutionCosts: hasEvolutionCosts(updatedTier.evolutionCosts)
             ? updatedTier.evolutionCosts
-            : (customEvo.evolutionCosts?.length ? customEvo.evolutionCosts : undefined),
+            : (hasEvolutionCosts(customEvo.evolutionCosts) ? customEvo.evolutionCosts : undefined),
+
         statOverrides: Object.keys(cleanStatOverrides).length ? (cleanStatOverrides as Record<string, number>) : (updatedTier.statOverrides || {}),
         defaultEquipmentSlots: updatedTier.defaultEquipmentSlots,
         allowedEquipmentTypes: updatedTier.allowedEquipmentTypes !== undefined ? updatedTier.allowedEquipmentTypes : (customEvo.allowedEquipmentTypes || undefined),
@@ -103,7 +101,18 @@ export function VariantCard({
     const toggleTierCollapse = (tIdx: number) => {
         setCollapsedTiers(prev => ({ ...prev, [tIdx]: !prev[tIdx] }));
     };
+    const renderCosts = (costs?: JsonEvolutionCost) => {
+        if (!costs || !Array.isArray(costs) || costs.length === 0) return 'Free';
+        
+        // Flatten or map over the array of cost objects
+        const formatted = costs.flatMap(costObj => 
+            Object.entries(costObj)
+                .filter(([_, amount]) => amount !== undefined && Number(amount) > 0)
+                .map(([resourceType, amount]) => `${amount} ${resourceType}`)
+        );
 
+        return formatted.length > 0 ? formatted.join(', ') : 'Free';
+    };
     // --- Action Handlers ---
     const handleAddVariantTier = () => {
         const currentEvolutions = variant.variantEvolutions || [];
@@ -118,8 +127,11 @@ export function VariantCard({
         const allStatKeys = [...BASE_STATS, ...CAP_STATS];
 
         allStatKeys.forEach(stat => {
-            const classCoreValue = Number(shipData?.[stat] || 0);
-            const variantOverrideValue = variant.statOverrides?.[stat];
+            const statKey = stat as keyof typeof shipData;
+            const overrideKey = stat as keyof StatBlock;
+
+            const classCoreValue = Number(shipData?.[statKey] || 0);
+            const variantOverrideValue = variant.statOverrides?.[overrideKey];
 
             // 1. Calculate how much this variant deviates from the standard base class identity
             // If the variant doesn't override this stat, the deviation is 0.
@@ -127,34 +139,18 @@ export function VariantCard({
                 ? Number(variantOverrideValue) - classCoreValue 
                 : 0;
 
-            // 2. Determine the starting point for this tier
+            // 2. Determine base tier target starting point
             // If the base class tier defines specific tier stats, use them. Otherwise, fall back to the core stats.
-            const baseTierTarget = matchingBaseTier?.statOverrides?.[stat] !== undefined
-                ? Number(matchingBaseTier.statOverrides[stat])
+            const baseTierTarget = matchingBaseTier?.statOverrides?.[overrideKey] !== undefined
+                ? Number(matchingBaseTier.statOverrides[overrideKey])
                 : classCoreValue;
 
             // 3. Final Stat = Absolute Base Tier Target + The Variant's Unique Modification Delta
             defaultStatOverrides[stat] = baseTierTarget + variantDelta;
         });
-        // // Check variant overrides first, fallback to class shipData, then add relative modifications
-        // BASE_STATS.forEach(stat => {
-        //     const variantBase = variant.statOverrides?.[stat];
-        //     const classBase = shipData?.[stat] || 0;
-        //     const currentBase = Number(variantBase !== undefined ? variantBase : classBase);
-
-        //     defaultStatOverrides[stat] = currentBase + 2;
-        // });
-
-        // CAP_STATS.forEach(cap => {
-        //     const variantCap = variant.statOverrides?.[cap];
-        //     const classCap = shipData?.[cap] || 0;
-        //     const currentCap = Number(variantCap !== undefined ? variantCap : classCap);
-
-        //     defaultStatOverrides[cap] = currentCap + 4;
-        // });
 
         // 3. Construct your clean sterile custom evolution matrix
-        const newLinearEvo: CustomEvolution = {
+        const newLinearEvo: CustomEvolutionDefinition = {
             tierIndex: nextTierIndex,
             requiredShipLevel: matchingBaseTier?.requiredShipLevel || (nextTierIndex * 10),
             toSuffix: matchingBaseTier?.suffix || 'Refit',
@@ -174,7 +170,7 @@ export function VariantCard({
         });
     };
 
-    const handleUpdateVariantTier = (tIdx: number, updatedTier: any, customEvo: CustomEvolution, fallbackYear: number) => {
+    const handleUpdateVariantTier = (tIdx: number, updatedTier: any, customEvo: CustomEvolutionDefinition, fallbackYear: number) => {
         const updatedEvos = [...(variant.variantEvolutions || [])];
         updatedEvos[tIdx] = createSterileEvo(updatedTier, customEvo, fallbackYear);
         onUpdateVariant({ variantEvolutions: updatedEvos });
@@ -182,13 +178,13 @@ export function VariantCard({
 
 
 
-    const handleUpdateTierComment = (tIdx: number, customEvo: CustomEvolution, value: string) => {
+    const handleUpdateTierComment = (tIdx: number, customEvo: CustomEvolutionDefinition, value: string) => {
         const updatedEvos = [...(variant.variantEvolutions || [])];
         updatedEvos[tIdx] = { ...customEvo, comment: value };
         onUpdateVariant({ variantEvolutions: updatedEvos });
     };
 
-    const handleUpdateTierIndex = (tIdx: number, customEvo: CustomEvolution, value: number) => {
+    const handleUpdateTierIndex = (tIdx: number, customEvo: CustomEvolutionDefinition, value: number) => {
         const updatedEvos = [...(variant.variantEvolutions || [])];
         updatedEvos[tIdx] = { ...customEvo, tierIndex: value };
         onUpdateVariant({ variantEvolutions: updatedEvos });
@@ -221,10 +217,8 @@ export function VariantCard({
     if (activeTabsList.length > 0 && !activeTabsList.some(t => t.id === activeTab)) {
         setActiveTab(activeTabsList[0].id);
     }
-
 return (
         <div className={styles.variantCardRoot}>
-
             {/* Name and Launch Year Header block */}
             <div className={styles.variantCardHeader}>
                 <input
@@ -281,7 +275,6 @@ return (
                             <span className={styles.variantCardNoTiersNotice}>No progressive tiers configured to disable yet.</span>
                         )}
                     </div>
-
                     {/* Blueprint Extension Injector Toggles Hub */}
                     <div className={styles.variantCardExtensionsHub}>
                         <span className={styles.variantCardExtensionsLabel}>Configure Variant Blueprint Extensions:</span>
@@ -301,7 +294,6 @@ return (
                             {variant.hasCustomEvolutions ? '✕ Remove Custom Evolution Paths' : '+ Add Custom Evolution Path'}
                         </button>
                     </div>
-
                     {/* --- STATE-DRIVEN SUB-NAVBAR FOR CHOSEN OVERRIDES --- */}
                     {activeTabsList.length > 0 && (
                         <div className={styles.variantCardSubNavbar}>
@@ -317,11 +309,9 @@ return (
                             ))}
                         </div>
                     )}
-
                     {/* --- VISUALIZATION VIEWPORT FRAME --- */}
                     {activeTabsList.length > 0 && (
                         <div className={styles.variantCardViewportFrame}>
-
                             {/* 1. StatBlock Matrix Container */}
                             {activeTab === 'stats' && variant.hasStats && (
                                 <div className={`${styles.variantCardMatrixContainer} ${styles.variantCardMatrixStats}`}>
@@ -361,7 +351,6 @@ return (
                                     })()}
                                 </div>
                             )}
-
                             {/* 1.5 Allowed Equipment Tag Matrix Container */}
                             {activeTab === 'tags' && variant.hasAllowedEquipmentTypes && (
                                 <div className={`${styles.variantCardMatrixContainer} ${styles.variantCardMatrixTags}`}>
@@ -373,7 +362,6 @@ return (
                                     />
                                 </div>
                             )}
-
                             {/* 2. Custom Equipment Slots Matrix Container */}
                             {activeTab === 'equipment' && variant.hasEquipment && variant.defaultEquipmentSlots && (
                                 <div className={`${styles.variantCardMatrixContainer} ${styles.variantCardMatrixEquipment}`}>
@@ -387,7 +375,6 @@ return (
                                     />
                                 </div>
                             )}
-
                             {/* LEVEL 2: Standalone Variant-Wide Progression Tiers */}
                             {activeTab === 'progression' && variant.hasVariantEvolutions && (
                                 <div className={`${styles.variantCardMatrixContainer} ${styles.variantCardMatrixProgression}`}>
@@ -401,7 +388,6 @@ return (
                                             + Add Custom Variant Progression Tier
                                         </button>
                                     </div>
-
                                     {(!variant.variantEvolutions || variant.variantEvolutions.length === 0) ? (
                                         <div className={styles.variantCardEmptyProgressionNotice}>
                                             No progressive evolution steps configured yet for this sister variant.
@@ -420,18 +406,15 @@ return (
                                                     ? variant.defaultEquipmentSlots
                                                     : (shipData.defaultEquipmentSlots || [])
                                             };
-
-                                            // 2. ADAPTER: Map CustomEvolution schema values into ClassTierDefinition expectations
+                                            // 2. ADAPTER: Map CustomEvolutionDefinition schema values into ClassTierDefinition expectations
                                             const UIAdapterTier = mapToUIAdapter(customEvo, tIdx, dynamicTierBaseline.launchYear);
                                             const isCollapsed = !!collapsedTiers[tIdx];
-
                                             return (
                                                 <div key={`variant-tier-wrapper-${tIdx}`} className={styles.variantCardTierWrapper}>
 
                                                     {/* Implementation Note for this linear step / COLLAPSE TOOLBAR */}
                                                     <div className={`${styles.variantCardTierToolbar} ${isCollapsed ? styles.variantCardTierToolbarCollapsed : styles.variantCardTierToolbarExpanded}`}>
                                                         <div className={styles.variantCardTierLayoutGroup}>
-
                                                             {/* --- CONDITIONALLY RENDER INTERCHANGEABLE HEADER MODES --- */}
                                                             {!isCollapsed ? (
                                                                 // EDIT MODE: Standard input controls with contextual feedback
@@ -454,7 +437,6 @@ return (
                                                                     <span className={styles.variantCardTierBadge}>
                                                                         Tier {customEvo.tierIndex || (tIdx + 1)}
                                                                     </span>
-
                                                                     <div className={styles.variantCardTierDashboardMetrics}>
                                                                         <span className={styles.variantCardMetricSuffix}>
                                                                             <strong>Suffix:</strong> "{UIAdapterTier.suffix || 'None'}"
@@ -466,9 +448,7 @@ return (
                                                                             <strong>Launch Year:</strong> {UIAdapterTier.statOverrides?.launchYear || 'Base'}
                                                                         </span>
                                                                         <span className={styles.variantCardMetricCost}>
-                                                                            <strong>Evolution Cost:</strong> {UIAdapterTier.evolutionCosts && UIAdapterTier.evolutionCosts.length > 0
-                                                                                ? UIAdapterTier.evolutionCosts.map((c: any) => `${c.amount} ${c.resourceType}`).join(', ')
-                                                                                : 'Free'}
+                                                                            <strong>Evolution Cost:</strong> {renderCosts(UIAdapterTier.evolutionCosts)}
                                                                         </span>
                                                                         {customEvo.comment && (
                                                                             <span className={styles.variantCardMetricComment} title={customEvo.comment}>
@@ -479,7 +459,6 @@ return (
                                                                 </div>
                                                             )}
                                                         </div>
-
                                                         <button
                                                             type="button"
                                                             onClick={() => toggleTierCollapse(tIdx)}
@@ -488,7 +467,6 @@ return (
                                                             {isCollapsed ? '▲ Expand Card' : '▼ Minimize Card'}
                                                         </button>
                                                     </div>
-
                                                     {/* Collapsible Content Wrapper */}
                                                     {!isCollapsed && (
                                                         <>
@@ -502,7 +480,6 @@ return (
                                                                     className={styles.variantCardTierCommentInput}
                                                                 />
                                                             </div>
-
                                                             <ProgressionTierCard
                                                                 tier={UIAdapterTier}
                                                                 tIdx={tIdx}
@@ -521,7 +498,6 @@ return (
                                     )}
                                 </div>
                             )}
-
                             {/* LEVEL 3: Explicit Custom Evolution Targets */}
                             {activeTab === 'customEvolutions' && variant.hasCustomEvolutions && variant.customEvolutions && (
                                 <CustomEvolutionManager

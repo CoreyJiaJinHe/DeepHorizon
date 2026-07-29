@@ -1,7 +1,7 @@
 import React from 'react';
 import { EquipmentItemCard } from './EquipmentItemCard'
 import {type EquipmentData, type EquipmentFamilyData} from '@deephorizon/shared';
-import {  type SchemaConfig } from './types';
+import {  type SchemaConfig } from '../types';
 import styles from './EquipmentItemManager.module.css';
 
 interface EquipmentItemManagerProps {

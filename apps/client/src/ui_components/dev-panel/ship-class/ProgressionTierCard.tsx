@@ -7,7 +7,8 @@ import { BaseStatsMatrix } from './BaseStatsMatrix';
 import { HardpointLayoutManager } from './HardpointLayoutManager';
 import { AllowedEquipmentManager } from './AllowedEquipmentManager';
 
-import { type ClassTierDefinition } from "../types"
+import { type SchemaConfig } from "../types"
+import { type ClassTierDefinition, type JsonEvolutionCost } from '@deephorizon/shared'
 
 interface ProgressionTierCardProps {
     tier: ClassTierDefinition;
@@ -15,13 +16,7 @@ interface ProgressionTierCardProps {
     fallbackSlotCount: number;
     isBlockedByLaterTier: boolean;
     shipData: Record<string, any>;
-    schema: {
-        resourceTypes: string[];
-        equipmentTypes: string[];
-        equipmentTemplates: { code: string; type: string }[];
-        speeds: string[];
-        ranges: string[];
-    };
+    schema: SchemaConfig;
     onUpdateTier: (updatedTier: ClassTierDefinition) => void;
     onRemoveTier: () => void;
 }
@@ -35,7 +30,6 @@ export function ProgressionTierCard({
     onUpdateTier,
     onRemoveTier
 }: ProgressionTierCardProps) {
-    console.log(shipData)
     // Local UI state forces the manager to ALWAYS start closed (inheritance = true) on mount,
     // regardless of what data structure currently exists in the tier prop.
     const [isCustomizing, setIsCustomizing] = React.useState(false);
@@ -69,11 +63,12 @@ export function ProgressionTierCard({
             });
         }
     };
-    // --- Safely extract evolutionCosts or default to an empty array ---
-    const activeEvolutionCosts = tier.evolutionCosts || [];
 
-    const selectedResources = activeEvolutionCosts.map(c => c.resourceType);
-    const availableResources = schema.resourceTypes.filter(res => !selectedResources.includes(res));
+    // --- Transform JsonEvolutionCost record into an array format for UI rendering ---
+    const evolutionCostEntries = Object.entries(tier.evolutionCosts || {}) as [string, number][];
+
+    const selectedResources = evolutionCostEntries.map(([res]) => res);
+    const availableResources = schema.resourceTypes.filter((res: string) => !selectedResources.includes(res));
     const activeSlotCount = tier.statOverrides?.slotCount || fallbackSlotCount || 3;
 
     // 1. Create a ref to act as your high-speed scratchpad
@@ -83,6 +78,7 @@ export function ProgressionTierCard({
         React.useEffect(() => {
         tierRef.current = tier;
     }, [tier]);
+
     const updateOverrides = (key: string, value: any) => {
         // Read from the ref to ensure we get the absolute latest mutation in this frame
         const currentTier = tierRef.current;
@@ -94,12 +90,7 @@ export function ProgressionTierCard({
         } else {
             overrides[key] = value;
         }
-        
-        // Mutate the tier inline so the very next loop iteration in the same frame 
-        // reads the updated object if it references it.
-        // tier.statOverrides = overrides;
 
-        // Update our scratchpad instantly so the next call in this event loop sees it
         const updatedTier = { ...currentTier, statOverrides: overrides };
         tierRef.current = updatedTier;
         // Dispatch to the parent component's master state
@@ -183,8 +174,13 @@ export function ProgressionTierCard({
                         type="button"
                         disabled={availableResources.length === 0}
                         onClick={() => {
-                            const newEvolutionCosts = [...activeEvolutionCosts, { resourceType: availableResources[0] || '', amount: 0 }];
-                            onUpdateTier({ ...tier, evolutionCosts: newEvolutionCosts });
+                            const nextResource = availableResources[0];
+                            if (!nextResource) return;
+                            const updatedCosts: JsonEvolutionCost = {
+                                ...(tier.evolutionCosts || {}),
+                                [nextResource]: 0
+                            };
+                            onUpdateTier({ ...tier, evolutionCosts: updatedCosts });
                         }}
                         className={`${styles.progressionTierCardAddCostButton} ${availableResources.length === 0 ? styles.progressionTierCardAddCostButtonDisabled : styles.progressionTierCardAddCostButtonAvailable}`}
                     >
@@ -228,38 +224,42 @@ export function ProgressionTierCard({
                 </div>
             </div>
 
-            {/* 1. Resource Requirement Tokens Loops */}
+            {/* Resource Requirement Dictionary Map Loop */}
             <div className={styles.progressionTierCardResourcePool}>
-                {activeEvolutionCosts.map((cost: any, cIdx: number) => (
-                    <div key={cIdx} className={styles.progressionTierCardCostRow}>
+                {evolutionCostEntries.map(([resourceType, amount]) => (
+                    <div key={resourceType} className={styles.progressionTierCardCostRow}>
                         <select
-                            value={cost.resourceType}
+                            value={resourceType}
                             onChange={(e) => {
-                                const updatedCosts = [...activeEvolutionCosts];
-                                updatedCosts[cIdx].resourceType = e.target.value;
-                                onUpdateTier({ ...tier, evolutionCosts: updatedCosts });
+                                const newResourceType = e.target.value as keyof JsonEvolutionCost;
+                                const currentCosts = { ...(tier.evolutionCosts || {}) };
+                                const val = currentCosts[resourceType as keyof JsonEvolutionCost];
+                                delete currentCosts[resourceType as keyof JsonEvolutionCost];
+                                currentCosts[newResourceType] = val;
+                                onUpdateTier({ ...tier, evolutionCosts: currentCosts });
                             }}
                             className={styles.progressionTierCardCostSelect}
                         >
-                            {schema.resourceTypes.filter((r: any) => r === cost.resourceType || !selectedResources.includes(r)).map((res: any) => (
+                            {schema.resourceTypes.filter((r: any) => r === resourceType || !selectedResources.includes(r)).map((res: any) => (
                                 <option key={res} value={res}>{res}</option>
                             ))}
                         </select>
                         <input
                             type="number"
-                            value={cost.amount}
+                            value={amount}
                             onChange={(e) => {
-                                const updatedCosts = [...activeEvolutionCosts];
-                                updatedCosts[cIdx].amount = Number(e.target.value);
-                                onUpdateTier({ ...tier, evolutionCosts: updatedCosts });
+                                const currentCosts = { ...(tier.evolutionCosts || {}) };
+                                currentCosts[resourceType as keyof JsonEvolutionCost] = Number(e.target.value);
+                                onUpdateTier({ ...tier, evolutionCosts: currentCosts });
                             }}
                             className={styles.progressionTierCardCostInput}
                         />
                         <button
                             type="button"
                             onClick={() => {
-                                const updatedCosts = activeEvolutionCosts.filter((_: any, idx: number) => idx !== cIdx);
-                                onUpdateTier({ ...tier, evolutionCosts: updatedCosts });
+                                const currentCosts = { ...(tier.evolutionCosts || {}) };
+                                delete currentCosts[resourceType as keyof JsonEvolutionCost];
+                                onUpdateTier({ ...tier, evolutionCosts: currentCosts });
                             }}
                             className={styles.progressionTierCardDeleteCostButton}
                         >
@@ -267,11 +267,10 @@ export function ProgressionTierCard({
                         </button>
                     </div>
                 ))}
-                {activeEvolutionCosts.length === 0 && <span className={styles.progressionTierCardEmptyCostsMessage}>No resource requirements set for this blueprint phase.</span>}
+                {evolutionCostEntries.length === 0 && <span className={styles.progressionTierCardEmptyCostsMessage}>No resource requirements set for this blueprint phase.</span>}
             </div>
 
-            {/* 2. Overhaul Stat Overrides Performance Layout Matrix Grid */}
-            {/* 2. REUSED OPERATIONAL CAPABILITIES MANAGER FORM */}
+            {/* Operational Capabilities Form Container */}
             <div className={styles.progressionTierCardCapabilitiesFormContainer}>
                 <OperationalCapabilitiesForm
                     values={{
@@ -290,16 +289,14 @@ export function ProgressionTierCard({
                         ranges: schema.ranges,
                     }}
                     onChange={(name: string, value: any) => {
-                        // Remap visual component target names if necessary to align back to blueprint scheme
                         const modelKey = name === 'range' ? 'fireRange' : name;
                         updateOverrides(modelKey, value);
                     }}
                 />
             </div>
 
-            {/* REUSED COMPONENTIZED MATRICES ROW */}
+            {/* Matrices Row */}
             <div className={styles.progressionTierCardMatricesRow}>
-                {/* 3. REUSED BASE STATS MATRIX LAYOUT */}
                 <div className={styles.progressionTierCardBaseStatsMatrixContainer}>
                     <BaseStatsMatrix
                         stats={computedStatsMatrixValues || {}}
@@ -309,7 +306,6 @@ export function ProgressionTierCard({
                     />
                 </div>
 
-                {/* 4. REUSED HARDPOINT SLOTS MATRIX LAYOUT MANAGER */}
                 <div className={styles.progressionTierCardHardpointContainer}>
                     {tier.defaultEquipmentSlots ? (
                         <HardpointLayoutManager
@@ -349,11 +345,10 @@ export function ProgressionTierCard({
                 </div>
             </div>
 
-            {/* 5. Reusing our Allowed Equipment Framework */}
+            {/* Allowed Equipment Framework */}
             <div className={styles.progressionTierCardEquipmentExpansionContainer}>
                 <div className={styles.progressionTierCardEquipmentExpansionHeader}>
                     <div className={styles.progressionTierCardEquipmentToggleWrapper}>
-                        {/* Collapse Arrow Toggle (Only visible if we have active customization overrides layer active) */}
                         {isCustomizing && (
                             <button
                                 type="button"
@@ -379,7 +374,6 @@ export function ProgressionTierCard({
                 </div>
 
                 {isCustomizing ? (
-                    // Hide the layout view layout container entirely if collapsed state is active
                     !isCollapsed && (
                         <div className={styles.progressionTierCardAllowedManagerWrapper}>
                             <AllowedEquipmentManager

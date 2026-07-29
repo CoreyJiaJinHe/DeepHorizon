@@ -6,13 +6,6 @@ import {
     equipmentEvolutions,
     equipmentEvolutionFodderCosts,
     equipmentTemplateUpgradeFodderCosts,
-    // allResourceTypes,
-    // equipmentBehaviorKeyEnum,
-    // equipmentRangeEnum,
-    // equipmentSpeedEnum,
-    // equipmentStatKeyEnum,
-    // equipmentTagEnum,
-    // nationalityEnum
 } from "../schema";
 import {
     type ResourceCostsMap,
@@ -20,62 +13,6 @@ import {
     type EvolutionFodderCostRequirement
 } from '@deephorizon/shared'
 import {syncColumnsOnConflict} from "./utils"
-// export type StatKey = EquipmentStatKey;
-// export type ResourceKey = typeof allResourceTypes.enumValues[number];
-
-// JSON Importer Interfaces
-// export interface JsonCraftingRecipe extends Partial<Record<ResourceKey, number>> {}
-// export interface JsonFodderCostEntry {
-//     fromLevel: number;
-//     toLevel: number;
-//     fodderEquipmentTemplateCode: string;
-//     quantity: number;
-// }
-
-// export interface JsonEquipmentItem {
-//     code: string;
-//     name: string;
-//     description: string;
-//     rarity: number;
-//     serviceYear?: number;
-//     type?: (typeof equipmentTagEnum.enumValues)[number]; // Item override
-//     isCraftable?: boolean;
-//     isAbyssalGear?: boolean; // Item override
-//     maxUpgradeLevel?: number; // Item override
-//     statMultiplierPerLevel?: number;
-//     behaviorKey?: (typeof equipmentBehaviorKeyEnum.enumValues)[number]; // Item override
-//     nationality?: string; // Item override
-//     baseStats: Record<string, number>;
-//     recipeCosts?: JsonCraftingRecipe;
-//     upgradeTiers?: UpgradeTierRequirement[];
-//     statMilestones?: StatMilestone[];
-//     fodderCosts?: JsonFodderCostEntry[];
-// }
-
-// export interface JsonEvolutionFodderCost {
-//     fodderEquipmentTemplateCode: string;
-//     quantity: number;
-// }
-
-// export interface JsonEvolutionLink {
-//     from: string;
-//     to: string;
-//     resourceCosts?: Partial<Record<ResourceKey, number>>;
-//     fodderCosts?: JsonEvolutionFodderCost[];
-// }
-
-// export interface UnifiedJsonEquipmentGroup {
-//     groupCode: string;
-//     type: (typeof equipmentTagEnum.enumValues)[number];
-//     behaviorKey?: (typeof equipmentBehaviorKeyEnum.enumValues)[number];
-//     range?: (typeof equipmentRangeEnum.enumValues)[number];
-//     speed?: (typeof equipmentSpeedEnum.enumValues)[number];
-//     serviceYear: number; // Group baseline technology era
-//     nationality: (typeof nationalityEnum.enumValues)[number]; // Faction default
-//     items: JsonEquipmentItem[];
-//     evolutionLinks?: JsonEvolutionLink[];
-// }
-
 /**
  * Utility to map "1-9", "10", or "3,6,9" designations into flat level arrays
  */
