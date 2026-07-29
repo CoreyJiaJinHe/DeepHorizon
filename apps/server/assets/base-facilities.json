@@ -111,5 +111,15 @@
         { "resourceType": "premium_material", "amount": 5 }
       ]
     }
+  ],
+  "recreation":[
+      {"toLevel": 1,
+      "upgradeCosts": [
+        { "resourceType": "fuel", "amount": 200},
+        { "resourceType": "ammo", "amount": 200},
+        { "resourceType": "steel", "amount": 500 },
+        { "resourceType": "bauxite", "amount": 200 }
+      ]
+    }
   ]
 }

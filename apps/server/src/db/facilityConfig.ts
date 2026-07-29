@@ -37,6 +37,11 @@ export interface RefineryLevel extends FacilityLevelBase {
 export interface RareEarthRefineryLevel extends FacilityLevelBase {
     rareEarthRegenPerHour: number;
 }
+export interface RecreationLevel extends FacilityLevelBase{
+    moraleRegenPerTick: number;
+    moraleCap: number;
+}
+
 export interface FacilityConfig<T> {
     name: string;
     description: string;
@@ -56,6 +61,7 @@ export interface GameFacilitiesConfig {
     refinery: FacilityConfig<RefineryLevel>;
     rare_earth_refinery: FacilityConfig<RareEarthRefineryLevel>
     dispatch_hub: FacilityConfig<DispatchHubLevel>;
+    recreation: FacilityConfig<RecreationLevel>;
 }
 // ==========================================
 // 2. CONFIGURATION DATA
@@ -149,6 +155,18 @@ export const FACILITY_CONFIG: GameFacilitiesConfig = {
             3: { maxExpeditionAutoRerunHours: 36, description: "Extends operations to 36 hours." },
             4: { maxExpeditionAutoRerunHours: 48, description: "Limit raised to 48 hours." },
             5: { maxExpeditionAutoRerunHours: 72, description: "Max loop ceiling unlocked at 72 hours." }
+        }
+    },
+    recreation:
+    {
+        name: "On Site Recreation",
+        description: "Manages personnel morale levels to ensure combat effectiveness. Higher levels raise the passive morale cap. Higher morale means better performance during deployment.",
+        levels:{
+            1: {moraleRegenPerTick: 3, moraleCap: 49, description: "Basic recreation facilities present on base."},
+            2: {moraleRegenPerTick: 3, moraleCap: 51, description: "New recreation facilities are now present. Morale cap has been raised to 51."},
+            3: {moraleRegenPerTick: 6, moraleCap: 51, description: "Dessert items expanded in the mess hall. Morale regen has been raised to 6."},
+            4: {moraleRegenPerTick: 6, moraleCap: 54, description: "More recreation has been installed. Morale cap has been raised to 54."},
+            5: {moraleRegenPerTick: 9, moraleCap: 54, description: "Morale regen has been raised to 9."},
         }
     }
 };
