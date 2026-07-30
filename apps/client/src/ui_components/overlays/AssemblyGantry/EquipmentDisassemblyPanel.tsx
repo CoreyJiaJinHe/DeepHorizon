@@ -1,31 +1,44 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { STAT_ABBREVIATIONS, type EquipmentTag, EQUIPMENT_TAG_LABELS, type StatKey, NATIONALITY_MAP, type Nationality } from '@deephorizon/shared';
+import { STAT_ABBREVIATIONS, type EquipmentTag, EQUIPMENT_TAG_LABELS, type DisplayStatKey, NATIONALITY_MAP, 
+    type Nationality,
+    type EquipmentData,       // <--- Import base domain interface
+  type EquipmentStatsMap    
+ } from '@deephorizon/shared';
 import { PadlockIcon } from '../components/PadlockIcon';
 import {type BaseApiProps} from './types'
 import {usePagination} from './hooks/useTablePagination.ts'
 
-interface EquipmentStats {
-    [key: string]: number | undefined;
-}
+// interface EquipmentStats {
+//     [key: string]: number | undefined;
+// }
 
-interface RosterEquipment {
+// interface RosterEquipment {
+//     id: number;
+//     userId: number;
+//     equipmentTemplateCode: string;
+//     upgradeLevel: number;
+//     isLocked: boolean;
+//     name: string;
+//     description: string;
+//     type: EquipmentTag;
+//     rarity: number;
+//     speed: number | null;
+//     range: string | null;
+//     nationality: string;
+//     isEquipped: boolean;
+//     baseStats: EquipmentStats;
+//     upgradeStatsDelta: EquipmentStats;
+// }
+
+export interface RosterEquipment extends EquipmentData {
     id: number;
     userId: number;
-    equipmentTemplateCode: string;
+    equipmentTemplateCode: string; // References EquipmentData.code
     upgradeLevel: number;
     isLocked: boolean;
-    name: string;
-    description: string;
-    type: EquipmentTag;
-    rarity: number;
-    speed: number | null;
-    range: string | null;
-    nationality: string;
     isEquipped: boolean;
-    baseStats: EquipmentStats;
-    upgradeStatsDelta: EquipmentStats;
+    upgradeStatsDelta: EquipmentStatsMap; // Typed consistently with baseStats
 }
-
 type FilterTag = EquipmentTag | 'all';
 
 // Columns for the table (inserted 70px for Nation while keeping all existing original widths intact)
@@ -50,7 +63,6 @@ export const EquipmentDisassemblyPanel = ({
     const [playerEquipmentRoster, setPlayerEquipmentRoster] = useState<RosterEquipment[]>([]);
     const [selectedEquipmentIds, setSelectedEquipmentIds] = useState<number[]>([]);
     const [activeFilter, setActiveFilter] = useState<FilterTag>('all');
-    // const [currentPage, setCurrentPage] = useState<number>(0);
 
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -101,7 +113,7 @@ export const EquipmentDisassemblyPanel = ({
         );
     }, [playerEquipmentRoster, activeFilter]);
 
-
+    //Table Pagination
     const {
         currentPage,
         setCurrentPage,
@@ -111,24 +123,6 @@ export const EquipmentDisassemblyPanel = ({
     } = usePagination({
         items: filteredRoster,
     });
-    // // Pagination Calculations
-    // const totalPages = Math.max(1, Math.ceil(filteredRoster.length / ITEMS_PER_PAGE));
-
-    // const displayedRoster = useMemo(() => {
-    //     return filteredRoster.slice(
-    //         currentPage * ITEMS_PER_PAGE,
-    //         (currentPage + 1) * ITEMS_PER_PAGE
-    //     );
-    // }, [filteredRoster, currentPage]);
-
-    // // Always pad roster array to exactly 10 items so rows lock to 1/10th height
-    // const paddedRoster = useMemo(() => {
-    //     const padded: (RosterEquipment | null)[] = [...displayedRoster];
-    //     while (padded.length < ITEMS_PER_PAGE) {
-    //         padded.push(null);
-    //     }
-    //     return padded;
-    // }, [displayedRoster]);
 
     // Disassemble Handler
     const handleDisassembleSelected = async () => {
@@ -168,19 +162,6 @@ export const EquipmentDisassemblyPanel = ({
             prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
         );
     };
-
-    // // Mouse Wheel Scroll Pagination Handler
-    // const handleWheelPagination = (e: React.WheelEvent) => {
-    //     if (totalPages <= 1) return;
-
-    //     if (e.deltaY > 0 && currentPage < totalPages - 1) {
-    //         e.preventDefault();
-    //         setCurrentPage((prev) => prev + 1);
-    //     } else if (e.deltaY < 0 && currentPage > 0) {
-    //         e.preventDefault();
-    //         setCurrentPage((prev) => prev - 1);
-    //     }
-    // };
 
     // Single popover overlay state managed at top level
     const [activeTooltip, setActiveTooltip] = useState<{
@@ -413,7 +394,7 @@ const renderStats = (equipment: RosterEquipment) => {
     if (equipment.baseStats && Object.keys(equipment.baseStats).length > 0) {
         const statsString = Object.entries(equipment.baseStats)
             .map(([key, val]) => {
-                const mappedLabel = STAT_ABBREVIATIONS[key as StatKey] || key.toUpperCase();
+                const mappedLabel = STAT_ABBREVIATIONS[key as DisplayStatKey] || key.toUpperCase();
                 return `${mappedLabel}: ${val}`;
             })
             .join(' | ');

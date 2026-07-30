@@ -1,13 +1,15 @@
-import type { 
-  CustomEvolutionDefinition, 
-  ClassTierDefinition, 
-  JsonEvolutionCost, 
-  StatBlock 
+import  { 
+//   CustomEvolutionDefinition, 
+//   ClassTierDefinition, 
+  type JsonEvolutionCost, 
+  type StatBlock,
+  
+  BASE_STAT_KEYS, 
+  CAP_STAT_KEYS,
 } from '@deephorizon/shared';
 import type { VariantProps } from './types';
 
-export const BASE_STATS = ['hp', 'firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'] as const;
-export const CAP_STATS = ['capFirepower', 'capTorpedo', 'capAA', 'capArmor', 'capEvasion', 'capASW', 'capLOS', 'capLuck'] as const;
+export const ALL_SHIP_STATS = [...BASE_STAT_KEYS, ...CAP_STAT_KEYS] as const;
 
 /** Checks if RawEvolutionCosts contains any active/non-zero entries */
 export function hasEvolutionCosts(costs?: JsonEvolutionCost): boolean {
@@ -95,9 +97,8 @@ export function calculateNewTierStatOverrides(
 ): Record<string, number> | undefined {
   const defaultStatOverrides: Record<string, number> = {};
   const matchingBaseTier = (shipData.tiers || []).find((t: any) => t.tierIndex === nextTierIndex);
-  const allStatKeys = [...BASE_STATS, ...CAP_STATS];
 
-  allStatKeys.forEach(stat => {
+  ALL_SHIP_STATS.forEach(stat => {
     const statKey = stat as keyof typeof shipData;
     const overrideKey = stat as keyof StatBlock;
 
@@ -125,9 +126,8 @@ export function calculateNewTierStatOverrides(
 export function getSanitizedStatMatrix(variant: VariantProps, shipData: any) {
   const sanitizedBaseline: Record<string, number> = {};
   const currentOverrides: Record<string, number> = {};
-  const allStats = [...BASE_STATS, ...CAP_STATS];
-
-  allStats.forEach(stat => {
+  
+  ALL_SHIP_STATS.forEach(stat => {
     const rawVal = shipData?.[stat];
     sanitizedBaseline[stat] = rawVal !== undefined && !isNaN(Number(rawVal)) ? Number(rawVal) : 0;
 

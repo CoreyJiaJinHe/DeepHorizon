@@ -15,7 +15,7 @@ import {
 } from '../db/schema';
 import { eq, max, and, sql, lt } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
-
+import { ShipType } from '@deephorizon/shared'
 export type CraftingPool = typeof craftingPoolEnum.enumValues[number];
 
 import { PlayerDiscoveryService } from '../utils/player-discovery.utils';
@@ -29,10 +29,10 @@ interface CraftingInput {
 }
 export class ShipCraftService {
     constructor(
-            private readonly progressionService: PlayerProgressionService, // Inject progression service
-            private readonly playerDiscoveryService: PlayerDiscoveryService
-        ) {}
-        
+        private readonly progressionService: PlayerProgressionService, // Inject progression service
+        private readonly playerDiscoveryService: PlayerDiscoveryService
+    ) { }
+
     /**
      * Entrypoint for initiating a shipyard build lock session.
      * Validates availability boundaries, calculates drop metrics, maps correct pool timings, 
@@ -379,7 +379,56 @@ export class ShipCraftService {
         }
         return finalNewShipId
     }
+    /**
+ * Calculates the bonus HP cap for a given ship type based on its weight/size class.
+ * This value represents the maximum extra HP a ship can gain beyond its base max HP.
+ *
+ * @param shipType The ship type identifier
+ * @returns The bonus HP cap value to add to base max HP
+ */
+    public determineHPCap(shipType: ShipType): number {
+        switch (shipType) {
+            case 'ironclad':
+            case 'torpedo_boat':
+            case 'coastal':
+            case 'corvette':
+            case 'auxiliary':
+                return 2;
 
+            case 'destroyer':
+            case 'destroyer_escort':
+            case 'frigate':
+            case 'submarine':
+            case 'nuclear_submarine':
+                return 3;
+
+            case 'protected_cruiser':
+            case 'light_cruiser':
+            case 'heavy_cruiser':
+                return 5;
+
+            case 'guided_missile_cruiser':
+            case 'guided_missile_destroyer':
+                return 5
+
+            case 'light_aircraft_carrier':
+                return 7;
+
+            case 'battlecruiser':
+            case 'aircraft_carrier':
+                return 8;
+
+            case 'battleship':
+            case 'modern_aircraft_carrier':
+                return 10;
+
+            default: {
+                // TypeScript exhaustive check to ensure all SHIP_TYPE values are handled
+                const _exhaustiveCheck: never = shipType;
+                return 1; // Default fallback
+            }
+        }
+    }
 
     /**
      * Instantiates a ship template into a user's active game roster.
@@ -431,6 +480,7 @@ export class ShipCraftService {
                 currentLuck: template.luck,
 
                 // Current runtime pools
+                caHp: template.hp + this.determineHPCap(template.shipType),
                 maxHp: template.hp,
                 currentHp: template.hp,
                 currentFuel: template.totalFuel,

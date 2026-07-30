@@ -40,6 +40,7 @@ export const rosterEntries= pgTable(
         currentAsw: integer("current_asw").notNull().default(0),
         currentLos: integer("current_los").notNull().default(0),
         currentLuck: integer("current_luck").notNull().default(0),
+        capHP: integer("cap_hp").notNull().default(0),
         maxHp: integer("max_hp").notNull(),
         currentHp: integer("current_hp").notNull(),
         currentFuel: integer("current_fuel").notNull().default(0),
