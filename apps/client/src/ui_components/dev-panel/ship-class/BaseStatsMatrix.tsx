@@ -1,12 +1,17 @@
 import React from 'react';
-import { SHIP_STAT_MATRIX } from '@deephorizon/shared';
+import { SHIP_STAT_MATRIX,
+  BASE_STAT_KEYS, 
+  CAP_STAT_KEYS, } from '@deephorizon/shared';
 import styles from './BaseStatMatrix.module.css'
+
+export const ALL_SHIP_STATS = [...BASE_STAT_KEYS, ...CAP_STAT_KEYS] as const;
 
 interface BaseStatsMatrixProps {
     stats: Record<string, number>;
     onChange: (name: string, value: number) => void;
     title?: string;
     baselineStats?: Record<string, number>;
+        allowHpCapEdit?: boolean; // Controls rendering of Max Bonus Cap HP field
 }
 
 interface IncrementalInputProps {
@@ -47,26 +52,27 @@ function IncrementalInput({ value, onChange, className }: IncrementalInputProps)
     );
 }
 
-export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", baselineStats }: BaseStatsMatrixProps) {
+export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", baselineStats, allowHpCapEdit = false // Defaults to hidden everywhere
+}: BaseStatsMatrixProps) {
     // State to toggle the custom adjustment input sub-panel inline without windows prompts
     const [showCustomTray, setShowCustomTray] = React.useState(false);
     const [customBase, setCustomBase] = React.useState(0);
     const [customCap, setCustomCap] = React.useState(0);
 
-    const baseStats = ['hp', 'firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'];
-    const capStats = ['capFirepower', 'capTorpedo', 'capAA', 'capArmor', 'capEvasion', 'capASW', 'capLOS', 'capLuck'];
+    // const baseStats = ['hp', 'firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'];
+    // const capStats = ['capFirepower', 'capTorpedo', 'capAA', 'capArmor', 'capEvasion', 'capASW', 'capLOS', 'capLuck'];
     // Helper function to apply adjustments to all base and cap stats simultaneously
     const adjustAllStats = (baseDelta: number, capDelta: number) => {
 
         // Batch updates back through your existing onChange pipeline
-        baseStats.forEach(stat => {
+        BASE_STAT_KEYS.forEach(stat => {
             const currentValue = stats[stat] ?? 0;
             // Skip modifying if the current value is 0
             if (currentValue === 0) return;
             onChange(stat, currentValue + baseDelta);
         });
 
-        capStats.forEach(cap => {
+        CAP_STAT_KEYS.forEach(cap => {
             const currentValue = stats[cap] ?? 0;
             // Skip modifying if the current value is 0
             if (currentValue === 0) return;
@@ -78,13 +84,13 @@ export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", basel
         if (!baselineStats) return;
 
         // Reset all primary base fields
-        baseStats.forEach(stat => {
+        BASE_STAT_KEYS.forEach(stat => {
             const fallbackValue = baselineStats[stat] ?? 0;
             onChange(stat, fallbackValue);
         });
 
         // Reset all companion cap fields
-        capStats.forEach(cap => {
+        CAP_STAT_KEYS.forEach(cap => {
             const fallbackValue = baselineStats[cap] ?? 0;
             onChange(cap, fallbackValue);
         });
@@ -124,16 +130,29 @@ export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", basel
             {/* Adjusted container to split the HP layout and the buttons layout */}
             <div className={styles.baseStatMatrixHeaderPanel}>
                 {/* HP Hull Label uses standard input look or its own custom layout */}
-                {/* Left Side: HP Hull Field */}
-                <label className={styles.baseStatMatrixHpHullLabel}>
-                    HP Hull:
-                    <input
-                        type="number"
-                        value={stats.hp ?? 0}
-                        onChange={(e) => onChange('hp', Number(e.target.value))}
-                        className={getInputClassName('hp', true)} // Overrides background specifically for HP if wanted
-                    />
-                </label>
+                {/* Left Side: HP Hull Field & Max Bonus Cap HP stacked vertically */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <label className={styles.baseStatMatrixHpHullLabel}>
+                        HP Hull:
+                        <input
+                            type="number"
+                            value={stats.hp ?? 0}
+                            onChange={(e) => onChange('hp', Number(e.target.value))}
+                            className={getInputClassName('hp', true)}
+                        />
+                    </label>
+
+                    {allowHpCapEdit && (
+                        <label className={styles.baseStatMatrixHpHullLabel}>
+                            Max Bonus Cap HP:
+                            <IncrementalInput
+                                value={stats.maxBonusCapHP ?? 0}
+                                onChange={(val) => onChange('maxBonusCapHP', val)}
+                                className={getInputClassName('maxBonusCapHP')}
+                            />
+                        </label>
+                    )}
+                </div>
                 {/* Right Side: Micro Tool Panel (Keeps horizontal alignment static) */}
                 <div className={styles.baseStatMatrixToolPanel}>
                     <span className={styles.baseStatMatrixBatchLabel}>Batch Adjust (Base/Cap):</span>

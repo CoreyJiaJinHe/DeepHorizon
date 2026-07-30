@@ -60,6 +60,7 @@ export const STAT_KEY = [
 
 export const CAP_STAT_KEYS = [
   "capHP",
+  "maxBonusCapHP",
   "capFirepower",
   "capTorpedo",
   "capAA",

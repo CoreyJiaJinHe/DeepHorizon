@@ -7,11 +7,54 @@ import { ProgressionTierManager } from './ProgressionTierManager';
 import { VariantManager } from './VariantManager';
 import { CustomEvolutionManager } from './CustomEvolutionManager';
 import  {type VariantProps, type SchemaConfig } from '../types';
-import { type JsonSlotAssignment, type ClassTierDefinition } from "@deephorizon/shared";
+import { type JsonSlotAssignment, type ClassTierDefinition, type ShipType } from "@deephorizon/shared";
 
 import styles from './ShipClassCreatorPanel.module.css';
 interface ShipClassCreatorPanelProps {
   apiUrl: string;
+}
+function determineHPCap(shipType: ShipType): number {
+    switch (shipType) {
+        case 'ironclad':
+        case 'torpedo_boat':
+        case 'coastal':
+        case 'corvette':
+        case 'auxiliary':
+            return 2;
+
+        case 'destroyer':
+        case 'destroyer_escort':
+        case 'frigate':
+        case 'submarine':
+        case 'nuclear_submarine':
+            return 3;
+
+        case 'protected_cruiser':
+        case 'light_cruiser':
+        case 'heavy_cruiser':
+            return 5;
+
+        case 'guided_missile_cruiser':
+        case 'guided_missile_destroyer':
+            return 5;
+
+        case 'light_aircraft_carrier':
+            return 7;
+
+        case 'battlecruiser':
+        case 'aircraft_carrier':
+            return 8;
+
+        case 'battleship':
+        case 'modern_aircraft_carrier':
+            return 10;
+
+        default: {
+            // TypeScript exhaustive check to ensure all shipType values are handled
+            const _exhaustiveCheck: never = shipType;
+            return 1; // Default fallback
+        }
+    }
 }
 
 export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
@@ -33,7 +76,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
     shipClass: '', shipType: '', nationality: '', launchYear: 1927, rarity: 2, slotCount: 3,
     speed: '', range: '', totalFuel: 15, totalAmmo: 15, weight: 8, airplaneCount: 0,
     isBaseForm: true,
-    hp: 15, firepower: 12, torpedo: 24, aa: 10, armor: 9, evasion: 18, asw: 20, los: 7, luck: 10,
+    hp: 15, maxBonusCapHP:3, firepower: 12, torpedo: 24, aa: 10, armor: 9, evasion: 18, asw: 20, los: 7, luck: 10,
     capFirepower: 69, capTorpedo: 89, capAA: 59, capArmor: 49, capEvasion: 89, capASW: 79, capLOS: 49, capLuck: 49,
     globalCustomEvolutions: [],
     allowedEquipmentTypes: [],
@@ -49,12 +92,16 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
         if (res.ok) {
           const data = await res.json();
           setSchema(data);
+          const defaultType = data.shipTypes[0] || '';
+
           setShipData((prev: any) => ({
             ...prev,
             shipType: data.shipTypes[0] || '',
             nationality: data.nationalities[0] || '',
             speed: data.speeds[0] || '',
-            range: data.ranges[0] || ''
+            range: data.ranges[0] || '',
+            // Populate maxBonusCapHP for the initial default ship type
+            maxBonusCapHP: defaultType ? determineHPCap(defaultType) : prev.maxBonusCapHP
           }));
         }
       } catch (err) {
@@ -103,6 +150,11 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
     setShipData((prev: any) => {
       // 1. Create the baseline updated state object
       const updated = { ...prev, [name]: parsedValue };
+
+      // AUTOMATIC HP CAP FILL: When shipType changes, calculate new maxBonusCapHP
+      if (name === 'shipType' && typeof parsedValue === 'string') {
+        updated.maxBonusCapHP = determineHPCap(parsedValue as ShipType);
+      }
 
       // 2. Proactive Cleanup: If slotCount was reduced, drop out-of-bounds items immediately
       if (name === 'slotCount') {
@@ -515,9 +567,11 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
                 <BaseStatsMatrix
                   stats={shipData}
                   title="Base Class Stats (Level 1 / Cap Limit)"
+                  allowHpCapEdit={true}
                   onChange={(name, value) => {
                     handleInputChange({ target: { name, value, type: 'number' } } as any);
-                  }}
+                  }
+                }
                 />
 
                 {/* 4. Componentized Hardpoint Slots Matrix Layout Manager */}

@@ -1,4 +1,4 @@
-import {RANGE_OPTIONS, SPEED_OPTIONS} from './shared'
+import {RANGE_OPTIONS, ShipStatBlock, SPEED_OPTIONS} from './shared'
 
 export type ShipRange = typeof RANGE_OPTIONS[number]
 export type ShipSpeed = typeof SPEED_OPTIONS[number];
@@ -144,20 +144,12 @@ import {allResourceTypes} from './resources'
 //This one is up to date.
 export type JsonEvolutionCost = Partial<Record<typeof allResourceTypes[number], number>>;
 
-//This one is legacy
-// export interface JsonEvolutionCostItem {
-//     resourceType: typeof allResourceTypes[number];
-//     amount: number; 
-// }
-
-// export type RawEvolutionCosts = JsonEvolutionCost | JsonEvolutionCostItem[];
-
 export interface JsonSlotAssignment {
     slotIndex: number;
     equipmentCode: string; 
 }
 
-import {Nationality, BaseStatBlock, StatBlock} from './shared'
+import {Nationality, BaseStatBlock} from './shared'
 import {EquipmentTag} from './equipment'
 
 
@@ -207,7 +199,7 @@ export interface VariantDefinition {
 }
 
 // 6. Complete Root Entity Contract
-export interface UnifiedShipJsonClass extends BaseStatBlock {
+export interface UnifiedShipJsonClass extends ShipStatBlock {
   // DB Primary Identification & Enums
   shipClass: string;
   templateType?: ShipTemplateType;

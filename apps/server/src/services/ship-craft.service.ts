@@ -380,12 +380,12 @@ export class ShipCraftService {
         return finalNewShipId
     }
     /**
- * Calculates the bonus HP cap for a given ship type based on its weight/size class.
- * This value represents the maximum extra HP a ship can gain beyond its base max HP.
- *
- * @param shipType The ship type identifier
- * @returns The bonus HP cap value to add to base max HP
- */
+     * Calculates the bonus HP cap for a given ship type based on its weight/size class.
+     * This value represents the maximum extra HP a ship can gain beyond its base max HP.
+     *
+     * @param shipType The ship type identifier
+     * @returns The bonus HP cap value to add to base max HP
+     */
     public determineHPCap(shipType: ShipType): number {
         switch (shipType) {
             case 'ironclad':
@@ -480,7 +480,7 @@ export class ShipCraftService {
                 currentLuck: template.luck,
 
                 // Current runtime pools
-                caHp: template.hp + this.determineHPCap(template.shipType),
+                bonusCapHP: 0,
                 maxHp: template.hp,
                 currentHp: template.hp,
                 currentFuel: template.totalFuel,

@@ -76,6 +76,7 @@ export const shipTemplates = pgTable(
 
         // Runtime effective cap scales with limit break count.
         capHP: integer("cap_hp").notNull().default(0),
+        maxBonusCapHP: integer("max_bonus_cap_hp").notNull().default(0),
         capFirepower: integer("cap_firepower").notNull().default(0),
         capTorpedo: integer("cap_torpedo").notNull().default(0),
         capAA: integer("cap_aa").notNull().default(0),

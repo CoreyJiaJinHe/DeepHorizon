@@ -17,115 +17,54 @@ import { db } from "../client";
 import { sql, inArray } from "drizzle-orm";
 import { promises as fs } from 'fs';
 import path from 'path';
-// -------------------------------------------------------------------------
-// 1. Interfaces & Types
-// -------------------------------------------------------------------------
-// export type ResourceTypeEnum = (typeof allResourceTypes.enumValues)[number];
-// export type JsonEvolutionCost = Partial<Record<ResourceTypeEnum, number>>;
-// export interface JsonEvolutionCostItem { resourceType: ResourceTypeEnum; amount: number; }
-// export type RawEvolutionCosts = JsonEvolutionCost | JsonEvolutionCostItem[];
+import { JsonEvolutionCost, JsonSlotAssignment, UnifiedShipJsonClass, ClassTierDefinition, 
+    BASE_STAT_KEYS,
+    CAP_STAT_KEYS
+} from '@deephorizon/shared'
 
-// export interface JsonSlotAssignment { slotIndex: number; equipmentCode: string; }
-// 1. Mandatory Baseline Combat & Cap Stats (Required for DB Root Instantiation)
-// export interface BaseStatBlock {
-//   hp: number;
-//   firepower: number;
-//   torpedo: number;
-//   aa: number;
-//   armor: number;
-//   evasion: number;
-//   asw: number;
-//   los: number;
-//   luck: number;
-//   airplaneCount: number;
-//   capFirepower: number;
-//   capTorpedo: number;
-//   capAA: number;
-//   capArmor: number;
-//   capEvasion: number;
-//   capASW: number;
-//   capLOS: number;
-//   capLuck: number;
-// }
+function determineHPCap(shipType: typeof shipTypeEnum.enumValues[number]): number {
+    switch (shipType) {
+        case 'ironclad':
+        case 'torpedo_boat':
+        case 'coastal':
+        case 'corvette':
+        case 'auxiliary':
+            return 2;
 
-// 2. Partial Stat Overrides (Used ONLY for Tiers, Variants, and Evolutions)
-// export type StatBlock = Partial<BaseStatBlock>;
+        case 'destroyer':
+        case 'destroyer_escort':
+        case 'frigate':
+        case 'submarine':
+        case 'nuclear_submarine':
+            return 3;
 
-// 3. Shared Custom Evolution Structure
-// export interface CustomEvolutionDefinition {
-//   tierIndex: number;
-//   toClassName?: string;
-//   toVariantName?: string;
-//   toSuffix?: string;
-//   toLaunchYear?: number;
-//   toNationality?: (typeof nationalityEnum.enumValues)[number];
-//   requiredShipLevel?: number;
-//   evolutionCosts?: RawEvolutionCosts;
-//   statOverrides?: StatBlock;
-//   defaultEquipmentSlots?: JsonSlotAssignment[];
-//   allowedEquipmentTypes?: (typeof equipmentTagEnum.enumValues)[number][];
-//   comment?: string;
-// }
+        case 'protected_cruiser':
+        case 'light_cruiser':
+        case 'heavy_cruiser':
+            return 5;
 
-// 4. Base Class Tier Definition
-// export interface TierDefinition {
-//   tierIndex: number;
-//   suffix: string;
-//   launchYearFallback: number;
-//   requiredShipLevel?: number;
-//   evolutionCosts?: RawEvolutionCosts;
-//   statOverrides?: StatBlock;
-//   defaultEquipmentSlots?: JsonSlotAssignment[];
-//   allowedEquipmentTypes?: (typeof equipmentTagEnum.enumValues)[number][];
-//   comment?: string;
-// }
+        case 'guided_missile_cruiser':
+        case 'guided_missile_destroyer':
+            return 5;
 
-// 5. Ship Variant Definition
-// export interface VariantDefinition {
-//   name: string;
-//   launchYear: number;
-//   suffix?: string;
-//   nationality?: (typeof nationalityEnum.enumValues)[number];
-//   statOverrides?: StatBlock;
-//   allowedEquipmentTypes?: (typeof equipmentTagEnum.enumValues)[number][];
-//   defaultEquipmentSlots?: JsonSlotAssignment[];
-//   evolutionCosts?: RawEvolutionCosts;
-//   customEvolutions?: CustomEvolutionDefinition[];
-//   disabledTiers?: number[];
-//   tierLaunchYears?: Record<string, number>;
-// }
+        case 'light_aircraft_carrier':
+            return 7;
 
-// 6. Complete Root Entity Contract
-// export interface UnifiedShipJsonClass extends BaseStatBlock {
-//   // DB Primary Identification & Enums
-//   shipClass: string;
-//   shipType: (typeof shipTypeEnum.enumValues)[number];
-//   nationality: (typeof nationalityEnum.enumValues)[number];
-//   launchYear: number;
-//   rarity: number;
-//   slotCount: number;
+        case 'battlecruiser':
+        case 'aircraft_carrier':
+            return 8;
 
-//   // Logistics & Mobility
-//   speed: (typeof shipSpeedEnum.enumValues)[number];
-//   range: (typeof shipRangeEnum.enumValues)[number];
-//   totalFuel: number;
-//   totalAmmo: number;
-//   weight: number;
+        case 'battleship':
+        case 'modern_aircraft_carrier':
+            return 10;
 
-//   // Base Equipment & Setup
-//   allowedEquipmentTypes: (typeof equipmentTagEnum.enumValues)[number][];
-//   defaultEquipmentSlots?: JsonSlotAssignment[];
-
-//   // Optional Metadata & Root Evolutions
-//   isBaseForm?: boolean;
-//   evolutionCosts?: RawEvolutionCosts;
-
-//   // Progression Networks
-//   tiers?: TierDefinition[];
-//   globalCustomEvolutions?: CustomEvolutionDefinition[];
-//   variants?: VariantDefinition[];
-// }
-import { JsonEvolutionCost, JsonSlotAssignment, UnifiedShipJsonClass, ClassTierDefinition } from '@deephorizon/shared'
+        default: {
+            // TypeScript exhaustive check to ensure all shipType values are handled
+            const _exhaustiveCheck: never = shipType;
+            return 1; // Default fallback
+        }
+    }
+}
 
 export interface FlatShipExtraction {
     modelRow: typeof shipTemplates.$inferInsert;
@@ -196,17 +135,23 @@ function resolveStatWaterfall(sources: any[], key: string, fallback: any): any {
     }
     return fallback;
 }
+const LOGISTICS_KEYS = [
+    'totalFuel', 'totalAmmo', 'weight', 'rarity', 'slotCount', 'speed', 'range'
+];
 
 const STAT_KEYS = [
-    'totalFuel', 'totalAmmo', 'weight', 'rarity', 'slotCount', 'speed', 'range',
-    'hp', 'firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck',
-    'capFirepower', 'capTorpedo', 'capAA', 'capArmor', 'capEvasion', 'capASW', 'capLOS', 'capLuck'
+    ...LOGISTICS_KEYS,
+    ...BASE_STAT_KEYS,
+    ...CAP_STAT_KEYS.filter(key => key !== 'capHP')
 ];
 
 export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]): FlatShipExtraction[] {
     const extractions: FlatShipExtraction[] = [];
 
     for (const classNode of classesList) {
+        // Calculate class-wide fallback once based on shipType
+        const defaultHPCap = determineHPCap(classNode.shipType);
+
         const activeTiers = classNode.tiers?.length ? classNode.tiers : [{ tierIndex: 1, suffix: "", launchYearFallback: classNode.launchYear, statOverrides: {}, requiredShipLevel: 1 }];
         const activeVariants = classNode.variants?.length ? classNode.variants : [{ name: classNode.shipClass, launchYear: classNode.launchYear }];
 
@@ -254,6 +199,7 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
                 for (const key of STAT_KEYS) {
                     resolvedStats[key] = resolveStatWaterfall(dynamicChain, key, (classNode as any)[key]);
                 }
+                resolvedStats.maxBonusCapHP = classNode.maxBonusCapHP ?? defaultHPCap;
                 resolvedStats.airplaneCount = resolveStatWaterfall(
                     [specificMutation?.statOverrides, globalTier?.statOverrides, variant],
                     // [specificMutation?.statOverrides, globalCustomMutation?.statOverrides, globalTier?.statOverrides, variant],
