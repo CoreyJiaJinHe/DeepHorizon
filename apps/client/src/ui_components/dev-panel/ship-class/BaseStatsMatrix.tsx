@@ -1,5 +1,5 @@
 import React from 'react';
-import { STAT_FIELDS_MATRIX } from '@deephorizon/shared';
+import { SHIP_STAT_MATRIX } from '@deephorizon/shared';
 import styles from './BaseStatMatrix.module.css'
 
 interface BaseStatsMatrixProps {
@@ -201,7 +201,7 @@ export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", basel
             </div>
             <div className={styles.baseStatMatrixStatsContainer}>
                 <div className={styles.baseStatMatrixStatsGrid}>
-                    {STAT_FIELDS_MATRIX
+                    {SHIP_STAT_MATRIX
                     .filter(({ baseKey }) => !EXCLUDED_KEYS.has(baseKey))
                     .map(({ baseKey, capKey, label }) => (
                         <div key={baseKey} className={styles.baseStatMatrixCard}>

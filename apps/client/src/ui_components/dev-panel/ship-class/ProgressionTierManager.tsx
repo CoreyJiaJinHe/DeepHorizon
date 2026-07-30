@@ -1,8 +1,8 @@
 import { ProgressionTierCard, } from './ProgressionTierCard';
-import { type ClassTierDefinition } from "@deephorizon/shared"
+import { type ClassTierDefinition, type JsonEvolutionCost, BASE_STAT_KEYS, CAP_STAT_KEYS } from "@deephorizon/shared"
 import styles from './ProgressionTierManager.module.css';
 
-import {type SchemaConfig} from "../types"
+import { type SchemaConfig } from "../types"
 interface ProgressionTierManagerProps {
   tiers: ClassTierDefinition[];
   fallbackSlotCount: number;
@@ -27,18 +27,14 @@ export function ProgressionTierManager({
     const maxTier = Math.max(...tiers.map(t => t.tierIndex), 1);
     const nextTierIndex = maxTier + 1;
 
-    const baseStats = ['hp', 'firepower', 'torpedo', 'aa', 'armor', 'evasion', 'asw', 'los', 'luck'];
-    const capStats = ['capFirepower', 'capTorpedo', 'capAA', 'capArmor', 'capEvasion', 'capASW', 'capLOS', 'capLuck'];
-
     // Find the immediate previous tier if it exists
     // We sort them just in case they aren't ordered sequentially in state
     const sortedTiers = [...tiers].sort((a, b) => a.tierIndex - b.tierIndex);
     const previousTier = sortedTiers[sortedTiers.length - 1];
 
     const defaultStatOverrides: Record<string, number> = {};
-
     // Hydrate runtime defaults
-    baseStats.forEach(stat => {
+    BASE_STAT_KEYS.forEach(stat => {
       // Check if the previous tier has an override; if not, fall back to base shipData
       const baselineValue = previousTier?.statOverrides?.[stat] !== undefined
         ? Number(previousTier.statOverrides[stat])
@@ -47,7 +43,7 @@ export function ProgressionTierManager({
       defaultStatOverrides[stat] = baselineValue > 0 ? baselineValue + 2 : 0;
     });
 
-    capStats.forEach(cap => {
+    CAP_STAT_KEYS.forEach((cap) => {
       // Check if the previous tier has a cap override; if not, fall back to base shipData
       const baselineCapValue = previousTier?.statOverrides?.[cap] !== undefined
         ? Number(previousTier.statOverrides[cap])
@@ -55,16 +51,20 @@ export function ProgressionTierManager({
 
       defaultStatOverrides[cap] = baselineCapValue > 0 ? baselineCapValue + 4 : 0;
     });
+    const costAmount = 100 * (maxTier + 1);
+    // FIXED: Initialize evolutionCosts as a Record matching JsonEvolutionCost type
+    const defaultEvolutionCosts: JsonEvolutionCost = {
+      fuel: costAmount,
+      ammo: costAmount
+    };
+
 
     const newTier: ClassTierDefinition = {
       tierIndex: nextTierIndex,
       launchYearFallback: shipData.launchYear,
       requiredShipLevel: nextTierIndex * 10,
       suffix: 'Refit',
-      evolutionCosts: [
-        { resourceType: 'fuel', amount: 100 * (maxTier + 1) },
-        { resourceType: 'ammo', amount: 100 * (maxTier + 1) }
-      ],
+      evolutionCosts: defaultEvolutionCosts,
       statOverrides: defaultStatOverrides,
       // CRITICAL UPDATE: Always initialize as undefined.
       // This forces the ProgressionTierCard to treat inheritance as TRUE and hide the configuration manager on mount.

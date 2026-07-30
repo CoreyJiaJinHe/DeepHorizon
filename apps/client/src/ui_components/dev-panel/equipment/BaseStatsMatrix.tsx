@@ -1,5 +1,5 @@
 import React from 'react';
-import { STAT_FIELDS_MATRIX } from "@deephorizon/shared"
+import { EQUIPMENT_STAT_MATRIX } from "@deephorizon/shared"
 
 interface BaseStatsMatrixProps {
     stats: Record<string, number>;
@@ -253,14 +253,14 @@ export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", basel
             </div>
             <div>
             {/* 1. Independent Row for HP */}
-            {STAT_FIELDS_MATRIX.filter(field => field.baseKey === 'hp').map(({ baseKey, label }) => (
-                <div key={baseKey} style={{ ...MATRIX_STYLES.card, marginBottom: '15px' }}>
+            {EQUIPMENT_STAT_MATRIX.filter(field => field.statKey === 'hp').map(({ statKey, label }) => (
+                <div key={statKey} style={{ ...MATRIX_STYLES.card, marginBottom: '15px' }}>
                     <span style={MATRIX_STYLES.label}>{label}:</span>
                     <div>
                         <IncrementalInput 
-                            value={stats[baseKey] ?? 0}
-                            onChange={(val) => onChange(baseKey, val)}
-                            style={getInputStyle(baseKey, MATRIX_STYLES.input)}
+                            value={stats[statKey] ?? 0}
+                            onChange={(val) => onChange(statKey, val)}
+                            style={getInputStyle(statKey, MATRIX_STYLES.input)}
                         />
                     </div>
                 </div>
@@ -268,14 +268,14 @@ export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", basel
 
             {/* 2. Grid for the remaining stats */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-                {STAT_FIELDS_MATRIX.filter(field => field.baseKey !== 'hp').map(({ baseKey, label }) => (
-                    <div key={baseKey} style={MATRIX_STYLES.card}>
+                {EQUIPMENT_STAT_MATRIX.filter(field => field.statKey !== 'hp').map(({ statKey, label }) => (
+                    <div key={statKey} style={MATRIX_STYLES.card}>
                         <span style={MATRIX_STYLES.label}>{label}:</span>
                         <div>
                             <IncrementalInput 
-                                value={stats[baseKey] ?? 0}
-                                onChange={(val) => onChange(baseKey, val)}
-                                style={getInputStyle(baseKey, MATRIX_STYLES.input)}
+                                value={stats[statKey] ?? 0}
+                                onChange={(val) => onChange(statKey, val)}
+                                style={getInputStyle(statKey, MATRIX_STYLES.input)}
                             />
                         </div>
                     </div>

@@ -2,10 +2,10 @@ import {
     pgEnum,
 } from "drizzle-orm/pg-core";
 
-import {NATIONALITY, STAT_KEY} from '@deephorizon/shared'
+import {NATIONALITY, BASE_STAT_KEYS, STAT_KEY} from '@deephorizon/shared'
 
 export const nationalityEnum = pgEnum("ship_nationality", NATIONALITY)
-export const shipStatEnum = pgEnum("ship_stats", STAT_KEY);
+export const shipStatEnum = pgEnum("ship_stats", BASE_STAT_KEYS );
 import {
     RANGE_OPTIONS, 
     SPEED_OPTIONS,
@@ -39,7 +39,7 @@ export const allResourceTypes = pgEnum("all_resource_types", [
 
 export type ResourceTypeEnum = (typeof allResourceTypes.enumValues)[number];
 
-import {EQUIPMENT_BEHAVIOR_KEY, EQUIPMENT_TAG} from '@deephorizon/shared'
+import {EQUIPMENT_BEHAVIOR_KEY, EQUIPMENT_TAG, EquipmentStatBlock} from '@deephorizon/shared'
 
 // Categorical stats
 export const equipmentSpeedEnum = pgEnum("equipment_speed", SPEED_OPTIONS);

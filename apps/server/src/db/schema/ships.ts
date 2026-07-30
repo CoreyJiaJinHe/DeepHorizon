@@ -27,16 +27,16 @@ import {
 
 
 
-export const shipStatKeyEnum = pgEnum("ship_stat_key", [
-    "firepower",
-    "torpedo",
-    "aa",
-    "armor",
-    "evasion",
-    "asw",
-    "los",
-    "luck",
-]);
+// export const shipStatKeyEnum = pgEnum("ship_stat_key", [
+//     "firepower",
+//     "torpedo",
+//     "aa",
+//     "armor",
+//     "evasion",
+//     "asw",
+//     "los",
+//     "luck",
+// ]);
 
 export const shipTemplates = pgTable(
     "ship_templates",
@@ -75,6 +75,7 @@ export const shipTemplates = pgTable(
         luck: integer("luck").notNull(),
 
         // Runtime effective cap scales with limit break count.
+        capHP: integer("cap_hp").notNull().default(0),
         capFirepower: integer("cap_firepower").notNull().default(0),
         capTorpedo: integer("cap_torpedo").notNull().default(0),
         capAA: integer("cap_aa").notNull().default(0),

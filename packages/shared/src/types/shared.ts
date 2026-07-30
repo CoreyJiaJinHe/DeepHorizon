@@ -34,69 +34,125 @@ export const NATIONALITY_MAP: Record<Nationality, string> = {
 // 2. Optional: Extract a type of only the abbreviations
 export type NationalityAbbr = typeof NATIONALITY_MAP[Nationality]; 
 // This resolves to: "JP" | "US" | "CN" | "FR" | "RU" | "DE" | "UK" | "CA" | "IT" | "AU" | "ABY" | "UNK"
+// ============================================================================
+// 1. CORE DEFINITIONS (Single Source of Truth)
+// ============================================================================
+
+// Base stats shared across everything
+export const BASE_STAT_KEYS = [
+  "hp",
+  "firepower",
+  "torpedo",
+  "aa",
+  "armor",
+  "evasion",
+  "asw",
+  "los",
+  "luck",
+] as const;
+
+export type BaseStatKey = (typeof BASE_STAT_KEYS)[number];
 
 export const STAT_KEY = [
-    "hp",
-    "firepower",
-    "torpedo",
-    "aa",
-    "armor",
-    "evasion",
-    "asw",
-    "los",
-    "luck",
-    "accuracy"
-] as const
+  ...BASE_STAT_KEYS,
+  "accuracy",
+] as const;
 
-export type StatKey = typeof STAT_KEY[number];
+export const CAP_STAT_KEYS = [
+  "capHP",
+  "capFirepower",
+  "capTorpedo",
+  "capAA",
+  "capArmor",
+  "capEvasion",
+  "capASW",
+  "capLOS",
+  "capLuck",
+] as const;
 
-// 1. Full Display Labels mapped directly to StatKey
-export const STAT_LABELS: Record<StatKey, string> = {
-    hp: "HP",
-    firepower: "Firepower",
-    torpedo: "Torpedo",
-    aa: "Anti-Air",
-    armor: "Armor",
-    evasion: "Evasion",
-    asw: "Anti-Sub",
-    los: "Scout/LOS",
-    luck: "Luck Roll",
-    accuracy: "Accuracy",
+export type CapStatKey = (typeof CAP_STAT_KEYS)[number];
+
+// Automatically pairs BASE_STAT_KEYS[i] -> CAP_STAT_KEYS[i]
+export const STAT_CAP_KEYS = Object.fromEntries(
+  BASE_STAT_KEYS.map((key, i) => [key, CAP_STAT_KEYS[i]])
+) as Record<BaseStatKey, CapStatKey>;
+
+export const EQUIPMENT_STAT_KEYS = [
+  ...BASE_STAT_KEYS,
+  "accuracy",
+] as const;
+
+// ============================================================================
+// 2. DOMAIN INTERFACES (Derived DIRECTLY from Consts)
+// ============================================================================
+
+// Generic Base Block (Used as foundation)
+export type BaseStatRecord = Record<BaseStatKey, number>;
+export type CapStatRecord = Record<CapStatKey, number>;
+
+export interface BaseStatBlock extends BaseStatRecord, CapStatRecord {}
+export type StatBlock = Partial<BaseStatBlock>;
+
+// Ship Domain: Extends BaseStatBlock + ship-only numbers
+export interface ShipStatBlock extends BaseStatBlock {
+  airplaneCount: number; // Lives strictly on Ships
+}
+
+// Equipment Domain: Extends BaseStatBlock + equipment-only numbers
+export interface EquipmentStatBlock extends Partial<BaseStatBlock> {
+  accuracy?: number; // Lives strictly on Equipment
+}
+
+
+// ============================================================================
+// 3. UI HELPERS & MATRICES (Derived from Consts)
+// ============================================================================
+
+// All possible keys for UI display labels
+export type DisplayStatKey = BaseStatKey | "accuracy" | "airplaneCount";
+
+export const STAT_LABELS: Record<DisplayStatKey, string> = {
+  hp: "HP",
+  firepower: "Firepower",
+  torpedo: "Torpedo",
+  aa: "Anti-Air",
+  armor: "Armor",
+  evasion: "Evasion",
+  asw: "Anti-Sub",
+  los: "Scout/LOS",
+  luck: "Luck Roll",
+  accuracy: "Accuracy",
+  airplaneCount: "Aircraft Count",
 };
 
-export const STAT_CAP_KEYS = {
-    hp: 'capHP',
-    firepower: 'capFirepower',
-    torpedo: 'capTorpedo',
-    aa: 'capAA',
-    armor: 'capArmor',
-    evasion: 'capEvasion',
-    asw: 'capASW',
-    los: 'capLOS',
-    luck: 'capLuck',
-    accuracy: 'capAcc',
-} as const satisfies Record<StatKey, string>;
+export const STAT_ABBREVIATIONS: Record<DisplayStatKey, string> = {
+  hp: "HP",
+  firepower: "FP",
+  torpedo: "TRP",
+  aa: "AA",
+  armor: "AR",
+  evasion: "EVA",
+  asw: "ASW",
+  los: "LoS",
+  luck: "LCK",
+  accuracy: "ACC",
+  airplaneCount: "AC",
+};
 
-export type CapStatKey = typeof STAT_CAP_KEYS[StatKey];
-
-export const STAT_FIELDS_MATRIX = STAT_KEY.map((baseKey) => ({
-    baseKey,
-    capKey: STAT_CAP_KEYS[baseKey],
-    label: STAT_LABELS[baseKey],
+// 1. Pure Ship Matrix (Base stats + caps)
+export const SHIP_STAT_MATRIX = BASE_STAT_KEYS.map((baseKey) => ({
+  baseKey,
+  capKey: STAT_CAP_KEYS[baseKey],
+  label: STAT_LABELS[baseKey],
+  abbreviation: STAT_ABBREVIATIONS[baseKey],
 }));
 
-export const STAT_ABBREVIATIONS: Record<StatKey, string> = {
-    hp: "HP",
-    firepower: "FP",
-    torpedo: "TRP",
-    aa: "AA",
-    armor: "AR",
-    evasion: "EVA",
-    asw: "ASW",
-    los: "LoS",
-    luck: "LCK",
-    accuracy: "ACC",
-};
+// 2. Pure Equipment Matrix (Base stats + accuracy ONLY — airplaneCount physically impossible)
+export const EQUIPMENT_STAT_MATRIX = EQUIPMENT_STAT_KEYS.map((statKey) => ({
+  statKey,
+  label: STAT_LABELS[statKey],
+  abbreviation: STAT_ABBREVIATIONS[statKey],
+}));
 
 
 // --- Ranges ---

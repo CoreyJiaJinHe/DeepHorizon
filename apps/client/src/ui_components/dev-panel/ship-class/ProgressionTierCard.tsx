@@ -85,13 +85,29 @@ export function ProgressionTierCard({
         // If your parent component updates via a master state hook,
         // we bridge rapid calls by mutating the local scope execution context.
         const overrides = { ...(currentTier.statOverrides || {}) };
-        if (value === '') {
+
+        console.log(overrides)
+
+        const baselineValue = shipData[key];
+        const numericValue = value !== '' && value !== undefined ? Number(value) : undefined;
+
+        // 💡 IF empty, undefined, OR matches the baseline ship value -> REMOVE IT!
+        if (
+            value === '' || 
+            value === undefined || 
+            (numericValue !== undefined && numericValue === Number(baselineValue))
+        ) {
             delete overrides[key];
         } else {
+            // Only set if it actually differs from baseline!
             overrides[key] = value;
         }
-
-        const updatedTier = { ...currentTier, statOverrides: overrides };
+        console.log(overrides)
+        const updatedTier = { 
+                ...currentTier, 
+                // If overrides has no keys left, set statOverrides to undefined
+                statOverrides: Object.keys(overrides).length > 0 ? overrides : undefined 
+            };
         tierRef.current = updatedTier;
         // Dispatch to the parent component's master state
         onUpdateTier(updatedTier);
