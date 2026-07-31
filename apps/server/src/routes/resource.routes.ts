@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import '@fastify/sensible';
 import {ResourceService} from '../services/resource.service'
+import { db } from '../db/client';
 
 
 export async function resourceRoutes(fastify: FastifyInstance) {
@@ -29,7 +30,9 @@ export async function resourceRoutes(fastify: FastifyInstance) {
         async (request, reply) => {
             try{
                 const userId = request.user.id;
-                const currentResources = await ResourceService.getPlayerResources(userId)
+                const currentResources = await db.transaction(async (tx) => {
+                    return await ResourceService.syncActiveResources(userId, tx);
+                });
                 
                 return reply.status(200).send({
                     success: true,
@@ -47,9 +50,7 @@ export async function resourceRoutes(fastify: FastifyInstance) {
         { preHandler: [fastify.authenticate] },
         async (request, reply) => {
             try{
-
                 const userId = request.user.id;
-
                 const result = await ResourceService.getPlayerInventory(userId);
 
                 return reply.status(200).send({

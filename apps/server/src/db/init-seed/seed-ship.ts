@@ -142,7 +142,7 @@ const LOGISTICS_KEYS = [
 const STAT_KEYS = [
     ...LOGISTICS_KEYS,
     ...BASE_STAT_KEYS,
-    ...CAP_STAT_KEYS.filter(key => key !== 'capHP')
+    ...CAP_STAT_KEYS//.filter(key => key !== 'capHP')
 ];
 
 export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]): FlatShipExtraction[] {
@@ -279,7 +279,7 @@ export async function seedShipFromJSON(fileContent: string) {
     const validGearCodes = new Set<string>(gearRows.map((r) => r.code));
 
     console.log(`🚀 Bulk upserting ${extractions.length} ship templates...`);
-    //console.table(
+    // console.table(
     //   extractions.map((e, index) => ({
     //     index,
     //     code: e.modelRow.code,
@@ -501,10 +501,10 @@ export async function seedShipDatabase() {
             })
         );
 
-        // Flatten the array in case some files contain arrays and others are single objects
+        // //Flatten the array in case some files contain arrays and others are single objects
         // const rawClasses = allShipsData.flat();
 
-        // Extract only the relevant properties needed for ship template flattening
+        // //Extract only the relevant properties needed for ship template flattening
         // const classesList: any[] = rawClasses.map(cls => ({
         //     shipClass: cls.shipClass,
         //     shipType: cls.shipType,

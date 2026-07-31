@@ -1,11 +1,15 @@
 import {
+    equipmentRecipes,
+    equipmentTemplates,
     playerDiscoveredEquipment,
+    playerEquipment,
 } from '../db/schema';
 import { eq, max, and, sql, lt } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 
 import { PlayerDiscoveryService } from '../utils/player-discovery.utils';
 import { PlayerProgressionService } from '../utils/player-progression.utils';
+import { ResourceService } from './resource.service'
 
 
 /**
@@ -22,9 +26,10 @@ interface CraftingInput {
 export class EquipmentCraftService {
     constructor(
         private readonly progressionService: PlayerProgressionService, // Inject progression service
-        private readonly playerDiscoveryService: PlayerDiscoveryService
-    ) {}
-    
+        private readonly playerDiscoveryService: PlayerDiscoveryService,
+        private readonly playerResourceService: ResourceService
+    ) { }
+
     /** Maximum allowable Euclidean distance before an input triggers an immediate Total Bomb. */
     private readonly MAX_ALLOWED_DISTANCE = 150;
     /** Flat weight assigned to the absolute failure / resource loss outcome in the weighted pool. */
@@ -102,7 +107,7 @@ export class EquipmentCraftService {
         }
 
         // 3. Filter recipes and build the weighted selection pool (including the Failure Dummy entry)
-        const weightedPool = this.getWeightedRecipePool(craftableRecipes, normalizedInput, hasRareEarths,hasUnlockedRareEarths, onlyRareEarthsPool);
+        const weightedPool = this.getWeightedRecipePool(craftableRecipes, normalizedInput, hasRareEarths, hasUnlockedRareEarths, onlyRareEarthsPool);
 
         if (weightedPool.length === 0) {
             throw new Error("No matching recipes available for the given resource inputs.");
@@ -123,13 +128,17 @@ export class EquipmentCraftService {
         // 5. Register the discovery. 
         // Note: The recipe stays in the random pool regardless, but this handles unlocking direct crafting / duplicate states.
         await this.playerDiscoveryService.discoverEquipment(tx, userId, craftedItemCode);
+        await this.playerResourceService.consumeMultipleResources(normalizedInput, userId, tx);
 
         return {
             outcome: "SUCCESS",
             craftedItemCode
         };
     }
+    private insertIntoPlayerEquipmentRoster(craftedItemCode: string, tx?: any) {
+        const client = tx ?? db;
 
+    }
     /**
      * Filters available recipes based on resource criteria and constructs the weighted selection pool.
      * Inserts the flat-weight Failure Dummy entry alongside distance-weighted recipe entries.
@@ -156,7 +165,7 @@ export class EquipmentCraftService {
                 return false;
             }
 
-            if (!hasRareEarths) 
+            if (!hasRareEarths)
                 return !recipeRequiresRareEarths;
 
             return onlyRareEarthsPool ? recipeRequiresRareEarths : true;
@@ -278,5 +287,46 @@ export class EquipmentCraftService {
                 costs: recipe.costs,
             },
         };
+    }
+
+    public async craftSpecificEquipment(
+        equipmentTemplateCode: string,
+        userId: number,
+        tx?: any) {
+        const client = tx ?? db;
+
+        // 1. Join equipmentTemplates and equipmentRecipes on template code
+        const [recipeData] = await client
+            .select({
+                template: equipmentTemplates,
+                recipe: equipmentRecipes,
+            })
+            .from(equipmentTemplates)
+            .innerJoin(
+                equipmentRecipes,
+                eq(equipmentRecipes.equipmentTemplateCode, equipmentTemplates.code)
+            )
+            .where(eq(equipmentTemplates.code, equipmentTemplateCode))
+            .limit(1);
+
+        if (!recipeData) {
+            throw new Error(`Crafting recipe for equipment code '${equipmentTemplateCode}' not found.`);
+        }
+
+        const { template, recipe } = recipeData;
+
+        // 2. Consume costs using the typed JSONB object (ResourceCostsMap)
+        await this.playerResourceService.consumeMultipleResources(recipe.costs, userId, client);
+
+        // 3. Instantiate and insert into playerEquipment
+        const [newEquipment] = await client
+            .insert(playerEquipment)
+            .values({
+                userId: userId,
+                equipmentTemplateCode: template.code,
+            })
+            .returning();
+
+        return newEquipment;
     }
 }

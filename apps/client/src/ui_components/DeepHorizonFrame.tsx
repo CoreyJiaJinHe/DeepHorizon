@@ -74,6 +74,7 @@ interface DeepHorizonFrameProps {
     initialPlayerData: PlayerData | null;
     apiUrl: string;
     userName: string;
+    onClose: () => void;
     onLogout: () => Promise<void>;
 }
 
@@ -85,6 +86,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     initialPlayerData,
     apiUrl,
     userName,
+    onClose,
     onLogout,
 }) => {
     // Theme state configuration (Defaults to dark, unexposed to UI for now)
@@ -280,7 +282,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                             <div>Development Materials: {resources.development_material.toLocaleString()}</div>
                             <div>Improvement Materials: {resources.improvement_material.toLocaleString()}</div>
                         </div>
-                        <button onClick={onLogout} className={styles.abortBtn}>Abort Session</button>
+                        <button onClick={onClose} className={styles.abortBtn}>Abort Session</button>
                     </div>
                 </div>
 

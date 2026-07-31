@@ -96,8 +96,8 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
         </div>
 
         <div className={styles.developerFrameNavbarThemeGroup}>
-          <p>Current Theme: <strong>{theme}</strong></p>
-          <button onClick={toggleTheme}>Toggle Theme</button>
+          <p>Current Theme: </p>
+          <button onClick={toggleTheme} style={{minWidth:'30%', fontSize:'20px'}}><strong>{theme}</strong></button>
         </div>
 
         <ul className={styles.developerFrameNavLinks}>

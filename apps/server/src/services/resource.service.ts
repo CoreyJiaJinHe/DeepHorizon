@@ -11,7 +11,7 @@ import {
     activeGameSessions
 } from "../db/schema"
 
-import { and, eq, sql, getTableColumns, Table, inArray,notInArray } from "drizzle-orm";
+import { and, eq, sql, getTableColumns, Table, inArray, notInArray, gte } from "drizzle-orm";
 import { db } from "../db/client";
 
 
@@ -20,6 +20,9 @@ import { db } from "../db/client";
 type CoreResourceType = typeof coreResourceTypes.enumValues[number];
 type SecondaryResourceType = typeof secondaryCoreResourceTypes.enumValues[number];
 type ResourceType = typeof allResourceTypes.enumValues[number];
+export type ResourcePayload =
+    | { type: ResourceType; quantity: number }
+    | Partial<Record<ResourceType, number>>;
 
 interface CapCalculationParams {
     playerLevel: number;
@@ -33,18 +36,22 @@ export class ResourceService {
     public static calculateMaxResourceCap({ playerLevel, warehouseLevel }: CapCalculationParams): number {
         // 1. Get the building bonus safely (fallback to 0 if level isn't defined yet)
         const warehouseBonus = FACILITY_CONFIG.warehouse.levels[warehouseLevel]?.coreResourceCapAmount ?? 0;
-        
+
         // 2. Run your formula: Base + (PlayerLvl * 1000) + WarehouseBonus
         return GLOBAL_BASE_CAP + (playerLevel * PLAYER_LEVEL_MULTIPLIER) + warehouseBonus;
     }
 
     // If player is lvl 12 and warehouse is lvl 1: 
     // 50,000 + (12 * 1000) + 0 = 62,000 max capacity!
-    public static async findResourceCap(user: { id: number }): Promise<number> {
+    /**
+     * Looks up player profile & facility status to determine current resource ceiling.
+     */
+    public static async findResourceCap(user: { id: number }, tx?: any): Promise<number> {
+        const client = tx ?? db;
         // Parallel lookup: Get player base metadata AND their warehouse facility status
         const [player, warehouseFacility] = await Promise.all([
-            db.query.playerProfiles.findFirst({ where: eq(playerProfiles.userId, user.id) }),
-            db.query.playerBaseFacilities.findFirst({
+            client.query.playerProfiles.findFirst({ where: eq(playerProfiles.userId, user.id) }),
+            client.query.playerBaseFacilities.findFirst({
                 where: and(
                     eq(playerBaseFacilities.userId, user.id),
                     eq(playerBaseFacilities.facilityType, "warehouse")
@@ -65,11 +72,15 @@ export class ResourceService {
             warehouseLevel: warehouseLevel
         });
     }
-    public static async syncActiveResources(userId: number){
+    /**
+     * Heartbeat handler called by active game sessions.
+     */
+    public static async syncActiveResources(userId: number, tx?: any) {
+        const client = tx ?? db;
         const now = new Date();
 
         // 1. Fetch the active session
-        const [activeSession] = await db
+        const [activeSession] = await client
             .select()
             .from(activeGameSessions)
             .where(eq(activeGameSessions.userId, userId))
@@ -86,41 +97,41 @@ export class ResourceService {
         // 3. Process rewards and step the sliding time-window forward
         if (minutesPassed >= 1) {
             // Award the passive income
-            await this.regenResource({ id: userId }, minutesPassed);
+            await this.regenResource({ id: userId }, minutesPassed, client);
 
             // Reset the heartbeat clock to 'now'
-            await db
+            await client
                 .update(activeGameSessions)
                 .set({ updatedAt: now })
                 .where(eq(activeGameSessions.id, activeSession.id));
         }
 
         // 4. Return the refreshed resource state
-        return this.getPlayerResources(userId);
+        return this.getPlayerResources(userId, client);
     }
 
-
-
-    public static async regenResource(user: { id: number }, minutesPassed: number = 0) {
-
-        if (minutesPassed == 0){
-            const error = new Error ('No time has passed');
+    /**
+     * Calculates and adds passive generation based on elapsed time.
+     */
+    public static async regenResource(user: { id: number }, minutesPassed: number = 0, tx?: any) {
+        if (minutesPassed == 0) {
+            const error = new Error('No time has passed');
             (error as any).statusCode = 404;
             throw error;
         }
-
+        const client = tx ?? db;
         // 3. Parallel fetch: Get industries, warehouse upgrades, and current resource balances
         // Refactored to fetch player base, unified refinery facility, wallet data, and the singular max cap threshold
         const [player, refineryFacility, currentBalances, maxCap] = await Promise.all([
-            db.query.playerProfiles.findFirst({ where: eq(playerProfiles.userId, user.id) }),
-            db.query.playerBaseFacilities.findFirst({
+            client.query.playerProfiles.findFirst({ where: eq(playerProfiles.userId, user.id) }),
+            client.query.playerBaseFacilities.findFirst({
                 where: and(
                     eq(playerBaseFacilities.userId, user.id),
                     eq(playerBaseFacilities.facilityType, "refinery")
                 )
             }),
-            db.select().from(playerResources).where(eq(playerResources.userId, user.id)),
-            this.findResourceCap(user)
+            client.select().from(playerResources).where(eq(playerResources.userId, user.id)),
+            this.findResourceCap(user, client)
         ]);
 
         if (!player) {
@@ -131,11 +142,11 @@ export class ResourceService {
 
         const refineryLevel = refineryFacility ? refineryFacility.level : 1;
         const config = FACILITY_CONFIG.refinery.levels[refineryLevel];
-        
+
         if (!config) return;
 
         // 4. Map current resources to a dictionary for quick lookup: { fuel: 4500, ammo: 120 }
-        const currentBalanceMap = currentBalances.reduce((acc, row) => {
+        const currentBalanceMap = currentBalances.reduce((acc: { [x: string]: any; }, row: { resourceType: string; amount: any; }) => {
             acc[row.resourceType as CoreResourceType] = row.amount;
             return acc;
         }, {} as Record<CoreResourceType, number>);
@@ -166,7 +177,7 @@ export class ResourceService {
 
         if (recordsToInsert.length === 0) return;
 
-        await db.insert(playerResources)
+        await client.insert(playerResources)
             .values(recordsToInsert)
             .onConflictDoUpdate({
                 target: [playerResources.userId, playerResources.resourceType],
@@ -178,7 +189,9 @@ export class ResourceService {
             });
     }
 
-    public static async getPlayerResources(userId: number){
+    public static async getPlayerResources(userId: number, tx?: any) {
+        const client = tx ?? db;
+
         // 1. Combine the enum values into a single array for filtering
         const allowedTypes = [
             ...coreResourceTypes.enumValues,
@@ -186,7 +199,7 @@ export class ResourceService {
         ];
 
         // 2. Query matching the userId AND checking if the type is in our allowed array
-        const rows = await db
+        const rows = await client
             .select()
             .from(playerResources)
             .where(
@@ -202,7 +215,7 @@ export class ResourceService {
         }, {} as Record<string, number>);
 
         // 4. Merge the actual database rows over the defaults
-        const resources = rows.reduce((acc, row) => {
+        const resources = rows.reduce((acc: Record<string, number>, row: typeof playerResources.$inferSelect) => {
             acc[row.resourceType] = row.amount;
             return acc;
         }, defaultResources); // <-- Pass the pre-populated defaults here!
@@ -210,13 +223,15 @@ export class ResourceService {
         return resources;
     }
 
-    public static async getPlayerInventory(userId: number) {
+    public static async getPlayerInventory(userId: number, tx?: any) {
+        const client = tx ?? db;
+
         const excludedTypes = [
             ...coreResourceTypes.enumValues,
             // ...secondaryCoreResourceTypes.enumValues
         ];
 
-        const rows = await db
+        const rows = await client
             .select()
             .from(playerResources)
             .where(
@@ -227,7 +242,7 @@ export class ResourceService {
             );
 
         // Convert the database array into a clean key-value object for your game logic
-        const inventory = rows.reduce((acc, row) => {
+        const inventory = rows.reduce((acc: Record<string, number>, row: typeof playerResources.$inferSelect) => {
             acc[row.resourceType] = row.amount;
             return acc;
         }, {} as Record<string, number>);
@@ -237,56 +252,122 @@ export class ResourceService {
         return inventory;
     }
 
-    // How to use the Accumulation Helper:
-    // When a player earns loot or gathers resources, you pass the amount column into the accumulation array:
-    public static async awardResource(resourceType: ResourceType, quantity: number, user: { id: number }) {
-        if (quantity <= 0) return;
+    /**
+ * Awards single or multiple resources (quest rewards, loot drops, admin grants).
+ * Handles capped resources safely via SQL LEAST and uncapped resources via standard addition.
+ */
+    public static async awardResource(payload: ResourcePayload, user: { id: number }, tx?: any): Promise<void> {
+        const client = tx ?? db;
 
-        let finalAwardAmount = quantity;
+        // 1. Normalize payload into a consistent Array<{ type, quantity }>
+        const itemsToAward: { type: ResourceType; quantity: number }[] = [];
 
-        // 2. Check if this is a capped resource
-        const isCappedResource = (coreResourceTypes.enumValues as readonly string[]).includes(resourceType);
-        if (isCappedResource) {
-            // Fetch caps and current balances in parallel
-            const [maxCap, currentWallet] = await Promise.all([
-                this.findResourceCap(user),
-                db.query.playerResources.findFirst({
-                    where: and(
-                        eq(playerResources.userId, user.id),
-                        eq(playerResources.resourceType, resourceType)
-                    )
-                })
-            ]);
-
-            const currentAmount = currentWallet ? currentWallet.amount : 0;
-
-            // Calculate room left inside the warehouse
-            const availableSpace = Math.max(0, maxCap - currentAmount);
-
-            // Squash the quantity down if it exceeds the remaining storage capacity
-            finalAwardAmount = Math.min(quantity, availableSpace);
-
-            // If the warehouse is completely maxed out, abort early to save DB execution
-            if (finalAwardAmount <= 0) return;
+        if ('type' in payload && 'quantity' in payload) {
+            if (payload.quantity > 0) itemsToAward.push(payload);
+        } else {
+            for (const [type, quantity] of Object.entries(payload)) {
+                if (quantity && quantity > 0) {
+                    itemsToAward.push({ type: type as ResourceType, quantity });
+                }
+            }
         }
 
-        // 3. Perform the Upsert operation using the accumulation helper
-        await db.insert(playerResources)
-            .values({
+        if (itemsToAward.length === 0) return;
+
+        // 2. Separate core capped resources from uncapped inventory items
+        const cappedItems = itemsToAward.filter(item =>
+            (coreResourceTypes.enumValues as readonly string[]).includes(item.type)
+        );
+        const uncappedItems = itemsToAward.filter(item =>
+            !(coreResourceTypes.enumValues as readonly string[]).includes(item.type)
+        );
+
+        // 3. Process Capped Resources (Fuel, Ammo, Steel, Bauxite)
+        if (cappedItems.length > 0) {
+            const maxCap = await this.findResourceCap(user, client);
+
+            for (const item of cappedItems) {
+                await client.insert(playerResources)
+                    .values({
+                        userId: user.id,
+                        resourceType: item.type,
+                        amount: Math.min(item.quantity, maxCap)
+                    })
+                    .onConflictDoUpdate({
+                        target: [playerResources.userId, playerResources.resourceType],
+                        set: {
+                            amount: sql`LEAST(${playerResources.amount} + ${item.quantity}, ${maxCap})`
+                        }
+                    });
+            }
+        }
+
+        // 4. Process Uncapped Items (Repair Buckets, Blueprints, Materials)
+        if (uncappedItems.length > 0) {
+            const uncappedValues = uncappedItems.map(item => ({
                 userId: user.id,
-                resourceType: resourceType,
-                amount: finalAwardAmount
-            })
-            .onConflictDoUpdate({
-                target: [playerResources.userId, playerResources.resourceType],
-                set: this.accumulateColumnsOnConflict(
-                    playerResources,
-                    ['id', 'userId', 'resourceType', 'createdAt'],
-                    ['amount']
-                )
-            });
+                resourceType: item.type,
+                amount: item.quantity
+            }));
+
+            // Single batch upsert for all uncapped items
+            await client.insert(playerResources)
+                .values(uncappedValues)
+                .onConflictDoUpdate({
+                    target: [playerResources.userId, playerResources.resourceType],
+                    set: {
+                        amount: sql`${playerResources.amount} + excluded.amount`
+                    }
+                });
+        }
     }
 
+    public async consumeMultipleResources(
+        costs: Partial<Record<ResourceType, number>>,
+        userId: number,
+        tx?: any
+    ): Promise<boolean> {
+
+        const client = tx ?? db;
+
+        for (const [resourceType, amount] of Object.entries(costs)) {
+            if (!amount || amount <= 0) continue;
+            const success = await this.consumeResource(resourceType as ResourceType, amount, { id: userId }, client);
+            if (!success) {
+                // Throwing triggers a transaction rollback if wrapped in db.transaction
+                throw new Error(`Insufficient ${resourceType} balance.`);
+            }
+        }
+        return true;
+    }
+
+    public async consumeResource(
+        resourceType: ResourceType,
+        quantity: number,
+        user: { id: number },
+        tx?: any
+    ): Promise<boolean> {
+        if (quantity <= 0) return true;
+        const client = tx ?? db;
+
+        // Deduct only if player has enough balance
+        const result = await client
+            .update(playerResources)
+            .set({
+                amount: sql`${playerResources.amount} - ${quantity}`
+            })
+            .where(
+                and(
+                    eq(playerResources.userId, user.id),
+                    eq(playerResources.resourceType, resourceType),
+                    gte(playerResources.amount, quantity) // Safety guard: balance >= cost
+                )
+            )
+            .returning({ updatedAmount: playerResources.amount });
+
+        // Returns true if deduction succeeded, false if insufficient funds
+        return result.length > 0;
+    }
     /**
      * Dynamically builds an addition (`column = table.column + excluded.column`) payload 
      * for accumulation tables like currencies, resource wallets, or XP counters.

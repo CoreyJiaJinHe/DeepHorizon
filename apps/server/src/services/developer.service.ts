@@ -220,6 +220,7 @@ export async function appendShipJsonSeed(
 
         // Base Stats
         hp: Number(formData.hp),
+        // capHP: Number(formData.capHP),
         firepower: Number(formData.firepower),
         torpedo: Number(formData.torpedo),
         aa: Number(formData.aa),
@@ -230,6 +231,7 @@ export async function appendShipJsonSeed(
         luck: Number(formData.luck),
 
         // Caps
+        maxBonusCapHP:Number(formData.maxBonusCapHP),
         capFirepower: Number(formData.capFirepower),
         capTorpedo: Number(formData.capTorpedo),
         capAA: Number(formData.capAA),

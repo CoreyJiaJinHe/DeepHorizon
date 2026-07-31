@@ -59,7 +59,7 @@ export const STAT_KEY = [
 ] as const;
 
 export const CAP_STAT_KEYS = [
-  "capHP",
+  // "capHP",
   "maxBonusCapHP",
   "capFirepower",
   "capTorpedo",

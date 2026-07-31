@@ -5,7 +5,7 @@ import {
     // createSterileEvo,
     calculateNewTierStatOverrides,
     formatEvolutionCosts,
-} from './variantCardHelpers';
+} from './VariantCardHelpers';
 import type { VariantProps, SchemaConfig } from './types';
 import type { CustomEvolutionDefinition } from '@deephorizon/shared';
 import styles from '../VariantCard.module.css';

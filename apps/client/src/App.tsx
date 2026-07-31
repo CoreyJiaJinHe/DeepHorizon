@@ -230,6 +230,7 @@ function App() {
                 initialPlayerData={playerData}
                 apiUrl={API_URL}
                 userName={userName}
+                onClose ={()=> setIsPlaying(false)}
                 onLogout={handleLogout} />
               </InventoryDataProvider>
           </div>

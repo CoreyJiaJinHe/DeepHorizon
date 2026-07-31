@@ -1,5 +1,5 @@
 import { BaseStatsMatrix } from '../BaseStatsMatrix';
-import { getSanitizedStatMatrix } from './variantCardHelpers';
+import { getSanitizedStatMatrix } from './VariantCardHelpers';
 import type { VariantProps } from './types';
 import styles from '../VariantCard.module.css';
 
