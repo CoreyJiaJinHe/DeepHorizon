@@ -230,11 +230,11 @@ export class EquipmentCraftService {
         const rawRecipes = await this.fetchAllCraftableRecipes();
         const discoveredCodes = await this.fetchPlayerDiscoveredCodes(userId);
         const hasUnlockedRareEarths = await this.progressionService.hasUnlockedRareEarths(userId);
-
         return rawRecipes
             .map(recipe => this.formatRecipeForFrontend(recipe, discoveredCodes, hasUnlockedRareEarths))
             .filter(Boolean);
     }
+    
     private async fetchAllCraftableRecipes() {
         const rawRecipes = await db.query.equipmentRecipes.findMany({
             with: {
@@ -252,6 +252,7 @@ export class EquipmentCraftService {
 
         return new Set(discoveredRecords.map((d: any) => d.equipmentTemplateCode));
     }
+    
     private formatRecipeForFrontend(recipe: any, discoveredCodes: Set<string>, hasUnlockedRareEarths: boolean) {
         const templateCode = recipe.equipmentTemplateCode;
         const isDiscovered = discoveredCodes.has(templateCode);
@@ -268,12 +269,10 @@ export class EquipmentCraftService {
             return {
                 equipmentTemplateCode: templateCode,
                 isDiscovered: false,
-                equipmentTemplate: {
-                    name: "???",
-                    description: "Undiscovered equipment blueprint.",
-                    rarity: recipe.equipmentTemplate.rarity,
-                    type: recipe.equipmentTemplate.type,
-                },
+                name: "???",
+                description: "Undiscovered equipment blueprint.",
+                rarity: recipe.equipmentTemplate.rarity,
+                type: recipe.equipmentTemplate.type,
                 recipe: null,
             };
         }
@@ -282,7 +281,10 @@ export class EquipmentCraftService {
         return {
             equipmentTemplateCode: templateCode,
             isDiscovered: true,
-            equipmentTemplate: recipe.equipmentTemplate,
+            name: recipe.equipmentTemplate.name,
+            description: recipe.equipmentTemplate.description,
+            rarity: recipe.equipmentTemplate.rarity,
+            type: recipe.equipmentTemplate.type,
             recipe: {
                 costs: recipe.costs,
             },

@@ -122,12 +122,18 @@ export class ResourceService {
         const client = tx ?? db;
         // 3. Parallel fetch: Get industries, warehouse upgrades, and current resource balances
         // Refactored to fetch player base, unified refinery facility, wallet data, and the singular max cap threshold
-        const [player, refineryFacility, currentBalances, maxCap] = await Promise.all([
+        const [player, baseResourceRefineryFacility, rareEarthRefineryFacility, currentBalances, maxCap] = await Promise.all([
             client.query.playerProfiles.findFirst({ where: eq(playerProfiles.userId, user.id) }),
             client.query.playerBaseFacilities.findFirst({
                 where: and(
                     eq(playerBaseFacilities.userId, user.id),
                     eq(playerBaseFacilities.facilityType, "refinery")
+                )
+            }),
+            client.query.playerBaseFacilities.findFirst({
+                where: and(
+                    eq(playerBaseFacilities.userId, user.id),
+                    eq(playerBaseFacilities.facilityType, "rare_earth_refinery")
                 )
             }),
             client.select().from(playerResources).where(eq(playerResources.userId, user.id)),
@@ -140,10 +146,10 @@ export class ResourceService {
             throw error;
         }
 
-        const refineryLevel = refineryFacility ? refineryFacility.level : 1;
-        const config = FACILITY_CONFIG.refinery.levels[refineryLevel];
+        const baseResourceRefineryLevel = baseResourceRefineryFacility ? baseResourceRefineryFacility.level : 1;
+        const baseResourceConfig = FACILITY_CONFIG.refinery.levels[baseResourceRefineryLevel];
 
-        if (!config) return;
+        if (!baseResourceConfig) return;
 
         // 4. Map current resources to a dictionary for quick lookup: { fuel: 4500, ammo: 120 }
         const currentBalanceMap = currentBalances.reduce((acc: { [x: string]: any; }, row: { resourceType: string; amount: any; }) => {
@@ -153,11 +159,24 @@ export class ResourceService {
 
         // Array mapping standard resource types to their configuration-defined hourly passive generation throughput rates
         const targetRegenArray: { type: ResourceType; rate: number }[] = [
-            { type: "fuel", rate: (config.fuelRegenPerHour / 60) * minutesPassed },
-            { type: "ammo", rate: (config.ammoRegenPerHour / 60) * minutesPassed },
-            { type: "steel", rate: (config.steelRegenPerHour / 60) * minutesPassed },
-            { type: "bauxite", rate: (config.bauxiteRegenPerHour / 60) * minutesPassed }
+            { type: "fuel", rate: (baseResourceConfig.fuelRegenPerHour / 60) * minutesPassed },
+            { type: "ammo", rate: (baseResourceConfig.ammoRegenPerHour / 60) * minutesPassed },
+            { type: "steel", rate: (baseResourceConfig.steelRegenPerHour / 60) * minutesPassed },
+            { type: "bauxite", rate: (baseResourceConfig.bauxiteRegenPerHour / 60) * minutesPassed }
         ];
+
+        if (rareEarthRefineryFacility) {
+            const rareEarthRefineryLevel = rareEarthRefineryFacility.level;
+            const rareEarthConfig = FACILITY_CONFIG.rare_earth_refinery?.levels[rareEarthRefineryLevel];
+
+            if (rareEarthConfig) {
+                targetRegenArray.push(
+                    { type: "rare_earths", rate: (rareEarthConfig.rareEarthRegenPerHour / 60) * minutesPassed }
+                );
+            }
+        }
+        
+        if (targetRegenArray.length === 0) return;
 
         // 3. Process each resource type to figure out how much can safely regenerate
         const recordsToInsert = targetRegenArray.map(({ type, rate }) => {

@@ -212,7 +212,7 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
         );
     };
 
-    console.log(stripEquipment)
+    // console.log(stripEquipment)
 
     return (
         <>
@@ -222,16 +222,16 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
                 alignItems: 'stretch',           // Forces ALL grid children to match the height of the tallest item
                 width: '100%',
                 height: '100%', // Use 100% so it fits strictly inside its parent frame
-                overflow: 'hidden'
+                overflow: 'hidden',
             }}>
                 <div className="disassembly-panel" onWheel={handleWheelPagination} style={{
+                paddingTop: '16px',
                     display: 'flex',
                     flexDirection: 'column',
                     height: '100%',
                     boxSizing: 'border-box'
                 }}>
                     <h2 style={{ fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0', color: 'var(--color-text, #0f172a)' }}>Disassembly Yard</h2>
-
                     {/* Filter Buttons rendering in exact insertion order */}
                     <div className="disassembly-panel-filter-buttons-header" style={{
                         width: '100%',
@@ -442,15 +442,13 @@ export const ShipDisassemblyCard: React.FC<ShipDisassemblyCardProps> = ({
         >
             {/* Checkbox showing selection, completely disabled if asset is protected */}
             <div style={{ ...COL_WIDTHS.select, display: 'flex', alignItems: 'center', gap: '8px' }}>
-
                 <input
                     type="checkbox"
                     checked={isSelected}
                     disabled={isProtected}
-                    // onChange={handleCardClick}
+                    onChange={() => onClickCallback(shipData.playerShipId)}
                     style={{ cursor: isProtected ? 'not-allowed' : 'pointer' }}
                 />
-
             </div>
 
             {/* Type (60px match) */}

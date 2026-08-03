@@ -259,11 +259,20 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
                     onClose={() => setIsPanelOpen(false)}
                     showRareEarths={showRareEarths}
                     allowFastBuild={true}
+                    title = "Initiate Construction Matrix"
+                    submitLabel = "Begin Construction"
+                    submittingLabel = "Laying Down Hull..."
+                    minResourceLimit = {10}
+                    maxResourceLimit = {1000}
+                    minRareEarthsLimit = {0}
+                    maxRareEarthsLimit = {1000}
                     onSubmit={beginConstruct}
                 />
             )}
             {/* Instant Finish Modal Panel */}
-            {!isPanelOpen && selectedSlotIndex !== null && (
+            {!isPanelOpen && selectedSlotIndex !== null && 
+            shipyardSlots[selectedSlotIndex]?.availability === 'occupied' && 
+            !shipyardSlots[selectedSlotIndex]?.isComplete && (
                 <InstantConstructModal
                     bayIndex={selectedSlotIndex}
                     onConfirm={instantConstruct}

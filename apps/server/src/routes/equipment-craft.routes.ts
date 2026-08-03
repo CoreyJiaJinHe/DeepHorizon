@@ -115,11 +115,15 @@ export async function equipmentCraftRoutes(fastify: FastifyInstance) {
         }
     });
 
-    fastify.get("/api/player/discovered-crafting-recipes",
+    fastify.get("/api/player/discovered-crafting-recipes",{
+            preHandler: [fastify.authenticate],
+        },
         async (request, reply) => {
             const userId = request.user.id;
+            console.log(`Attempting to get recipes for:${userId}`)
             try {
             const recipes = await equipmentCraftService.getPlayerRecipeBook(userId);
+            console.log(recipes)
             return reply.status(200).send({
                 success: true,
                 data: recipes

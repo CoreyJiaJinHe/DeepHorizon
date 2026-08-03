@@ -8,28 +8,6 @@ import { PadlockIcon } from '../components/PadlockIcon';
 import {type BaseApiProps} from './types'
 import {usePagination} from './hooks/useTablePagination.ts'
 
-// interface EquipmentStats {
-//     [key: string]: number | undefined;
-// }
-
-// interface RosterEquipment {
-//     id: number;
-//     userId: number;
-//     equipmentTemplateCode: string;
-//     upgradeLevel: number;
-//     isLocked: boolean;
-//     name: string;
-//     description: string;
-//     type: EquipmentTag;
-//     rarity: number;
-//     speed: number | null;
-//     range: string | null;
-//     nationality: string;
-//     isEquipped: boolean;
-//     baseStats: EquipmentStats;
-//     upgradeStatsDelta: EquipmentStats;
-// }
-
 export interface RosterEquipment extends EquipmentData {
     id: number;
     userId: number;
@@ -209,6 +187,7 @@ export const EquipmentDisassemblyPanel = ({
                 fontFamily: 'sans-serif',
                 height: '100%',
                 boxSizing: 'border-box',
+        padding: '16px',
             }}
         >
             <h2 style ={{fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0'}}>Equipment Recycler</h2>

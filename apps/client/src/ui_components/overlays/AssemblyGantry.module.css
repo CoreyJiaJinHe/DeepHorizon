@@ -113,7 +113,6 @@
     border-left: 1px solid var(--border-color, #243146);
     transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     box-shadow: -8px 0 24px rgba(0, 0, 0, 0.2);
-    padding: 2rem;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
