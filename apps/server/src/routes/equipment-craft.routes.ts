@@ -13,12 +13,14 @@ interface CraftRandomEquipmentRequest {
         ammo: number;
         steel: number;
         bauxite: number;
-        rareEarths?: number;
+        rare_earths?: number;
+        count?: number;
     }
 }
 interface CraftSpecificEquipmentRequest {
     Body: {
         equipmentTemplateCode: string;
+        count?: number;
     }
 }
 
@@ -43,20 +45,34 @@ export async function equipmentCraftRoutes(fastify: FastifyInstance) {
                         ammo: { type: 'integer', minimum: 10 },
                         steel: { type: 'integer', minimum: 10 },
                         bauxite: { type: 'integer', minimum: 10 },
-                        rareEarths: { type: 'integer', minimum: 10 }, // If sent, must be >= 10
-                    }
+                        rare_earths: { type: 'integer' }, // Base type check
+                        count: { type: 'integer', minimum: 1, maximum: 10, default: 1 }
+                    },
+                    // If rare_earths key exists in payload, enforce minimum: 10
+                    allOf: [
+                        {
+                            if: { required: ['rare_earths'] },
+                            then: {
+                                properties: {
+                                    rare_earths: { type: 'integer', minimum: 10 }
+                                }
+                            }
+                        }
+                    ]
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { fuel, ammo, steel, bauxite, rareEarths = 0 } = request.body;
+            const { fuel, ammo, steel, bauxite, rare_earths = 0, count = 1 } = request.body;
             try {
                 const result = await db.transaction(async (tx) => {
                     return await equipmentCraftService.executeRandomCraft(
                         tx,
-                        { fuel, ammo, steel, bauxite, rareEarths },
+                        { fuel, ammo, steel, bauxite, rare_earths },
                         userId,
+                        false,
+                        count
                     );
                 });
 
@@ -84,57 +100,58 @@ export async function equipmentCraftRoutes(fastify: FastifyInstance) {
                 body: {
                     required: ['equipmentTemplateCode'],
                     properties: {
-                        equipmentTemplateCode: { type: 'string' }
+                        equipmentTemplateCode: { type: 'string' },
+                        count: { type: 'integer', minimum: 1, maximum: 10, default: 1 }
                     }
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { equipmentTemplateCode } = request.body as { equipmentTemplateCode: string };
+            const { equipmentTemplateCode, count } = request.body
+            try {
+                const result = await db.transaction(async (tx) => {
+                    return await equipmentCraftService.craftSpecificEquipment(
+                        equipmentTemplateCode,
+                        userId,
+                        tx,
+                        count
+                    );
+                });
 
-        try {
-            const result = await db.transaction(async (tx) => {
-                return await equipmentCraftService.craftSpecificEquipment(
-                    equipmentTemplateCode,
-                    userId,
-                    tx
-                );
-            });
+                return reply.status(200).send({
+                    success: true,
+                    data: result
+                });
+            } catch (error: any) {
+                request.log.error(error);
+                return reply.status(400).send({
+                    success: false,
+                    message: error.message || "Failed to craft equipment."
+                });
+            }
+        });
 
-            return reply.status(200).send({
-                success: true,
-                data: result
-            });
-        } catch (error: any) {
-            request.log.error(error);
-            return reply.status(400).send({
-                success: false,
-                message: error.message || "Failed to craft equipment."
-            });
-        }
-    });
-
-    fastify.get("/api/player/discovered-crafting-recipes",{
-            preHandler: [fastify.authenticate],
-        },
+    fastify.get("/api/player/discovered-crafting-recipes", {
+        preHandler: [fastify.authenticate],
+    },
         async (request, reply) => {
             const userId = request.user.id;
             console.log(`Attempting to get recipes for:${userId}`)
             try {
-            const recipes = await equipmentCraftService.getPlayerRecipeBook(userId);
-            console.log(recipes)
-            return reply.status(200).send({
-                success: true,
-                data: recipes
-            });
-        } catch (error: any) {
-            request.log.error(error);
-            return reply.status(400).send({
-                success: false,
-                message: error.message || "Failed to fetch discovered recipes."
-            });
-        }
-    });
+                const recipes = await equipmentCraftService.getPlayerRecipeBook(userId);
+                console.log(recipes)
+                return reply.status(200).send({
+                    success: true,
+                    data: recipes
+                });
+            } catch (error: any) {
+                request.log.error(error);
+                return reply.status(400).send({
+                    success: false,
+                    message: error.message || "Failed to fetch discovered recipes."
+                });
+            }
+        });
 }
 

@@ -40,22 +40,33 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
             schema: {
                 body: {
                     type: 'object',
-                    required: ['fuel', 'ammo', 'steel', 'bauxite', 'rare_earths', 'shipyardIndex'],
+                    required: ['fuel', 'ammo', 'steel', 'bauxite', 'shipyardIndex'],
                     properties: {
-                        fuel: { type: 'integer', minimum: 0 },
-                        ammo: { type: 'integer', minimum: 0 },
-                        steel: { type: 'integer', minimum: 0 },
-                        bauxite: { type: 'integer', minimum: 0 },
-                        rareEarths: { type: 'integer', minimum: 0 },
+                        fuel: { type: 'integer', minimum: 10 },
+                        ammo: { type: 'integer', minimum: 10 },
+                        steel: { type: 'integer', minimum: 10 },
+                        bauxite: { type: 'integer', minimum: 10 },
+                        rare_earths: { type: 'integer' }, // Base type check
                         // Cleanly enforces the active dock limits (0-9) at the routing level!
                         shipyardIndex: { type: 'integer', minimum: 0, maximum: 9 }
-                    }
+                    },
+                    // If rare_earths key exists in payload, enforce minimum: 10
+                    allOf: [
+                        {
+                            if: { required: ['rare_earths'] },
+                            then: {
+                                properties: {
+                                    rare_earths: { type: 'integer', minimum: 10 }
+                                }
+                            }
+                        }
+                    ]
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { fuel, ammo, steel, bauxite, rareEarths, shipyardIndex } = request.body;
+            const { fuel, ammo, steel, bauxite, rareEarths=0, shipyardIndex } = request.body;
 
             try {
                 const constructionState = await craftService.startShipConstruction(userId, {

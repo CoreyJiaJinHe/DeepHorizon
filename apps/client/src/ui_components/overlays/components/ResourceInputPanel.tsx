@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { type CoreResources } from "@deephorizon/shared"
 
 import styles from './ResourceInputPanel.module.css';
+
 const RESOURCE_LABELS: Record<CoreResources, string> = {
     fuel: 'Fuel',
     ammo: 'Ammo',
@@ -17,14 +18,28 @@ export interface ResourceInputState {
     ammo: number;
     steel: number;
     bauxite: number;
-    rare_earths: number;
+    rare_earths?: number;
 }
 
-interface ResourceInputPanelProps {
+// Discriminator 1: Construction Mode (with optional Fast Build toggle)
+type FastBuildPanelProps = {
+    mode: 'fastBuild';
+    allowFastBuild?: boolean;
+    onSubmit: (resources: ResourceInputState, fastBuild: boolean) => Promise<void>;
+};
+
+// Discriminator 2: Batch/Crafting Mode (with Count input)
+type CountPanelProps = {
+    mode: 'count';
+    minCount?: number; // default: 1
+    maxCount?: number; // default: 10
+    onSubmit: (resources: ResourceInputState, count: number) => Promise<void>;
+};
+
+export type ResourceInputPanelProps = (FastBuildPanelProps | CountPanelProps) & {
     isOpen: boolean;
     onClose: () => void;
     showRareEarths: boolean;
-    allowFastBuild?: boolean; // New prop to control toggle visibility contextually
     title?: string;
     submitLabel?: string;
     submittingLabel?: string;
@@ -33,45 +48,51 @@ interface ResourceInputPanelProps {
     maxResourceLimit?: number;       // default: 1000
     minRareEarthsLimit?: number;     // default: 0
     maxRareEarthsLimit?: number;     // default: 1000
-    onSubmit: (resources: ResourceInputState, fastBuild: boolean) => Promise<void>;
-}
-export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = ({
-    isOpen,
-    onClose,
-    showRareEarths,
-    allowFastBuild = false,
-    title = "Initiate Construction Materials",
-    submitLabel = "Begin Construction",
-    submittingLabel = "Laying Down Hull...",
-    minResourceLimit = 10,
-    maxResourceLimit = 1000,
-    minRareEarthsLimit = 0,
-    maxRareEarthsLimit = 1000,
-    onSubmit,
-}) => {
+};
+
+export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = (props) => {
+    const {
+        isOpen,
+        onClose,
+        showRareEarths,
+        title = "Initiate Construction Materials",
+        submitLabel = "Begin Construction",
+        submittingLabel = "Laying Down Hull...",
+        minResourceLimit = 10,
+        maxResourceLimit = 1000,
+        minRareEarthsLimit = 0,
+        maxRareEarthsLimit = 1000,
+    } = props;
+
     const [resources, setResources] = useState<ResourceInputState>({
         fuel: minResourceLimit,
         ammo: minResourceLimit,
         steel: minResourceLimit,
         bauxite: minResourceLimit,
-        rare_earths: minRareEarthsLimit,
+            ...(showRareEarths ? { rare_earths: minRareEarthsLimit } : {}),
     });
+    
+    // Explicit state isolated per mode
     const [fastBuild, setFastBuild] = useState(false);
+    const [count, setCount] = useState<number>(props.mode === 'count' ? (props.minCount ?? 1) : 1);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Get min/max based on whether it's rare earths or standard resources
     const getMin = (key: CoreResources) => (key === 'rare_earths' ? minRareEarthsLimit : minResourceLimit);
     const getMax = (key: CoreResources) => (key === 'rare_earths' ? maxRareEarthsLimit : maxResourceLimit);
 
-
     const handleAdjust = (key: CoreResources, amount: number) => {
         const minLimit = getMin(key);
         const maxLimit = getMax(key);
-        setResources((prev) => ({
-            ...prev,
-            [key]: Math.min(maxLimit, Math.max(minLimit, prev[key] + amount)),
-        }));
+        setResources((prev) => {
+            const currentVal = prev[key] ?? minLimit;
+            return {
+                ...prev,
+                [key]: Math.min(maxLimit, Math.max(minLimit, currentVal + amount)),
+            };
+        });
     };
+
 
     const handleDirectChange = (key: CoreResources, val: string) => {
         const minLimit = getMin(key);
@@ -82,6 +103,7 @@ export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = ({
             [key]: isNaN(parsed) ? minLimit : Math.min(maxLimit, Math.max(minLimit, parsed)),
         }));
     };
+
     const handleSetMax = (key: CoreResources) => {
         setResources((prev) => ({ ...prev, [key]: getMax(key) }));
     };
@@ -89,11 +111,23 @@ export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = ({
     const handleReset = (key: CoreResources) => {
         setResources((prev) => ({ ...prev, [key]: getMin(key) }));
     };
-
+    // 2. Submit: Omit rare_earths if showRareEarths is false OR if value is 0
     const handleSubmit = async () => {
         setIsSubmitting(true);
         try {
-            await onSubmit(resources, fastBuild);
+            // Strip rare_earths from payload if showRareEarths is disabled
+            const payload: ResourceInputState = { ...resources };
+            if (!showRareEarths || !payload.rare_earths || payload.rare_earths <= 0) {
+                delete payload.rare_earths;
+            }
+            console.log(payload)
+            if (props.mode === 'count') {
+                // Directly passes count: number
+                await props.onSubmit(payload, count);
+            } else {
+                // Directly passes fastBuild: boolean (maintains exact signature of your original component)
+                await props.onSubmit(payload, fastBuild);
+            }
             onClose();
         } catch (err) {
             console.error(err);
@@ -101,6 +135,7 @@ export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = ({
             setIsSubmitting(false);
         }
     };
+
     // Helper macro to maintain fully uniform control layouts across items
     const renderInputBox = (key: CoreResources, isFullWidth = false) => (
         <div key={key} className={isFullWidth ? styles.resourceInputPanelBoxFullWidth : styles.resourceInputPanelBox}>
@@ -131,6 +166,8 @@ export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = ({
         </div>
     );
 
+    const hasFooterControl = (props.mode !== 'count' && props.allowFastBuild) || props.mode === 'count';
+
     return (
         <div className={`${styles.resourceInputPanelOverlay} ${isOpen ? styles.active : ''}`}>
             <div className={styles.resourceInputPanelHeader}>
@@ -154,8 +191,9 @@ export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = ({
                 {/* 2. Rare Earths positioned explicitly between the grid and the button */}
             </div>
 
-            <div className={styles.resourceInputPanelFooterActions} style={{ justifyContent: allowFastBuild ? 'space-between' : 'center' }}>
-                {allowFastBuild && (
+            <div className={styles.resourceInputPanelFooterActions} style={{ justifyContent: hasFooterControl ? 'space-between' : 'center' }}>
+                {/* Mode A: Fast Build Toggle */}
+                {props.mode !== 'count' && props.allowFastBuild && (
                     <label className={styles.fastBuildToggleWrapper}>
                         <input
                             type="checkbox"
@@ -165,6 +203,28 @@ export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = ({
                         <span className={styles.fastBuildToggleLabel}>Fast Build</span>
                     </label>
                 )}
+
+                {/* Mode B: Count Input */}
+                {props.mode === 'count' && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <label style={{ fontSize: '14px', fontWeight: 600 }}>Count:</label>
+                        <input
+                            type="number"
+                            value={count}
+                            min={props.minCount ?? 1}
+                            max={props.maxCount ?? 10}
+                            onChange={(e) => {
+                                const min = props.minCount ?? 1;
+                                const max = props.maxCount ?? 10;
+                                const parsed = parseInt(e.target.value, 10);
+                                setCount(isNaN(parsed) ? min : Math.min(max, Math.max(min, parsed)));
+                            }}
+                            className={styles.resourceInputPanelDirectInput}
+                            style={{ width: '60px' }}
+                        />
+                    </div>
+                )}
+
                 <button
                     type="button"
                     className={styles.resourceInputPanelSubmitBtn}
@@ -174,7 +234,6 @@ export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = ({
                     {isSubmitting ? submittingLabel : submitLabel}
                 </button>
             </div>
-
         </div>
     );
 };

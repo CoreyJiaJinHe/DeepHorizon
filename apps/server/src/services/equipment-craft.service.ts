@@ -10,7 +10,7 @@ import { db } from '../db/client'; // Adjust path to your drizzle client
 import { PlayerDiscoveryService } from '../utils/player-discovery.utils';
 import { PlayerProgressionService } from '../utils/player-progression.utils';
 import { ResourceService } from './resource.service'
-
+import { allResourceTypes as ResourceType } from '@deephorizon/shared'
 
 /**
  * Input structure for resource-based random crafting.
@@ -21,7 +21,7 @@ interface CraftingInput {
     ammo: number;
     steel: number;
     bauxite: number;
-    rareEarths?: number;
+    rare_earths?: number;
 }
 export class EquipmentCraftService {
     constructor(
@@ -38,7 +38,7 @@ export class EquipmentCraftService {
     /**
      * Core Mechanics:
         * - Resource Vector & Euclidean Distance: Inputs are treated as a 5-dimensional coordinate 
-        *   (fuel, ammo, steel, bauxite, rareEarths) and measured against known recipe costs using Euclidean distance ($d$).
+        *   (fuel, ammo, steel, bauxite, rare_earths) and measured against known recipe costs using Euclidean distance ($d$).
         * - Hard Cutoff Threshold: Before weighting, the system finds the closest recipe. If the minimum distance 
         *   exceeds MAX_ALLOWED_DISTANCE (150), the roll immediately short-circuits into a TOTAL_BOMB (complete resource loss).
         * - Weighted Gacha Pool: Valid inputs calculate weights via inverse distance decay (1 / (d + 1)), bounded by a minimum floor (0.0001).
@@ -49,33 +49,59 @@ export class EquipmentCraftService {
         * @param input - The resources allocated by the player for the craft.
         * @param userId - The ID of the player performing the craft.
         * @param onlyRareEarthsPool - Optional flag to restrict the roll strictly to recipes requiring rare earths.
+        * @param count - Optional number for the user to perform a multicraft sequence. Restricted between 1-10.
         * @returns An object containing the resolution outcome and the crafted item code (if successful).
      */
     public async executeRandomCraft(
         tx: any,
         input: CraftingInput,
         userId: number,
-        onlyRareEarthsPool: boolean = false
+        onlyRareEarthsPool: boolean = false,
+        count: number,
     ) {
+        const client = tx ?? db;
         // Normalize input to ensure optional fields safely default to 0
         const normalizedInput: Required<CraftingInput> = {
             fuel: input.fuel,
             ammo: input.ammo,
             steel: input.steel,
             bauxite: input.bauxite,
-            rareEarths: input.rareEarths ?? 0,
+            rare_earths: input.rare_earths ?? 0,
         };
+
+        // Base resource costs scaled by count
+        const baseResourceInput: Partial<Record<typeof ResourceType[number], number>> = {
+            fuel: normalizedInput.fuel * count,
+            ammo: normalizedInput.ammo * count,
+            steel: normalizedInput.steel * count,
+            bauxite: normalizedInput.bauxite * count,
+            rare_earths: normalizedInput.rare_earths * count,
+        };
+        // For the upfront sufficiency check, assume maximum potential success (count development materials) 
+        // to guarantee the player has enough liquidity for the entire batch.
+        const validationInput: Partial<Record<typeof ResourceType[number], number>> = {
+            ...baseResourceInput,
+            development_material: count,
+        };
+
+
         // Check if player has unlocked rare earths via their base facilities
         const hasUnlockedRareEarths = await this.progressionService.hasUnlockedRareEarths(userId);
 
-        const hasRareEarths = normalizedInput.rareEarths > 0;
+        const hasRareEarths = normalizedInput.rare_earths > 0;
         // If they try to use rare earths without unlocking the facility, reject or strip it
-        if (normalizedInput.rareEarths > 0 && !hasUnlockedRareEarths) {
+        if (normalizedInput.rare_earths > 0 && !hasUnlockedRareEarths) {
             throw new Error("Rare earth refinery required to utilize rare earth resources.");
+        }
+        // 3. Fail-fast resource verification at the service boundary
+        console.log(validationInput)
+        const hasResources = await this.playerResourceService.hasEnoughResources(validationInput, userId, client);
+        if (!hasResources) {
+            throw new Error("Insufficient resources for this crafting batch.");
         }
 
         // 1. Fetch craftable recipes using Drizzle relations
-        const rawRecipes = await tx.query.equipmentRecipes.findMany({
+        const rawRecipes = await client.query.equipmentRecipes.findMany({
             with: {
                 equipmentTemplate: true,
             },
@@ -86,6 +112,7 @@ export class EquipmentCraftService {
         if (craftableRecipes.length === 0) {
             throw new Error("No craftable recipes found in the database.");
         }
+
 
         // 2. Hard Cutoff Check: Find the minimum Euclidean distance to any valid recipe.
         // If the player's input is too far from any known recipe, short-circuit to a Total Bomb.
@@ -99,11 +126,17 @@ export class EquipmentCraftService {
         }
 
         if (minDistance > this.MAX_ALLOWED_DISTANCE) {
-            return {
-                outcome: "TOTAL_BOMB",
-                craftedItemCode: null,
+            await this.playerResourceService.consumeMultipleResources(baseResourceInput, userId, client);
+
+            return Array.from({ length: count }, () => ({
+                outcome: "TOTAL_BOMB" as const,
+                equipmentTemplateCode: null,
+                name: null,
+                description: null,
+                rarity: null,
+                type: null,
                 message: "Your resource configuration was too far off target. Total resource loss."
-            };
+            }));
         }
 
         // 3. Filter recipes and build the weighted selection pool (including the Failure Dummy entry)
@@ -112,32 +145,83 @@ export class EquipmentCraftService {
         if (weightedPool.length === 0) {
             throw new Error("No matching recipes available for the given resource inputs.");
         }
-
-        // 4. Perform weighted random selection across the pool (returns recipe code or null for failure)
-        const craftedItemCode = this.selectRandomRecipe(weightedPool);
-
-        // Outcome 1: Total Bomb (Hit the failure dummy entry)
-        if (craftedItemCode === null) {
-            return {
-                outcome: "TOTAL_BOMB",
-                craftedItemCode: null,
-                message: "The experiment destabilized. Total resource loss."
-            };
+        // Create a lookup map for recipes to quickly grab template details
+        const recipeMap = new Map<string, any>();
+        for (const recipe of craftableRecipes) {
+            recipeMap.set(recipe.code, recipe);
         }
 
-        // 5. Register the discovery. 
-        // Note: The recipe stays in the random pool regardless, but this handles unlocking direct crafting / duplicate states.
-        await this.playerDiscoveryService.discoverEquipment(tx, userId, craftedItemCode);
-        await this.playerResourceService.consumeMultipleResources(normalizedInput, userId, tx);
+        const results: Array<any> = [];
+        const successfulCodes: string[] = [];
+        let successCount = 0;
 
-        return {
-            outcome: "SUCCESS",
-            craftedItemCode
+        // 4. Perform weighted random selection across the pool for the specified count
+        for (let i = 0; i < count; i++) {
+            const craftedItemCode = this.selectRandomRecipe(weightedPool);
+
+            // Outcome 1: Total Bomb (Hit the failure dummy entry)
+            if (craftedItemCode === null) {
+                results.push({
+                    outcome: "FAILURE",
+                    equipmentTemplateCode: null,
+                    name: null,
+                    description: null,
+                    rarity: null,
+                    type: null,
+                    message: "The experiment destabilized. Total resource loss."
+                });
+                continue;
+            }
+
+            const matchedRecipe = recipeMap.get(craftedItemCode);
+            const template = matchedRecipe?.equipmentTemplate;
+            successCount++;
+            successfulCodes.push(craftedItemCode);
+            results.push({
+                outcome: "SUCCESS",
+                equipmentTemplateCode: template?.code ?? craftedItemCode,
+                name: template?.name ?? null,
+                description: template?.description ?? null,
+                rarity: template?.rarity ?? null,
+                type: template?.type ?? null,
+            });
+        }
+
+        // 5. Register discoveries in a single batch operation
+        if (successfulCodes.length > 0) {
+            await this.playerDiscoveryService.discoverEquipmentBatch(tx, userId, successfulCodes);
+        }
+
+        // 8. Assemble final consumption payload based on actual successes and execute persistence
+        const finalConsumptionInput: Partial<Record<typeof ResourceType[number], number>> = {
+            ...baseResourceInput,
+            ...(successCount > 0 ? { development_material: successCount } : {}),
         };
+        // Consume resources for the entire batch count once
+        await this.playerResourceService.consumeMultipleResources(finalConsumptionInput, userId, client);
+
+        // Insert successful gear into the player's equipment roster
+        await this.insertIntoPlayerEquipmentRoster(successfulCodes, userId, client);
+
+        return results
     }
-    private insertIntoPlayerEquipmentRoster(craftedItemCode: string, tx?: any) {
+
+
+    private async insertIntoPlayerEquipmentRoster(craftedItemCodes: string[], userId: number, tx?: any) {
+        if (craftedItemCodes.length === 0) return [];
         const client = tx ?? db;
 
+        // Bulk insert all successful equipment instances into the player's warehouse tracking table
+        await client
+            .insert(playerEquipment)
+            .values(
+                craftedItemCodes.map((code) => ({
+                    userId: userId,
+                    equipmentTemplateCode: code,
+                    upgradeLevel: 0,
+                    isLocked: false,
+                }))
+            );
     }
     /**
      * Filters available recipes based on resource criteria and constructs the weighted selection pool.
@@ -158,7 +242,7 @@ export class EquipmentCraftService {
 
         const filteredRecipes = recipes.filter(recipe => {
             const costs = recipe.costs as Record<string, number>;
-            const recipeRequiresRareEarths = (costs['rareEarths'] || 0) > 0;
+            const recipeRequiresRareEarths = (costs['rare_earths'] || 0) > 0;
 
             // Hard gate: If the recipe requires rare earths and the user hasn't unlocked the facility, skip it entirely
             if (recipeRequiresRareEarths && !hasUnlockedRareEarths) {
@@ -210,7 +294,7 @@ export class EquipmentCraftService {
             Math.pow(input.ammo - (costs['ammo'] || 0), 2) +
             Math.pow(input.steel - (costs['steel'] || 0), 2) +
             Math.pow(input.bauxite - (costs['bauxite'] || 0), 2) +
-            Math.pow(input.rareEarths - (costs['rareEarths'] || 0), 2)
+            Math.pow(input.rare_earths - (costs['rare_earths'] || 0), 2)
         );
     }
 
@@ -234,7 +318,7 @@ export class EquipmentCraftService {
             .map(recipe => this.formatRecipeForFrontend(recipe, discoveredCodes, hasUnlockedRareEarths))
             .filter(Boolean);
     }
-    
+
     private async fetchAllCraftableRecipes() {
         const rawRecipes = await db.query.equipmentRecipes.findMany({
             with: {
@@ -252,12 +336,12 @@ export class EquipmentCraftService {
 
         return new Set(discoveredRecords.map((d: any) => d.equipmentTemplateCode));
     }
-    
+
     private formatRecipeForFrontend(recipe: any, discoveredCodes: Set<string>, hasUnlockedRareEarths: boolean) {
         const templateCode = recipe.equipmentTemplateCode;
         const isDiscovered = discoveredCodes.has(templateCode);
         const costs = recipe.costs as Record<string, number>;
-        const requiresRareEarths = (costs['rareEarths'] || 0) > 0;
+        const requiresRareEarths = (costs['rare_earths'] || 0) > 0;
 
         // Gate: Hide rare-earth recipes completely if the player hasn't unlocked the facility yet
         if (requiresRareEarths && !hasUnlockedRareEarths) {
@@ -294,9 +378,10 @@ export class EquipmentCraftService {
     public async craftSpecificEquipment(
         equipmentTemplateCode: string,
         userId: number,
-        tx?: any) {
+        tx?: any,
+        count = 1
+    ) {
         const client = tx ?? db;
-
         // 1. Join equipmentTemplates and equipmentRecipes on template code
         const [recipeData] = await client
             .select({
@@ -316,11 +401,26 @@ export class EquipmentCraftService {
         }
 
         const { template, recipe } = recipeData;
+        // Base resource costs scaled by count
+        const resourceCosts: Partial<Record<typeof ResourceType[number], number>> = {
+            fuel: (recipe.costs?.fuel ?? 0) * count,
+            ammo: (recipe.costs?.ammo ?? 0) * count,
+            steel: (recipe.costs?.steel ?? 0) * count,
+            bauxite: (recipe.costs?.bauxite ?? 0) * count,
+            rare_earths: (recipe.costs?.rare_earths ?? 0) * count,
+            development_material: count,
+        };
 
-        // 2. Consume costs using the typed JSONB object (ResourceCostsMap)
-        await this.playerResourceService.consumeMultipleResources(recipe.costs, userId, client);
+        // 3. Fail-fast resource verification at the service boundary
+        const hasResources = await this.playerResourceService.hasEnoughResources(resourceCosts, userId, client);
+        if (!hasResources) {
+            throw new Error("Insufficient resources for this crafting batch.");
+        }
 
-        // 3. Instantiate and insert into playerEquipment
+        // 4. Consume costs using the typed JSONB object (ResourceCostsMap)
+        await this.playerResourceService.consumeMultipleResources(resourceCosts, userId, client);
+
+        // 5. Instantiate and insert into playerEquipment
         const [newEquipment] = await client
             .insert(playerEquipment)
             .values({

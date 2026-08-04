@@ -255,6 +255,7 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
             {/* Slide-out input panel element container overlay */}
             {isPanelOpen && (
                 <ResourceInputPanel
+                    mode="fastBuild"
                     isOpen={isPanelOpen}
                     onClose={() => setIsPanelOpen(false)}
                     showRareEarths={showRareEarths}

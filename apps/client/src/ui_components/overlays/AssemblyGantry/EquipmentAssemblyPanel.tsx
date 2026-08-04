@@ -20,11 +20,20 @@ export interface EquipmentData {
     description: string;
     rarity: number;
     type: EquipmentTag;
+    imageUrl?: string; // Standard pattern: dynamic asset path from backend
+}
+export interface CraftResultItem {
+    outcome: 'SUCCESS' | 'FAILURE' | 'TOTAL_FAILURE' | string;
+    equipmentTemplateCode: string;
+    name: string | null;
+    description: string | null;
+    rarity: number | null;
+    type: EquipmentTag | null;
+    imageUrl?: string;
 }
 
-export interface EquipmentRecipeData extends EquipmentData{
+export interface EquipmentRecipeData extends EquipmentData {
     isDiscovered: boolean;
-    imageUrl?: string; // Standard pattern: dynamic asset path from backend
     recipe: {
         costs?: RecipeCosts | null;
     } | null;
@@ -43,7 +52,7 @@ export const EquipmentAssemblyPanel = ({
     const [onlyDiscovered, setOnlyDiscovered] = useState<boolean>(false);
     const [isCrafting, setIsCrafting] = useState<boolean>(false);
 
-    const [isGachaPanelOpen, setIsGachaPanelOpen] = useState<boolean>(false);
+    const [isRandomPanelOpen, setIsRandomPanelOpen] = useState<boolean>(false);
 
     const bookRef = useRef<HTMLDivElement>(null);
     // Fetch Player Recipes
@@ -133,50 +142,108 @@ export const EquipmentAssemblyPanel = ({
             bookElement.removeEventListener('wheel', onWheel);
         };
     }, [handleWheelPagination]);
+
+
     // Backend Craft Action Stub
-    const handleCraftEquipment = async (recipe: EquipmentRecipeData) => {
+    const [craftResults, setCraftResults] = useState<CraftResultItem[]>([]);
+    const [isCraftResultPanelOpen, setIsCraftResultPanelOpen] = useState<boolean>(false);
+
+    const handleCraftEquipment = async (recipe: EquipmentRecipeData, count: number = 1) => {
         if (!recipe.isDiscovered || isCrafting) return;
 
         setIsCrafting(true);
         try {
             console.log(`[STUB] Crafting item with template code: ${recipe.equipmentTemplateCode}`);
-
-            /* TODO: Implement backend craft API call
-            const response = await fetch(`${apiUrl}/api/player/craft-equipment`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({ templateCode: recipe.equipmentTemplateCode })
-            });
-            ...
-            */
-
+            const response = await fetch(`${apiUrl}/api/player/craft-specific-equipment`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ equipmentTemplateCode: recipe.equipmentTemplateCode, count })
+                })
+            const resBody = await response.json();
+            if (response.ok && resBody.success && Array.isArray(resBody.data)) {
+                setCraftResults(resBody.data);
+                setIsCraftResultPanelOpen(true);
+            } else {
+                setError(resBody.message || 'Failed to craft equipment.');
+            }
+            // Open modal regardless so user sees success details or the failure refund message
+            setIsCraftResultPanelOpen(true);
         } catch (err) {
             console.error('Error crafting equipment:', err);
+            setError('Error processing craft request.');
+            setIsCraftResultPanelOpen(true);
         } finally {
             setIsCrafting(false);
         }
     };
-    // Backend Gacha Craft Submit Action
-    const handleGachaSubmit = async (resources: ResourceInputState, fastBuild: boolean) => {
-        console.log('[STUB] Submitting Gacha Crafting Resources:', resources, 'Fast Build:', fastBuild);
-        /* TODO: Backend Call
-        await fetch(`${apiUrl}/api/player/gacha-craft`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ resources, fastBuild })
-        });
-        */
+    // Backend Random Craft Submit Action
+    const handleRandomCraft = async (resources: ResourceInputState, count: number = 1) => {
+        if (isCrafting) return;
+
+        setIsCrafting(true);
+        try {
+            console.log('[STUB] Submitting Random Crafting Resources:', resources);
+            const response = await fetch(`${apiUrl}/api/player/craft-random-equipment`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        ...resources,
+                        count
+                    })
+                })
+            const resBody = await response.json();
+            console.log(resBody)
+            if (response.ok && resBody.success && Array.isArray(resBody.data)) {
+                setCraftResults(resBody.data);
+                setIsCraftResultPanelOpen(true);
+            } else {
+                setError(resBody.message || 'Failed to process random craft request.');
+                setCraftResults(
+                    Array.from({ length: count }, () => ({
+                        outcome: 'TOTAL_FAILURE',
+                        equipmentTemplateCode: 'UNKNOWN',
+                        name: null,
+                        description: null,
+                        rarity: null,
+                        type: null,
+                    }))
+                );
+                setIsCraftResultPanelOpen(true);
+            }
+
+            // Open modal regardless so user sees success details or the failure refund message
+            setIsCraftResultPanelOpen(true);
+        } catch (err) {
+            console.error('Error crafting equipment:', err);
+            setError('Error processing craft request.');
+
+            setCraftResults(
+                Array.from({ length: count }, () => ({
+                    outcome: 'TOTAL_FAILURE',
+                    equipmentTemplateCode: 'UNKNOWN',
+                    name: null,
+                    description: null,
+                    rarity: null,
+                    type: null,
+                }))
+            );
+            setIsCraftResultPanelOpen(true);
+        } finally {
+            setIsCrafting(false);
+        }
     };
 
     if (isLoading) {
         return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Recipe Book...</div>;
     }
 
-    if (error) {
-        return <div style={{ padding: '32px', textAlign: 'center', color: '#d32f2f' }}>{error}</div>;
-    }
+    // if (error) {
+    //     return <div style={{ padding: '32px', textAlign: 'center', color: '#d32f2f' }}>{error}</div>;
+    // }
 
     const leftRecipe = displayedItems[0] || null;
     const rightRecipe = displayedItems[1] || null;
@@ -184,275 +251,435 @@ export const EquipmentAssemblyPanel = ({
     console.log(craftingRecipes)
 
     return (
-    <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        width: '100%',
-        height: '100%',
-        overflow: 'hidden',
-        padding: '16px',
-        boxSizing: 'border-box'
-    }}>
-        <h2 style={{ fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0', flexShrink: 0 }}>Equipment Factory</h2>
-        
-        {/* Sub Container (Strict Vertical Column) */}
+        <>
         <div style={{
             display: 'flex',
             flexDirection: 'column',
-            justifyContent: 'space-between',
-            gap: '12px',
+            alignItems: 'center',
             width: '100%',
             height: '100%',
-            backgroundColor: '#2e3b4e',
-            padding: '12px 16px',
-            borderRadius: '8px',
-            boxSizing: 'border-box',
-            color: '#ffffff'
+            overflow: 'hidden',
+            padding: '16px',
+            boxSizing: 'border-box'
         }}>
-            {/* ROW 1: Filter Control Bar */}
+            {error && (
+                <div style={{
+                    width: '100%',
+                    backgroundColor: '#fef2f2',
+                    border: '1px solid #fca5a5',
+                    color: '#991b1b',
+                    padding: '8px 12px',
+                    borderRadius: '6px',
+                    fontSize: '14px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    boxSizing: 'border-box'
+                }}>
+                    <span>{error}</span>
+                    <button
+                        onClick={() => setError(null)}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#991b1b', fontWeight: 'bold' }}
+                    >
+                        ✕
+                    </button>
+                </div>
+            )}
+            <h2 style={{ fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0', flexShrink: 0 }}>Equipment Factory</h2>
+
+            {/* Sub Container (Strict Vertical Column) */}
             <div style={{
                 display: 'flex',
-                alignItems: 'center',
+                flexDirection: 'column',
                 justifyContent: 'space-between',
-                gap: '16px',
+                gap: '12px',
                 width: '100%',
-                flexShrink: 0
+                height: '100%',
+                backgroundColor: '#2e3b4e',
+                padding: '12px 16px',
+                borderRadius: '8px',
+                boxSizing: 'border-box',
+                color: '#ffffff'
             }}>
-                {/* Left: Inputs */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1 }}>
-                    <label htmlFor="name-search" style={{ fontSize: '14px' }}>
-                        Search:
-                        <input
-                            id="name-search"
-                            type="text"
-                            placeholder="Filter by name..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            style={{ marginLeft: '8px', padding: '4px 8px' }}
-                        />
-                    </label>
+                {/* ROW 1: Filter Control Bar */}
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '16px',
+                    width: '100%',
+                    flexShrink: 0
+                }}>
+                    {/* Left: Inputs */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1 }}>
+                        <label htmlFor="name-search" style={{ fontSize: '14px' }}>
+                            Search:
+                            <input
+                                id="name-search"
+                                type="text"
+                                placeholder="Filter by name..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                style={{ marginLeft: '8px', padding: '4px 8px' }}
+                            />
+                        </label>
 
-                    <label htmlFor="tag-filter" style={{ fontSize: '14px' }}>
-                        Category:
-                        <select
-                            id="tag-filter"
-                            value={selectedTypeFilter}
-                            onChange={(e) => setSelectedTypeFilter(e.target.value)}
-                            style={{ marginLeft: '8px', padding: '4px 8px' }}
+                        <label htmlFor="tag-filter" style={{ fontSize: '14px' }}>
+                            Category:
+                            <select
+                                id="tag-filter"
+                                value={selectedTypeFilter}
+                                onChange={(e) => setSelectedTypeFilter(e.target.value)}
+                                style={{ marginLeft: '8px', padding: '4px 8px' }}
+                            >
+                                <option value="all">All Types</option>
+                                {EQUIPMENT_TAG.map((tag) => (
+                                    <option key={tag} value={tag}>
+                                        {EQUIPMENT_TAG_LABELS[tag]}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    </div>
+
+                    {/* Center: Page Count */}
+                    <div style={{ fontSize: '14px', whiteSpace: 'nowrap' }}>
+                        {currentPage + 1} of {totalPages || 1}
+                    </div>
+
+                    {/* Right: Actions */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, justifyContent: 'flex-end' }}>
+                        <label htmlFor="discovered-only" style={{ fontSize: '14px', cursor: 'pointer' }}>
+                            <input
+                                type="checkbox"
+                                id="discovered-only"
+                                checked={onlyDiscovered}
+                                onChange={(e) => setOnlyDiscovered(e.target.checked)}
+                                style={{ marginRight: '6px' }}
+                            />
+                            Show Discovered Only
+                        </label>
+
+                        <button
+                            onClick={() => setIsRandomPanelOpen(true)}
+                            style={{ padding: '6px 12px', cursor: 'pointer' }}
                         >
-                            <option value="all">All Types</option>
-                            {EQUIPMENT_TAG.map((tag) => (
-                                <option key={tag} value={tag}>
-                                    {EQUIPMENT_TAG_LABELS[tag]}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
+                            Open Material Matrix
+                        </button>
+                    </div>
                 </div>
 
-                {/* Center: Page Count */}
-                <div style={{ fontSize: '14px', whiteSpace: 'nowrap' }}>
-                    {currentPage + 1} of {totalPages || 1}
-                </div>
+                {/* ROW 2: Recipe Book Container (STRETCHES TO FILL SPACE) */}
+                <div ref={bookRef} style={{
+                    position: 'relative',
+                    display: 'flex',
+                    width: '100%',
+                    flex: 1,
+                    minHeight: 0,
+                    backgroundColor: '#fdfbf7',
+                    borderRadius: '12px',
+                    border: '4px solid #3e2723',
+                    boxShadow: '0 10px 25px rgba(0,0,0,0.3)',
+                    overflow: 'visible',
+                    fontFamily: 'Georgia, serif',
+                    color: '#2c1810',
+                    userSelect: 'none'
+                }}>
+                    {/* Spine Gradient Divider */}
+                    <div style={{
+                        position: 'absolute',
+                        top: 0,
+                        bottom: 0,
+                        left: '50%',
+                        width: '32px',
+                        transform: 'translateX(-50%)',
+                        background: 'linear-gradient(to right, rgba(0,0,0,0.05), rgba(0,0,0,0.15), rgba(0,0,0,0.05))',
+                        zIndex: 10,
+                        pointerEvents: 'none'
+                    }} />
 
-                {/* Right: Actions */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, justifyContent: 'flex-end' }}>
-                    <label htmlFor="discovered-only" style={{ fontSize: '14px', cursor: 'pointer' }}>
-                        <input
-                            type="checkbox"
-                            id="discovered-only"
-                            checked={onlyDiscovered}
-                            onChange={(e) => setOnlyDiscovered(e.target.checked)}
-                            style={{ marginRight: '6px' }}
+                    {/* Left Page */}
+                    <div style={{
+                        flex: 1,
+                        padding: '24px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        position: 'relative',
+                        boxSizing: 'border-box',
+                        borderRight: '1px solid #d7ccc8'
+                    }}>
+                        <RecipeCard
+                            recipe={leftRecipe}
+                            showRareEarths={showRareEarths}
+                            onCraft={handleCraftEquipment}
+                            isCrafting={isCrafting}
                         />
-                        Show Discovered Only
-                    </label>
+                        <div style={{ fontSize: '12px', color: '#8d6e63', marginTop: '12px', fontFamily: 'sans-serif', textAlign: 'left' }}>
+                            {currentPage * 2 + 1}
+                        </div>
+                    </div>
 
+                    {/* Right Page */}
+                    <div style={{
+                        flex: 1,
+                        padding: '24px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        position: 'relative',
+                        boxSizing: 'border-box'
+                    }}>
+                        <RecipeCard
+                            recipe={rightRecipe}
+                            showRareEarths={showRareEarths}
+                            onCraft={handleCraftEquipment}
+                            isCrafting={isCrafting}
+                        />
+                        <div style={{ fontSize: '12px', color: '#8d6e63', marginTop: '12px', fontFamily: 'sans-serif', textAlign: 'right' }}>
+                            {leftRecipe ? currentPage * 2 + 2 : ''}
+                        </div>
+                    </div>
+                </div>
+
+                {/* ROW 3: Pagination Controls */}
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    width: '100%',
+                    flexShrink: 0
+                }}>
                     <button
-                        onClick={() => setIsGachaPanelOpen(true)}
-                        style={{ padding: '6px 12px', cursor: 'pointer' }}
+                        onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
+                        disabled={currentPage === 0}
+                        style={{
+                            padding: '8px 16px',
+                            backgroundColor: '#3e2723',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '4px',
+                            fontFamily: 'Georgia, serif',
+                            fontSize: '14px',
+                            transition: 'background-color 0.2s',
+                            opacity: currentPage === 0 ? 0.5 : 1,
+                            cursor: currentPage === 0 ? 'not-allowed' : 'pointer'
+                        }}
                     >
-                        Open Material Matrix
+                        &larr; Previous Page
+                    </button>
+                    <span style={{ fontSize: '12px', color: '#ccc' }}>
+                        Scroll mouse wheel over book to flip pages
+                    </span>
+                    <button
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
+                        disabled={currentPage >= totalPages - 1}
+                        style={{
+                            padding: '8px 16px',
+                            backgroundColor: '#3e2723',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '4px',
+                            fontFamily: 'Georgia, serif',
+                            fontSize: '14px',
+                            transition: 'background-color 0.2s',
+                            opacity: currentPage >= totalPages - 1 ? 0.5 : 1,
+                            cursor: currentPage >= totalPages - 1 ? 'not-allowed' : 'pointer'
+                        }}
+                    >
+                        Next Page &rarr;
                     </button>
                 </div>
             </div>
 
-            {/* ROW 2: Recipe Book Container (STRETCHES TO FILL SPACE) */}
-            <div ref={bookRef} style={{
-                position: 'relative',
-                display: 'flex',
-                width: '100%',
-                flex: 1,
-                minHeight: 0,
-                backgroundColor: '#fdfbf7',
-                borderRadius: '12px',
-                border: '4px solid #3e2723',
-                boxShadow: '0 10px 25px rgba(0,0,0,0.3)',
-                overflow: 'visible',
-                fontFamily: 'Georgia, serif',
-                color: '#2c1810',
-                userSelect: 'none'
-            }}>
-                {/* Spine Gradient Divider */}
-                <div style={{
-                    position: 'absolute',
-                    top: 0,
-                    bottom: 0,
-                    left: '50%',
-                    width: '32px',
-                    transform: 'translateX(-50%)',
-                    background: 'linear-gradient(to right, rgba(0,0,0,0.05), rgba(0,0,0,0.15), rgba(0,0,0,0.05))',
-                    zIndex: 10,
-                    pointerEvents: 'none'
-                }} />
-
-                {/* Left Page */}
-                <div style={{
-                    flex: 1,
-                    padding: '24px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    position: 'relative',
-                    boxSizing: 'border-box',
-                    borderRight: '1px solid #d7ccc8'
-                }}>
-                    <RecipeCard
-                        recipe={leftRecipe}
-                        showRareEarths={showRareEarths}
-                        onCraft={handleCraftEquipment}
-                        isCrafting={isCrafting}
-                    />
-                    <div style={{ fontSize: '12px', color: '#8d6e63', marginTop: '12px', fontFamily: 'sans-serif', textAlign: 'left' }}>
-                        {currentPage * 2 + 1}
-                    </div>
-                </div>
-
-                {/* Right Page */}
-                <div style={{
-                    flex: 1,
-                    padding: '24px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    position: 'relative',
-                    boxSizing: 'border-box'
-                }}>
-                    <RecipeCard
-                        recipe={rightRecipe}
-                        showRareEarths={showRareEarths}
-                        onCraft={handleCraftEquipment}
-                        isCrafting={isCrafting}
-                    />
-                    <div style={{ fontSize: '12px', color: '#8d6e63', marginTop: '12px', fontFamily: 'sans-serif', textAlign: 'right' }}>
-                        {leftRecipe ? currentPage * 2 + 2 : ''}
-                    </div>
-                </div>
-            </div>
-
-            {/* ROW 3: Pagination Controls */}
-            <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                width: '100%',
-                flexShrink: 0
-            }}>
-                <button
-                    onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
-                    disabled={currentPage === 0}
+            {/* Click-Outside Backdrop for Slide-over Panel */}
+            {isRandomPanelOpen && (
+                <div
+                    onClick={() => setIsRandomPanelOpen(false)}
                     style={{
-                        padding: '8px 16px',
-                        backgroundColor: '#3e2723',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '4px',
-                        fontFamily: 'Georgia, serif',
-                        fontSize: '14px',
-                        transition: 'background-color 0.2s',
-                        opacity: currentPage === 0 ? 0.5 : 1,
-                        cursor: currentPage === 0 ? 'not-allowed' : 'pointer'
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                        zIndex: 49,
+                        transition: 'opacity 0.3s ease'
                     }}
-                >
-                    &larr; Previous Page
-                </button>
-                <span style={{ fontSize: '12px', color: '#ccc' }}>
-                    Scroll mouse wheel over book to flip pages
-                </span>
-                <button
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
-                    disabled={currentPage >= totalPages - 1}
-                    style={{
-                        padding: '8px 16px',
-                        backgroundColor: '#3e2723',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '4px',
-                        fontFamily: 'Georgia, serif',
-                        fontSize: '14px',
-                        transition: 'background-color 0.2s',
-                        opacity: currentPage >= totalPages - 1 ? 0.5 : 1,
-                        cursor: currentPage >= totalPages - 1 ? 'not-allowed' : 'pointer'
-                    }}
-                >
-                    Next Page &rarr;
-                </button>
-            </div>
-        </div>
+                />
+            )}
 
-        {/* Click-Outside Backdrop for Slide-over Panel */}
-        {isGachaPanelOpen && (
-            <div
-                onClick={() => setIsGachaPanelOpen(false)}
-                style={{
-                    position: 'fixed',
-                    inset: 0,
-                    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                    zIndex: 49,
-                    transition: 'opacity 0.3s ease'
-                }}
+            {/* Imported Sub-component Panel */}
+            <ResourceInputPanel
+                mode="count"
+                isOpen={isRandomPanelOpen}
+                onClose={() => setIsRandomPanelOpen(false)}
+                showRareEarths={showRareEarths}
+                title="Custom Development Synthesis"
+                submitLabel="Initiate Random Craft"
+                submittingLabel="Synthesizing..."
+                onSubmit={handleRandomCraft}
             />
-        )}
-
-        {/* Imported Sub-component Panel */}
-        <ResourceInputPanel
-            isOpen={isGachaPanelOpen}
-            onClose={() => setIsGachaPanelOpen(false)}
-            showRareEarths={showRareEarths}
-            allowFastBuild={false}
-            title="Custom Development Synthesis"
-            submitLabel="Initiate Random Craft"
-            submittingLabel="Synthesizing..."
-            onSubmit={handleGachaSubmit}
-        />
-    </div>
-);
+                
+            {isCraftResultPanelOpen && (
+                    <FinishConstructModal
+                        results={craftResults}
+                        onClose={() => {
+                            setIsCraftResultPanelOpen(false);
+                            setCraftResults([]);
+                        }}
+                    />
+                )}
+        </div>
+        </>
+    );
 };
 
 
 interface FinishedConstructModalProps {
-    data: EquipmentData | null;
+    results: CraftResultItem[];
     onClose: () => void;
 }
-
 export const FinishConstructModal: React.FC<FinishedConstructModalProps> = ({
-    data,
+    results,
     onClose,
 }) => {
     return (
-        <div onClick={onClose}>
-            <div onClick={(e) => e.stopPropagation()}>
-                {!data && (
-                    <p>Craft failed. Development material will be refunded.</p>
-                )}
-                
+        /* Backdrop Overlay */
+        <div
+            onClick={onClose}
+            style={{
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: '100vw',
+                height: '100vh',
+                backgroundColor: 'rgba(0, 0, 0, 0.75)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 99999,
+                /* Force reset potential parent transform inheritance */
+                transform: 'none',
+                margin: 0,
+                padding: 0,
+            }}
+        >
+            {/* Modal Dialog Content */}
+            <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                    backgroundColor: '#1e1e24',
+                    color: '#ffffff',
+                    borderRadius: '8px',
+                    padding: '24px',
+                    maxWidth: '550px',
+                    width: '90%',
+                    maxHeight: '80vh',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
+                    border: '1px solid #33333e',
+                }}
+            >
+                <h2 style={{ margin: '0 0 16px 0', fontSize: '1.25rem', borderBottom: '1px solid #33333e', paddingBottom: '8px' }}>
+                    Crafting Results ({results.length})
+                </h2>
 
+                {/* Scrollable Results List */}
+                <div
+                    style={{
+                        overflowY: 'auto',
+                        flex: 1,
+                        paddingRight: '4px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '12px',
+                        marginBottom: '20px',
+                    }}
+                >
+                    {results.map((item, idx) => {
+                        const isSuccess = item.outcome === 'SUCCESS';
+                        const isFailure = item.outcome === 'FAILURE';
 
+                        // Card borders & backgrounds based on outcome
+                        const borderColor = isSuccess ? '#4caf50' : isFailure ? '#ff9800' : '#f44336';
+                        const bgColor = isSuccess ? 'rgba(76, 175, 80, 0.1)' : isFailure ? 'rgba(255, 152, 0, 0.1)' : 'rgba(244, 67, 54, 0.1)';
+
+                        return (
+                            <div
+                                key={idx}
+                                style={{
+                                    backgroundColor: bgColor,
+                                    borderLeft: `4px solid ${borderColor}`,
+                                    borderRadius: '4px',
+                                    padding: '12px 16px',
+                                }}
+                            >
+                                {isSuccess && (
+                                    <div>
+                                        <h4 style={{ margin: '0 0 4px 0', fontSize: '1rem', color: '#4caf50' }}>
+                                            #{idx + 1}: {item.name ?? item.equipmentTemplateCode}
+                                        </h4>
+                                        {item.description && (
+                                            <p style={{ margin: '0 0 8px 0', fontSize: '0.875rem', color: '#cccccc' }}>
+                                                {item.description}
+                                            </p>
+                                        )}
+                                        <div style={{ fontSize: '0.75rem', color: '#aaaaaa' }}>
+                                            <span>Rarity: {item.rarity ?? 'N/A'}</span>
+                                            {item.type && <span style={{ marginLeft: '12px' }}>Type: {item.type}</span>}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {isFailure && (
+                                    <div>
+                                        <h4 style={{ margin: '0 0 4px 0', fontSize: '0.95rem', color: '#ff9800' }}>
+                                            Attempt #{idx + 1}: Craft Failed
+                                        </h4>
+                                        <p style={{ margin: 0, fontSize: '0.85rem', color: '#dddddd' }}>
+                                            Development material refunded.
+                                        </p>
+                                    </div>
+                                )}
+
+                                {!isSuccess && !isFailure && (
+                                    <div>
+                                        <h4 style={{ margin: '0 0 4px 0', fontSize: '0.95rem', color: '#f44336' }}>
+                                            Attempt #{idx + 1}: Total Failure
+                                        </h4>
+                                        <p style={{ margin: 0, fontSize: '0.85rem', color: '#dddddd' }}>
+                                            All resources lost.
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+
+                {/* Footer Action Button */}
+                <button
+                    onClick={onClose}
+                    style={{
+                        padding: '10px 16px',
+                        backgroundColor: '#3b82f6',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '4px',
+                        fontWeight: 'bold',
+                        cursor: 'pointer',
+                        alignSelf: 'flex-end',
+                    }}
+                >
+                    Close
+                </button>
             </div>
         </div>
     );
 };
+
+
 
 interface RecipeCardProps {
     recipe: EquipmentRecipeData | null;

@@ -29,6 +29,21 @@ interface CapCalculationParams {
     warehouseLevel: number;
 }
 export class ResourceService {
+    public async hasEnoughResources(requiredResources: Partial<Record<ResourceType, number>>, userId: number, tx?: any): Promise<boolean>{
+        const client =tx ?? db;
+        const playerResources = await ResourceService.getPlayerResources(userId, client);
+        console.log(playerResources)
+        for (const [resource, cost] of Object.entries(requiredResources)) {
+            const resKey = resource as ResourceType;
+            const available = playerResources[resKey] ?? 0;
+            if (available < (cost ?? 0)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+
     /**
      * Calculates the absolute maximum capacity for core capped resources.
      * Formula: Base + (PlayerLvl * Multiplier) + Static Config Bonus
