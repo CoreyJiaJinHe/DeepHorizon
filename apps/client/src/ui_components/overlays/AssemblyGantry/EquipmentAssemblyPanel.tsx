@@ -14,14 +14,16 @@ interface RecipeCosts {
     bauxite: number;
     rareEarths?: number;
 }
-
-export interface EquipmentRecipeData {
+export interface EquipmentData {
     equipmentTemplateCode: string;
-    isDiscovered: boolean;
     name: string;
     description: string;
     rarity: number;
     type: EquipmentTag;
+}
+
+export interface EquipmentRecipeData extends EquipmentData{
+    isDiscovered: boolean;
     imageUrl?: string; // Standard pattern: dynamic asset path from backend
     recipe: {
         costs?: RecipeCosts | null;
@@ -182,32 +184,41 @@ export const EquipmentAssemblyPanel = ({
     console.log(craftingRecipes)
 
     return (
+    <div style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        width: '100%',
+        height: '100%',
+        overflow: 'hidden',
+        padding: '16px',
+        boxSizing: 'border-box'
+    }}>
+        <h2 style={{ fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0', flexShrink: 0 }}>Equipment Factory</h2>
+        
+        {/* Sub Container (Strict Vertical Column) */}
         <div style={{
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
             width: '100%',
-            height: '100vh',
-            overflow: 'hidden',
-            padding: '16px',
-            boxSizing: 'border-box'
+            height: '100%',
+            backgroundColor: '#2e3b4e',
+            padding: '12px 16px',
+            borderRadius: '8px',
+            boxSizing: 'border-box',
+            color: '#ffffff'
         }}>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0' }}>Equipment Factory</h2>
-            {/* Sub Container*/}
+            {/* ROW 1: Filter Control Bar */}
             <div style={{
                 display: 'flex',
-                flexWrap: 'wrap',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '16px',
                 width: '100%',
-                backgroundColor: '#2e3b4e',
-                padding: '12px 16px',
-                borderRadius: '8px',
-                boxSizing: 'border-box',
-                color: '#ffffff'
+                flexShrink: 0
             }}>
-                {/* Filter Control Bar */}
                 {/* Left: Inputs */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1 }}>
                     <label htmlFor="name-search" style={{ fontSize: '14px' }}>
@@ -265,153 +276,180 @@ export const EquipmentAssemblyPanel = ({
                         Open Material Matrix
                     </button>
                 </div>
+            </div>
 
-                {/* Recipe Book Container */}
-                <div ref={bookRef} style={{
-                    position: 'relative',
+            {/* ROW 2: Recipe Book Container (STRETCHES TO FILL SPACE) */}
+            <div ref={bookRef} style={{
+                position: 'relative',
+                display: 'flex',
+                width: '100%',
+                flex: 1,
+                minHeight: 0,
+                backgroundColor: '#fdfbf7',
+                borderRadius: '12px',
+                border: '4px solid #3e2723',
+                boxShadow: '0 10px 25px rgba(0,0,0,0.3)',
+                overflow: 'visible',
+                fontFamily: 'Georgia, serif',
+                color: '#2c1810',
+                userSelect: 'none'
+            }}>
+                {/* Spine Gradient Divider */}
+                <div style={{
+                    position: 'absolute',
+                    top: 0,
+                    bottom: 0,
+                    left: '50%',
+                    width: '32px',
+                    transform: 'translateX(-50%)',
+                    background: 'linear-gradient(to right, rgba(0,0,0,0.05), rgba(0,0,0,0.15), rgba(0,0,0,0.05))',
+                    zIndex: 10,
+                    pointerEvents: 'none'
+                }} />
+
+                {/* Left Page */}
+                <div style={{
+                    flex: 1,
+                    padding: '24px',
                     display: 'flex',
-                    width: '100%',
-                    minHeight: '520px',
-                    height: 'auto',
-                    backgroundColor: '#fdfbf7',
-                    borderRadius: '12px',
-                    border: '4px solid #3e2723',
-                    boxShadow: '0 10px 25px rgba(0,0,0,0.3)',
-                    overflow: 'hidden',
-                    fontFamily: 'Georgia, serif',
-                    color: '#2c1810',
-                    userSelect: 'none'
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    position: 'relative',
+                    boxSizing: 'border-box',
+                    borderRight: '1px solid #d7ccc8'
                 }}>
-                    {/* Spine Gradient Divider */}
-                    <div style={{
-                        position: 'absolute',
-                        top: 0,
-                        bottom: 0,
-                        left: '50%',
-                        width: '32px',
-                        transform: 'translateX(-50%)',
-                        background: 'linear-gradient(to right, rgba(0,0,0,0.05), rgba(0,0,0,0.15), rgba(0,0,0,0.05))',
-                        zIndex: 10,
-                        pointerEvents: 'none'
-                    }} />
-
-                    {/* Left Page */}
-                    <div style={{
-                        flex: 1,
-                        padding: '24px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        position: 'relative',
-                        boxSizing: 'border-box',
-                        borderRight: '1px solid #d7ccc8'
-                    }}>
-                        <RecipeCard
-                            recipe={leftRecipe}
-                            showRareEarths={showRareEarths}
-                            onCraft={handleCraftEquipment}
-                            isCrafting={isCrafting}
-                        />
-                        <div style={{ fontSize: '12px', color: '#8d6e63', marginTop: '12px', fontFamily: 'sans-serif', textAlign: 'left' }}>
-                            {currentPage * 2 + 1}
-                        </div>
-                    </div>
-
-                    {/* Right Page */}
-                    <div style={{
-                        flex: 1,
-                        padding: '24px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        position: 'relative',
-                        boxSizing: 'border-box'
-                    }}>
-                        <RecipeCard
-                            recipe={rightRecipe}
-                            showRareEarths={showRareEarths}
-                            onCraft={handleCraftEquipment}
-                            isCrafting={isCrafting}
-                        />
-                        <div style={{ fontSize: '12px', color: '#8d6e63', marginTop: '12px', fontFamily: 'sans-serif', textAlign: 'right' }}>
-                            {leftRecipe ? currentPage * 2 + 2 : ''}
-                        </div>
+                    <RecipeCard
+                        recipe={leftRecipe}
+                        showRareEarths={showRareEarths}
+                        onCraft={handleCraftEquipment}
+                        isCrafting={isCrafting}
+                    />
+                    <div style={{ fontSize: '12px', color: '#8d6e63', marginTop: '12px', fontFamily: 'sans-serif', textAlign: 'left' }}>
+                        {currentPage * 2 + 1}
                     </div>
                 </div>
 
-                {/* Pagination Controls */}
+                {/* Right Page */}
                 <div style={{
+                    flex: 1,
+                    padding: '24px',
                     display: 'flex',
-                    alignItems: 'center',
+                    flexDirection: 'column',
                     justifyContent: 'space-between',
-                    width: '100%'
+                    position: 'relative',
+                    boxSizing: 'border-box'
                 }}>
-                    <button
-                        onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
-                        disabled={currentPage === 0}
-                        style={{
-                            padding: '8px 16px',
-                            backgroundColor: '#3e2723',
-                            color: '#ffffff',
-                            border: 'none',
-                            borderRadius: '4px',
-                            fontFamily: 'Georgia, serif',
-                            fontSize: '14px',
-                            transition: 'background-color 0.2s',
-                            opacity: currentPage === 0 ? 0.5 : 1,
-                            cursor: currentPage === 0 ? 'not-allowed' : 'pointer'
-                        }}
-                    >
-                        &larr; Previous Page
-                    </button>
-                    <span style={{ fontSize: '12px', color: '#666' }}>
-                        Scroll mouse wheel over book to flip pages
-                    </span>
-                    <button
-                        onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
-                        disabled={currentPage >= totalPages - 1}
-                        style={{
-                            padding: '8px 16px',
-                            backgroundColor: '#3e2723',
-                            color: '#ffffff',
-                            border: 'none',
-                            borderRadius: '4px',
-                            fontFamily: 'Georgia, serif',
-                            fontSize: '14px',
-                            transition: 'background-color 0.2s',
-                            opacity: currentPage >= totalPages - 1 ? 0.5 : 1,
-                            cursor: currentPage >= totalPages - 1 ? 'not-allowed' : 'pointer'
-                        }}
-                    >
-                        Next Page &rarr;
-                    </button>
+                    <RecipeCard
+                        recipe={rightRecipe}
+                        showRareEarths={showRareEarths}
+                        onCraft={handleCraftEquipment}
+                        isCrafting={isCrafting}
+                    />
+                    <div style={{ fontSize: '12px', color: '#8d6e63', marginTop: '12px', fontFamily: 'sans-serif', textAlign: 'right' }}>
+                        {leftRecipe ? currentPage * 2 + 2 : ''}
+                    </div>
                 </div>
             </div>
-            {/* Click-Outside Backdrop for Slide-over Panel */}
-            {isGachaPanelOpen && (
-                <div
-                    onClick={() => setIsGachaPanelOpen(false)}
-                    style={{
-                        position: 'fixed',
-                        inset: 0,
-                        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                        zIndex: 49,
-                        transition: 'opacity 0.3s ease'
-                    }}
-                />
-            )}
 
-            {/* Imported Sub-component Panel */}
-            <ResourceInputPanel
-                isOpen={isGachaPanelOpen}
-                onClose={() => setIsGachaPanelOpen(false)}
-                showRareEarths={showRareEarths}
-                allowFastBuild={false}
-                title="Custom Development Synthesis"
-                submitLabel="Initiate Random Craft"
-                submittingLabel="Synthesizing..."
-                onSubmit={handleGachaSubmit}
+            {/* ROW 3: Pagination Controls */}
+            <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: '100%',
+                flexShrink: 0
+            }}>
+                <button
+                    onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
+                    disabled={currentPage === 0}
+                    style={{
+                        padding: '8px 16px',
+                        backgroundColor: '#3e2723',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '4px',
+                        fontFamily: 'Georgia, serif',
+                        fontSize: '14px',
+                        transition: 'background-color 0.2s',
+                        opacity: currentPage === 0 ? 0.5 : 1,
+                        cursor: currentPage === 0 ? 'not-allowed' : 'pointer'
+                    }}
+                >
+                    &larr; Previous Page
+                </button>
+                <span style={{ fontSize: '12px', color: '#ccc' }}>
+                    Scroll mouse wheel over book to flip pages
+                </span>
+                <button
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
+                    disabled={currentPage >= totalPages - 1}
+                    style={{
+                        padding: '8px 16px',
+                        backgroundColor: '#3e2723',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '4px',
+                        fontFamily: 'Georgia, serif',
+                        fontSize: '14px',
+                        transition: 'background-color 0.2s',
+                        opacity: currentPage >= totalPages - 1 ? 0.5 : 1,
+                        cursor: currentPage >= totalPages - 1 ? 'not-allowed' : 'pointer'
+                    }}
+                >
+                    Next Page &rarr;
+                </button>
+            </div>
+        </div>
+
+        {/* Click-Outside Backdrop for Slide-over Panel */}
+        {isGachaPanelOpen && (
+            <div
+                onClick={() => setIsGachaPanelOpen(false)}
+                style={{
+                    position: 'fixed',
+                    inset: 0,
+                    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                    zIndex: 49,
+                    transition: 'opacity 0.3s ease'
+                }}
             />
+        )}
+
+        {/* Imported Sub-component Panel */}
+        <ResourceInputPanel
+            isOpen={isGachaPanelOpen}
+            onClose={() => setIsGachaPanelOpen(false)}
+            showRareEarths={showRareEarths}
+            allowFastBuild={false}
+            title="Custom Development Synthesis"
+            submitLabel="Initiate Random Craft"
+            submittingLabel="Synthesizing..."
+            onSubmit={handleGachaSubmit}
+        />
+    </div>
+);
+};
+
+
+interface FinishedConstructModalProps {
+    data: EquipmentData | null;
+    onClose: () => void;
+}
+
+export const FinishConstructModal: React.FC<FinishedConstructModalProps> = ({
+    data,
+    onClose,
+}) => {
+    return (
+        <div onClick={onClose}>
+            <div onClick={(e) => e.stopPropagation()}>
+                {!data && (
+                    <p>Craft failed. Development material will be refunded.</p>
+                )}
+                
+
+
+            </div>
         </div>
     );
 };
