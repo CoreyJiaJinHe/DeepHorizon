@@ -1,0 +1,123 @@
+.equipmentConstructFinishModalBackdrop {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--modal-backdrop-bg, rgba(0, 0, 0, 0.75));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 99999;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.equipmentConstructFinishModalDialog {
+  background-color: var(--modal-dialog-bg, #1e1e24);
+  color: var(--modal-dialog-text, #ffffff);
+  border-radius: 8px;
+  padding: 24px;
+  max-width: 550px;
+  width: 90%;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 10px 25px var(--modal-dialog-shadow, rgba(0, 0, 0, 0.5));
+  border: 1px solid var(--modal-dialog-border, #33333e);
+  position: relative;
+  box-sizing: border-box;
+  z-index: 100000;
+}
+
+.equipmentConstructFinishModalTitle {
+  margin: 0 0 16px 0;
+  font-size: 1.25rem;
+  border-bottom: 1px solid var(--modal-dialog-divider, #33333e);
+  padding-bottom: 8px;
+}
+
+.equipmentConstructFinishModalResultsList {
+  overflow-y: auto;
+  flex: 1;
+  padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.equipmentConstructFinishModalResultCard {
+  border-radius: 4px;
+  padding: 12px 16px;
+}
+
+.equipmentConstructFinishModalResultCardSuccess {
+  background-color: var(--modal-outcome-success-bg, rgba(76, 175, 80, 0.1));
+  border-left: 4px solid var(--modal-outcome-success-border, #4caf50);
+}
+
+.equipmentConstructFinishModalResultCardFailure {
+  background-color: var(--modal-outcome-warning-bg, rgba(255, 152, 0, 0.1));
+  border-left: 4px solid var(--modal-outcome-warning-border, #ff9800);
+}
+
+.equipmentConstructFinishModalResultCardTotalFailure {
+  background-color: var(--modal-outcome-error-bg, rgba(244, 67, 54, 0.1));
+  border-left: 4px solid var(--modal-outcome-error-border, #f44336);
+}
+
+.equipmentConstructFinishModalSuccessHeading {
+  margin: 0 0 4px 0;
+  font-size: 1rem;
+  color: var(--modal-outcome-success-text, #4caf50);
+}
+
+.equipmentConstructFinishModalFailureHeading {
+  margin: 0 0 4px 0;
+  font-size: 0.95rem;
+  color: var(--modal-outcome-warning-text, #ff9800);
+}
+
+.equipmentConstructFinishModalTotalFailureHeading {
+  margin: 0 0 4px 0;
+  font-size: 0.95rem;
+  color: var(--modal-outcome-error-text, #f44336);
+}
+
+.equipmentConstructFinishModalDescription {
+  margin: 0 0 8px 0;
+  font-size: 0.875rem;
+  color: var(--modal-text-muted, #cccccc);
+}
+
+.equipmentConstructFinishModalMetaText {
+  font-size: 0.75rem;
+  color: var(--modal-text-subtle, #aaaaaa);
+}
+
+.equipmentConstructFinishModalMetaTypeTag {
+  margin-left: 12px;
+}
+
+.equipmentConstructFinishModalRefundText {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--modal-text-secondary, #dddddd);
+}
+
+.equipmentConstructFinishModalCloseButton {
+  padding: 10px 16px;
+  background-color: var(--modal-btn-bg, #3b82f6);
+  color: var(--modal-btn-text, #ffffff);
+  border: none;
+  border-radius: 4px;
+  font-weight: bold;
+  cursor: pointer;
+  align-self: flex-end;
+  transition: background-color 0.2s ease;
+}
+
+.equipmentConstructFinishModalCloseButton:hover {
+  background-color: var(--modal-btn-hover, #2563eb);
+}

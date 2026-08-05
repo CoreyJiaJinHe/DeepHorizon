@@ -1,0 +1,178 @@
+.equipmentRecipeCardContainer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  justify-content: space-between;
+}
+
+.equipmentRecipeCardBlank {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--recipe-text-muted, #a1887f);
+  font-style: italic;
+}
+
+.equipmentRecipeCardHeader {
+  border-bottom: 2px solid var(--recipe-border-subtle, #e0d7d5);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.equipmentRecipeCardTitleRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.equipmentRecipeCardTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: bold;
+  color: var(--recipe-text-heading, #2c1810);
+}
+
+.equipmentRecipeCardTypeTag {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--recipe-border-tag, #8d6e63);
+  background-color: var(--recipe-bg-subtle, #f5ebe6);
+  color: var(--recipe-text-tag, #4e342e);
+  text-transform: uppercase;
+  font-family: sans-serif;
+}
+
+.equipmentRecipeCardRarity {
+  font-size: 12px;
+  color: var(--recipe-text-subtle, #6d4c41);
+  margin-top: 4px;
+  font-family: sans-serif;
+}
+
+.equipmentRecipeCardBody {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.equipmentRecipeCardImageBox {
+  width: 100px;
+  height: 100px;
+  min-width: 100px;
+  min-height: 100px;
+  background-color: var(--recipe-bg-image, #efebe9);
+  border: 2px dashed var(--recipe-border-dashed, #bcaaa4);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.equipmentRecipeCardImage {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.equipmentRecipeCardUnknownSymbol {
+  font-size: 48px;
+  font-weight: bold;
+  color: var(--recipe-text-muted, #a1887f);
+  font-family: Georgia, serif;
+}
+
+.equipmentRecipeCardDescription {
+  font-size: 13px;
+  color: var(--recipe-text-body, #4e342e);
+  font-style: italic;
+  line-height: 1.4;
+  margin: 0;
+  flex: 1;
+}
+
+.equipmentRecipeCardActionsArea {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.equipmentRecipeCardCostsBox {
+  background-color: var(--recipe-bg-subtle, #f5ebe6);
+  border: 1px solid var(--recipe-border-card, #d7ccc8);
+  border-radius: 6px;
+  padding: 10px;
+  font-family: sans-serif;
+}
+
+.equipmentRecipeCardCostsTitle {
+  font-size: 11px;
+  font-weight: bold;
+  font-family: Georgia, serif;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: block;
+  margin-bottom: 6px;
+  color: var(--recipe-text-label, #3e2723);
+}
+
+.equipmentRecipeCardCostsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.equipmentRecipeCardCostRow {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--recipe-border-subtle, #e0d7d5);
+  padding-bottom: 2px;
+}
+
+.equipmentRecipeCardCostRareEarthsRow {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--recipe-border-subtle, #e0d7d5);
+  padding-bottom: 2px;
+  grid-column: span 2;
+  border-top: 1px solid var(--recipe-border-card, #d7ccc8);
+  padding-top: 4px;
+  margin-top: 2px;
+}
+
+.equipmentRecipeCardCostLabel {
+  color: var(--recipe-text-stat, #5d4037);
+}
+
+.equipmentRecipeCardCostValue {
+  font-weight: bold;
+}
+
+.equipmentRecipeCardCraftButton {
+  width: 100%;
+  padding: 10px;
+  background-color: var(--recipe-btn-bg, #2e7d32);
+  color: var(--recipe-btn-text, #ffffff);
+  border: none;
+  border-radius: 6px;
+  font-weight: bold;
+  font-size: 14px;
+  font-family: sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  transition: background-color 0.2s;
+  cursor: pointer;
+}
+
+.equipmentRecipeCardCraftButton:hover:not(:disabled) {
+  background-color: var(--recipe-btn-hover, #1b5e20);
+}
+
+.equipmentRecipeCardCraftButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

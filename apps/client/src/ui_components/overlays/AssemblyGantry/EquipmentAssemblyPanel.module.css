@@ -1,0 +1,249 @@
+.equipmentAssemblyPanelContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.equipmentAssemblyPanelLoadingState {
+  padding: 32px;
+  text-align: center;
+  color: var(--color-text-muted, #888888);
+}
+
+.equipmentAssemblyPanelErrorBanner {
+  width: 100%;
+  background-color: var(--equipment-panel-error-bg, #fef2f2);
+  border: 1px solid var(--equipment-panel-error-border, #fca5a5);
+  color: var(--equipment-panel-error-text, #991b1b);
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.equipmentAssemblyPanelErrorCloseBtn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--equipment-panel-error-text, #991b1b);
+  font-weight: bold;
+}
+
+.equipmentAssemblyPanelTitle {
+  font-size: 1.25rem;
+  font-weight: 700;
+  padding: 0.5rem 0;
+  flex-shrink: 0;
+  color: var(--color-text, #0f172a);
+}
+
+.equipmentAssemblyPanelSubContainer {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 12px 16px;
+  border-radius: 8px;
+  box-sizing: border-box;
+  background-color: var(--equipment-panel-sub-bg, rgba(0, 0, 0, 0.05));
+  color: var(--color-text, #ffffff);
+}
+
+/* ROW 1: Filter Control Bar */
+.equipmentAssemblyPanelFilterBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.equipmentAssemblyPanelFilterInputsGroup {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+}
+
+.equipmentAssemblyPanelLabel {
+  font-size: 14px;
+  color: var(--color-text, #0f172a);
+}
+
+.equipmentAssemblyPanelSearchInput {
+  margin-left: 8px;
+  padding: 4px 8px;
+  background-color: var(--equipment-panel-input-bg, #ffffff);
+  border: 1px solid var(--equipment-panel-input-border, #cbd5e1);
+  color: var(--equipment-panel-input-text, #0f172a);
+  border-radius: 4px;
+}
+
+.equipmentAssemblyPanelSelectInput {
+  margin-left: 8px;
+  padding: 4px 8px;
+  background-color: var(--equipment-panel-input-bg, #ffffff);
+  border: 1px solid var(--equipment-panel-input-border, #cbd5e1);
+  color: var(--equipment-panel-input-text, #0f172a);
+  border-radius: 4px;
+}
+
+.equipmentAssemblyPanelPageCounter {
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--color-text-muted, #475569);
+}
+
+.equipmentAssemblyPanelActionsGroup {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.equipmentAssemblyPanelCheckboxLabel {
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--color-text, #0f172a);
+}
+
+.equipmentAssemblyPanelCheckbox {
+  margin-right: 6px;
+}
+
+.equipmentAssemblyPanelActionButton {
+  padding: 6px 12px;
+  cursor: pointer;
+  background: var(--equipment-panel-btn-action-bg, linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%));
+  border: 1px solid var(--equipment-panel-btn-action-border, #cbd5e1);
+  color: var(--equipment-panel-btn-action-text, #0f172a);
+  border-radius: 4px;
+  font-weight: 500;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.equipmentAssemblyPanelActionButton:hover {
+  background: var(--equipment-panel-btn-action-hover, #e2e8f0);
+}
+
+/* ROW 2: Recipe Book Container */
+.equipmentAssemblyPanelBookContainer {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border-radius: 12px;
+  border: 4px solid var(--equipment-panel-book-border, --recipe-text-label, #3e2723);
+  background-color: var(--equipment-panel-book-bg, #fffbf7);
+  box-shadow: 0 10px 25px var(--equipment-panel-book-shadow, rgba(0, 0, 0, 0.3));
+  overflow: visible;
+  font-family: Georgia, serif;
+  color: var(--recipe-text-heading, #2c1810);
+  user-select: none;
+}
+
+.equipmentAssemblyPanelBookSpine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 32px;
+  transform: translateX(-50%);
+  background: var(--equipment-panel-book-spine-gradient, linear-gradient(to right, rgba(0,0,0,0.05), rgba(0,0,0,0.15), rgba(0,0,0,0.05)));
+  z-index: 10;
+  pointer-events: none;
+}
+
+.equipmentAssemblyPanelBookPageLeft {
+  flex: 1;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  box-sizing: border-box;
+  border-right: 1px solid var(--recipe-border-card, #d7ccc8);
+}
+
+.equipmentAssemblyPanelBookPageRight {
+  flex: 1;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.equipmentAssemblyPanelPageNumberLeft {
+  font-size: 12px;
+  color: var(--recipe-border-tag, #8d6e63);
+  margin-top: 12px;
+  font-family: sans-serif;
+  text-align: left;
+}
+
+.equipmentAssemblyPanelPageNumberRight {
+  font-size: 12px;
+  color: var(--recipe-border-tag, #8d6e63);
+  margin-top: 12px;
+  font-family: sans-serif;
+  text-align: right;
+}
+
+/* ROW 3: Pagination Controls */
+.equipmentAssemblyPanelPaginationBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.equipmentAssemblyPanelNavButton {
+  padding: 8px 16px;
+  background-color: var(--equipment-panel-btn-primary-bg, #3e2723);
+  color: var(--equipment-panel-btn-primary-text, #ffffff);
+  border: none;
+  border-radius: 4px;
+  font-family: Georgia, serif;
+  font-size: 14px;
+  transition: background-color 0.2s;
+  cursor: pointer;
+}
+
+.equipmentAssemblyPanelNavButton:hover:not(:disabled) {
+  background-color: var(--equipment-panel-btn-primary-hover, #2c1810);
+}
+
+.equipmentAssemblyPanelNavButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.equipmentAssemblyPanelScrollHint {
+  font-size: 12px;
+  color: var(--color-text-muted, #ccc);
+}
+
+/* MODAL BACKDROP */
+.equipmentAssemblyPanelBackdrop {
+  position: fixed;
+  inset: 0;
+  background-color: var(--equipment-panel-backdrop-bg, rgba(0, 0, 0, 0.5));
+  z-index: 49;
+  transition: opacity 0.3s ease;
+}
