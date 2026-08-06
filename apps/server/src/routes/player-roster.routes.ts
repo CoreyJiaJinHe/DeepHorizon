@@ -17,22 +17,47 @@ interface GetActiveEquipmentQueryRequest {
 export async function playerRosterRoutes(fastify: FastifyInstance) {
     const RosterService = new PlayerRosterService()
     /**
-     * POST /api/player/get-ship-roster
-     * Get all the player owned ships
+     * POST /api/player/get-ship-roster-light
+     * Get all the player owned ships with light details
      */
     fastify.get(
-        "/api/player/get-ship-roster",
+        "/api/player/get-ship-roster-light",
         { preHandler: [fastify.authenticate] },
         async (request, reply) => {
             const userId = request.user.id;
             try {
-                const playerShipRoster = await RosterService.getPlayerShipRoster(userId)
+                const playerShipRoster = await RosterService.getPlayerLightShipRoster(userId)
                 const safePayload = JSON.parse(
                     JSON.stringify(playerShipRoster, (_, value) =>
                         typeof value === "bigint" ? Number(value) : value
                     )
                 );
-
+                return reply.status(200).send({
+                    success: true,
+                    message: "Full roster retrieved.",
+                    data: safePayload
+                });
+            } catch (error: any) {
+                fastify.log.error(error, `Failed to retrieve roster for user ${userId}`);
+                return reply.status(400).send({
+                    error: "Roster Request Denied",
+                    message: error.message || "Unable to retrieve player ship roster context."
+                });
+            }
+        }
+    );
+    fastify.get(
+        "/api/player/get-ship-roster-detailed",
+        { preHandler: [fastify.authenticate] },
+        async (request, reply) => {
+            const userId = request.user.id;
+            try {
+                const playerShipRoster = await RosterService.getPlayerDetailedShipRoster(userId)
+                const safePayload = JSON.parse(
+                    JSON.stringify(playerShipRoster, (_, value) =>
+                        typeof value === "bigint" ? Number(value) : value
+                    )
+                );
                 return reply.status(200).send({
                     success: true,
                     message: "Full roster retrieved.",

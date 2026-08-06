@@ -149,7 +149,7 @@ export interface JsonSlotAssignment {
     equipmentCode: string; 
 }
 
-import {Nationality, BaseStatBlock} from './shared'
+import {Nationality} from './shared'
 import {EquipmentTag} from './equipment'
 
 

@@ -96,7 +96,7 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
             setIsLoading(true);
             setError(null);
             try {
-                const response = await fetch(`${apiUrl}/api/player/get-ship-roster`, {
+                const response = await fetch(`${apiUrl}/api/player/get-ship-roster-light`, {
                     method: 'GET',
                     credentials: 'include',
                 });

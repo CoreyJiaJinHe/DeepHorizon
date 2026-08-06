@@ -13,11 +13,10 @@ import {
 } from '../db/schema';
 import { eq, max, and, sql, inArray, notInArray } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
-
+import { PlayerRoster } from '@deephorizon/shared'
 
 export class PlayerRosterService {
-
-    public async getPlayerShipRoster(userId: number): Promise<any> {
+    public async getPlayerLightShipRoster(userId: number): Promise<any> {
         const playerRoster = await db.query.rosterEntries.findMany({
             where: eq(rosterEntries.userId, userId),
             with: {
@@ -55,6 +54,10 @@ export class PlayerRosterService {
         if (playerRoster.length == 0)
             return null
 
+
+        // console.log(playerRoster)
+        // console.dir(playerRoster, { depth: null });
+
         return playerRoster.map(entry => ({
             ...entry,
             name: entry.shipTemplate?.name || 'Unknown Ship',
@@ -82,6 +85,123 @@ export class PlayerRosterService {
             }))
         }));
     }
+    public async getPlayerDetailedShipRoster(userId: number): Promise<PlayerRoster | null> {
+        const playerRoster = await db.query.rosterEntries.findMany({
+            where: eq(rosterEntries.userId, userId),
+            with: {
+                shipTemplate: {
+                    columns: {
+                        name: true,
+                        nationality: true,
+                        shipType: true,
+                        launchYear: true,
+                        speed: true,
+                        range: true,
+                        totalFuel: true,
+                        totalAmmo: true,
+                        rarity: true,
+                        slotCount: true,
+                        maxBonusCapHP: true,
+                        capFirepower: true,
+                        capTorpedo: true,
+                        capAA: true,
+                        capArmor: true,
+                        capEvasion: true,
+                        capASW: true,
+                        capLOS: true,
+                        capLuck: true,
+                    }
+                },
+                equipmentAssignments: {
+                    columns: {
+                        slotIndex: true,
+                        planesAllocated: true,
+                    },
+                    with: {
+                        equipmentInstance: {
+                            columns: {
+                                id: true,
+                                equipmentTemplateCode: true,
+                                upgradeLevel: true,
+                                isLocked: true,
+                            },
+                            with: {
+                                template: {
+                                    columns: {
+                                        name: true,
+                                        baseStats: true,
+                                        statMilestones: true,
+                                        statMultiplierPerLevel: true,
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        if (playerRoster.length === 0) {
+            return null;
+        }
+
+
+        // console.log(playerRoster)
+        // console.dir(playerRoster, { depth: null });
+
+        return playerRoster.map(entry => {
+            const {
+                shipTemplate,
+                equipmentAssignments,
+                currentExp,
+                totalExp,
+                createdAt,
+                updatedAt,
+                ...rest
+            } = entry;
+
+            return {
+                ...rest,
+                // API serialization safety
+                currentExp: currentExp.toString(),
+                totalExp: totalExp.toString(),
+                createdAt: createdAt.toISOString(),
+                updatedAt: updatedAt.toISOString(),
+
+                // Flattened Template Specs & Cap Stats
+                name: shipTemplate?.name ?? 'Unknown Ship',
+                nationality: shipTemplate?.nationality ?? 'Unknown',
+                shipType: shipTemplate?.shipType ?? 'destroyer',
+                launchYear: shipTemplate?.launchYear ?? 1900,
+                speed: shipTemplate?.speed ?? 'slow',
+                range: shipTemplate?.range ?? 'short',
+                totalFuel: shipTemplate?.totalFuel ?? 0,
+                totalAmmo: shipTemplate?.totalAmmo ?? 0,
+                rarity: shipTemplate?.rarity ?? 1,
+                slotCount: shipTemplate?.slotCount ?? 0,
+                maxBonusCapHP: shipTemplate?.maxBonusCapHP ?? 0,
+                capFirepower: shipTemplate?.capFirepower ?? 0,
+                capTorpedo: shipTemplate?.capTorpedo ?? 0,
+                capAA: shipTemplate?.capAA ?? 0,
+                capArmor: shipTemplate?.capArmor ?? 0,
+                capEvasion: shipTemplate?.capEvasion ?? 0,
+                capASW: shipTemplate?.capASW ?? 0,
+                capLOS: shipTemplate?.capLOS ?? 0,
+                capLuck: shipTemplate?.capLuck ?? 0,
+
+                // Mapped Equipment Array
+                equipment: equipmentAssignments.map(assignment => ({
+                    slotIndex: assignment.slotIndex,
+                    planesAllocated: assignment.planesAllocated,
+                    id: assignment.equipmentInstance?.id ?? null,
+                    code: assignment.equipmentInstance?.equipmentTemplateCode ?? null,
+                    upgradeLevel: assignment.equipmentInstance?.upgradeLevel ?? null,
+                    isLocked: assignment.equipmentInstance?.isLocked ?? false,
+                    template: assignment.equipmentInstance?.template ?? null,
+                }))
+            };
+        });
+    };
 
     public async getPlayerShipEquipment(userId: number, playerShipId: number): Promise<any> {
         const shipEquipment = await db.query.rosterEquipmentAssignments.findMany({

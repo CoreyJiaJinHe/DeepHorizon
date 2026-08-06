@@ -135,6 +135,17 @@ export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
           }}
         >
           <div className={styles.gantryPanelScrollBody}>
+            {error && (
+                <div className={styles.AssemblyGantryErrorBanner}>
+                    <span>{error}</span>
+                    <button
+                        onClick={() => setError(null)}
+                        className={styles.AssemblyGantryErrorCloseBtn}
+                    >
+                        ✕
+                    </button>
+                </div>
+            )}
             {activePanel === 'CONSTRUCT_SHIP' && (
               <ShipAssemblyPanel
                 apiUrl={apiUrl}

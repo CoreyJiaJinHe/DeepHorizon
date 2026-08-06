@@ -180,3 +180,24 @@
 }
 
 
+.AssemblyGantryErrorBanner {
+  width: 100%;
+  background-color: var(--equipment-panel-error-bg, #fef2f2);
+  border: 1px solid var(--equipment-panel-error-border, #fca5a5);
+  color: var(--equipment-panel-error-text, #991b1b);
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.AssemblyGantryErrorCloseBtn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--equipment-panel-error-text, #991b1b);
+  font-weight: bold;
+}

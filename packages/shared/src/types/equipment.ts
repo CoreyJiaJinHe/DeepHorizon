@@ -154,7 +154,6 @@ export interface EquipmentData {
     // 🌟 Separate fields for relational seed tables
     recipeCosts?: ResourceCostsMap; // Populates `equipment_recipes`
     fodderCosts?: FodderCostRequirement[];   // Populates `equipment_template_upgrade_fodder_costs`
-
 }
 
 export interface EvolutionLink {

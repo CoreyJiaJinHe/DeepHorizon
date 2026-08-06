@@ -27,7 +27,6 @@ export class PlayerDiscoveryService{
     }
     /**
      * Safely registers a batch of equipment templates as "discovered" for a player in a single operation,
-     * but only if the equipment is flagged as craftable in the game templates.
      * 
      * @param tx The active database transaction context.
      * @param userId The ID of the player discovering the equipment.
@@ -48,7 +47,7 @@ export class PlayerDiscoveryService{
 
         // Single DB round-trip for all unique item discoveries
         await tx
-            .insert(playerDiscoveredEquipment) // Replace with your exact discovery table name
+            .insert(playerDiscoveredEquipment)
             .values(recordsToInsert)
             .onConflictDoNothing();
     }

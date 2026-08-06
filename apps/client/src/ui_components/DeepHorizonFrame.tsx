@@ -8,9 +8,10 @@ import ammoIcon from '../assets/icons/ammo.png';
 import steelIcon from '../assets/icons/steel.png';
 import bauxiteIcon from '../assets/icons/bauxite.png';
 import { InventoryShelf } from './overlays/InventoryOverlay';
-import {AssemblyGantry} from './overlays/AssemblyGantry';
+import { AssemblyGantry } from './overlays/AssemblyGantry';
 import { useGameInventoryData } from '../context/InventoryDataContext';
-import {CORE_RESOURCES, SECONDARY_CORE_RESOURCES} from '@deephorizon/shared'
+import { CORE_RESOURCES, SECONDARY_CORE_RESOURCES } from '@deephorizon/shared'
+import { FleetOrganizer } from './overlays/FleetOrganizer';
 
 
 // 1. Extract the literal union types from your arrays
@@ -60,12 +61,11 @@ function uiReducer(state: UIState, action: UIAction): UIState {
     }
 }
 
-interface PlayerData extends 
-Partial<Record<CoreResource, number>>,
-Partial<Record<SecondaryResource, number>>
-    {
+interface PlayerData extends
+    Partial<Record<CoreResource, number>>,
+    Partial<Record<SecondaryResource, number>> {
     level: number;
-    
+
 
     fleetSize?: number;
     // Expand this interface as your backend structure grows
@@ -357,7 +357,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                             isOpen={state.currentView === button.id}
                             headerText={`${button.label.toUpperCase()} COMMAND OVERLAY MODULE`}
                             onClose={() => handleNavigation('home')}
-                            showBackButton= {false}
+                            showBackButton={false}
                         >
                             {/* FUTURE SPECIALIZED CONTENT GOES HERE:
                                 
@@ -372,6 +372,16 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                         className={'highPriorityLayer'}
                     >
                         <AssemblyGantry apiUrl={apiUrl} onBack={() => handleNavigation('home')} />
+                    </OverlayWrapper>
+                    <OverlayWrapper
+                        isOpen={state.currentView === 'fleet'}
+                        headerText="FLEET ORGANIZER"
+                        onClose={() => handleNavigation('home')}
+                        className={'highPriorityLayer'}
+                    >
+                        {state.currentView === 'fleet' && (
+                            <FleetOrganizer apiUrl={apiUrl} onBack={() => handleNavigation('home')} />
+                        )}
                     </OverlayWrapper>
                     {/* Encapsulated Item View Overlay */}
                     <OverlayWrapper
@@ -407,9 +417,8 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                 <button
                     onClick={handleMainHubClick}
                     disabled={state.currentView === 'item'} /* Instantly disables clicks/hovers when overlay opens */
-                    className={`${styles.circleSortieBtn} ${
-                        state.currentView !== 'home' ? styles.circleHomeMode : ''
-                    } ${state.isSortieFanOpen ? styles.btnActive : ''}`}
+                    className={`${styles.circleSortieBtn} ${state.currentView !== 'home' ? styles.circleHomeMode : ''
+                        } ${state.isSortieFanOpen ? styles.btnActive : ''}`}
                 >
                     {state.currentView === 'home' ? 'Sortie' : 'Home'}
                 </button>
@@ -421,7 +430,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                     <button onClick={() => handleNavClick('expeditions')} className={`${styles.fanNode} ${styles.nodeExpeditions}`}>Expeditions</button>
                 </div>
             </div>
-                        
+
 
             {/* --- FUTURE OVERLAY LAYER TARGET --- */}
             {/* Overlays like <InventoryModal /> will be conditionally mounted here 
