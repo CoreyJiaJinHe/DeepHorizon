@@ -1,83 +1,82 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import styles from './ShipDisassemblyPanel.module.css';
-import { SHIP_FILTER_GROUPS, type FilterCategory } from '@deephorizon/shared'
+import { type PlayerRoster, type PlayerRosterEntry } from '@deephorizon/shared'
 import { Toggle } from '../components/ReusableToggleButton'
-
+import {ShipRosterTable} from '../components/ShipRosterTable.tsx'
 import { type BaseApiProps } from './types'
-import { usePagination } from './hooks/useTablePagination.ts'
 
 
-// Shared row style to keep the containers identical
-const ROW_STYLE: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    padding: '10px',
-    boxSizing: 'border-box',
-    width: '100%', // Strict width boundary for the entire row
-    minWidth: '800px',
-    overflow: 'hidden'
-};
+// // Shared row style to keep the containers identical
+// const ROW_STYLE: React.CSSProperties = {
+//     display: 'flex',
+//     alignItems: 'center',
+//     gap: '12px',
+//     padding: '10px',
+//     boxSizing: 'border-box',
+//     width: '100%', // Strict width boundary for the entire row
+//     minWidth: '800px',
+//     overflow: 'hidden'
+// };
 
-// Column width specifications (Must match exactly between Header and Card)
-const COL_WIDTHS = {
-    select: { width: '80px', minWidth: '80px', flexShrink: 0 },
-    type: { width: '50px', minWidth: '50px', flexShrink: 0 },
-    name: { width: '180px', minWidth: '180px', flexShrink: 0 }, // Strictly constrained size
-    nation: { width: '50px', minWidth: '50px', flexShrink: 0 },
-    year: { width: '55px', minWidth: '55px', flexShrink: 0 },
-    hp: { width: '40px', minWidth: '40px', flexShrink: 0 },
-    fp: { width: '40px', minWidth: '40px', flexShrink: 0 },
-    tp: { width: '40px', minWidth: '40px', flexShrink: 0 },
-    aa: { width: '40px', minWidth: '40px', flexShrink: 0 },
-    armor: { width: '50px', minWidth: '50px', flexShrink: 0 },
-    speed: { width: '80px', minWidth: '80px', flexShrink: 0 }, // 80px easily fits 7-10 character values
-    range: { width: '95px', minWidth: '95px', flexShrink: 0 }  // 95px easily fits "super_long"
-};
+// // Column width specifications (Must match exactly between Header and Card)
+// const COL_WIDTHS = {
+//     select: { width: '80px', minWidth: '80px', flexShrink: 0 },
+//     type: { width: '50px', minWidth: '50px', flexShrink: 0 },
+//     name: { width: '180px', minWidth: '180px', flexShrink: 0 }, // Strictly constrained size
+//     nation: { width: '50px', minWidth: '50px', flexShrink: 0 },
+//     year: { width: '55px', minWidth: '55px', flexShrink: 0 },
+//     hp: { width: '40px', minWidth: '40px', flexShrink: 0 },
+//     fp: { width: '40px', minWidth: '40px', flexShrink: 0 },
+//     tp: { width: '40px', minWidth: '40px', flexShrink: 0 },
+//     aa: { width: '40px', minWidth: '40px', flexShrink: 0 },
+//     armor: { width: '50px', minWidth: '50px', flexShrink: 0 },
+//     speed: { width: '80px', minWidth: '80px', flexShrink: 0 }, // 80px easily fits 7-10 character values
+//     range: { width: '95px', minWidth: '95px', flexShrink: 0 }  // 95px easily fits "super_long"
+// };
 
-// Simple helper styling function for active/inactive filters
-const getFilterButtonStyle = (isActive: boolean): React.CSSProperties => ({
-    flex: 1,
-    textAlign: 'center',
-    whiteSpace: 'nowrap',
-    padding: '6px 12px',
-    borderRadius: '4px 4px 0 0',
-    border: isActive ? '1px solid #0056b3' : '1px solid #ccc',
-    cursor: 'pointer',
-    fontSize: '0.85em',
-    // Keep font weight constant to absolutely prevent layout shift
-    fontWeight: 'normal',
-    backgroundColor: isActive ? '#007bff' : '#f8f9fa',
-    color: isActive ? 'white' : '#333',
-    // A subtle inner shadow on the active button to give it depth
-    boxShadow: isActive ? 'inset 0 1px 3px rgba(0,0,0,0.2)' : 'none',
-    transition: 'all 0.1s ease-in-out'
-});
+// // Simple helper styling function for active/inactive filters
+// const getFilterButtonStyle = (isActive: boolean): React.CSSProperties => ({
+//     flex: 1,
+//     textAlign: 'center',
+//     whiteSpace: 'nowrap',
+//     padding: '6px 12px',
+//     borderRadius: '4px 4px 0 0',
+//     border: isActive ? '1px solid #0056b3' : '1px solid #ccc',
+//     cursor: 'pointer',
+//     fontSize: '0.85em',
+//     // Keep font weight constant to absolutely prevent layout shift
+//     fontWeight: 'normal',
+//     backgroundColor: isActive ? '#007bff' : '#f8f9fa',
+//     color: isActive ? 'white' : '#333',
+//     // A subtle inner shadow on the active button to give it depth
+//     boxShadow: isActive ? 'inset 0 1px 3px rgba(0,0,0,0.2)' : 'none',
+//     transition: 'all 0.1s ease-in-out'
+// });
 
 
 
 // Flat structure matching the backend payload
-interface RosterShip {
-    id: number;
-    userId: number;
-    playerShipId: number;
-    shipTemplateCode: string;
-    level: number;
-    currentFirepower: number;
-    currentTorpedo: number;
-    currentAa: number;
-    currentArmor: number;
-    maxHp: number;
-    currentHp: number;
-    speed: string;
-    range: string;
-    isLocked: boolean;
-    name: string;
-    nationality: Nationality;
-    shipType: ShipType;
-    launchYear: number;
-    equipment: { slotIndex: number; id: number | null; code: string | null; isLocked: boolean }[];
-}
+// interface PlayerRosterEntry {
+//     id: number;
+//     userId: number;
+//     playerShipId: number;
+//     shipTemplateCode: string;
+//     level: number;
+//     currentFirepower: number;
+//     currentTorpedo: number;
+//     currentAa: number;
+//     currentArmor: number;
+//     maxHp: number;
+//     currentHp: number;
+//     speed: string;
+//     range: string;
+//     isLocked: boolean;
+//     name: string;
+//     nationality: Nationality;
+//     shipType: ShipType;
+//     launchYear: number;
+//     equipment: { slotIndex: number; id: number | null; code: string | null; isLocked: boolean }[];
+// }
 
 export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
     apiUrl,
@@ -86,7 +85,7 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
     isLoading,
     setIsLoading
 }) => {
-    const [playerRoster, setPlayerRoster] = useState<RosterShip[]>([]);
+    const [playerRoster, setPlayerRoster] = useState<PlayerRoster>([]);
     const [selectedShipIds, setSelectedShipIds] = useState<number[]>([]);
     const [stripEquipment, setStripEquipment] = useState<boolean>(true);
 
@@ -127,18 +126,19 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
     }, [apiUrl, setError]);
 
     // Handle Toggling selections with the strict 1-10 limit
-    const handleSelectShip = (playerShipId: number) => {
+    const handleSelectShip = (ship: PlayerRosterEntry) => {
         setSelectedShipIds(prev => {
-            if (prev.includes(playerShipId)) {
-                return prev.filter(id => id !== playerShipId);
-            }
-            if (prev.length >= 10) {
-                alert("You can only select up to 10 ships for disassembly.");
-                return prev;
-            }
-            return [...prev, playerShipId];
+        if (prev.includes(ship.playerShipId)) {
+            return prev.filter(id => id !== ship.playerShipId);
+        }
+        if (prev.length >= 10) {
+            alert("You can only select up to 10 ships for disassembly.");
+            return prev;
+        }
+        return [...prev, ship.playerShipId];
         });
     };
+
 
     // Submit batch disassembly to backend
     const handleDisassembleBatch = async () => {
@@ -171,46 +171,47 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
     };
 
     // Use the exact FilterCategory type and keys from the shared object
-    const allFilterKeys = Object.keys(SHIP_FILTER_GROUPS) as Exclude<FilterCategory, "ALL">[];
-    const [activeFilters, setActiveFilters] = useState<Exclude<FilterCategory, "ALL">[]>(allFilterKeys);
+    // const allFilterKeys = Object.keys(SHIP_FILTER_GROUPS) as Exclude<FilterCategory, "ALL">[];
+    // const [activeFilters, setActiveFilters] = useState<Exclude<FilterCategory, "ALL">[]>(allFilterKeys);
 
-    // Filter the roster dynamically on render using activeFilters
-    const filteredRoster = useMemo(() => {
-        if (!Array.isArray(playerRoster)) return [];
+    // // Filter the roster dynamically on render using activeFilters
+    // const filteredRoster = useMemo(() => {
+    //     if (!Array.isArray(playerRoster)) return [];
 
-        return playerRoster.filter(ship =>
-            activeFilters.some(key => SHIP_FILTER_GROUPS[key]?.types.includes(ship.shipType))
-        );
-    }, [playerRoster, activeFilters]);
-    const {
-        currentPage,
-        setCurrentPage,
-        totalPages,
-        paddedItems: paddedRoster,
-        handleWheelPagination,
-    } = usePagination({
-        items: filteredRoster
-    });
+    //     return playerRoster.filter(ship =>
+    //         activeFilters.some(key => SHIP_FILTER_GROUPS[key]?.types.includes(ship.shipType))
+    //     );
+    // }, [playerRoster, activeFilters]);
+    
+    // const {
+    //     currentPage,
+    //     setCurrentPage,
+    //     totalPages,
+    //     paddedItems: paddedRoster,
+    //     handleWheelPagination,
+    // } = usePagination({
+    //     items: filteredRoster
+    // });
 
-    // Master Toggle State for "All Ships"
-    const isAllActive = activeFilters.length === allFilterKeys.length;
+    // // Master Toggle State for "All Ships"
+    // const isAllActive = activeFilters.length === allFilterKeys.length;
 
-    const handleAllToggle = () => {
-        if (isAllActive) {
-            setActiveFilters([]); // Deselect all buttons
-        } else {
-            setActiveFilters([...allFilterKeys]); // Select all buttons
-        }
-    };
+    // const handleAllToggle = () => {
+    //     if (isAllActive) {
+    //         setActiveFilters([]); // Deselect all buttons
+    //     } else {
+    //         setActiveFilters([...allFilterKeys]); // Select all buttons
+    //     }
+    // };
 
-    // Toggle individual category buttons
-    const handleFilterToggle = (key: Exclude<FilterCategory, "ALL">) => {
-        setActiveFilters(prev =>
-            prev.includes(key)
-                ? prev.filter(k => k !== key)
-                : [...prev, key]
-        );
-    };
+    // // Toggle individual category buttons
+    // const handleFilterToggle = (key: Exclude<FilterCategory, "ALL">) => {
+    //     setActiveFilters(prev =>
+    //         prev.includes(key)
+    //             ? prev.filter(k => k !== key)
+    //             : [...prev, key]
+    //     );
+    // };
 
     // console.log(stripEquipment)
 
@@ -224,7 +225,26 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
                 height: '100%', // Use 100% so it fits strictly inside its parent frame
                 overflow: 'hidden',
             }}>
-                <div className="disassembly-panel" onWheel={handleWheelPagination} style={{
+                <div className="disassembly-panel" style={{
+                paddingTop: '16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    height: '100%',
+                    boxSizing: 'border-box'
+                }}>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0', color: 'var(--color-text, #0f172a)' }}>Disassembly Yard</h2>
+                {/* Reusable List Component */}
+                <ShipRosterTable
+                    roster={playerRoster}
+                    enableSelection={true}
+                    selectedShipIds={selectedShipIds}
+                    onShipClick={handleSelectShip}
+                    // usePaginationHook={usePagination}
+                />
+                </div>
+
+
+                {/* <div className="disassembly-panel" onWheel={handleWheelPagination} style={{
                 paddingTop: '16px',
                     display: 'flex',
                     flexDirection: 'column',
@@ -232,7 +252,7 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
                     boxSizing: 'border-box'
                 }}>
                     <h2 style={{ fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0', color: 'var(--color-text, #0f172a)' }}>Disassembly Yard</h2>
-                    {/* Filter Buttons rendering in exact insertion order */}
+                    //Filter Buttons rendering in exact insertion order
                     <div className="disassembly-panel-filter-buttons-header" style={{
                         width: '100%',
                         display: 'flex',
@@ -304,12 +324,13 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
                                 {paddedRoster.slice(0, 10).map((ship, idx) => (
                                     ship ? (
                                         <div key={ship.playerShipId} style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
-                                            <ShipDisassemblyCard
-                                                playerShipId={ship.playerShipId}
-                                                isSelected={selectedShipIds.includes(ship.playerShipId)}
-                                                onClickCallback={handleSelectShip}
+                                            <ShipCardRow
+                                                key={ship.playerShipId}
                                                 shipData={ship}
-                                            />
+                                                enableSelection={true}
+                                                isSelected={selectedShipIds.includes(ship.playerShipId)}
+                                                onClick={(ship: { playerShipId: number; }) => handleSelectShip(ship.playerShipId)}
+                                                />
                                         </div>
                                     ) : (
                                         <div style={{ ...ROW_STYLE, width: '100%', height: '100%', visibility: 'hidden' }} />
@@ -322,7 +343,8 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
                     <div style={{ fontSize: '0.875rem', marginTop: 'auto', paddingTop: '8px', color: 'var(--color-text-muted, #666)' }}>
                         Page {filteredRoster.length === 0 ? 0 : currentPage + 1} of {totalPages} (Scroll to page)
                     </div>
-                </div>
+                </div> 
+                */}
 
                 <div style={{ minWidth: '350px', boxSizing: 'border-box', border: '1px solid var(--border-color, #ccc)', padding: '10px', display: 'flex', flexDirection: 'column', background: 'var(--bg-surface, transparent)' }}>
                     {/* Resources Header Row with Toggle Switch placed at the end */}
@@ -393,102 +415,102 @@ export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
     );
 };
 
-import { NATIONALITY_MAP, type Nationality, SHIP_TYPE_MAP, type ShipType } from '@deephorizon/shared'
+// import { NATIONALITY_MAP, type Nationality, SHIP_TYPE_MAP, type ShipType } from '@deephorizon/shared'
 
-interface ShipDisassemblyCardProps {
-    playerShipId: number;
-    shipData: RosterShip;
-    isSelected: boolean;
-    onClickCallback: (playerShipId: number) => void;
-}
+// interface ShipDisassemblyCardProps {
+//     playerShipId: number;
+//     shipData: PlayerRosterEntry;
+//     isSelected: boolean;
+//     onClickCallback: (playerShipId: number) => void;
+// }
 
-export const ShipDisassemblyCard: React.FC<ShipDisassemblyCardProps> = ({
-    playerShipId,
-    shipData,
-    isSelected,
-    onClickCallback
-}) => {
-    // 1. Enforce constraints: Block if ship itself is locked OR if any equipped gear is locked
-    const equipmentList = shipData?.equipment || [];
-    const hasLockedEquipment = equipmentList.some(item => item.isLocked);
-    const isProtected = shipData.isLocked || hasLockedEquipment;
+// export const ShipDisassemblyCard: React.FC<ShipDisassemblyCardProps> = ({
+//     playerShipId,
+//     shipData,
+//     isSelected,
+//     onClickCallback
+// }) => {
+//     // 1. Enforce constraints: Block if ship itself is locked OR if any equipped gear is locked
+//     const equipmentList = shipData?.equipment || [];
+//     const hasLockedEquipment = equipmentList.some(item => item.isLocked);
+//     const isProtected = shipData.isLocked || hasLockedEquipment;
 
-    // 2. Convert keys to abbreviated versions
-    const shipCardData = {
-        ...shipData,
-        shipType: SHIP_TYPE_MAP[shipData.shipType] || shipData.shipType || '??',
-        nationality: NATIONALITY_MAP[shipData.nationality] || shipData.nationality || 'UNK',
-    };
-    const handleCardClick = () => {
-        if (!isProtected) {
-            onClickCallback(playerShipId);
-        }
-    };
+//     // 2. Convert keys to abbreviated versions
+//     const shipCardData = {
+//         ...shipData,
+//         shipType: SHIP_TYPE_MAP[shipData.shipType] || shipData.shipType || '??',
+//         nationality: NATIONALITY_MAP[shipData.nationality] || shipData.nationality || 'UNK',
+//     };
+//     const handleCardClick = () => {
+//         if (!isProtected) {
+//             onClickCallback(playerShipId);
+//         }
+//     };
 
-    return (
-        <div
-            className={`ship-card-row ${isSelected ? 'selected' : ''} ${isProtected ? 'protected' : ''}`}
-            onClick={handleCardClick}
-            style={{
-                ...ROW_STYLE,
-                border: '1px solid var(--border-color, #ccc)',
-                borderRadius: '4px',
-                opacity: isProtected ? 0.5 : 1,
-                cursor: isProtected ? 'not-allowed' : 'pointer',
-                backgroundColor: isSelected ? 'var(--bg-resource, #e6f7ff)' : 'var(--bg-overlay, #fff)',
-                color: 'var(--color-text, #0f172a)',
-                userSelect: 'none'
-            }}
-        >
-            {/* Checkbox showing selection, completely disabled if asset is protected */}
-            <div style={{ ...COL_WIDTHS.select, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <input
-                    type="checkbox"
-                    checked={isSelected}
-                    disabled={isProtected}
-                    onChange={() => onClickCallback(shipData.playerShipId)}
-                    style={{ cursor: isProtected ? 'not-allowed' : 'pointer' }}
-                />
-            </div>
+//     return (
+//         <div
+//             className={`ship-card-row ${isSelected ? 'selected' : ''} ${isProtected ? 'protected' : ''}`}
+//             onClick={handleCardClick}
+//             style={{
+//                 ...ROW_STYLE,
+//                 border: '1px solid var(--border-color, #ccc)',
+//                 borderRadius: '4px',
+//                 opacity: isProtected ? 0.5 : 1,
+//                 cursor: isProtected ? 'not-allowed' : 'pointer',
+//                 backgroundColor: isSelected ? 'var(--bg-resource, #e6f7ff)' : 'var(--bg-overlay, #fff)',
+//                 color: 'var(--color-text, #0f172a)',
+//                 userSelect: 'none'
+//             }}
+//         >
+//             {/* Checkbox showing selection, completely disabled if asset is protected */}
+//             <div style={{ ...COL_WIDTHS.select, display: 'flex', alignItems: 'center', gap: '8px' }}>
+//                 <input
+//                     type="checkbox"
+//                     checked={isSelected}
+//                     disabled={isProtected}
+//                     onChange={() => onClickCallback(shipData.playerShipId)}
+//                     style={{ cursor: isProtected ? 'not-allowed' : 'pointer' }}
+//                 />
+//             </div>
 
-            {/* Type (60px match) */}
-            <div className="badge" style={{ ...COL_WIDTHS.type, textAlign: 'center', fontSize: '0.9em', color: 'var(--color-text-muted, inherit)' }}>
-                {shipCardData.shipType}
-            </div>
+//             {/* Type (60px match) */}
+//             <div className="badge" style={{ ...COL_WIDTHS.type, textAlign: 'center', fontSize: '0.9em', color: 'var(--color-text-muted, inherit)' }}>
+//                 {shipCardData.shipType}
+//             </div>
 
-            {/* Name: Flexes dynamically but will gracefully hide overflow text with ellipsis */}
-            <h4 style={{
-                ...COL_WIDTHS.name,
-                margin: 0,
-                fontSize: '1em',
-                fontWeight: 'bold',
-                textAlign: 'left',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                color: 'var(--color-text, inherit)'
-            }}>
-                {shipCardData.name}
-            </h4>
+//             {/* Name: Flexes dynamically but will gracefully hide overflow text with ellipsis */}
+//             <h4 style={{
+//                 ...COL_WIDTHS.name,
+//                 margin: 0,
+//                 fontSize: '1em',
+//                 fontWeight: 'bold',
+//                 textAlign: 'left',
+//                 overflow: 'hidden',
+//                 textOverflow: 'ellipsis',
+//                 whiteSpace: 'nowrap',
+//                 color: 'var(--color-text, inherit)'
+//             }}>
+//                 {shipCardData.name}
+//             </h4>
 
-            {/* Stats Column Values (Matches Header layout constraints exactly) */}
-            <div style={{ ...COL_WIDTHS.nation, textAlign: 'center', fontWeight: 'bold' }}>
-                {shipCardData.nationality}
-            </div>
-            {/* Columns 5 through 12: Remaining Stats */}
-            <div style={{ ...COL_WIDTHS.year, textAlign: 'center', color: 'var(--color-text-muted, inherit)' }}>({shipCardData.launchYear})</div>
-            <div style={{ ...COL_WIDTHS.hp, textAlign: 'center' }}>{shipCardData.maxHp}</div>
-            <div style={{ ...COL_WIDTHS.fp, textAlign: 'center' }}>{shipCardData.currentFirepower}</div>
-            <div style={{ ...COL_WIDTHS.tp, textAlign: 'center' }}>{shipCardData.currentTorpedo}</div>
-            <div style={{ ...COL_WIDTHS.aa, textAlign: 'center' }}>{shipCardData.currentAa}</div>
-            <div style={{ ...COL_WIDTHS.armor, textAlign: 'center' }}>{shipCardData.currentArmor}</div>
-            <div style={{ ...COL_WIDTHS.speed, textAlign: 'center' }}>{shipCardData.speed}</div>
-            <div style={{ ...COL_WIDTHS.range, textAlign: 'center' }}>{shipCardData.range}</div>
-            {/* Visual lock indicators */}
-            <div className="lock-indicators" style={{ display: 'flex', gap: '3px', fontSize: '0.75em' }}>
-                {shipData.isLocked && <span title="Ship locked">🔒</span>}
-                {hasLockedEquipment && <span title="Gear locked">🔒</span>}
-            </div>
-        </div>
-    );
-};
+//             {/* Stats Column Values (Matches Header layout constraints exactly) */}
+//             <div style={{ ...COL_WIDTHS.nation, textAlign: 'center', fontWeight: 'bold' }}>
+//                 {shipCardData.nationality}
+//             </div>
+//             {/* Columns 5 through 12: Remaining Stats */}
+//             <div style={{ ...COL_WIDTHS.year, textAlign: 'center', color: 'var(--color-text-muted, inherit)' }}>({shipCardData.launchYear})</div>
+//             <div style={{ ...COL_WIDTHS.hp, textAlign: 'center' }}>{shipCardData.maxHp}</div>
+//             <div style={{ ...COL_WIDTHS.fp, textAlign: 'center' }}>{shipCardData.currentFirepower}</div>
+//             <div style={{ ...COL_WIDTHS.tp, textAlign: 'center' }}>{shipCardData.currentTorpedo}</div>
+//             <div style={{ ...COL_WIDTHS.aa, textAlign: 'center' }}>{shipCardData.currentAa}</div>
+//             <div style={{ ...COL_WIDTHS.armor, textAlign: 'center' }}>{shipCardData.currentArmor}</div>
+//             <div style={{ ...COL_WIDTHS.speed, textAlign: 'center' }}>{shipCardData.speed}</div>
+//             <div style={{ ...COL_WIDTHS.range, textAlign: 'center' }}>{shipCardData.range}</div>
+//             {/* Visual lock indicators */}
+//             <div className="lock-indicators" style={{ display: 'flex', gap: '3px', fontSize: '0.75em' }}>
+//                 {shipData.isLocked && <span title="Ship locked">🔒</span>}
+//                 {hasLockedEquipment && <span title="Gear locked">🔒</span>}
+//             </div>
+//         </div>
+//     );
+// };
