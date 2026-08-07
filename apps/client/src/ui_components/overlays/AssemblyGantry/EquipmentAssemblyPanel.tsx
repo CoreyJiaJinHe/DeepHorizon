@@ -225,7 +225,7 @@ export const EquipmentAssemblyPanel = ({
     return (
         <>
             <div className={styles.equipmentAssemblyPanelContainer}>
-                {error && (
+                {/* {error && (
                     <div className={styles.equipmentAssemblyPanelErrorBanner}>
                         <span>{error}</span>
                         <button
@@ -235,7 +235,7 @@ export const EquipmentAssemblyPanel = ({
                             ✕
                         </button>
                     </div>
-                )}
+                )} */}
                 <h2 className={styles.equipmentAssemblyPanelTitle}>Equipment Factory</h2>
 
                 {/* Sub Container (Strict Vertical Column) */}

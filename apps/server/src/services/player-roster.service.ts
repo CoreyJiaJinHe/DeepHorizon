@@ -66,6 +66,11 @@ export class PlayerRosterService {
             launchYear: entry.shipTemplate?.launchYear || 1900,
             isLocked: entry.isLocked,
 
+            // hp: entry.currentHp,
+            // fp: entry.currentFirepower,
+            // tp: entry.currentTorpedo,
+            // aa: entry.currentAa,
+            // armor: entry.currentArmor,
             speed: entry.shipTemplate?.speed,
             range: entry.shipTemplate?.range,
 

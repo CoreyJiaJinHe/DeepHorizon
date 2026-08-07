@@ -8,7 +8,8 @@ import {
     playerBaseFacilities,
     facilityTypeEnum,
     activeGameSessions,
-    gameSessions
+    gameSessions,
+    fleets
 } from '../db/schema';
 import { db } from '../db/client';
 import { ensureUser, syncColumnsOnConflict, seedUsers } from "../db/init-seed/seed-index";
@@ -169,7 +170,19 @@ export class PlayerService {
                     fleetPresetCapacity: 1,
                     shipEquipmentPresetCapacity: 2,
                 }).onConflictDoNothing();
+                
+                // 2.1 Seed initial fleet record.
+                const [initialFleet] = await tx
+                    .insert(fleets)
+                    .values({
+                        userId,
+                        fleetNumber: 1,
+                        name: "Fleet 1",
+                        isLocked: false,
+                    })
+                    .returning();
 
+                    
                 // 3. Seed Initial Resources
                 await tx.insert(playerResources)
                     .values(INITIAL_RESOURCES.map(r => ({ userId, ...r })))

@@ -251,7 +251,13 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
 
     return (
         <div className={styles.shipAssemblyWrapper}>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0' }}>Shipyard</h2>
+            <h2 style={{ 
+                fontSize: '1.25rem',
+                fontWeight: '700',
+                padding: '0.5rem 0',
+                flexShrink: '0',
+                color: 'var(--color-text, #0f172a)'
+                }}>Shipyard</h2>
             {/* Slide-out input panel element container overlay */}
             {isPanelOpen && (
                 <ResourceInputPanel

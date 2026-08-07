@@ -20,21 +20,9 @@ import { shipPoolAssignments, shipCraftingBiases } from "./ships-crafting"
 import { playerDiscoveredEquipment, playerEquipment, rosterEquipmentAssignments} from "./player-equipment";
 
 // 1. Fleets Relations
-export const fleetsRelations = relations(fleets, ({ many }) => ({
-    fleetMembers: many(fleetMembers),
-}));
-
 // 2. Fleet Members Relations
-export const fleetMembersRelations = relations(fleetMembers, ({ one }) => ({
-    fleet: one(fleets, {
-        fields: [fleetMembers.fleetId],
-        references: [fleets.id],
-    }),
-    rosterEntry: one(rosterEntries, {
-        fields: [fleetMembers.rosterEntryId],
-        references: [rosterEntries.id],
-    }),
-}));
+
+export * from './fleets.relations'
 
 // 3. Roster Entries Relations
 export const rosterEntriesRelations = relations(rosterEntries, ({ one, many }) => ({

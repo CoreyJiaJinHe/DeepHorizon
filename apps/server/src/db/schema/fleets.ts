@@ -16,8 +16,9 @@ import {rosterEntries} from "./roster"
 export const fleets = pgTable(
     "fleets",
     {
-        id: serial("id").primaryKey(),
+        id: serial("id").primaryKey(), // Global PK for FK references
         userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+        fleetNumber: integer("fleet_number").notNull().default(0), // <--- Per-user identifier (1-10)
         name: text("name").notNull(),
         isLocked: boolean("is_locked").notNull().default(false),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -25,6 +26,10 @@ export const fleets = pgTable(
     },
     (t) => [
         index("fleets_user_id_idx").on(t.userId),
+        // Enforces that a user cannot have duplicate "Fleet 1"s or "Fleet 2"s
+        uniqueIndex("fleets_user_fleet_number_unique_idx").on(t.userId, t.fleetNumber),
+        // DB-level bounds rule for 1 to 10 fleets
+        check("fleets_fleet_number_bounds_chk", sql`${t.fleetNumber} between 1 and 10`),
     ]
 );
 
