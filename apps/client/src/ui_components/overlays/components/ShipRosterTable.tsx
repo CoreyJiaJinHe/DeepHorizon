@@ -45,7 +45,9 @@ interface ShipRosterTableProps {
     // Selection mode parameters (optional)
     enableSelection?: boolean;
     selectedShipIds?: number[];
-    ignoreLock?: boolean;
+    //This flag is required because ShipDisassemblyPanel uses this very component. 
+    //To prevent locked ships from being disassembled, we use this flag.
+    ignoreLock?: boolean; 
 }
 export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
     roster,

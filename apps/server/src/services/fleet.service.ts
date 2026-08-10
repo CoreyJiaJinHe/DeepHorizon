@@ -21,6 +21,26 @@ interface UpdateFleetMembersInput {
 }
 
 export class PlayerFleetService {
+
+    public async renameFleet(userId:number, fleedId:number, newFleetName:string){
+        try {
+            const result = await db
+                .update(fleets)
+                .set({ name: newFleetName })
+                .where(
+                    and(
+                        eq(fleets.id, fleedId),
+                        eq(fleets.userId, userId)
+                    )
+                )
+                .returning({ id: fleets.id });
+
+            return result.length > 0;
+        } catch (error) {
+            return false;
+        }
+    }
+
     public async assignToFleet(userId: number, fleetId: number, shipRosterId: number) {
 
 
@@ -91,19 +111,29 @@ export class PlayerFleetService {
                 members: {
                     orderBy: [asc(fleetMembers.slotIndex)],
                     with: {
-                        rosterEntry: true, // Pulls the full rosterEntry object for the member
+                        rosterEntry: {
+                        with: {
+                            shipTemplate: true, // or shipTemplates, matching your schema relation key
+                        },
+                    },
                     },
                 },
             },
         });
         return userFleets.map((fleet) => {
             // Pre-fill a 6-slot array with nulls
-            const slots: (typeof rosterEntries.$inferSelect | null)[] = Array(6).fill(null);
+            const slots: Array<(typeof rosterEntries.$inferSelect & { name?: string }) | null> = Array(6).fill(null);
 
             // Map existing members into their respective zero-indexed slots
             for (const member of fleet.members) {
-                if (member.slotIndex >= 0 && member.slotIndex < 6) {
-                    slots[member.slotIndex] = member.rosterEntry;
+                if (member.slotIndex >= 0 && member.slotIndex < 6 && member.rosterEntry) {
+                    const { shipTemplate, ...entryData } = member.rosterEntry;
+
+                    slots[member.slotIndex] = {
+                        ...entryData,
+                        // Flatten the template name onto the slot object (or fall back if undefined)
+                        name: shipTemplate?.name,
+                    };
                 }
             }
 
@@ -132,6 +162,38 @@ export class PlayerFleetService {
             roster: userRoster,
         };
     }
+
+    public async getPlayerAvailableFleetSlots(userId: number){
+        const playerCaps = await db.query.playerAccountCaps.findFirst({
+            where: eq(playerAccountCaps.userId, userId),
+        });
+        if (playerCaps == undefined){
+            return 0;
+        }
+
+        const allowedFleets = Math.min(playerCaps.activeFleetBaseCapacity + playerCaps.activeFleetBonusCapacity, 10);
+
+        return allowedFleets;
+    }
+
+// Scenario A: Brand New Fleet
+//     Condition: No fleet record exists yet.
+//     Function: createFleetAndInsertFirstMember
+//     Action: Creates the new fleet and places the ship into slot 0.
+// Scenario B & C: Target Slot is Empty
+//     Condition: The fleet exists, but the target slotIndex is unoccupied (whether the fleet is completely empty or just has a vacant slot).
+//     Function: insertMemberIntoEmptySlot
+//     Action: Inserts an unassigned bench ship directly into that vacant slot.
+// Scenario D1: Both Ships Assigned (Swap)
+//     Condition: Target slot is occupied, and the incoming ship is already assigned to a fleet slot.
+//     Function: swapFleetMembers
+//     Action: Swaps the fleet positions of the two assigned ships.
+// Scenario D2: Target Slot Occupied, Incoming Ship Unassigned (Replace)
+//     Condition: Target slot is occupied, and the incoming ship is unassigned (on the bench).
+//     Function: replaceFleetMember
+//     Action: Evicts the occupant of the target slot and replaces them with the incoming bench ship.
+
+
 
     public async createFleetAndInsertFirstMember(
         userId: number,

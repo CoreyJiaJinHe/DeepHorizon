@@ -378,6 +378,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                         headerText="FLEET ORGANIZER"
                         onClose={() => handleNavigation('home')}
                         className={'highPriorityLayer'}
+                        showBackButton={false}
                     >
                         {state.currentView === 'fleet' && (
                             <FleetOrganizer apiUrl={apiUrl} onBack={() => handleNavigation('home')} />

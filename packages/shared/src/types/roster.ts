@@ -79,6 +79,8 @@ export interface PlayerRosterEntry extends ShipTemplateData {
     updatedAt: string;
 
     equipment: FlattenedEquipmentSlot[];
+
+    imageUrl?: string;
 }
 
 export type PlayerRoster = PlayerRosterEntry[];
