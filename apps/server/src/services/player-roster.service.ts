@@ -48,7 +48,17 @@ export class PlayerRosterService {
                             }
                         }
                     }
-                }
+                },
+                fleetMember: {
+                    columns: {}, // Don't leak fleet_members PK or internal columns
+                    with: {
+                        fleet: {
+                            columns: {
+                                fleetNumber: true, // Pull only fleetNumber
+                            },
+                        },
+                    },
+                },
             }
         })
         if (playerRoster.length == 0)
@@ -75,15 +85,16 @@ export class PlayerRosterService {
             range: entry.shipTemplate?.range,
 
             //Remove nested objects that are not needed for this.
-            shipTemplate: undefined,  
+            shipTemplate: undefined,
             equipmentAssignments: undefined,
-
+            assignedFleetNumber: entry.fleetMember?.fleet?.fleetNumber ?? null,
             equipment: entry.equipmentAssignments.map(assignment => ({
                 slotIndex: assignment.slotIndex,
                 id: assignment.equipmentInstance?.id ?? null,
                 code: assignment.equipmentInstance?.equipmentTemplateCode ?? null,
                 isLocked: assignment.equipmentInstance?.isLocked ?? false, // Defaults to false if empty slot
-            }))
+            })
+            )
         }));
     }
     public async getPlayerDetailedShipRoster(userId: number): Promise<PlayerRoster | null> {

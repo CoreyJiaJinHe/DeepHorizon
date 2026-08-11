@@ -148,13 +148,47 @@ export class PlayerFleetService {
             };
         });
     }
+
+    public async getUserRosterWithTemplates(userId: number) {
+    const rawRoster = await db.query.rosterEntries.findMany({
+        where: eq(rosterEntries.userId, userId),
+        orderBy: [asc(rosterEntries.playerShipId)],
+        with: {
+            // Assumes your relation is named 'shipTemplate' or 'template'
+            shipTemplate: {
+                columns: {
+                    shipType: true,
+                    name: true,
+                    rarity: true,
+                    speed: true,
+                    nationality:true,
+                    launchYear: true,
+                }
+            },
+            fleetMember: {
+                columns: {}, // Don't leak fleet_members PK or internal columns
+                with: {
+                    fleet: {
+                        columns: {
+                            fleetNumber: true, // Pull only fleetNumber
+                        },
+                    },
+                },
+            },
+        },
+    });
+
+    // Flatten the template fields into the root roster object
+    return rawRoster.map(({ shipTemplate, fleetMember, ...entry }) => ({
+        ...shipTemplate,
+        ...entry, // Entry fields override template fields (e.g. entry.id over template.id)
+        assignedFleetNumber: fleetMember?.fleet?.fleetNumber ?? null, 
+    }));
+}
     public async retrieveFleetOrganizerData(userId: number) {
         const [fleetsData, userRoster] = await Promise.all([
             this.retrieveFleets(userId),
-            db.select()
-                .from(rosterEntries)
-                .where(eq(rosterEntries.userId, userId))
-                .orderBy(asc(rosterEntries.playerShipId)),
+            this.getUserRosterWithTemplates(userId),
         ]);
 
         return {

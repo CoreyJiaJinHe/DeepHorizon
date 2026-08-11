@@ -91,3 +91,24 @@ export const equipmentRecipesRelations = relations(equipmentRecipes, ({ one }) =
     }),
 }));
 
+// ----------------------------------------------------------------------
+// 5. Equipment Evolution Fodder Costs Relations
+// ----------------------------------------------------------------------
+export const equipmentEvolutionFodderCostsRelations = relations(
+    equipmentEvolutionFodderCosts,
+    ({ one }) => ({
+        // Link back to the parent Evolution rule
+        evolution: one(equipmentEvolutions, {
+            fields: [equipmentEvolutionFodderCosts.evolutionId],
+            references: [equipmentEvolutions.id],
+            relationName: "evolutionFodderRequirements",
+        }),
+
+        // Link back to the equipment being sacrificed as fodder
+        fodderEquipmentTemplate: one(equipmentTemplates, {
+            fields: [equipmentEvolutionFodderCosts.fodderEquipmentTemplateCode], 
+            references: [equipmentTemplates.code],
+            relationName: "sacrificedEvolutionFodderEquipment",
+        }),
+    })
+);

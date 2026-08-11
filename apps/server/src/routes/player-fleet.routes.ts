@@ -26,7 +26,7 @@ interface PlayerFleetNameRenameRequest {
 export async function playerFleetRoutes(fastify: FastifyInstance) {
     const playerFleetService = new PlayerFleetService()
     /**
-     * POST /api/player/get-player-fleets
+     * GET /api/player/get-player-fleets
      * Get all the player fleets
      */
     fastify.get(

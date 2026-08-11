@@ -1,14 +1,13 @@
+import { NATIONALITY_MAP, SHIP_TYPE_MAP, SHIP_FILTER_GROUPS, type FilterCategory, type PlayerRosterEntry, type PlayerRoster } from '@deephorizon/shared';
 
-// import { NATIONALITY_MAP, type Nationality, SHIP_TYPE_MAP, type ShipType, type PlayerRosterEntry } from '@deephorizon/shared'
-import { NATIONALITY_MAP, SHIP_TYPE_MAP, SHIP_FILTER_GROUPS, type FilterCategory, type PlayerRosterEntry } from '@deephorizon/shared';
-
-// import { SHIP_FILTER_GROUPS, type FilterCategory } from '@deephorizon/shared'
 
 import { Toggle } from './ReusableToggleButton.tsx'
 
 import { type BaseApiProps } from '../AssemblyGantry/types.ts'
 import { usePagination } from '../AssemblyGantry/hooks/useTablePagination.ts'
 import { useState, useMemo } from 'react';
+import { HealthBar } from './HealthBarComponent.tsx';
+import React from 'react';
 
 // Shared row style to keep the containers identical
 const ROW_STYLE: React.CSSProperties = {
@@ -18,12 +17,13 @@ const ROW_STYLE: React.CSSProperties = {
     padding: '10px',
     boxSizing: 'border-box',
     width: '100%', // Strict width boundary for the entire row
-    minWidth: '800px',
+    minWidth: '830px',
     overflow: 'hidden'
 };
 
 // Column width specifications (Must match exactly between Header and Card)
 const COL_WIDTHS = {
+    fleetFlag: { width: '30px', minWidth: '30px', flexShrink: 0 },
     select: { width: '80px', minWidth: '80px', flexShrink: 0 },
     type: { width: '50px', minWidth: '50px', flexShrink: 0 },
     name: { width: '180px', minWidth: '180px', flexShrink: 0 }, // Strictly constrained size
@@ -35,19 +35,19 @@ const COL_WIDTHS = {
     aa: { width: '40px', minWidth: '40px', flexShrink: 0 },
     armor: { width: '50px', minWidth: '50px', flexShrink: 0 },
     speed: { width: '80px', minWidth: '80px', flexShrink: 0 }, // 80px easily fits 7-10 character values
-    range: { width: '95px', minWidth: '95px', flexShrink: 0 }  // 95px easily fits "super_long"
+    currentHP: { width: '95px', minWidth: '95px', flexShrink: 0 }  // 95px easily fits "super_long"
 };
 
 
 interface ShipRosterTableProps {
-    roster: PlayerRosterEntry[];
+    roster: PlayerRoster;
     onShipClick: (ship: PlayerRosterEntry) => void;
     // Selection mode parameters (optional)
     enableSelection?: boolean;
     selectedShipIds?: number[];
     //This flag is required because ShipDisassemblyPanel uses this very component. 
     //To prevent locked ships from being disassembled, we use this flag.
-    ignoreLock?: boolean; 
+    ignoreLock?: boolean;
 }
 export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
     roster,
@@ -61,10 +61,29 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
 
     // Dynamic Filtering
     const filteredRoster = useMemo(() => {
-        if (!Array.isArray(roster)) return [];
-        return roster.filter(ship =>
-            activeFilters.some(key => SHIP_FILTER_GROUPS[key]?.types.includes(ship.shipType))
-        );
+        // 1. Guard against uninitialized or non-array state
+        if (!Array.isArray(roster) || roster.length === 0) {
+            return [];
+        }
+        // console.log("Roster", roster);
+        // console.log("Active Filters:", activeFilters);
+        // console.log("Sample Ship Type:", roster[0]?.shipType);
+
+        // 2. If no active filters are selected, return all ships (or return [] if hiding all is intended)
+        if (!activeFilters || activeFilters.length === 0) {
+            return roster;
+        }
+        return roster.filter(ship => {
+            const matches = activeFilters.some(key => {
+                const group = SHIP_FILTER_GROUPS[key];
+                const hasType = group?.types?.includes(ship.shipType);
+
+                if (!group) console.warn(`Filter key "${key}" not found in SHIP_FILTER_GROUPS`);
+
+                return hasType;
+            });
+            return matches;
+        });
     }, [roster, activeFilters]);
 
     const {
@@ -90,8 +109,8 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
         flex: 1,
         textAlign: 'center',
         whiteSpace: 'nowrap',
-        padding: '6px 12px',
-        borderRadius: '4px 4px 0 0',
+        padding: '10px 2px',
+        borderRadius: '15px 15px 0 0',
         border: isActive ? '1px solid #0056b3' : '1px solid #ccc',
         cursor: 'pointer',
         fontSize: '0.85em',
@@ -104,11 +123,34 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
         transition: 'all 0.1s ease-in-out'
     });
 
-    return (
-        <div className="ship-roster-container" onWheel={handleWheelPagination} style={{ display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
+    console.log(filteredRoster)
+    const tableContainerRef = React.useRef<HTMLDivElement>(null);
+    const [lockedWidth, setLockedWidth] = React.useState<number | null>(null);
 
+    // Lock width to the peak measured width when ships are rendered
+    React.useLayoutEffect(() => {
+        if (tableContainerRef.current && filteredRoster.length > 0) {
+            const currentWidth = tableContainerRef.current.scrollWidth;
+            setLockedWidth((prev) => (prev === null ? currentWidth : Math.max(prev, currentWidth)));
+        }
+    }, [filteredRoster]);
+
+    return (
+        <div
+            ref={tableContainerRef}
+            className="ship-roster-container"
+            onWheel={handleWheelPagination}
+            style={{
+                display: 'flex',
+                padding: '20px',
+                flexDirection: 'column',
+                height: '100%',
+                boxSizing: 'border-box',
+                minWidth: lockedWidth ? `${lockedWidth}px` : 'auto',
+            }}
+        >
             {/* Filter Tabs */}
-            <div className="disassembly-panel-filter-buttons-header" style={{ width: '100%', display: 'flex', flexDirection: 'row', flexWrap: 'wrap', marginBottom: '20px' }}>
+            <div className="disassembly-panel-filter-buttons-header" style={{ width: '100%', display: 'flex', flexDirection: 'row', flexWrap: 'wrap' }}>
                 <button onClick={handleAllToggle} style={getFilterButtonStyle(isAllActive)}>
                     All Ships
                 </button>
@@ -116,7 +158,6 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
                     const typedKey = key as Exclude<FilterCategory, "ALL">;
                     const count = roster.filter(s => group.types.includes(s.shipType)).length;
                     const isSelected = activeFilters.includes(typedKey);
-
                     return (
                         <button key={typedKey} onClick={() => handleFilterToggle(typedKey)} style={getFilterButtonStyle(isSelected)}>
                             {group.label}{count > 0 ? ` (${count})` : ''}
@@ -124,33 +165,39 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
                     );
                 })}
             </div>
+            {/* Header Row */}
+            <div className="roster-header-row" style={{
+                ...ROW_STYLE, fontWeight: 'bold',
+                border: '2px solid var(--border-color, #ddd)',
+                fontSize: '0.80em',
+                color: 'var(--color-text-muted, #666)',
+                textTransform: 'uppercase'
+            }}>
 
+                {enableSelection && <div style={{ ...COL_WIDTHS.select, textAlign: 'left' }}>Select</div>}
+                <div style={{ ...COL_WIDTHS.fleetFlag, textAlign: 'center' }}></div>
+                <div style={{ ...COL_WIDTHS.type, textAlign: 'center' }}>Type</div>
+                <div style={{ ...COL_WIDTHS.name, textAlign: 'left' }}>Name</div>
+                <div style={{ ...COL_WIDTHS.nation, textAlign: 'center' }}>Nation</div>
+                <div style={{ ...COL_WIDTHS.year, textAlign: 'center' }}>Year</div>
+                <div style={{ ...COL_WIDTHS.hp, textAlign: 'center' }}>HP</div>
+                <div style={{ ...COL_WIDTHS.fp, textAlign: 'center' }}>FP</div>
+                <div style={{ ...COL_WIDTHS.tp, textAlign: 'center' }}>TP</div>
+                <div style={{ ...COL_WIDTHS.aa, textAlign: 'center' }}>AA</div>
+                <div style={{ ...COL_WIDTHS.armor, textAlign: 'center' }}>Armor</div>
+                <div style={{ ...COL_WIDTHS.speed, textAlign: 'center' }}>Speed</div>
+            </div>
             {/* Table Section */}
             {filteredRoster.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '30px', color: 'var(--color-text-muted, #888)' }}>
                     No ships matching this filter.
                 </div>
             ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', overflow: 'auto' }}>
+                <div style={{ display: 'flex', height: '100%', flexDirection: 'column', gap: '1px', overflow: 'auto' }}>
 
-                    {/* Header Row */}
-                    <div className="roster-header-row" style={{ ...ROW_STYLE, fontWeight: 'bold', borderBottom: '2px solid var(--border-color, #ddd)', marginBottom: '8px', fontSize: '0.80em', color: 'var(--color-text-muted, #666)', textTransform: 'uppercase' }}>
-                        {enableSelection && <div style={{ ...COL_WIDTHS.select, textAlign: 'left' }}>Select</div>}
-                        <div style={{ ...COL_WIDTHS.type, textAlign: 'center' }}>Type</div>
-                        <div style={{ ...COL_WIDTHS.name, textAlign: 'left' }}>Name</div>
-                        <div style={{ ...COL_WIDTHS.nation, textAlign: 'center' }}>Nation</div>
-                        <div style={{ ...COL_WIDTHS.year, textAlign: 'center' }}>Year</div>
-                        <div style={{ ...COL_WIDTHS.hp, textAlign: 'center' }}>HP</div>
-                        <div style={{ ...COL_WIDTHS.fp, textAlign: 'center' }}>FP</div>
-                        <div style={{ ...COL_WIDTHS.tp, textAlign: 'center' }}>TP</div>
-                        <div style={{ ...COL_WIDTHS.aa, textAlign: 'center' }}>AA</div>
-                        <div style={{ ...COL_WIDTHS.armor, textAlign: 'center' }}>Armor</div>
-                        <div style={{ ...COL_WIDTHS.speed, textAlign: 'center' }}>Speed</div>
-                        <div style={{ ...COL_WIDTHS.range, textAlign: 'center' }}>Range</div>
-                    </div>
 
                     {/* Cards List */}
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '4px' }}>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '1px' }}>
                         {paddedRoster.slice(0, 10).map((ship, idx) => (
                             ship ? (
                                 <div key={ship.playerShipId} style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
@@ -167,7 +214,6 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
                             )
                         ))}
                     </div>
-
                 </div>
             )}
 
@@ -175,7 +221,6 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
             <div style={{ fontSize: '0.875rem', marginTop: 'auto', paddingTop: '8px', color: 'var(--color-text-muted, #666)' }}>
                 Page {filteredRoster.length === 0 ? 0 : currentPage + 1} of {totalPages} (Scroll to page)
             </div>
-
         </div>
     );
 };
@@ -254,6 +299,11 @@ export const ShipCardRow: React.FC<ShipCardRowProps> = ({
                     />
                 </div>
             )}
+            <div style={{ ...COL_WIDTHS.fleetFlag, textAlign: 'start', fontWeight: 'bold' }}>
+                {shipCardData.assignedFleetNumber != null && (
+                    <p style={{ color: 'cyan' }}>F{shipCardData.assignedFleetNumber + 1}</p>
+                )}
+            </div>
 
             {/* Type */}
             <div className="badge" style={{ ...COL_WIDTHS.type, textAlign: 'center', fontSize: '0.9em', color: 'var(--color-text-muted, inherit)' }}>
@@ -284,7 +334,10 @@ export const ShipCardRow: React.FC<ShipCardRowProps> = ({
             <div style={{ ...COL_WIDTHS.aa, textAlign: 'center' }}>{shipCardData.currentAa}</div>
             <div style={{ ...COL_WIDTHS.armor, textAlign: 'center' }}>{shipCardData.currentArmor}</div>
             <div style={{ ...COL_WIDTHS.speed, textAlign: 'center' }}>{shipCardData.speed}</div>
-            <div style={{ ...COL_WIDTHS.range, textAlign: 'center' }}>{shipCardData.range}</div>
+            <div style={{ ...COL_WIDTHS.currentHP, textAlign: 'center' }}><HealthBar currentHp={shipCardData.currentHp} maxHp={shipCardData.maxHp} showText={false}
+            />
+                {/* {shipCardData.range} */}
+            </div>
 
             {/* Lock Indicators */}
             <div className="lock-indicators" style={{ display: 'flex', gap: '3px', fontSize: '0.75em' }}>
