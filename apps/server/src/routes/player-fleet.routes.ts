@@ -3,17 +3,6 @@ import { db } from "../db/client";
 import { eq } from "drizzle-orm";
 import { PlayerFleetService } from "../services/fleet.service";
 
-interface GetActiveEquipmentPathRequest {
-    Params: {
-        playerShipId: number;
-    };
-}
-interface GetActiveEquipmentQueryRequest {
-    Querystring: {
-        playerShipId: number;
-    };
-}
-
 interface PlayerFleetNameRenameRequest {
     Params: {
         playerFleetId: number;
@@ -21,6 +10,19 @@ interface PlayerFleetNameRenameRequest {
     Body: {
         newName: string;
     };
+}
+
+export interface FleetModificationPayload {
+        targetFleetId: number;       // Fleet receiving the moving ship
+        movingShipId: number;        // Ship being moved
+        toSlotIndex: number;         // Slot index in target fleet (0-5)
+
+        // Optional fields for swaps or existing slot moves
+        fromSlotIndex?: number;      // Original slot index (0-5)
+        swappingShipId?: number;     // Ship currently sitting in toSlotIndex (if slot is occupied)}
+}
+export interface PlayerFleetMemberModificationRequest {
+    Body: FleetModificationPayload
 }
 
 export async function playerFleetRoutes(fastify: FastifyInstance) {
@@ -79,6 +81,48 @@ export async function playerFleetRoutes(fastify: FastifyInstance) {
         }
     );
 
+    fastify.post<PlayerFleetMemberModificationRequest>(
+        "/api/player/fleet-modification",
+        {
+            preHandler: [fastify.authenticate],
+            schema: {
+                body: {
+                    type: "object",
+                    required: ["playerFleetId", "playerShipId", "toFleetSlotId"],
+                    properties: {
+                        targetFleetId: { type: "integer" },
+                        movingShipId: { type: "integer" },
+                        toSlotIndex: { type: "integer", minimum: 0, maximum: 5 },
+                        fromSlotIndex: { type: "integer", minimum: 0, maximum: 5 },
+                        swappingShipId: { type: "integer" },
+                    },
+                }
+            }
+        },
+        async (request, reply) => {
+            const userId = request.user.id;
+            try {
+                const result = await playerFleetService.modifyFleetMember(userId, request.body);
+
+                return reply.send({
+                    success: true,
+                    data: result,
+                });
+            } catch (err: any) {
+                request.log.error(err);
+
+                // Handle known business rule errors (e.g., Flagship lock in Fleet 1)
+                const statusCode = err.statusCode || 400;
+                return reply.status(statusCode).send({
+                    success: false,
+                    message: err.message || "Failed to update fleet configuration.",
+                });
+
+            }
+        }
+    )
+
+
     fastify.post<PlayerFleetNameRenameRequest>(
         "/api/player/rename-fleet/:playerFleetId",
         {
@@ -106,11 +150,11 @@ export async function playerFleetRoutes(fastify: FastifyInstance) {
             const { newName } = request.body;         // Fully typed as a string
             console.log(playerFleetId)
             try {
-                const success = await playerFleetService.renameFleet(userId,playerFleetId,newName)
-                if (success){
+                const success = await playerFleetService.renameFleet(userId, playerFleetId, newName)
+                if (success) {
                     return reply.send({ success: success, message: `Successfully renamed fleet to ${newName}` });
                 }
-                return reply.send({success:false, message: `Failed to rename fleet to ${newName}`})
+                return reply.send({ success: false, message: `Failed to rename fleet to ${newName}` })
 
             } catch (error: any) {
                 request.log.error(error, `Failed to rename fleet ${playerFleetId} for user ${userId}`);

@@ -212,7 +212,14 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
             setTimeout(() => setRenameFailed(false), 1500);
         }
     };
+    // 1. Check how many non-null ships are in Fleet 1 (index 0)
+    const fleet1Slots = fleets[0]?.slots?.filter((slot): slot is PlayerRosterEntry => slot !== null) || [];
+    const isFleet1SingleShip = fleet1Slots.length === 1;
 
+    // 2. If Fleet 1 has only 1 ship, target its ID for disabling
+    const disabledShipIds = isFleet1SingleShip ? [fleet1Slots[0].playerShipId] : [];
+
+    console.log(disabledShipIds)
 
     if (isLoading) {
         return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Fleets...</div>;
@@ -344,42 +351,47 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                     minHeight: 0, // Critical for grid items to shrink/grow inside flex container
                     marginTop: '16px'
                 }}>
-                    {normalizedSlots.map((shipData, index) => (
+                    {(() => {
+                    const firstEmptyIndex = normalizedSlots.findIndex((slot) => slot === null);
+
+                    return normalizedSlots.map((shipData, index) => (
                         <FleetOrganizerShipCard
                             key={shipData?.id ?? `empty-slot-${index}`}
                             shipData={shipData}
                             slotIndex={index}
-                            callbackFunction1={handleSelectShip}
-                            callbackfunction2={() => shipData && handleActionTwo(shipData)}
+                            isFirstEmptySlot={index === firstEmptyIndex} // <--- Pass true only for the first null slot
+                            InfoFunctionCallback={handleSelectShip}
+                            // callbackfunction2={() => shipData && handleActionTwo(shipData)}
                             onSwapClick={() => handleSwapClick(index)}
                         />
-                    ))}
+                    ));
+                })()}
                 </div>
             </div>
             {/* {isShipSelectionPanelOpen && ( */}
-                <div onClick={() => setIsShipSelectionPanelOpen(false)} // Optional: click backdrop to close
-                    style={{
-                        position: 'fixed',
-                        inset: '0',
-                        width: '100%',
-                        height: '100%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 99999,
-                        margin: 0,
-                        padding: 0,
-                        boxSizing: 'border-box',
-                        // Smoothly fade backdrop in/out alongside the panel
-                        opacity: isShipSelectionPanelOpen ? 1 : 0,
-                        pointerEvents: isShipSelectionPanelOpen ? 'auto' : 'none',
-                        transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                    }}>
+            <div onClick={() => setIsShipSelectionPanelOpen(false)} // Optional: click backdrop to close
+                style={{
+                    position: 'fixed',
+                    inset: '0',
+                    width: '100%',
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 99999,
+                    margin: 0,
+                    padding: 0,
+                    boxSizing: 'border-box',
+                    // Smoothly fade backdrop in/out alongside the panel
+                    opacity: isShipSelectionPanelOpen ? 1 : 0,
+                    pointerEvents: isShipSelectionPanelOpen ? 'auto' : 'none',
+                    transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+                }}>
 
 
-                    <div 
+                <div
                     onClick={(e) => e.stopPropagation()} // Prevent backdrop click from closing when clicking inside panel
-                        style={{
+                    style={{
                         position: 'fixed',
                         top: '0',
                         bottom: '0',
@@ -397,17 +409,18 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                         zIndex: '1000',
                     }}
 
-                    >
+                >
 
-                        <ShipRosterTable
-                            roster={playerRoster}
-                            enableSelection={false} // Hides checkboxes and select column header
-                            ignoreLock={true}       // Allows clicking locked ships to inspect them
-                            onShipClick={(ship: React.SetStateAction<PlayerRosterEntry | null>) => setActiveOverlayShip(ship)}
-                        />
-                    </div>
-
+                    <ShipRosterTable
+                        roster={playerRoster}
+                        enableSelection={false} // Hides checkboxes and select column header
+                        ignoreLock={true}       // Allows clicking locked ships to inspect them
+                        disabledShipIds={disabledShipIds} // <--- Prevent clicking the last Fleet 1 flagship
+                        onShipClick={(ship: React.SetStateAction<PlayerRosterEntry | null>) => setActiveOverlayShip(ship)}
+                    />
                 </div>
+
+            </div>
             {/* )} */}
         </>
     );
@@ -420,8 +433,9 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
 interface FleetOrganizerShipCardProps {
     shipData: PlayerRosterEntry | null;
     slotIndex: number;
-    callbackFunction1: (shipId: number) => void;
-    callbackfunction2: () => void;
+    isFirstEmptySlot?: boolean;
+    InfoFunctionCallback: (shipId: number) => void;
+    // callbackfunction2: () => void;
     onSwapClick: () => void;
 }
 
@@ -432,8 +446,9 @@ import { StarRating } from './components/StarRatingComponent';
 
 export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
     shipData,
-    callbackFunction1,
-    callbackfunction2,
+    isFirstEmptySlot = false,
+    InfoFunctionCallback,
+    // callbackfunction2,
     onSwapClick
 }) => {
 
@@ -450,23 +465,25 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                 borderRadius: '8px',
                 backgroundColor: 'rgba(241, 245, 249, 0.5)'
             }}>
-                <button
-                    onClick={onSwapClick}
-                    style={{
-                        padding: '12px 28px',
-                        fontSize: '1rem',
-                        fontWeight: '600',
-                        color: '#ffffff',
-                        backgroundColor: '#3b82f6',
-                        border: 'none',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
-                        transition: 'background-color 0.2s ease'
-                    }}
-                >
-                    Swap
-                </button>
+                {isFirstEmptySlot && (
+                    <button
+                        onClick={onSwapClick}
+                        style={{
+                            padding: '12px 28px',
+                            fontSize: '1rem',
+                            fontWeight: '600',
+                            color: '#ffffff',
+                            backgroundColor: '#3b82f6',
+                            border: 'none',
+                            borderRadius: '6px',
+                            cursor: 'pointer',
+                            boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
+                            transition: 'background-color 0.2s ease'
+                        }}
+                    >
+                        Swap
+                    </button>
+                )}
             </div>
         );
     }
@@ -581,7 +598,7 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                         }}
                     >
                         <button
-                            onClick={() => callbackFunction1(shipData.id)}
+                            onClick={() => InfoFunctionCallback(shipData.id)}
                             style={{
                                 flex: 1,
                                 padding: '8px 4px',

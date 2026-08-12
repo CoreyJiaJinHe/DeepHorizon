@@ -48,6 +48,8 @@ interface ShipRosterTableProps {
     //This flag is required because ShipDisassemblyPanel uses this very component. 
     //To prevent locked ships from being disassembled, we use this flag.
     ignoreLock?: boolean;
+    //This flag is to prevent certain ships from being removed from fleets (flagship in Fleet 1 if it is the last ship)
+    disabledShipIds?: number[]; 
 }
 export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
     roster,
@@ -55,6 +57,7 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
     enableSelection = false,
     selectedShipIds = [],
     ignoreLock = false,
+    disabledShipIds= [],
 }) => {
     const allFilterKeys = Object.keys(SHIP_FILTER_GROUPS) as Exclude<FilterCategory, "ALL">[];
     const [activeFilters, setActiveFilters] = useState<Exclude<FilterCategory, "ALL">[]>(allFilterKeys);
@@ -205,6 +208,7 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
                                         shipData={ship}
                                         enableSelection={enableSelection}
                                         isSelected={selectedShipIds.includes(ship.playerShipId)}
+                                        isDisabled={disabledShipIds?.includes(ship.playerShipId)} 
                                         ignoreLock={ignoreLock}
                                         onClick={onShipClick}
                                     />
@@ -233,6 +237,8 @@ interface ShipCardRowProps {
     isSelected?: boolean;
     // Optional override if locks shouldn't block modal clicks
     ignoreLock?: boolean;
+    //Optional override to prevent ships from being removed from Fleet 1 if it is the last ship in the fleet
+    isDisabled?:boolean;
 }
 
 
@@ -242,13 +248,14 @@ export const ShipCardRow: React.FC<ShipCardRowProps> = ({
     enableSelection = false,
     isSelected = false,
     ignoreLock = false,
+    isDisabled = false,
 }) => {
     // 1. Enforce constraints: Block if ship itself is locked OR if any equipped gear is locked
     const equipmentList = shipData?.equipment || [];
     const hasLockedEquipment = equipmentList.some((item) => item.isLocked);
 
-    // If ignoreLock is true, clicking is allowed regardless of locks (e.g. for inspection modals)
-    const isProtected = !ignoreLock && (shipData.isLocked || hasLockedEquipment);
+    // Lock if disabled flag is explicitly set, OR if ship/gear locked (unless ignoreLock bypasses locks)
+    const isProtected = isDisabled || (!ignoreLock && (shipData.isLocked || hasLockedEquipment));
 
 
     // 2. Convert keys to abbreviated versions
