@@ -87,13 +87,6 @@ documentationAliases.forEach(path => {
 });
 
 
-
-
-// await server.register(swaggerUi, {
-//   routePrefix: "/docs",
-// });
-
-
 // 3. Register Auth Plugin
 // This registers the 'authenticate' hook and ensures cookie parsing is ready for auth routes
 await server.register(authPlugin);

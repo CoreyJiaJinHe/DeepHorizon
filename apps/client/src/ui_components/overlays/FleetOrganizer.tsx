@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { PlayerRoster, PlayerRosterEntry } from '@deephorizon/shared';
 import { ShipRosterTable } from './components/ShipRosterTable';
-
+import { ShipInfoPanel } from './components/ShipInfoPanel'
 
 interface FleetOrganizerProps {
     apiUrl: string;
@@ -29,6 +29,8 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
     const [activeOverlayShip, setActiveOverlayShip] = useState<PlayerRosterEntry | null>(null);
+    const [isShipInfoPanelOpen, setIsShipInfoPanelOpen] = useState<boolean>(false);
+
     const [isShipSelectionPanelOpen, setIsShipSelectionPanelOpen] = useState<boolean>(false);
     const [targetSwapSlot, setTargetSwapSlot] = useState<number | null>(null);
 
@@ -47,11 +49,23 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     const normalizedSlots: (PlayerRosterEntry | null)[] = Array.from({ length: SLOT_COUNT }, (_, i) => rawSlots[i] ?? null);
 
     const handleSelectShip = (shipId: number) => {
+        //This should open the extended info panel
         console.log('Selected ship ID:', shipId);
     };
 
-    const handleActionTwo = (shipData: PlayerRosterEntry) => {
-        console.log('Secondary callback triggered for ship:', shipData);
+    const handleOpenInfoShipPanel = (ship: PlayerRosterEntry) => {
+        setActiveOverlayShip(ship);
+
+        requestAnimationFrame(() => {
+            setIsShipInfoPanelOpen(true);
+        });
+    };
+
+    const handleCloseInfoShipPanel = () => {
+        setIsShipInfoPanelOpen(false);
+        setTimeout(() => {
+            setActiveOverlayShip(null);
+        }, 400);
     };
 
     const handleSwapClick = (slotIndex: number) => {
@@ -352,24 +366,26 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                     marginTop: '16px'
                 }}>
                     {(() => {
-                    const firstEmptyIndex = normalizedSlots.findIndex((slot) => slot === null);
+                        const firstEmptyIndex = normalizedSlots.findIndex((slot) => slot === null);
 
-                    return normalizedSlots.map((shipData, index) => (
-                        <FleetOrganizerShipCard
-                            key={shipData?.id ?? `empty-slot-${index}`}
-                            shipData={shipData}
-                            slotIndex={index}
-                            isFirstEmptySlot={index === firstEmptyIndex} // <--- Pass true only for the first null slot
-                            InfoFunctionCallback={handleSelectShip}
-                            // callbackfunction2={() => shipData && handleActionTwo(shipData)}
-                            onSwapClick={() => handleSwapClick(index)}
-                        />
-                    ));
-                })()}
+                        return normalizedSlots.map((shipData, index) => (
+                            <FleetOrganizerShipCard
+                                key={shipData?.id ?? `empty-slot-${index}`}
+                                shipData={shipData}
+                                slotIndex={index}
+                                isFirstEmptySlot={index === firstEmptyIndex} // <--- Pass true only for the first null slot
+                                InfoFunctionCallback={handleSelectShip}
+                                // callbackfunction2={() => shipData && handleOpenInfoShipPanel(shipData)}
+                                onSwapClick={() => handleSwapClick(index)}
+                            />
+                        ));
+                    })()}
                 </div>
             </div>
-            {/* {isShipSelectionPanelOpen && ( */}
-            <div onClick={() => setIsShipSelectionPanelOpen(false)} // Optional: click backdrop to close
+            <div onClick={() => {
+                setIsShipSelectionPanelOpen(false)
+                setIsShipInfoPanelOpen(false);
+            }} // Optional: click backdrop to close
                 style={{
                     position: 'fixed',
                     inset: '0',
@@ -378,7 +394,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    zIndex: 99999,
+                    zIndex: 1000,
                     margin: 0,
                     padding: 0,
                     boxSizing: 'border-box',
@@ -387,8 +403,6 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                     pointerEvents: isShipSelectionPanelOpen ? 'auto' : 'none',
                     transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
                 }}>
-
-
                 <div
                     onClick={(e) => e.stopPropagation()} // Prevent backdrop click from closing when clicking inside panel
                     style={{
@@ -416,8 +430,33 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                         enableSelection={false} // Hides checkboxes and select column header
                         ignoreLock={true}       // Allows clicking locked ships to inspect them
                         disabledShipIds={disabledShipIds} // <--- Prevent clicking the last Fleet 1 flagship
-                        onShipClick={(ship: React.SetStateAction<PlayerRosterEntry | null>) => setActiveOverlayShip(ship)}
+                        onShipClick={(ship) => handleOpenInfoShipPanel(ship)}
                     />
+
+                </div>
+
+                <div
+                    onClick={(e) => {
+                        e.stopPropagation(); // Stops event from reaching Backdrop 1
+                        setIsShipInfoPanelOpen(false); // Closes ONLY ShipInfoPanel
+                    }}
+                    style={{
+                        position: 'fixed',
+                        inset: '0',
+                        zIndex: 1001,
+                        transform: isShipInfoPanelOpen ? 'translateX(0)' : 'translateX(100%)',
+                        transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+                    }}
+                >
+                    {activeOverlayShip != null && (
+                        <ShipInfoPanel
+                            shipData={activeOverlayShip}
+                            modifyFleetCallback={function (shipId: number): void {
+                                throw new Error('Function not implemented.');
+                            }}
+                            callbackfunction2={undefined}
+                        />
+                    )}
                 </div>
 
             </div>

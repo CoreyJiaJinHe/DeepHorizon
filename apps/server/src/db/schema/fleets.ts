@@ -46,7 +46,8 @@ export const fleetMembers = pgTable(
     {
         id: serial("id").primaryKey(),
         fleetId: integer("fleet_id").notNull().references(() => fleets.id, { onDelete: "cascade" }),
-        rosterEntryId: integer("roster_entry_id").notNull().references(() => rosterEntries.id, { onDelete: "cascade" }),
+        //Can be null.
+        rosterEntryId: integer("roster_entry_id").references(() => rosterEntries.id, { onDelete: "set null"}),
         slotIndex: integer("slot_index").notNull(),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     },

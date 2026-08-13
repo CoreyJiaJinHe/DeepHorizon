@@ -506,43 +506,45 @@ export class PlayerFleetService {
     ) {
         return await db.transaction(async (tx) => {
             // 1. Verify fleet ownership
-        const fleet = await tx.query.fleets.findFirst({
-            where: and(eq(fleets.id, fleetId), eq(fleets.userId, userId)),
-        });
-        if (!fleet) throw new Error("Fleet not found or unauthorized.");
-
-        // 2. Enforce Fleet 1 Flagship Rule
-        if (fleet.fleetNumber === 1) {
-            const fleet1Members = await tx.query.fleetMembers.findMany({
-                where: eq(fleetMembers.fleetId, fleetId),
+            const fleet = await tx.query.fleets.findFirst({
+                where: and(eq(fleets.id, fleetId), eq(fleets.userId, userId)),
             });
-            if (fleet1Members.length <= 1) {
-                throw new Error("Cannot remove the last flagship from Fleet 1.");
+            if (!fleet) throw new Error("Fleet not found or unauthorized.");
+
+            // 2. Fetch all slots for this fleet ordered by slotIndex
+            const slots = await tx.query.fleetMembers.findMany({
+                where: eq(fleetMembers.fleetId, fleetId),
+                orderBy: (members, { asc }) => [asc(members.slotIndex)],
+            });
+
+            // Find the index of the slot holding the ship to remove
+            const targetIndex = slots.findIndex(
+                (s) => s.rosterEntryId === rosterEntryIdToRemove
+            );
+
+            if (targetIndex === -1) {
+                throw new Error("Specified member was not found in this fleet.");
             }
-        }
 
-        // 3. Delete ONLY the target ship assignment
-        const deleted = await tx
-            .delete(fleetMembers)
-            .where(
-                and(
-                    eq(fleetMembers.fleetId, fleetId),
-                    eq(fleetMembers.rosterEntryId, rosterEntryIdToRemove)
-                )
-            )
-            .returning();
+            // 3. Shift rosterEntryIds left starting from the removed index
+            for (let i = targetIndex; i < slots.length - 1; i++) {
+                const nextRosterId = slots[i + 1].rosterEntryId;
+                await tx
+                    .update(fleetMembers)
+                    .set({ rosterEntryId: nextRosterId })
+                    .where(eq(fleetMembers.id, slots[i].id));
+            }
 
-        if (deleted.length === 0) {
-            throw new Error("Specified member was not found in this fleet.");
-        }
-
-            // 4. Re-index remaining fleet members in-place using the helper
-            await this.compactFleetSlots(tx, fleetId);
+            // 4. Clear the last occupied slot (set rosterEntryId to NULL)
+            const lastSlot = slots[slots.length - 1];
+            await tx
+                .update(fleetMembers)
+                .set({ rosterEntryId: null })
+                .where(eq(fleetMembers.id, lastSlot.id));
 
             return {
                 success: true,
                 removedRosterEntryId: rosterEntryIdToRemove,
-                remainingCount: remainingMembers.length,
             };
         });
     }
