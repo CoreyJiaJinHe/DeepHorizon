@@ -2,6 +2,7 @@ import { FastifyInstance } from "fastify";
 import { db } from "../db/client";
 import { eq } from "drizzle-orm";
 import { PlayerFleetService } from "../services/fleet.service";
+import { PlayerRosterService } from '../services/player-roster.service';
 
 interface PlayerFleetNameRenameRequest {
     Params: {
@@ -11,22 +12,19 @@ interface PlayerFleetNameRenameRequest {
         newName: string;
     };
 }
-
 export interface FleetModificationPayload {
-        targetFleetId: number;       // Fleet receiving the moving ship
+        targetFleetId: number | null;       // Fleet receiving the moving ship
+        targetFleetNumber: number;
         movingShipId: number;        // Ship being moved
         toSlotIndex: number;         // Slot index in target fleet (0-5)
-
-        // Optional fields for swaps or existing slot moves
-        fromSlotIndex?: number;      // Original slot index (0-5)
-        swappingShipId?: number;     // Ship currently sitting in toSlotIndex (if slot is occupied)}
 }
 export interface PlayerFleetMemberModificationRequest {
     Body: FleetModificationPayload
 }
 
 export async function playerFleetRoutes(fastify: FastifyInstance) {
-    const playerFleetService = new PlayerFleetService()
+    const playerRosterService = new PlayerRosterService()
+    const playerFleetService = new PlayerFleetService(playerRosterService)
     /**
      * GET /api/player/get-player-fleets
      * Get all the player fleets
@@ -88,13 +86,12 @@ export async function playerFleetRoutes(fastify: FastifyInstance) {
             schema: {
                 body: {
                     type: "object",
-                    required: ["playerFleetId", "playerShipId", "toFleetSlotId"],
+                    required: ["movingShipId", "toSlotIndex"],
                     properties: {
-                        targetFleetId: { type: "integer" },
+                        targetFleetId: { type: "integer", nullable: true },
+                        targetFleetNumber: { type: "integer", minimum: 1, maximum: 10},
                         movingShipId: { type: "integer" },
                         toSlotIndex: { type: "integer", minimum: 0, maximum: 5 },
-                        fromSlotIndex: { type: "integer", minimum: 0, maximum: 5 },
-                        swappingShipId: { type: "integer" },
                     },
                 }
             }

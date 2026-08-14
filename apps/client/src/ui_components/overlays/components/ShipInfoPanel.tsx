@@ -4,13 +4,13 @@ import styles from './ShipInfoPanel.module.css'
 import { type PlayerRoster, type PlayerRosterEntry } from '@deephorizon/shared'
 import { StarRating } from './StarRatingComponent'
 import { HealthBar } from './HealthBarComponent'
-interface ShipInfoPanelExtendedProps {
+interface ShipInfoPanelProps {
     shipData: PlayerRosterEntry | null,
-    modifyFleetCallback: (shipId: number) => void
+    modifyFleetCallback: (ship: PlayerRosterEntry) => void
     callbackfunction2: any
 }
 
-export const ShipInfoPanel: React.FC<ShipInfoPanelExtendedProps> = ({ shipData, modifyFleetCallback, callbackfunction2 }) => {
+export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFleetCallback, callbackfunction2 }) => {
     console.log("This is shipinfopanel:", shipData)
 
     const [imageError, setImageError] = useState(false);
@@ -110,6 +110,13 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelExtendedProps> = ({ shipData, 
 
                 {/* Equipment Slots */}
                 <div className={styles.ShipInfoPanelEquipmentSlotsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {[...(shipData?.equipment ?? [])]
+                    .sort((a, b) => a.slotIndex - b.slotIndex)
+                    .map((slot) => (
+                        <div key={slot.slotIndex}>
+                            {slot.template != null && slot.template.name}
+                        </div>
+                    ))}
                 </div>
 
                 {/* Basic Stats & Resources */}
@@ -122,7 +129,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelExtendedProps> = ({ shipData, 
 
                 {/* Swap Button */}
                 <button className={styles.ShipInfoPanelSwapButton}
-                    onClick={() => modifyFleetCallback}
+                    onClick={() => modifyFleetCallback(shipData)}
                     style={{
                         width: '100%',
                         padding: '10px 16px',

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { PlayerRoster, PlayerRosterEntry } from '@deephorizon/shared';
 import { ShipRosterTable } from './components/ShipRosterTable';
 import { ShipInfoPanel } from './components/ShipInfoPanel'
+import { ShipInfoPanelExtended } from './components/ShipInfoPanelExtended'
 
 interface FleetOrganizerProps {
     apiUrl: string;
@@ -30,6 +31,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     const [error, setError] = useState<string | null>(null);
     const [activeOverlayShip, setActiveOverlayShip] = useState<PlayerRosterEntry | null>(null);
     const [isShipInfoPanelOpen, setIsShipInfoPanelOpen] = useState<boolean>(false);
+    const [isShipInfoPanelExtendedOpen, setIsShipInfoPanelExtendedOpen] = useState<boolean>(false);
 
     const [isShipSelectionPanelOpen, setIsShipSelectionPanelOpen] = useState<boolean>(false);
     const [targetSwapSlot, setTargetSwapSlot] = useState<number | null>(null);
@@ -48,10 +50,78 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     const rawSlots = fleets[currentFleetIndex]?.slots || [];
     const normalizedSlots: (PlayerRosterEntry | null)[] = Array.from({ length: SLOT_COUNT }, (_, i) => rawSlots[i] ?? null);
 
-    const handleSelectShip = (shipId: number) => {
-        //This should open the extended info panel
-        console.log('Selected ship ID:', shipId);
+    const handleFleetModification = async (movingShip: PlayerRosterEntry) => {
+        console.log("TargetSwapSlot", targetSwapSlot)
+        // targetSwapSlot represents the destination slotIndex clicked by the user
+        if (targetSwapSlot === null) return;
+
+        // Find the currently active fleet based on your tab/index
+        const activeFleet = fleets[currentFleetIndex];
+
+        // Map your states to the backend payload
+        const payload = {
+            // If the fleet already exists in the DB, send its id. Otherwise, null.
+            targetFleetId: activeFleet?.id ?? null,
+
+            // Fleet numbers are 1-indexed (Fleet 1, Fleet 2, etc.)
+            targetFleetNumber: currentFleetIndex +1,
+
+            // The unique database ID of the ship being moved/added
+            movingShipId: movingShip.playerShipId,
+
+            // The destination slot index (0 to 5)
+            toSlotIndex: targetSwapSlot,
+        };
+        console.log("The Payload", payload)
+        
+        try {
+            setIsLoading(true);
+            setError(null);
+
+            const response = await fetch(`${apiUrl}/api/player/fleet-modification`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                credentials: 'include',
+                body: JSON.stringify(payload),
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || 'Failed to modify fleet.');
+            }
+
+            // TODO: Trigger your data re-fetch function here (e.g., fetchFleetAndRosterData()) 
+            // so the UI updates to reflect the new backend state.
+            await fetchPlayerFleets();
+            // Reset your modal/slot selection state on success
+            setIsShipSelectionPanelOpen(false);
+            setTargetSwapSlot(null);
+
+        } catch (err: any) {
+            console.error('Fleet modification error:', err);
+            setError(err.message || 'An unexpected error occurred.');
+        } finally {
+            setIsLoading(false);
+        }
     };
+
+    const handleSelectShip = (ship: PlayerRosterEntry | null) => {
+        //This should open the extended info panel
+        if (ship) {
+            console.log('Selected ship ID:', ship.id);
+            handleOpenInfoShipPanelExtended(ship)
+        }
+    };
+    const handleOpenInfoShipPanelExtended = (ship: PlayerRosterEntry) => {
+        setActiveOverlayShip(ship);
+
+        requestAnimationFrame(() => {
+            setIsShipInfoPanelExtendedOpen(true);
+        });
+    }
 
     const handleOpenInfoShipPanel = (ship: PlayerRosterEntry) => {
         setActiveOverlayShip(ship);
@@ -60,8 +130,13 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
             setIsShipInfoPanelOpen(true);
         });
     };
-
-    const handleCloseInfoShipPanel = () => {
+    const handleCloseShipInfoPanelExtended = () => {
+        setIsShipInfoPanelExtendedOpen(false);
+        setTimeout(() => {
+            setActiveOverlayShip(null);
+        }, 400);
+    }
+    const handleCloseShipInfoPanel = () => {
         setIsShipInfoPanelOpen(false);
         setTimeout(() => {
             setActiveOverlayShip(null);
@@ -69,16 +144,13 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     };
 
     const handleSwapClick = (slotIndex: number) => {
-        console.log('Attempting Swap Click')
-        console.log(isShipSelectionPanelOpen)
+        console.log('Attempting Swap Click', isShipSelectionPanelOpen)
         setIsShipSelectionPanelOpen(true);
         setTargetSwapSlot(slotIndex);
     };
     const [unlockedFleetCount, setUnlockedFleetCount] = useState<number>(1);
-    useEffect(() => {
-        // Only run fetch when the overlay is actually active/visible
-        console.log('[FleetOrganizer] useEffect triggered. Target API URL:', apiUrl);
-        const fetchPlayerFleets = async () => {
+
+    const fetchPlayerFleets = async () => {
             setIsLoading(true);
             setError(null);
             try {
@@ -120,6 +192,11 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                 setIsLoading(false);
             }
         };
+
+    useEffect(() => {
+        // Only run fetch when the overlay is actually active/visible
+        console.log('[FleetOrganizer] useEffect triggered. Target API URL:', apiUrl);
+        
         const fetchPlayerUnlockedFleetCount = async () => {
             setIsLoading(true);
             setError(null);
@@ -230,10 +307,23 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     const fleet1Slots = fleets[0]?.slots?.filter((slot): slot is PlayerRosterEntry => slot !== null) || [];
     const isFleet1SingleShip = fleet1Slots.length === 1;
 
-    // 2. If Fleet 1 has only 1 ship, target its ID for disabling
-    const disabledShipIds = isFleet1SingleShip ? [fleet1Slots[0].playerShipId] : [];
+    // 2. Identify the ship currently occupying the target swap slot (if any)
+    const activeFleet = fleets[currentFleetIndex];
+    const targetSlotOccupant = (targetSwapSlot !== null && activeFleet?.slots) 
+        ? activeFleet.slots[targetSwapSlot] 
+        : null;
 
-    console.log(disabledShipIds)
+    // 3. Build the disabled IDs array
+    const disabledShipIds: number[] = [];
+
+    if (isFleet1SingleShip) {
+        disabledShipIds.push(fleet1Slots[0].playerShipId);
+    }
+
+    if (targetSlotOccupant?.playerShipId) {
+        disabledShipIds.push(targetSlotOccupant.playerShipId);
+    }
+    //console.log("Disabled Ships in ShipRosterTable",disabledShipIds)
 
     if (isLoading) {
         return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Fleets...</div>;
@@ -374,18 +464,18 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                                 shipData={shipData}
                                 slotIndex={index}
                                 isFirstEmptySlot={index === firstEmptyIndex} // <--- Pass true only for the first null slot
-                                InfoFunctionCallback={handleSelectShip}
-                                // callbackfunction2={() => shipData && handleOpenInfoShipPanel(shipData)}
+                                InfoFunctionCallback={() => handleSelectShip(shipData)}
                                 onSwapClick={() => handleSwapClick(index)}
                             />
                         ));
                     })()}
                 </div>
             </div>
-            <div onClick={() => {
-                setIsShipSelectionPanelOpen(false)
-                setIsShipInfoPanelOpen(false);
-            }} // Optional: click backdrop to close
+            <div className="closable-overlay"
+                onClick={() => {
+                    setIsShipSelectionPanelOpen(false)
+                    setIsShipInfoPanelOpen(false);
+                }} // Optional: click backdrop to close
                 style={{
                     position: 'fixed',
                     inset: '0',
@@ -434,11 +524,10 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                     />
 
                 </div>
-
                 <div
                     onClick={(e) => {
                         e.stopPropagation(); // Stops event from reaching Backdrop 1
-                        setIsShipInfoPanelOpen(false); // Closes ONLY ShipInfoPanel
+                        handleCloseShipInfoPanel(); // Closes ONLY ShipInfoPanel
                     }}
                     style={{
                         position: 'fixed',
@@ -451,16 +540,32 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                     {activeOverlayShip != null && (
                         <ShipInfoPanel
                             shipData={activeOverlayShip}
-                            modifyFleetCallback={function (shipId: number): void {
-                                throw new Error('Function not implemented.');
-                            }}
+                            modifyFleetCallback={handleFleetModification}
                             callbackfunction2={undefined}
                         />
                     )}
                 </div>
-
             </div>
-            {/* )} */}
+            <div
+                onClick={(e) => {
+                    e.stopPropagation(); // Stops event from reaching Backdrop 1
+                    handleCloseShipInfoPanelExtended(); // Closes ONLY ShipInfoPanel
+                }}
+                style={{
+                    position: 'fixed',
+                    inset: '0',
+                    zIndex: 1002,
+                    pointerEvents: isShipInfoPanelExtendedOpen ? 'auto' : 'none',
+                    transform: isShipInfoPanelExtendedOpen ? 'translateX(0)' : 'translateX(100%)',
+                    transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+                }}
+            >
+                {activeOverlayShip != null && (
+                    <ShipInfoPanelExtended
+                        shipData={activeOverlayShip}
+                    />
+                )}
+            </div>
         </>
     );
 };
@@ -473,7 +578,7 @@ interface FleetOrganizerShipCardProps {
     shipData: PlayerRosterEntry | null;
     slotIndex: number;
     isFirstEmptySlot?: boolean;
-    InfoFunctionCallback: (shipId: number) => void;
+    InfoFunctionCallback: (ship: PlayerRosterEntry) => void;
     // callbackfunction2: () => void;
     onSwapClick: () => void;
 }
@@ -573,7 +678,8 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                             fontSize: '1.5rem',
                             color: '#0f172a',
                         }}>
-                            <p>{shipData.name} Lvl {shipData.level} | <StarRating rating={5} /></p>
+                            <p>{shipData.name} Lvl {shipData.level} | <StarRating rating={shipData.limitBreakCount} /></p>
+                                
                         </span>
                         <div style={{
                             width: '20%',
@@ -637,7 +743,7 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                         }}
                     >
                         <button
-                            onClick={() => InfoFunctionCallback(shipData.id)}
+                            onClick={() => InfoFunctionCallback(shipData)}
                             style={{
                                 flex: 1,
                                 padding: '8px 4px',

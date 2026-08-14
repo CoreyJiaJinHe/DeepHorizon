@@ -27,7 +27,10 @@ export * from './fleets.relations'
 // 3. Roster Entries Relations
 export const rosterEntriesRelations = relations(rosterEntries, ({ one, many }) => ({
     // The key here is singular: 'fleetMember'
-    fleetMember: one(fleetMembers),
+    fleetMember: one(fleetMembers, {
+        fields: [rosterEntries.id],
+        references: [fleetMembers.rosterEntryId], // Adjust this to match your actual column name in fleet_members
+    }),
     shipTemplate: one(shipTemplates, {
         fields: [rosterEntries.shipTemplateCode],
         references: [shipTemplates.code],

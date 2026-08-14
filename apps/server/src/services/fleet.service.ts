@@ -8,30 +8,32 @@ import {
 import { eq, max, and, sql, inArray, notInArray, asc } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 import { PlayerRoster } from '@deephorizon/shared'
+import { PlayerRosterService } from './player-roster.service';
 
 //Move this into shared later, do the same for the one in player-fleet.routes.ts
-export interface FleetModificationPayload {
-    targetFleetId: number;       // Fleet receiving the moving ship
-    movingShipId: number;        // Ship being moved
-    toSlotIndex: number;         // Slot index in target fleet (0-5)
+// export interface FleetModificationPayload {
+//     targetFleetId: number;       // Fleet receiving the moving ship
+//     movingShipId: number;        // Ship being moved
+//     toSlotIndex: number;         // Slot index in target fleet (0-5)
 
-    // Optional fields for swaps or existing slot moves
-    fromSlotIndex?: number;      // Original slot index (0-5)
-    swappingShipId?: number;     // Ship currently sitting in toSlotIndex (if slot is occupied)}
-}
+//     // Optional fields for swaps or existing slot moves
+//     fromSlotIndex?: number;      // Original slot index (0-5)
+//     swappingShipId?: number;     // Ship currently sitting in toSlotIndex (if slot is occupied)}
+// }
 
-interface UpdateFleetMembersInput {
-    userId: number;
-    fleetId: number;
-    /**
-     * Array of rosterEntryIds in the exact order desired for slots 0..5.
-     * Nulls represent empty slots (which will be filtered out during compaction).
-     * Example: [12, 45, null, 89, null, null] -> Assigned to slots 0, 1, 2 sequentially.
-     */
-    assignedRosterEntryIds: (number | null)[];
-}
+// interface UpdateFleetMembersInput {
+//     userId: number;
+//     fleetId: number;
+//     /**
+//      * Array of rosterEntryIds in the exact order desired for slots 0..5.
+//      * Nulls represent empty slots (which will be filtered out during compaction).
+//      * Example: [12, 45, null, 89, null, null] -> Assigned to slots 0, 1, 2 sequentially.
+//      */
+//     assignedRosterEntryIds: (number | null)[];
+// }
 
 export class PlayerFleetService {
+    constructor(private playerRosterService: PlayerRosterService) { }
 
     public async renameFleet(userId: number, fleedId: number, newFleetName: string) {
         try {
@@ -51,229 +53,6 @@ export class PlayerFleetService {
             return false;
         }
     }
-    /**
-     * Compacts slots in a fleet to guarantee contiguous indexing (0, 1, 2...).
-     */
-    private async compactFleetSlots(tx: any, fleetId: number) {
-        const remainingMembers = await tx.query.fleetMembers.findMany({
-            where: eq(fleetMembers.fleetId, fleetId),
-            orderBy: (members: { slotIndex: any; }, { asc }: any) => [asc(members.slotIndex)],
-        });
-
-        for (let i = 0; i < remainingMembers.length; i++) {
-            if (remainingMembers[i].slotIndex !== i) {
-                await tx
-                    .update(fleetMembers)
-                    .set({ slotIndex: i })
-                    .where(eq(fleetMembers.id, remainingMembers[i].id));
-            }
-        }
-    }
-
-    /**
-     * Case 1: Unassigned Roster Ship -> Fleet Slot.
-     * Overwrites existing slot occupant in-place if present; inserts new record if empty.
-     */
-    private async assignRosterShip(
-        tx: any,
-        rosterEntryId: number,
-        targetFleetId: number,
-        toSlotIndex: number
-    ) {
-        const occupant = await tx.query.fleetMembers.findFirst({
-            where: and(
-                eq(fleetMembers.fleetId, targetFleetId),
-                eq(fleetMembers.slotIndex, toSlotIndex)
-            ),
-        });
-
-        if (occupant) {
-            await tx
-                .update(fleetMembers)
-                .set({ rosterEntryId })
-                .where(eq(fleetMembers.id, occupant.id));
-        } else {
-            await tx.insert(fleetMembers).values({
-                fleetId: targetFleetId,
-                rosterEntryId,
-                slotIndex: toSlotIndex,
-            });
-        }
-
-        return { type: "ASSIGN_ROSTER", success: true };
-    }
-
-    /**
-     * Case 2: Move Assigned Ship -> Target Slot.
-     * Updates the existing fleetMember record directly to the new fleet and slot.
-     */
-    private async moveAssignedShip(
-        tx: any,
-        movingAssignment: { id: number; fleetId: number; slotIndex: number },
-        targetFleetId: number,
-        toSlotIndex: number
-    ) {
-        const sourceFleetId = movingAssignment.fleetId;
-        // 1. Move the target ship
-        await tx
-            .update(fleetMembers)
-            .set({
-                fleetId: targetFleetId,
-                slotIndex: toSlotIndex,
-            })
-            .where(eq(fleetMembers.id, movingAssignment.id));
-        // 2. Compact source fleet if the ship moved to a different fleet
-        if (sourceFleetId !== targetFleetId) {
-            await this.compactFleetSlots(tx, sourceFleetId);
-        }
-
-        return { type: "MOVE", success: true };
-    }
-
-    /**
-     * Case 3: Swap Two Assigned Ships.
-     * Updates both existing fleetMember records to exchange their fleetId and slotIndex.
-     */
-    private async swapShips(
-        tx: any,
-        movingAssignment: { id: number; fleetId: number; slotIndex: number },
-        swappingAssignment: { id: number; fleetId: number; slotIndex: number },
-        targetFleetId: number,
-        toSlotIndex: number
-    ) {
-        await tx
-            .update(fleetMembers)
-            .set({
-                fleetId: targetFleetId,
-                slotIndex: toSlotIndex,
-            })
-            .where(eq(fleetMembers.id, movingAssignment.id));
-
-        await tx
-            .update(fleetMembers)
-            .set({
-                fleetId: movingAssignment.fleetId,
-                slotIndex: movingAssignment.slotIndex,
-            })
-            .where(eq(fleetMembers.id, swappingAssignment.id));
-
-        return { type: "SWAP", success: true };
-    }
-
-    /**
-     * Flagship Validation Guard.
-     */
-    private async validateFleet1FlagshipRule(
-        tx: any,
-        userId: number,
-        movingFleetId: number,
-        targetFleetId: number
-    ) {
-        if (movingFleetId === targetFleetId) return;
-
-        const fleet1 = await tx.query.fleets.findFirst({
-            where: and(
-                eq(fleets.userId, userId),
-                eq(fleets.fleetNumber, 1)
-            ),
-        });
-
-        if (fleet1 && movingFleetId === fleet1.id) {
-            const fleet1Members = await tx.query.fleetMembers.findMany({
-                where: eq(fleetMembers.fleetId, fleet1.id),
-            });
-
-            if (fleet1Members.length <= 1) {
-                throw new Error(
-                    "Cannot move the last ship out of Fleet 1. Fleet 1 must retain at least one flagship."
-                );
-            }
-        }
-    }
-
-    // --- MAIN CONTROLLER / SERVICE ENTRY POINT ---
-
-    public async modifyFleetMember(userId: number, payload: FleetModificationPayload) {
-        const { targetFleetId, movingShipId, toSlotIndex, swappingShipId } = payload;
-
-        return await db.transaction(async (tx) => {
-            // 1. Verify target fleet ownership
-            const targetFleet = await tx.query.fleets.findFirst({
-                where: and(
-                    eq(fleets.id, targetFleetId),
-                    eq(fleets.userId, userId)
-                ),
-            });
-            if (!targetFleet) throw new Error("Target fleet not found or unauthorized.");
-
-            // 2. Resolve moving ship
-            const movingShip = await tx.query.rosterEntries.findFirst({
-                where: and(
-                    eq(rosterEntries.playerShipId, movingShipId),
-                    eq(rosterEntries.userId, userId)
-                ),
-            });
-            if (!movingShip) throw new Error("Ship to move not found.");
-
-            const movingAssignment = await tx.query.fleetMembers.findFirst({
-                where: eq(fleetMembers.rosterEntryId, movingShip.id),
-            });
-
-            // 3. Flagship validation rule
-            if (movingAssignment) {
-                await this.validateFleet1FlagshipRule(
-                    tx,
-                    userId,
-                    movingAssignment.fleetId,
-                    targetFleetId
-                );
-            }
-
-            // 4. Case A: Explicit Swap
-            if (swappingShipId) {
-                const swappingShip = await tx.query.rosterEntries.findFirst({
-                    where: and(
-                        eq(rosterEntries.playerShipId, swappingShipId),
-                        eq(rosterEntries.userId, userId)
-                    ),
-                });
-                if (!swappingShip) throw new Error("Target swapping ship not found.");
-
-                const swappingAssignment = await tx.query.fleetMembers.findFirst({
-                    where: eq(fleetMembers.rosterEntryId, swappingShip.id),
-                });
-                if (!swappingAssignment) throw new Error("Swapping ship must be assigned to perform a swap.");
-                if (!movingAssignment) throw new Error("Moving ship must be assigned to perform a swap.");
-
-                return await this.swapShips(
-                    tx,
-                    movingAssignment,
-                    swappingAssignment,
-                    targetFleetId,
-                    toSlotIndex
-                );
-            }
-
-            // 5. Case B: Unassigned Roster -> Fleet
-            if (!movingAssignment) {
-                return await this.assignRosterShip(
-                    tx,
-                    movingShip.id,
-                    targetFleetId,
-                    toSlotIndex
-                );
-            }
-
-            // 6. Case C: Direct Move for assigned ship
-            return await this.moveAssignedShip(
-                tx,
-                movingAssignment,
-                targetFleetId,
-                toSlotIndex
-            );
-        });
-    }
-
 
     public async unlockNextFleet(userId: number, customName?: string) {
         return await db.transaction(async (tx) => {
@@ -377,51 +156,102 @@ export class PlayerFleetService {
         });
     }
 
-    public async getUserRosterWithTemplates(userId: number) {
-        const rawRoster = await db.query.rosterEntries.findMany({
-            where: eq(rosterEntries.userId, userId),
-            orderBy: [asc(rosterEntries.playerShipId)],
-            with: {
-                // Assumes your relation is named 'shipTemplate' or 'template'
-                shipTemplate: {
-                    columns: {
-                        shipType: true,
-                        name: true,
-                        rarity: true,
-                        speed: true,
-                        nationality: true,
-                        launchYear: true,
-                    }
-                },
-                fleetMember: {
-                    columns: {}, // Don't leak fleet_members PK or internal columns
-                    with: {
-                        fleet: {
-                            columns: {
-                                fleetNumber: true, // Pull only fleetNumber
-                            },
-                        },
-                    },
-                },
-            },
-        });
+    // public async getUserRosterWithTemplates(userId: number) {
+    // const rawRoster = await db.query.rosterEntries.findMany({
+    //     where: eq(rosterEntries.userId, userId),
+    //     orderBy: [asc(rosterEntries.playerShipId)],
+    //     with: {
+    //         // Assumes your relation is named 'shipTemplate' or 'template'
+    //         shipTemplate: {
+    //             columns: {
+    //                 name: true,
+    //                 nationality: true,
+    //                 shipType: true,
+    //                 launchYear: true,
+    //                 speed: true,
+    //                 totalFuel: true,
+    //                 totalAmmo: true,
+    //                 rarity: true,
+    //                 slotCount: true,
+    //                 maxBonusCapHP: true,
+    //                 capFirepower: true,
+    //                 capTorpedo: true,
+    //                 capAA: true,
+    //                 capArmor: true,
+    //                 capEvasion: true,
+    //                 capASW: true,
+    //                 capLOS: true,
+    //                 capLuck: true,
+    //             }
+    //         },
+    //         equipmentAssignments: {
+    //             columns: {
+    //                 slotIndex: true,
+    //                 planesAllocated: true,
+    //             },
+    //             with: {
+    //                 equipmentInstance: {
+    //                     columns: {
+    //                         id: true,
+    //                         equipmentTemplateCode: true,
+    //                         upgradeLevel: true,
+    //                         isLocked: true,
+    //                     },
+    //                     with: {
+    //                         template: {
+    //                             columns: {
+    //                                 name: true,
+    //                                 baseStats: true,
+    //                                 statMilestones: true,
+    //                                 statMultiplierPerLevel: true,
+    //                             }
+    //                         }
+    //                     }
+    //                 }
+    //             }
+    //         },
+    //         fleetMember: {
+    //             columns: {}, // Don't leak fleet_members PK or internal columns
+    //             with: {
+    //                 fleet: {
+    //                     columns: {
+    //                         fleetNumber: true, // Pull only fleetNumber
+    //                     },
+    //                 },
+    //             },
+    //         },
+    //     },
+    // });
 
-        // Flatten the template fields into the root roster object
-        return rawRoster.map(({ shipTemplate, fleetMember, ...entry }) => ({
-            ...shipTemplate,
-            ...entry, // Entry fields override template fields (e.g. entry.id over template.id)
-            assignedFleetNumber: fleetMember?.fleet?.fleetNumber ?? null,
-        }));
-    }
+    // // Flatten the template fields into the root roster object
+    // return rawRoster.map(({ shipTemplate, fleetMember, equipmentAssignments, ...entry }) => ({
+    //     ...shipTemplate,
+    //     ...entry, // Entry fields override template fields (e.g. entry.id over template.id)
+    //     assignedFleetNumber: fleetMember?.fleet?.fleetNumber ?? null,
+
+    //     equipment: equipmentAssignments.map(assignment => ({
+    //             slotIndex: assignment.slotIndex,
+    //             planesAllocated: assignment.planesAllocated,
+    //             id: assignment.equipmentInstance?.id ?? null,
+    //             code: assignment.equipmentInstance?.equipmentTemplateCode ?? null,
+    //             upgradeLevel: assignment.equipmentInstance?.upgradeLevel ?? null,
+    //             isLocked: assignment.equipmentInstance?.isLocked ?? false,
+    //             template: assignment.equipmentInstance?.template ?? null,
+    //         }))
+    // }));
+    //}
     public async retrieveFleetOrganizerData(userId: number) {
         const [fleetsData, userRoster] = await Promise.all([
             this.retrieveFleets(userId),
-            this.getUserRosterWithTemplates(userId),
+            this.playerRosterService.getPlayerDetailedShipRoster(userId),
         ]);
+        console.log("Fleet Data:")
+        console.log(fleetsData, { depth: null })
 
+        //console.log(userRoster,{ depth: null })
         return {
             fleets: fleetsData,
-            roster: userRoster,
+            roster: userRoster ?? [],
         };
     }
 
@@ -438,116 +268,249 @@ export class PlayerFleetService {
         return allowedFleets;
     }
 
-    // Scenario A: Brand New Fleet
-    //     Condition: No fleet record exists yet.
-    //     Function: createFleetAndInsertFirstMember
-    //     Action: Creates the new fleet and places the ship into slot 0.
-    // Scenario B & C: Target Slot is Empty
-    //     Condition: The fleet exists, but the target slotIndex is unoccupied (whether the fleet is completely empty or just has a vacant slot).
-    //     Function: insertMemberIntoEmptySlot
-    //     Action: Inserts an unassigned bench ship directly into that vacant slot.
-    // Scenario D1: Both Ships Assigned (Swap)
-    //     Condition: Target slot is occupied, and the incoming ship is already assigned to a fleet slot.
-    //     Function: swapFleetMembers
-    //     Action: Swaps the fleet positions of the two assigned ships.
-    // Scenario D2: Target Slot Occupied, Incoming Ship Unassigned (Replace)
-    //     Condition: Target slot is occupied, and the incoming ship is unassigned (on the bench).
-    //     Function: replaceFleetMember
-    //     Action: Evicts the occupant of the target slot and replaces them with the incoming bench ship.
+    /**
+     * Master Controller for modifying fleet assignments.
+     * 
+     * ARCHITECTURE: "Static Slots" / No-Delete Model
+     * This system treats `fleetMembers` database rows as fixed "chairs" (Slot 0, Slot 1, etc.) 
+     * associated with a specific fleet. We strictly avoid deleting rows or modifying the `slotIndex`. 
+     * Instead, fleet movements are handled entirely by updating the `rosterEntryId` 
+     * sitting in the chair.
+     * 
+     * === SCENARIO MAPPING ===
+     * 
+     * --- Insertions & Moves (`assignToEmptySlot`) ---
+     * - Scenario A: Ship added to a brand new fleet. 
+     *      (Handled in `modifyFleetMember` by creating the fleet record, then routing to `assignToEmptySlot`).
+     * - Scenario B: Bench ship added to an existing fleet into an empty slot.
+     * - Scenario C: Bench ship added to a wholly vacant existing fleet.
+     * - Scenario F: Assigned ship moved into an empty slot. 
+     *      (Vacates the old chair and triggers `compactFleetSlots` on the source fleet to fix the gap).
+     * 
+     * --- Swaps & Replacements (`swapShips`) ---
+     * - Scenario D: Assigned ship added to an occupied slot in the SAME fleet.
+     * - Scenario E: Assigned ship added to an occupied slot in a DIFFERENT fleet.
+     *      (Both D & E are handled identically by trading the `rosterEntryId`s of the two chairs.
+     *      If a Bench ship takes an occupied slot, it implicitly replaces the occupant, leaving the 
+     *      evicted ship without a chair/on the bench).
+     * 
+     * --- Removals & Guards (`unassignFleetMember`) ---
+     * - Scenario G: Assigned ship unassigned (not the last slot). 
+     *      (Chair is nulled; triggers `compactFleetSlots` to shift remaining occupants left, removing the gap).
+     * - Scenario H: Assigned ship unassigned, but it is the ONLY ship in Fleet 1. 
+     *      (Blocked by `validateFlagshipRule`).
+     * - Scenario I: Assigned ship unassigned, and it is the ONLY ship in a fleet other than Fleet 1. 
+     *      (Chair is nulled; fleet remains in DB as an empty shell, preparing it for Scenario C later).
+     */
+    public async modifyFleetMember(userId: number, payload: any) {
+        // targetFleetNumber is required if targeting a fleet that might not exist yet
+        let { targetFleetId, movingShipId, toSlotIndex, targetFleetNumber } = payload;
 
-
-
-    public async createFleetAndInsertFirstMember(
-        userId: number,
-        fleetNumber: number,
-        rosterEntryId: number
-    ) {
         return await db.transaction(async (tx) => {
-            // 1. Verify the ship belongs to the user
-            const ship = await tx.query.rosterEntries.findFirst({
+            // 1. Resolve moving ship and its current assignment
+            const movingShip = await tx.query.rosterEntries.findFirst({
+                where: and(eq(rosterEntries.playerShipId, movingShipId), eq(rosterEntries.userId, userId)),
+            });
+            if (!movingShip) throw new Error("Ship to move not found.");
+
+            const movingAssignment = await tx.query.fleetMembers.findFirst({
+                where: eq(fleetMembers.rosterEntryId, movingShip.id),
+            });
+
+            // 2. Resolve target fleet (Scenario A: Brand New Fleet check)
+            let targetFleet = null;
+            if (targetFleetId) {
+                targetFleet = await tx.query.fleets.findFirst({
+                    where: and(eq(fleets.id, targetFleetId), eq(fleets.userId, userId)),
+                });
+            }
+
+            if (!targetFleet) {
+                // Scenario A: Fleet doesn't exist. Create it on the fly.
+                if (!targetFleetNumber) throw new Error("targetFleetNumber is required to create a new fleet.");
+
+                const [newFleet] = await tx.insert(fleets).values({
+                    userId,
+                    fleetNumber: targetFleetNumber,
+                    name: `Fleet ${targetFleetNumber}`, //This should theoretically always start at 1. 
+                    isLocked: false,
+                }).returning();
+
+                targetFleetId = newFleet.id;
+            }
+
+            // 3. Resolve target slot occupant
+            const targetSlotOccupant = await tx.query.fleetMembers.findFirst({
                 where: and(
-                    eq(rosterEntries.id, rosterEntryId),
-                    eq(rosterEntries.userId, userId)
+                    eq(fleetMembers.fleetId, targetFleetId),
+                    eq(fleetMembers.slotIndex, toSlotIndex)
                 ),
             });
-            if (!ship) throw new Error("Roster entry not found or unauthorized.");
 
-            // 2. Instantiate and insert the new fleet record
-            const [newFleet] = await tx
-                .insert(fleets)
-                .values({
-                    userId,
-                    fleetNumber,
-                    name: `Fleet ${fleetNumber}`,
-                    isLocked: false,
-                })
-                .returning();
+            const isOccupied = targetSlotOccupant && targetSlotOccupant.rosterEntryId !== null;
 
-            // 3. Insert the ship into slot 0
-            const [newMember] = await tx
-                .insert(fleetMembers)
-                .values({
-                    fleetId: newFleet.id,
-                    rosterEntryId,
-                    slotIndex: 0,
-                })
-                .returning();
-
-            return {
-                fleet: newFleet,
-                member: newMember,
-            };
+            // 4. Route to the correct action
+            if (isOccupied) {
+                // Scenarios D & E (Swap)
+                return await this.swapShips(tx, movingShip.id, movingAssignment, targetSlotOccupant);
+            } else {
+                // Scenarios B, C, F (Move or Assign)
+                return await this.assignToEmptySlot(tx, userId, targetFleetId, toSlotIndex, movingShip.id, movingAssignment, targetSlotOccupant);
+            }
         });
     }
-    public async removeAndCompactFleetMember(
-        userId: number,
-        fleetId: number,
-        rosterEntryIdToRemove: number
-    ) {
+
+    public async unassignFleetMember(userId: number, fleetId: number, rosterEntryIdToRemove: number) {
+        // Scenarios G, H, I: Unassigning a ship entirely
         return await db.transaction(async (tx) => {
-            // 1. Verify fleet ownership
-            const fleet = await tx.query.fleets.findFirst({
-                where: and(eq(fleets.id, fleetId), eq(fleets.userId, userId)),
-            });
-            if (!fleet) throw new Error("Fleet not found or unauthorized.");
+            // Scenario H: Flagship Guard
+            await this.validateFlagshipRule(tx, fleetId);
 
-            // 2. Fetch all slots for this fleet ordered by slotIndex
-            const slots = await tx.query.fleetMembers.findMany({
-                where: eq(fleetMembers.fleetId, fleetId),
-                orderBy: (members, { asc }) => [asc(members.slotIndex)],
+            const targetSlot = await tx.query.fleetMembers.findFirst({
+                where: eq(fleetMembers.rosterEntryId, rosterEntryIdToRemove)
             });
 
-            // Find the index of the slot holding the ship to remove
-            const targetIndex = slots.findIndex(
-                (s) => s.rosterEntryId === rosterEntryIdToRemove
-            );
-
-            if (targetIndex === -1) {
+            if (!targetSlot || targetSlot.fleetId !== fleetId) {
                 throw new Error("Specified member was not found in this fleet.");
             }
 
-            // 3. Shift rosterEntryIds left starting from the removed index
-            for (let i = targetIndex; i < slots.length - 1; i++) {
-                const nextRosterId = slots[i + 1].rosterEntryId;
-                await tx
-                    .update(fleetMembers)
-                    .set({ rosterEntryId: nextRosterId })
-                    .where(eq(fleetMembers.id, slots[i].id));
-            }
-
-            // 4. Clear the last occupied slot (set rosterEntryId to NULL)
-            const lastSlot = slots[slots.length - 1];
-            await tx
-                .update(fleetMembers)
+            // Vacate the chair
+            await tx.update(fleetMembers)
                 .set({ rosterEntryId: null })
-                .where(eq(fleetMembers.id, lastSlot.id));
+                .where(eq(fleetMembers.id, targetSlot.id));
 
-            return {
-                success: true,
-                removedRosterEntryId: rosterEntryIdToRemove,
-            };
+            // Scenario G: Compact the fleet to remove the gap
+            await this.compactFleetSlots(tx, fleetId);
+
+            return { success: true, removedRosterEntryId: rosterEntryIdToRemove };
         });
     }
+
+    // --- HELPER FUNCTIONS ---
+
+    /**
+     * Scenarios D & E: Auto-Swap
+     * We just trade the rosterEntryIds between the two chairs. No gaps are created, 
+     * so no compaction or Flagship validation is needed (fleet sizes stay the same).
+     */
+    private async swapShips(tx: any, movingShipId: number, movingAssignment: any, targetSlotOccupant: any) {
+        console.log("Swapping ships", movingAssignment, targetSlotOccupant)
+
+        const evictedShipId = targetSlotOccupant.rosterEntryId;
+        // 1. Temporarily clear the target slot to bypass the unique constraint
+        await tx.update(fleetMembers)
+        .set({ rosterEntryId: null })
+        .where(inArray(fleetMembers.id, [targetSlotOccupant.id, movingAssignment.id]));
+
+    // 2. Place the moving ship into the target slot
+    await tx.update(fleetMembers)
+        .set({ rosterEntryId: movingShipId })
+        .where(eq(fleetMembers.id, targetSlotOccupant.id));
+
+    // 3. Place the evicted ship into the moving ship's old slot
+    if (movingAssignment) {
+        await tx.update(fleetMembers)
+            .set({ rosterEntryId: evictedShipId })
+            .where(eq(fleetMembers.id, movingAssignment.id));
+    }
+
+        // (If movingAssignment is null, the incoming ship came from the bench. The evicted ship is now implicitly on the bench).
+        return { type: "SWAP", success: true };
+    }
+
+    /**
+     * Scenarios B, C, F: Move into an empty slot.
+     */
+    private async assignToEmptySlot(tx: any, userId: number, targetFleetId: number, toSlotIndex: number, movingShipId: number, movingAssignment: any, targetSlotRow: any) {
+
+        // Scenario F Guard: If leaving an old fleet, ensure we aren't breaking Fleet 1
+        if (movingAssignment && movingAssignment.fleetId !== targetFleetId) {
+            await this.validateFlagshipRule(tx, movingAssignment.fleetId);
+        }
+
+
+        // Clean up the source fleet if the ship moved from somewhere else
+        if (movingAssignment) {
+            // Vacate old chair
+            await tx.update(fleetMembers)
+                .set({ rosterEntryId: null })
+                .where(eq(fleetMembers.id, movingAssignment.id));
+
+            // Compact the old fleet to fix the gap
+            if (movingAssignment.fleetId !== targetFleetId) {
+                await this.compactFleetSlots(tx, movingAssignment.fleetId);
+            }
+        }
+
+        // Put the moving ship into the target slot
+        if (targetSlotRow) {
+            // Chair exists but is empty
+            await tx.update(fleetMembers)
+                .set({ rosterEntryId: movingShipId })
+                .where(eq(fleetMembers.id, targetSlotRow.id));
+        } else {
+            // Need to build a new chair
+            await tx.insert(fleetMembers).values({
+                fleetId: targetFleetId,
+                rosterEntryId: movingShipId,
+                slotIndex: toSlotIndex,
+            });
+        }
+
+        // Compact the target fleet. 
+        // (This mathematically forces "No Gaps", meaning even if the user tried to insert 
+        // into Slot 4 of an empty fleet, this will instantly slide them over to Slot 0).
+        await this.compactFleetSlots(tx, targetFleetId);
+
+        return { type: "MOVE_OR_ASSIGN", success: true };
+    }
+
+    /**
+     * The Universal Gap Fixer
+     * Extracts all active ships, ignores the nulls, and re-seats everyone strictly from left to right.
+     */
+    private async compactFleetSlots(tx: any, fleetId: number) {
+        const slots = await tx.query.fleetMembers.findMany({
+            where: eq(fleetMembers.fleetId, fleetId),
+            orderBy: (members: any, { asc }: any) => [asc(members.slotIndex)],
+        });
+
+        // Extract active occupants in exact order
+        const activeShipIds = slots
+            .map((s: any) => s.rosterEntryId)
+            .filter((id: any) => id !== null);
+
+        // Reassign chairs strictly from left to right. Extra chairs become null.
+        for (let i = 0; i < slots.length; i++) {
+            const expectedShipId = i < activeShipIds.length ? activeShipIds[i] : null;
+
+            if (slots[i].rosterEntryId !== expectedShipId) {
+                await tx.update(fleetMembers)
+                    .set({ rosterEntryId: expectedShipId })
+                    .where(eq(fleetMembers.id, slots[i].id));
+            }
+        }
+    }
+
+    /**
+     * Scenario H & I: Flagship Guard
+     */
+    private async validateFlagshipRule(tx: any, fleetId: number) {
+        const fleet = await tx.query.fleets.findFirst({
+            where: eq(fleets.id, fleetId)
+        });
+
+        if (fleet && fleet.fleetNumber === 1) {
+            const fleet1Members = await tx.query.fleetMembers.findMany({
+                where: eq(fleetMembers.fleetId, fleetId),
+            });
+
+            // Count how many ships are currently in chairs
+            const activeMembersCount = fleet1Members.filter((m: any) => m.rosterEntryId !== null).length;
+
+            if (activeMembersCount <= 1) {
+                throw new Error("Cannot remove the last ship out of Fleet 1. Fleet 1 must retain at least one flagship.");
+            }
+        }
+    }
 }
-//Code for rendering unlocked fleets
-// //const allowedFleets = Math.min(caps.activeFleetBaseCapacity + caps.activeFleetBonusCapacity, 10);

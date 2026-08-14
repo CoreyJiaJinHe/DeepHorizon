@@ -102,7 +102,6 @@ export const HorizontalFleetSelectorWheel: React.FC<HorizontalFleetSelectorWheel
         }
     };
 
-    console.log(unlockedCount)
     return (
         <div
             ref={wheelRef}

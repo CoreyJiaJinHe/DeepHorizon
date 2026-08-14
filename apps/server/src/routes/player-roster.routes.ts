@@ -26,7 +26,7 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
         async (request, reply) => {
             const userId = request.user.id;
             try {
-                const playerShipRoster = await RosterService.getPlayerLightShipRoster(userId)
+                const playerShipRoster = await RosterService.getPlayerDetailedShipRoster(userId)
                 const safePayload = JSON.parse(
                     JSON.stringify(playerShipRoster, (_, value) =>
                         typeof value === "bigint" ? Number(value) : value

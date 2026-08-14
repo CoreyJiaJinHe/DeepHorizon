@@ -126,7 +126,6 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
         transition: 'all 0.1s ease-in-out'
     });
 
-    console.log(filteredRoster)
     const tableContainerRef = React.useRef<HTMLDivElement>(null);
     const [lockedWidth, setLockedWidth] = React.useState<number | null>(null);
 
@@ -308,7 +307,7 @@ export const ShipCardRow: React.FC<ShipCardRowProps> = ({
             )}
             <div style={{ ...COL_WIDTHS.fleetFlag, textAlign: 'start', fontWeight: 'bold' }}>
                 {shipCardData.assignedFleetNumber != null && (
-                    <p style={{ color: 'cyan' }}>F{shipCardData.assignedFleetNumber + 1}</p>
+                    <p style={{ color: 'cyan' }}>F{shipCardData.assignedFleetNumber}</p>
                 )}
             </div>
 

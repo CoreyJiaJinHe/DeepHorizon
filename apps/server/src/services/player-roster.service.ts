@@ -11,7 +11,7 @@ import {
     playerEquipment,
     rosterEquipmentAssignments
 } from '../db/schema';
-import { eq, max, and, sql, inArray, notInArray } from 'drizzle-orm';
+import { eq, max, and, asc, sql, inArray, notInArray } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 import { PlayerRoster } from '@deephorizon/shared'
 
@@ -100,6 +100,7 @@ export class PlayerRosterService {
     public async getPlayerDetailedShipRoster(userId: number): Promise<PlayerRoster | null> {
         const playerRoster = await db.query.rosterEntries.findMany({
             where: eq(rosterEntries.userId, userId),
+            orderBy: [asc(rosterEntries.playerShipId)],
             with: {
                 shipTemplate: {
                     columns: {
@@ -149,7 +150,18 @@ export class PlayerRosterService {
                             }
                         }
                     }
-                }
+                },
+                fleetMember: {
+                    columns: {}, // Don't leak fleet_members PK or internal columns
+                    with: {
+                        fleet: {
+                            columns: {
+                                fleetNumber: true, // Pull only fleetNumber
+                                slotIndex: true
+                            },
+                        },
+                    },
+                },
             }
         });
 
@@ -159,22 +171,21 @@ export class PlayerRosterService {
 
 
         // console.log(playerRoster)
-        // console.dir(playerRoster, { depth: null });
+        console.dir(playerRoster, { depth: null });
 
-        return playerRoster.map(entry => {
-            const {
-                shipTemplate,
-                equipmentAssignments,
-                currentExp,
-                totalExp,
-                createdAt,
-                updatedAt,
-                ...rest
-            } = entry;
-
-            return {
-                ...rest,
-                // API serialization safety
+        return playerRoster.map(({ 
+            shipTemplate, 
+            fleetMember, 
+            equipmentAssignments, 
+            currentExp,
+            totalExp,
+            createdAt,
+            updatedAt,
+            ...rest 
+        }) => ({
+            // Spread the safe remaining entry fields (id, userId, level, etc.)
+            ...rest,
+                // // API serialization safety
                 currentExp: currentExp.toString(),
                 totalExp: totalExp.toString(),
                 createdAt: createdAt.toISOString(),
@@ -210,10 +221,10 @@ export class PlayerRosterService {
                     upgradeLevel: assignment.equipmentInstance?.upgradeLevel ?? null,
                     isLocked: assignment.equipmentInstance?.isLocked ?? false,
                     template: assignment.equipmentInstance?.template ?? null,
-                }))
-            };
-        });
-    };
+                })),
+                assignedFleetNumber: fleetMember?.fleet?.fleetNumber ?? null,
+        }));
+    }
 
     public async getPlayerShipEquipment(userId: number, playerShipId: number): Promise<any> {
         const shipEquipment = await db.query.rosterEquipmentAssignments.findMany({
