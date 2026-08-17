@@ -27,6 +27,14 @@ export function VariantCardHeader({
         className={styles.variantCardInputName}
       />
       <input
+        type="text"
+        placeholder="Ship Original Template Code (Leave empty for default)"
+        value={variant.originalShipCode}
+        onChange={(e) => onUpdateVariant({ originalShipCode: e.target.value })}
+        className={styles.variantCardInputName}
+        style={{maxWidth:'300px'}}
+      />
+      <input
         type="number"
         placeholder="Launch Year Override"
         value={variant.launchYear}

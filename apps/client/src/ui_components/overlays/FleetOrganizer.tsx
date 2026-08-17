@@ -312,17 +312,39 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     const targetSlotOccupant = (targetSwapSlot !== null && activeFleet?.slots) 
         ? activeFleet.slots[targetSwapSlot] 
         : null;
+    // 3. Collect originalShipCodes currently locked in the active fleet
+    // (Excludes targetSwapSlot so replacing/swapping that occupant is permitted)
+    const activeFleetOriginalCodes = new Set<string>();
 
-    // 3. Build the disabled IDs array
+    activeFleet?.slots?.forEach((slot, index) => {
+        if (!slot) return;
+        // Skip the target slot being replaced/swapped out
+        if (targetSwapSlot !== null && index === targetSwapSlot) return;
+
+        if (slot.originalShipCode) {
+            activeFleetOriginalCodes.add(slot.originalShipCode);
+        }
+    });
+        
+    // 4. Build the disabled IDs array
     const disabledShipIds: number[] = [];
 
+    // Rule A: Fleet 1 sole ship protection
     if (isFleet1SingleShip) {
         disabledShipIds.push(fleet1Slots[0].playerShipId);
     }
 
+    // Rule B: Disable target slot occupant itself from being re-selected
     if (targetSlotOccupant?.playerShipId) {
         disabledShipIds.push(targetSlotOccupant.playerShipId);
     }
+
+    // Rule C: Disable any roster ship sharing an originalShipCode with active fleet members
+    playerRoster.forEach((ship) => {
+        if (ship.originalShipCode && activeFleetOriginalCodes.has(ship.originalShipCode)) {
+            disabledShipIds.push(ship.playerShipId);
+        }
+    });
     //console.log("Disabled Ships in ShipRosterTable",disabledShipIds)
 
     if (isLoading) {

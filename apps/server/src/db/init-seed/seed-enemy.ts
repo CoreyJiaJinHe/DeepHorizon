@@ -21,11 +21,7 @@ import { eq, inArray } from "drizzle-orm"
 // ==========================================
 // 1. FILE TYPE: ENEMIES DATA INTERFACES
 // ==========================================
-import {JsonSlotAssignment} from "./seed-ship"
-// export interface JsonSlotAssignment {
-//     slotIndex: number;
-//     equipmentCode: string;
-// }
+import {JsonSlotAssignment} from "@deephorizon/shared"
 
 export interface JsonEnemyVariant {
     code: string; // unique identifier, e.g., "E_DD_I_CLASS_01"
@@ -181,6 +177,7 @@ export async function seedBossEnemiesFromJSON(jsonContent: string) {
                     templateType: 'abyssal_unit',
                     code: permanentPlayableCode,
                     name: variant.name,
+                    originalShipCode: permanentPlayableCode,
                     launchYear: 2000,
                     description: `The captured variant of the boss unit ${variant.name}.`,
                     rarity: variant.rarity ?? group.rarity,

@@ -52,7 +52,7 @@ export interface PlayerRosterEntry extends ShipTemplateData {
     level: number;
     maxLevel: number;
     limitBreakCount: number;
-
+    originalShipCode?: string
     currentExp: string;
     totalExp: string;
     luckBonusFromDuplicates: number;

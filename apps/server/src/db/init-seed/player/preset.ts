@@ -37,17 +37,19 @@ export async function seedPresets() {
 
     const seedShips = [fubuki];
 
-    // 2. Map dynamically based on the array's index
-    const insertPayload = seedShips.map((ship, index) => ({
-        fleetPresetId: seededFleetPreset.id,
-        slotIndex: index, // Automatically 0, 1, 2, etc.
-        rosterEntryId: ship.playerShipId,
-    }));
+    const firstRosterEntry = await db.query.rosterEntries.findFirst({
+    where: eq(rosterEntries.userId, seededUser.id),
+    });
 
-    // 3. Insert the entire batch dynamically
-    if (insertPayload.length > 0) {
-    await db.insert(fleetPresetMembers).values(insertPayload).onConflictDoNothing();
+    if (!firstRosterEntry) {
+    throw new Error("Cannot seed presets: No roster entries found for test user.");
     }
+
+    await db.insert(fleetPresetMembers).values({
+    fleetPresetId: seededFleetPreset.id,
+    slotIndex: 0,
+    rosterEntryId: firstRosterEntry.id, // Dynamic ID lookup
+    });
 
     await db.insert(shipEquipmentPresets).values({
         userId: seededUser.id,

@@ -57,6 +57,7 @@ export const shipTemplates = pgTable(
         rarity: integer("rarity").notNull(),
         shipType: shipTypeEnum("ship_type").notNull(),
 
+        originalShipCode: text("family_code").notNull(),
         shipClass: text("ship_class"),
         isBaseForm: boolean("is_base_form").notNull().default(true),
         nationality: nationalityEnum("nationality"),

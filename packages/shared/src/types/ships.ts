@@ -196,6 +196,7 @@ export interface VariantDefinition {
   customEvolutions?: CustomEvolutionDefinition[];
   disabledTiers?: number[];
   tierLaunchYears?: Record<number, number>;
+  originalShipCode?: string;
 }
 
 // 6. Complete Root Entity Contract

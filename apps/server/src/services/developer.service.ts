@@ -290,6 +290,7 @@ export async function appendShipJsonSeed(
             const {
                 name,
                 launchYear,
+                originalShipCode,
                 suffix,
                 nationality,
                 allowedEquipmentTypes,
@@ -305,6 +306,7 @@ export async function appendShipJsonSeed(
             return {
                 name: String(name),
                 launchYear: Number(launchYear),
+                originalShipCode: originalShipCode ? String(originalShipCode) : undefined, // <--- 2. Add it here
                 suffix: suffix || undefined,
                 nationality: nationality || undefined,
                 tierLaunchYears: tierLaunchYears && Object.keys(tierLaunchYears).length > 0 ? tierLaunchYears : undefined,

@@ -395,8 +395,8 @@ export async function getFleetWithShips(targetFleetId: number) {
     const result = await db.query.fleets.findFirst({
         where: (fleets, { eq }) => eq(fleets.id, targetFleetId),
         with: {
-            fleetMembers: {
-                orderBy: (fleetMembers, { asc }) => [asc(fleetMembers.slotIndex)],
+            members: {
+                orderBy: (members, { asc }: any) => [asc(members.slotIndex)],
                 with: {
                     rosterEntry: true,
                 },

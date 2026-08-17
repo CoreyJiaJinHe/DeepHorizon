@@ -106,6 +106,7 @@ export class PlayerRosterService {
                     columns: {
                         name: true,
                         nationality: true,
+                        originalShipCode: true,
                         shipType: true,
                         launchYear: true,
                         speed: true,
@@ -194,6 +195,7 @@ export class PlayerRosterService {
                 // Flattened Template Specs & Cap Stats
                 name: shipTemplate?.name ?? 'Unknown Ship',
                 nationality: shipTemplate?.nationality ?? 'Unknown',
+                originalShipCode: shipTemplate?.originalShipCode ?? 'Unknown',
                 shipType: shipTemplate?.shipType ?? 'destroyer',
                 launchYear: shipTemplate?.launchYear ?? 1900,
                 speed: shipTemplate?.speed ?? 'slow',
