@@ -309,23 +309,28 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
 
     // 2. Identify the ship currently occupying the target swap slot (if any)
     const activeFleet = fleets[currentFleetIndex];
-    const targetSlotOccupant = (targetSwapSlot !== null && activeFleet?.slots) 
-        ? activeFleet.slots[targetSwapSlot] 
+    const targetSlotOccupant = (targetSwapSlot !== null && activeFleet?.slots)
+        ? activeFleet.slots[targetSwapSlot]
         : null;
-    // 3. Collect originalShipCodes currently locked in the active fleet
-    // (Excludes targetSwapSlot so replacing/swapping that occupant is permitted)
+
+    // 3. Track active fleet ship IDs and originalShipCodes (excluding targetSwapSlot)
+    const activeFleetShipIds = new Set<number>();
     const activeFleetOriginalCodes = new Set<string>();
 
     activeFleet?.slots?.forEach((slot, index) => {
         if (!slot) return;
-        // Skip the target slot being replaced/swapped out
+
+        // Track ALL ships currently in this active fleet
+        activeFleetShipIds.add(slot.playerShipId);
+
+        // Skip the target slot occupant when building duplicate codes
         if (targetSwapSlot !== null && index === targetSwapSlot) return;
 
         if (slot.originalShipCode) {
             activeFleetOriginalCodes.add(slot.originalShipCode);
         }
     });
-        
+
     // 4. Build the disabled IDs array
     const disabledShipIds: number[] = [];
 
@@ -334,18 +339,23 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
         disabledShipIds.push(fleet1Slots[0].playerShipId);
     }
 
-    // Rule B: Disable target slot occupant itself from being re-selected
+    // Rule B: Disable target slot occupant itself from being re-selected in its own slot
     if (targetSlotOccupant?.playerShipId) {
         disabledShipIds.push(targetSlotOccupant.playerShipId);
     }
 
-    // Rule C: Disable any roster ship sharing an originalShipCode with active fleet members
+    // Rule C: Disable BENCH / UNASSIGNED ships that share a code with active fleet members
     playerRoster.forEach((ship) => {
-        if (ship.originalShipCode && activeFleetOriginalCodes.has(ship.originalShipCode)) {
-            disabledShipIds.push(ship.playerShipId);
+        const isAlreadyInActiveFleet = activeFleetShipIds.has(ship.playerShipId);
+
+        // Skip duplicate check for ships already in the active fleet to permit intra-fleet swaps
+        if (!isAlreadyInActiveFleet) {
+            if (ship.originalShipCode && activeFleetOriginalCodes.has(ship.originalShipCode)) {
+                disabledShipIds.push(ship.playerShipId);
+            }
         }
     });
-    //console.log("Disabled Ships in ShipRosterTable",disabledShipIds)
+    // console.log("Disabled Ships in ShipRosterTable",disabledShipIds)
 
     if (isLoading) {
         return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Fleets...</div>;

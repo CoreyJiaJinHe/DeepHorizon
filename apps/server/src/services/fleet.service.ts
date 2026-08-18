@@ -129,7 +129,7 @@ export class PlayerFleetService {
         });
         return userFleets.map((fleet) => {
             // Pre-fill a 6-slot array with nulls
-            const slots: Array<(typeof rosterEntries.$inferSelect & { name?: string }) | null> = Array(6).fill(null);
+            const slots: Array<(typeof rosterEntries.$inferSelect & { name?: string, originalShipCode?: string}) | null> = Array(6).fill(null);
 
             // Map existing members into their respective zero-indexed slots
             for (const member of fleet.members) {
@@ -140,6 +140,7 @@ export class PlayerFleetService {
                         ...entryData,
                         // Flatten the template name onto the slot object (or fall back if undefined)
                         name: shipTemplate?.name,
+                        originalShipCode: shipTemplate?.originalShipCode
                     };
                 }
             }
@@ -312,11 +313,10 @@ export class PlayerFleetService {
                 where: and(eq(rosterEntries.playerShipId, movingShipId), eq(rosterEntries.userId, userId)),
             });
             if (!movingShip) throw new Error("Ship to move not found.");
-
             const movingAssignment = await tx.query.fleetMembers.findFirst({
                 where: eq(fleetMembers.rosterEntryId, movingShip.id),
             });
-
+            console.log(`DEBUG: ${movingAssignment?.rosterEntryId}, ${movingShip.id}`);
             // 2. Resolve target fleet (Scenario A: Brand New Fleet check)
             let targetFleet = null;
             if (targetFleetId) {
@@ -397,22 +397,26 @@ export class PlayerFleetService {
         console.log("Swapping ships", movingAssignment, targetSlotOccupant)
 
         const evictedShipId = targetSlotOccupant.rosterEntryId;
-        // 1. Temporarily clear the target slot to bypass the unique constraint
-        await tx.update(fleetMembers)
-        .set({ rosterEntryId: null })
-        .where(inArray(fleetMembers.id, [targetSlotOccupant.id, movingAssignment.id]));
+        // 1. Build list of valid fleetMember IDs to clear, safely skipping undefined movingAssignment
+        const slotIdsToClear = [targetSlotOccupant.id, movingAssignment?.id].filter(
+            (id): id is number => id !== undefined
+        );
 
-    // 2. Place the moving ship into the target slot
-    await tx.update(fleetMembers)
-        .set({ rosterEntryId: movingShipId })
-        .where(eq(fleetMembers.id, targetSlotOccupant.id));
-
-    // 3. Place the evicted ship into the moving ship's old slot
-    if (movingAssignment) {
+        // Temporarily clear slots to bypass unique constraint
         await tx.update(fleetMembers)
-            .set({ rosterEntryId: evictedShipId })
-            .where(eq(fleetMembers.id, movingAssignment.id));
-    }
+            .set({ rosterEntryId: null })
+            .where(inArray(fleetMembers.id, slotIdsToClear));
+        // 2. Place the moving ship into the target slot
+        await tx.update(fleetMembers)
+            .set({ rosterEntryId: movingShipId })
+            .where(eq(fleetMembers.id, targetSlotOccupant.id));
+
+        // 3. Place the evicted ship into the moving ship's old slot
+        if (movingAssignment) {
+            await tx.update(fleetMembers)
+                .set({ rosterEntryId: evictedShipId })
+                .where(eq(fleetMembers.id, movingAssignment.id));
+        }
 
         // (If movingAssignment is null, the incoming ship came from the bench. The evicted ship is now implicitly on the bench).
         return { type: "SWAP", success: true };
