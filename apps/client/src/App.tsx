@@ -4,6 +4,18 @@ import { LoginForm } from './ui_components/LoginForm';
 import { RegisterForm } from './ui_components/RegisterForm';
 import { StartGame } from './ui_components/StartGame'; // Imported StartGame component
 import { DeepHorizonFrame } from './ui_components/DeepHorizonFrame';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+// Create a single QueryClient instance outside the render tree
+const queryClient = new QueryClient({
+    defaultOptions: {
+        queries: {
+            refetchOnWindowFocus: false,
+            retry: 1,
+        },
+    },
+});
+
 
 import { DeveloperFrame } from './ui_components/dev-panel/DeveloperFrame';
 
@@ -133,7 +145,7 @@ function App() {
       };
       // Save your resources/base configurations into main state context
       setPlayerData(flattenedPlayerData);
-      
+
       // Swap out the component wrapper to render the main game frame
       setIsPlaying(true);
 
@@ -173,9 +185,9 @@ function App() {
           {/* --- NEW: Developer Toggle Entry Point --- */}
           {isLoggedIn && isRedirected && !isPlaying && (
             <li>
-              <button 
-                onClick={() => setIsDevMode(prev => !prev)} 
-                className="nav-btn" 
+              <button
+                onClick={() => setIsDevMode(prev => !prev)}
+                className="nav-btn"
                 style={{ background: '#f4a261', color: '#000' }}
               >
                 {isDevMode ? "Exit Dev View" : "Dev Database Panel"}
@@ -200,10 +212,10 @@ function App() {
         </ul>
       </nav>
       {/* --- Main View Router Section --- */}
-      
+
       {/* --- Auth Section --- */}
       {isLoggedIn && isRedirected ? (
-        isDevMode ? ( 
+        isDevMode ? (
           // --- NEW: RENDER DEVELOPER OVERRIDE VIEW --- 
           /* --- Main View Router Section --- */
           <div className="game-frame-placeholder" style={{
@@ -225,14 +237,16 @@ function App() {
             padding: 0,
             zIndex: 10
           }}>
+            <QueryClientProvider client={queryClient}>
             <InventoryDataProvider>
               <DeepHorizonFrame
                 initialPlayerData={playerData}
                 apiUrl={API_URL}
                 userName={userName}
-                onClose ={()=> setIsPlaying(false)}
+                onClose={() => setIsPlaying(false)}
                 onLogout={handleLogout} />
-              </InventoryDataProvider>
+            </InventoryDataProvider>
+            </QueryClientProvider>
           </div>
         ) : (
           // --- START GAME LAUNCHPAD SCREEN ---

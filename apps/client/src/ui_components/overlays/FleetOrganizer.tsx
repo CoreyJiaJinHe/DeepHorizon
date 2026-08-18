@@ -1,14 +1,20 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { PlayerRoster, PlayerRosterEntry } from '@deephorizon/shared';
 import { ShipRosterTable } from './components/ShipRosterTable';
-import { ShipInfoPanel } from './components/ShipInfoPanel'
-import { ShipInfoPanelExtended } from './components/ShipInfoPanelExtended'
+import { ShipInfoPanel } from './components/ShipInfoPanel';
+import { ShipInfoPanelExtended } from './components/ShipInfoPanelExtended';
+
+//          OKAY. BIG THING. FUTURE THING.
+//          TANSTACKQUERY. It needs to be elevated to DeepHorizonFrame.tsx.
+//          Mutations stay here. The general query data for playerFleetsData/Roster/Equipment needs to move up.
+//
+//
 
 interface FleetOrganizerProps {
     apiUrl: string;
     onBack: () => void;
 }
-
 
 // Updated interface to include slots structure
 interface FleetConfig {
@@ -21,14 +27,9 @@ interface FleetConfig {
 const SLOT_COUNT = 6;
 
 export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }) => {
-    const [playerRoster, setPlayerRoster] = useState<PlayerRoster>([]);
-    const [fleets, setFleets] = useState<FleetConfig[]>([]);
+    const queryClient = useQueryClient();
 
     const [currentFleetIndex, setCurrentFleetIndex] = useState<number>(0);
-
-
-    const [isLoading, setIsLoading] = useState<boolean>(false);
-    const [error, setError] = useState<string | null>(null);
     const [activeOverlayShip, setActiveOverlayShip] = useState<PlayerRosterEntry | null>(null);
     const [isShipInfoPanelOpen, setIsShipInfoPanelOpen] = useState<boolean>(false);
     const [isShipInfoPanelExtendedOpen, setIsShipInfoPanelExtendedOpen] = useState<boolean>(false);
@@ -39,50 +40,99 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     // Controlled state for editing the fleet name
     const [fleetNameInput, setFleetNameInput] = useState<string>('');
 
-    // Keep fleet name input synced when the active fleet changes or fleets data loads
+    // Track whether a rename operation failed to briefly highlight the input box in red
+    const [renameFailed, setRenameFailed] = useState<boolean>(false);
+    const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+    // Fetch Fleets and Player Roster Data via TanStack Query
+    const {
+        data: fleetsData,
+        isPending: isFleetsLoading,
+        error: fetchError,
+    } = useQuery({
+        queryKey: ['playerFleetsData', apiUrl],
+        queryFn: async () => {
+            const response = await fetch(`${apiUrl}/api/player/get-player-allowed-fleets`, {
+                method: 'GET',
+                credentials: 'include',
+            });
+
+            if (!response.ok) {
+                throw new Error(`Failed to fetch ships: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            console.log('[FleetOrganizer] Response received:', data);
+
+            if (data?.success) {
+                // Safely extract fleets and roster from data.data or fallback to top-level/empty array
+                const safeFleets: FleetConfig[] = Array.isArray(data.data?.fleets)
+                    ? data.data.fleets
+                    : Array.isArray(data.fleets)
+                        ? data.fleets
+                        : [];
+
+                const safeRoster: PlayerRoster = Array.isArray(data.data?.roster)
+                    ? data.data.roster
+                    : Array.isArray(data.roster)
+                        ? data.roster
+                        : [];
+
+                return { fleets: safeFleets, roster: safeRoster };
+            } else {
+                throw new Error(data?.message || 'Invalid API response format');
+            }
+        },
+    });
+
+    // Fetch Unlocked Fleet Slot Count via TanStack Query
+    const { data: unlockedFleetCount = 1 } = useQuery({
+        queryKey: ['playerFleetSlots', apiUrl],
+        queryFn: async () => {
+            const response = await fetch(`${apiUrl}/api/player/get-player-fleet-slots`, {
+                method: 'GET',
+                credentials: 'include',
+            });
+
+            if (!response.ok) {
+                throw new Error(`Failed to fetch fleet slot data: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            console.log('[FleetOrganizer] Response received:', data);
+
+            if (data?.success) {
+                return data.data as number;
+            } else {
+                throw new Error(data?.message || 'Invalid API response format');
+            }
+        },
+    });
+
+    const fleets = fleetsData?.fleets || [];
+    const playerRoster = fleetsData?.roster || [];
+
+    // Keep fleet name input synced when changing tabs or when the underlying fleet name actually changes
+    const activeFleet = fleets[currentFleetIndex];
+    const activeFleetId = activeFleet?.id;
+    const activeFleetName = activeFleet?.name;
+
     useEffect(() => {
-        const currentFleet = fleets[currentFleetIndex];
-        setFleetNameInput(currentFleet?.name || `Fleet ${currentFleetIndex + 1}`);
-    }, [fleets, currentFleetIndex]);
+        setFleetNameInput(activeFleetName || `Fleet ${currentFleetIndex + 1}`);
+    }, [currentFleetIndex, activeFleetId, activeFleetName]);
 
-    // Safely retrieve slots from the first fleet or fall back to an empty array
-    // Retrieve active fleet slots and fill array up to 6 positions with nulls if sparse or missing
-    const rawSlots = fleets[currentFleetIndex]?.slots || [];
-    const normalizedSlots: (PlayerRosterEntry | null)[] = Array.from({ length: SLOT_COUNT }, (_, i) => rawSlots[i] ?? null);
-
-    const handleFleetModification = async (movingShip: PlayerRosterEntry) => {
-        console.log("TargetSwapSlot", targetSwapSlot)
-        // targetSwapSlot represents the destination slotIndex clicked by the user
-        if (targetSwapSlot === null) return;
-
-        // Find the currently active fleet based on your tab/index
-        const activeFleet = fleets[currentFleetIndex];
-
-        // Map your states to the backend payload
-        const payload = {
-            // If the fleet already exists in the DB, send its id. Otherwise, null.
-            targetFleetId: activeFleet?.id ?? null,
-
-            // Fleet numbers are 1-indexed (Fleet 1, Fleet 2, etc.)
-            targetFleetNumber: currentFleetIndex +1,
-
-            // The unique database ID of the ship being moved/added
-            movingShipId: movingShip.playerShipId,
-
-            // The destination slot index (0 to 5)
-            toSlotIndex: targetSwapSlot,
-        };
-        console.log("The Payload", payload)
-        
-        try {
-            setIsLoading(true);
-            setError(null);
-
+    // Mutation for adding or swapping ships in fleet slots
+    const modifyFleetMutation = useMutation({
+        mutationFn: async (payload: {
+            targetFleetId: number | null;
+            targetFleetNumber: number;
+            movingShipId: number;
+            fromSlotIndex: number | null;
+            toSlotIndex: number;
+        }) => {
             const response = await fetch(`${apiUrl}/api/player/fleet-modification`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
+                headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
                 body: JSON.stringify(payload),
             });
@@ -93,186 +143,61 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                 throw new Error(result.message || 'Failed to modify fleet.');
             }
 
-            // TODO: Trigger your data re-fetch function here (e.g., fetchFleetAndRosterData()) 
-            // so the UI updates to reflect the new backend state.
-            await fetchPlayerFleets();
+            return result;
+        },
+        onSuccess: () => {
+            // Re-fetch fleet and roster data so the UI updates to reflect the new backend state
+            queryClient.invalidateQueries({ queryKey: ['playerFleetsData', apiUrl] });
             // Reset your modal/slot selection state on success
             setIsShipSelectionPanelOpen(false);
+            setIsShipInfoPanelOpen(false);
             setTargetSwapSlot(null);
-
-        } catch (err: any) {
+            setErrorMsg(null);
+        },
+        onError: (err: Error) => {
             console.error('Fleet modification error:', err);
-            setError(err.message || 'An unexpected error occurred.');
-        } finally {
-            setIsLoading(false);
-        }
-    };
+            setErrorMsg(err.message || 'An unexpected error occurred.');
+        },
+    });
 
-    const handleSelectShip = (ship: PlayerRosterEntry | null) => {
-        //This should open the extended info panel
-        if (ship) {
-            console.log('Selected ship ID:', ship.id);
-            handleOpenInfoShipPanelExtended(ship)
-        }
-    };
-    const handleOpenInfoShipPanelExtended = (ship: PlayerRosterEntry) => {
-        setActiveOverlayShip(ship);
-
-        requestAnimationFrame(() => {
-            setIsShipInfoPanelExtendedOpen(true);
-        });
-    }
-
-    const handleOpenInfoShipPanel = (ship: PlayerRosterEntry) => {
-        setActiveOverlayShip(ship);
-
-        requestAnimationFrame(() => {
-            setIsShipInfoPanelOpen(true);
-        });
-    };
-    const handleCloseShipInfoPanelExtended = () => {
-        setIsShipInfoPanelExtendedOpen(false);
-        setTimeout(() => {
-            setActiveOverlayShip(null);
-        }, 400);
-    }
-    const handleCloseShipInfoPanel = () => {
-        setIsShipInfoPanelOpen(false);
-        setTimeout(() => {
-            setActiveOverlayShip(null);
-        }, 400);
-    };
-
-    const handleSwapClick = (slotIndex: number) => {
-        console.log('Attempting Swap Click', isShipSelectionPanelOpen)
-        setIsShipSelectionPanelOpen(true);
-        setTargetSwapSlot(slotIndex);
-    };
-    const [unlockedFleetCount, setUnlockedFleetCount] = useState<number>(1);
-
-    const fetchPlayerFleets = async () => {
-            setIsLoading(true);
-            setError(null);
-            try {
-                const response = await fetch(`${apiUrl}/api/player/get-player-allowed-fleets`, {
-                    method: 'GET',
-                    credentials: 'include',
-                });
-
-                if (!response.ok) {
-                    throw new Error(`Failed to fetch ships: ${response.statusText}`);
-                }
-
-                const data = await response.json();
-                console.log('[FleetOrganizer] Response received:', data);
-
-
-                if (data?.success) {
-                    // Safely extract fleets and roster from data.data or fallback to top-level/empty array
-                    const safeFleets = Array.isArray(data.data?.fleets)
-                        ? data.data.fleets
-                        : (Array.isArray(data.fleets) ? data.fleets : []);
-
-                    const safeRoster = Array.isArray(data.data?.roster)
-                        ? data.data.roster
-                        : (Array.isArray(data.roster) ? data.roster : []);
-
-                    setFleets(safeFleets);
-                    setPlayerRoster(safeRoster);
-                } else {
-                    setFleets([]);
-                    setPlayerRoster([]);
-                    throw new Error(data?.message || "Invalid API response format");
-                }
-            } catch (err) {
-                console.error("Error fetching fleets data:", err);
-                setError("Failed to load fleets data.");
-                setFleets([]);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-    useEffect(() => {
-        // Only run fetch when the overlay is actually active/visible
-        console.log('[FleetOrganizer] useEffect triggered. Target API URL:', apiUrl);
-        
-        const fetchPlayerUnlockedFleetCount = async () => {
-            setIsLoading(true);
-            setError(null);
-            try {
-                const response = await fetch(`${apiUrl}/api/player/get-player-fleet-slots`, {
-                    method: 'GET',
-                    credentials: 'include',
-                });
-
-                if (!response.ok) {
-                    throw new Error(`Failed to fetch fleet slot data: ${response.statusText}`);
-                }
-
-                const data = await response.json();
-                console.log('[FleetOrganizer] Response received:', data);
-
-
-                if (data?.success) {
-                    const playerFleetSlots = data.data;
-                    setUnlockedFleetCount(playerFleetSlots)
-                } else {
-                    setUnlockedFleetCount(1)
-                    throw new Error(data?.message || "Invalid API response format");
-                }
-            } catch (err) {
-                console.error("Error fetching fleet slot data:", err);
-                setError("Failed to load fleet slot data.");
-                setUnlockedFleetCount(1)
-            } finally {
-                setIsLoading(false);
-            }
-        }
-
-        console.log("I am attempting to retrieve.")
-        fetchPlayerFleets();
-        fetchPlayerUnlockedFleetCount();
-    }, [apiUrl]); // Only depend on apiUrl
-
-    const handleClearAllShips = async () => {
-        const activeFleet = fleets[currentFleetIndex];
-        console.log(`[STUB] Clearing all ships for fleet ID: ${activeFleet?.id ?? currentFleetIndex + 1}`);
-
-        try {
-            // TODO: Replace with real API call
-            // const response = await fetch(`${apiUrl}/api/player/clear-fleet`, {
-            //     method: 'POST',
-            //     headers: { 'Content-Type': 'application/json' },
-            //     credentials: 'include',
-            //     body: JSON.stringify({ fleetId: activeFleet?.id })
-            // });
-        } catch (err) {
-            console.error("Error clearing fleet ships:", err);
-        }
-    };
-    // Track whether a rename operation failed to briefly highlight the input box in red
-    const [renameFailed, setRenameFailed] = useState<boolean>(false);
-
-    const handleRenameFleet = async () => {
-        const activeFleet = fleets[currentFleetIndex];
-        const originalName = activeFleet?.name || `Fleet ${currentFleetIndex + 1}`;
-        //console.log(`[STUB] Renaming fleet ID: ${activeFleet?.id ?? currentFleetIndex + 1} to "${fleetNameInput}"`);
-        // Ensure we have a valid database ID before making the request
-        if (!activeFleet?.id) {
-            console.error("Cannot rename fleet: Missing valid playerFleetId.");
-            setFleetNameInput(originalName);
-            setRenameFailed(true);
-            setTimeout(() => setRenameFailed(false), 1500);
-            return;
-        }
-
-        try {
-            const response = await fetch(`${apiUrl}/api/player/rename-fleet/${activeFleet.id}`, {
+    // Mutation for clearing fleet slots
+    const clearFleetMutation = useMutation({
+        mutationFn: async (payload: { targetFleetId: number; slotIndices: number[] }) => {
+            const response = await fetch(`${apiUrl}/api/player/fleet-modification-removal`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
-                body: JSON.stringify({ newName: fleetNameInput })
+                body: JSON.stringify(payload),
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || 'Failed to modify fleet.');
+            }
+
+            return result;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['playerFleetsData', apiUrl] });
+            setIsShipSelectionPanelOpen(false);
+            setTargetSwapSlot(null);
+            setErrorMsg(null);
+        },
+        onError: (err: Error) => {
+            console.error('Error clearing fleet ships:', err);
+            setErrorMsg(err.message || 'An unexpected error occurred.');
+        },
+    });
+
+    // Mutation for renaming fleets
+    const renameFleetMutation = useMutation({
+        mutationFn: async ({ fleetId, newName }: { fleetId: number; newName: string }) => {
+            const response = await fetch(`${apiUrl}/api/player/rename-fleet/${fleetId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ newName }),
             });
 
             if (!response.ok) {
@@ -281,19 +206,20 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
 
             const data = await response.json();
 
-            if (data?.success) {
-                // Update local state on success so the new name persists
-                setFleets((prevFleets) =>
-                    prevFleets.map((fleet, index) =>
-                        index === currentFleetIndex ? { ...fleet, name: fleetNameInput } : fleet
-                    )
-                );
-                setRenameFailed(false);
-            } else {
-                throw new Error(data?.message || "Rename failed");
+            if (!data?.success) {
+                throw new Error(data?.message || 'Rename failed');
             }
-        } catch (err) {
-            console.error("Error renaming fleet, reverting to original:", err);
+
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['playerFleetsData', apiUrl] });
+            setRenameFailed(false);
+            setErrorMsg(null);
+        },
+        onError: (err: Error) => {
+            console.error('Error renaming fleet, reverting to original:', err);
+            const originalName = activeFleet?.name || `Fleet ${currentFleetIndex + 1}`;
 
             // Snap input back to original fleet name
             setFleetNameInput(originalName);
@@ -301,17 +227,137 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
             // Trigger red highlight feedback on the input field
             setRenameFailed(true);
             setTimeout(() => setRenameFailed(false), 1500);
+        },
+    });
+
+    const handleFleetModification = async (movingShip: PlayerRosterEntry) => {
+        console.log('TargetSwapSlot', targetSwapSlot);
+        // targetSwapSlot represents the destination slotIndex clicked by the user
+        if (targetSwapSlot === null) return;
+
+        // Check if the moving ship is already assigned to a slot in the active fleet
+        const existingSlotIndex = activeFleet?.slots?.findIndex(
+            (slot) => slot?.playerShipId === movingShip.playerShipId
+        );
+        const fromSlotIndex = existingSlotIndex !== undefined && existingSlotIndex !== -1 ? existingSlotIndex : null;
+
+        // Map your states to the backend payload
+        const payload = {
+            // If the fleet already exists in the DB, send its id. Otherwise, null.
+            targetFleetId: activeFleet?.id ?? null,
+
+            // Fleet numbers are 1-indexed (Fleet 1, Fleet 2, etc.)
+            targetFleetNumber: currentFleetIndex + 1,
+
+            // The unique database ID of the ship being moved/added
+            movingShipId: movingShip.playerShipId,
+
+            // The origin slot index if re-assigning within the active fleet, otherwise null
+            fromSlotIndex,
+
+            // The destination slot index (0 to 5)
+            toSlotIndex: targetSwapSlot,
+        };
+        console.log('The Payload', payload);
+
+        modifyFleetMutation.mutate(payload);
+    };
+
+    const handleClearAllShips = async () => {
+        if (!activeFleet?.id) return;
+
+        console.log(`[STUB] Clearing all ships for fleet ID: ${activeFleet.id ?? currentFleetIndex + 1}`);
+
+        let payload = {
+            targetFleetId: activeFleet.id,
+            slotIndices: [1, 2, 3, 4, 5],
+        };
+
+        if (currentFleetIndex > 0) {
+            payload = {
+                targetFleetId: activeFleet.id,
+                slotIndices: [0, 1, 2, 3, 4, 5],
+            };
+        }
+
+        console.log('The Payload', payload);
+        clearFleetMutation.mutate(payload);
+    };
+
+    const handleRenameFleet = async () => {
+        const originalName = activeFleet?.name || `Fleet ${currentFleetIndex + 1}`;
+
+        // Ensure we have a valid database ID before making the request
+        if (!activeFleet?.id) {
+            console.error('Cannot rename fleet: Missing valid playerFleetId.');
+            setFleetNameInput(originalName);
+            setRenameFailed(true);
+            setTimeout(() => setRenameFailed(false), 1500);
+            return;
+        }
+
+        renameFleetMutation.mutate({ fleetId: activeFleet.id, newName: fleetNameInput });
+    };
+
+    const handleSelectShip = (ship: PlayerRosterEntry | null) => {
+        // This should open the extended info panel
+        if (ship) {
+            console.log('Selected ship ID:', ship.id);
+            handleOpenInfoShipPanelExtended(ship);
         }
     };
+
+    const handleOpenInfoShipPanelExtended = (ship: PlayerRosterEntry) => {
+        setActiveOverlayShip(ship);
+
+        requestAnimationFrame(() => {
+            setIsShipInfoPanelExtendedOpen(true);
+        });
+    };
+
+    const handleOpenInfoShipPanel = (ship: PlayerRosterEntry) => {
+        setActiveOverlayShip(ship);
+
+        requestAnimationFrame(() => {
+            setIsShipInfoPanelOpen(true);
+        });
+    };
+
+    const handleCloseShipInfoPanelExtended = () => {
+        setIsShipInfoPanelExtendedOpen(false);
+        setTimeout(() => {
+            setActiveOverlayShip(null);
+        }, 400);
+    };
+
+    const handleCloseShipInfoPanel = () => {
+        setIsShipInfoPanelOpen(false);
+        setTimeout(() => {
+            setActiveOverlayShip(null);
+        }, 400);
+    };
+
+    const handleSwapClick = (slotIndex: number) => {
+        console.log('Attempting Swap Click', isShipSelectionPanelOpen);
+        setIsShipSelectionPanelOpen(true);
+        setTargetSwapSlot(slotIndex);
+    };
+
+    // Safely retrieve slots from the first fleet or fall back to an empty array
+    // Retrieve active fleet slots and fill array up to 6 positions with nulls if sparse or missing
+    const rawSlots = activeFleet?.slots || [];
+    const normalizedSlots: (PlayerRosterEntry | null)[] = Array.from(
+        { length: SLOT_COUNT },
+        (_, i) => rawSlots[i] ?? null
+    );
+
     // 1. Check how many non-null ships are in Fleet 1 (index 0)
     const fleet1Slots = fleets[0]?.slots?.filter((slot): slot is PlayerRosterEntry => slot !== null) || [];
     const isFleet1SingleShip = fleet1Slots.length === 1;
 
     // 2. Identify the ship currently occupying the target swap slot (if any)
-    const activeFleet = fleets[currentFleetIndex];
-    const targetSlotOccupant = (targetSwapSlot !== null && activeFleet?.slots)
-        ? activeFleet.slots[targetSwapSlot]
-        : null;
+    const targetSlotOccupant =
+        targetSwapSlot !== null && activeFleet?.slots ? activeFleet.slots[targetSwapSlot] : null;
 
     // 3. Track active fleet ship IDs and originalShipCodes (excluding targetSwapSlot)
     const activeFleetShipIds = new Set<number>();
@@ -355,11 +401,14 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
             }
         }
     });
-    // console.log("Disabled Ships in ShipRosterTable",disabledShipIds)
 
-    if (isLoading) {
+    const isActionPending =
+        modifyFleetMutation.isPending || clearFleetMutation.isPending || renameFleetMutation.isPending;
+
+    if (isFleetsLoading) {
         return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Fleets...</div>;
     }
+
     return (
         <>
             <div style={{
@@ -371,43 +420,63 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                 minHeight: 0, // Prevents flex container from overflowing parent
                 overflow: 'hidden',
                 padding: '16px',
-                boxSizing: 'border-box'
+                boxSizing: 'border-box',
+                opacity: isActionPending ? 0.7 : 1,
+                pointerEvents: isActionPending ? 'none' : 'auto',
+                transition: 'opacity 0.2s ease',
             }}
             >
-                <h2 style={{
-                    fontSize: '1.25rem',
-                    fontWeight: '700',
-                    padding: '0.5rem 0',
-                    flexShrink: '0',
-                    color: 'var(--color-text, #0f172a)'
-                }}>Fleet Organizer</h2>
-                {/* <p>API URL: {String(apiUrl)}</p>
-                <p>Roster Count: {playerRoster.length}
-                </p>
-                <p>
-                    {fleets.length}
-                </p> */}
-                {/* Header Control Bar */}
-                <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    width: '100%',
-                    maxWidth: '800px',
-                    gap: '16px',
-                    margin: '8px 0',
-                    flexShrink: 0
-                }}>
+                <h2
+                    style={{
+                        fontSize: '1.25rem',
+                        fontWeight: '700',
+                        padding: '0.5rem 0',
+                        flexShrink: '0',
+                        color: 'var(--color-text, #0f172a)',
+                    }}
+                >
+                    Fleet Organizer
+                </h2>
 
+                {(errorMsg || fetchError) && (
+                    <div
+                        style={{
+                            padding: '6px 12px',
+                            backgroundColor: '#fef2f2',
+                            color: '#ef4444',
+                            borderRadius: '4px',
+                            marginBottom: '8px',
+                            fontSize: '0.9rem',
+                        }}
+                    >
+                        {errorMsg || (fetchError as Error)?.message}
+                    </div>
+                )}
+
+                {/* Header Control Bar */}
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        width: '100%',
+                        maxWidth: '800px',
+                        gap: '16px',
+                        margin: '8px 0',
+                        flexShrink: 0,
+                    }}
+                >
                     {/* Horizontal Radial Fleet Wheel Selector */}
                     <HorizontalFleetSelectorWheel
                         selectedFleet={currentFleetIndex + 1}
                         unlockedCount={unlockedFleetCount}
                         onSelectFleet={(fleetNum) => setCurrentFleetIndex(fleetNum - 1)}
                     />
+
                     {/* Clear All Ships Button */}
                     <button
                         onClick={handleClearAllShips}
+                        disabled={isActionPending}
                         style={{
                             background: 'transparent',
                             border: 'none',
@@ -416,24 +485,26 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                             fontSize: '0.9rem',
                             cursor: 'pointer',
                             padding: '6px 12px',
-                            transition: 'opacity 0.2s ease'
+                            transition: 'opacity 0.2s ease',
                         }}
                     >
                         Clear All Ships
                     </button>
 
                     {/* Fleet Name Input & Rename Button Group */}
-                    <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px'
-                    }}>
+                    <div
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                        }}
+                    >
                         <label
                             htmlFor="fleet-name-input"
                             style={{
                                 fontSize: '1.5rem',
                                 fontWeight: '600',
-                                color: '#475569'
+                                color: '#475569',
                             }}
                         >
                             Name:
@@ -454,11 +525,12 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                                 outline: 'none',
                                 width: '140px',
                                 backgroundColor: renameFailed ? '#fef2f2' : '#ffffff',
-                                transition: 'border-color 0.2s ease, background-color 0.2s ease'
+                                transition: 'border-color 0.2s ease, background-color 0.2s ease',
                             }}
                         />
                         <button
                             onClick={handleRenameFleet}
+                            disabled={isActionPending}
                             style={{
                                 padding: '6px 12px',
                                 fontSize: '1.5rem',
@@ -467,7 +539,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                                 color: '#ffffff',
                                 border: 'none',
                                 borderRadius: '4px',
-                                cursor: 'pointer'
+                                cursor: 'pointer',
                             }}
                         >
                             Save
@@ -475,18 +547,18 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                     </div>
                 </div>
 
-
                 {/* 2 Columns x 3 Rows Grid taking up remaining vertical and full horizontal space */}
                 <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(2, 1fr)',
-                    gridTemplateRows: 'repeat(3, 1fr)', // Distributes height equally across all 3 rows
-                    gap: '16px',
-                    width: '100%',
-                    flex: 1, // Expands grid vertically to fill all available space
-                    minHeight: 0, // Critical for grid items to shrink/grow inside flex container
-                    marginTop: '16px'
-                }}>
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(2, 1fr)',
+                        gridTemplateRows: 'repeat(3, 1fr)', // Distributes height equally across all 3 rows
+                        gap: '16px',
+                        width: '100%',
+                        flex: 1, // Expands grid vertically to fill all available space
+                        minHeight: 0, // Critical for grid items to shrink/grow inside flex container
+                        marginTop: '16px',
+                    }}
+                >
                     {(() => {
                         const firstEmptyIndex = normalizedSlots.findIndex((slot) => slot === null);
 
@@ -503,9 +575,11 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                     })()}
                 </div>
             </div>
-            <div className="closable-overlay"
+
+            <div
+                className="closable-overlay"
                 onClick={() => {
-                    setIsShipSelectionPanelOpen(false)
+                    setIsShipSelectionPanelOpen(false);
                     setIsShipInfoPanelOpen(false);
                 }} // Optional: click backdrop to close
                 style={{
@@ -524,7 +598,8 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                     opacity: isShipSelectionPanelOpen ? 1 : 0,
                     pointerEvents: isShipSelectionPanelOpen ? 'auto' : 'none',
                     transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                }}>
+                }}
+            >
                 <div
                     onClick={(e) => e.stopPropagation()} // Prevent backdrop click from closing when clicking inside panel
                     style={{
@@ -532,7 +607,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                         top: '0',
                         bottom: '0',
                         right: '0',
-                        width: 'max-content', /* Increased canvas size width */
+                        width: 'max-content' /* Increased canvas size width */,
                         boxSizing: 'border-box',
 
                         background: 'var(--bg-overlay)',
@@ -544,18 +619,16 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                         transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
                         zIndex: '1000',
                     }}
-
                 >
-
                     <ShipRosterTable
                         roster={playerRoster}
                         enableSelection={false} // Hides checkboxes and select column header
-                        ignoreLock={true}       // Allows clicking locked ships to inspect them
+                        ignoreLock={true} // Allows clicking locked ships to inspect them
                         disabledShipIds={disabledShipIds} // <--- Prevent clicking the last Fleet 1 flagship
                         onShipClick={(ship) => handleOpenInfoShipPanel(ship)}
                     />
-
                 </div>
+
                 <div
                     onClick={(e) => {
                         e.stopPropagation(); // Stops event from reaching Backdrop 1
@@ -578,6 +651,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                     )}
                 </div>
             </div>
+
             <div
                 onClick={(e) => {
                     e.stopPropagation(); // Stops event from reaching Backdrop 1
@@ -592,11 +666,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                     transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
                 }}
             >
-                {activeOverlayShip != null && (
-                    <ShipInfoPanelExtended
-                        shipData={activeOverlayShip}
-                    />
-                )}
+                {activeOverlayShip != null && <ShipInfoPanelExtended shipData={activeOverlayShip} />}
             </div>
         </>
     );
@@ -698,33 +768,73 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                         style={{
                             display: 'flex',
                             alignItems: 'center',
+                            gap: '8px',
+                            width: '100%',
                             overflow: 'hidden',
                             padding: '5px'
                         }}
                     >
-                        <span style={{
-                            whiteSpace: 'nowrap',
-                            textOverflow: 'ellipsis',
-                            overflow: 'hidden',
-                            fontWeight: '600',
-                            fontSize: '1.5rem',
-                            color: '#0f172a',
-                        }}>
-                            <p>{shipData.name} Lvl {shipData.level} | <StarRating rating={shipData.limitBreakCount} /></p>
-                                
-                        </span>
-                        <div style={{
-                            width: '20%',
-                            marginLeft: 'auto',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'flex-end'
-                        }}>
-                            <HealthBar
-                                currentHp={shipData.currentHp}
-                                maxHp={shipData.maxHp}
-                                height={15}
-                            />
+                        {/* Left Block: Flex container enforcing baseline text alignment */}
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'baseline',
+                                gap: '6px',
+                                flex: 1,
+                                minWidth: 0
+                            }}
+                        //title={`${shipData.name} Lvl ${shipData.level}`}
+                        >
+                            {/* Name truncates with ... when space runs out */}
+                            <span
+                                style={{
+                                    overflow: 'hidden',
+                                    textOverflow: 'clip',
+                                    whiteSpace: 'nowrap',
+                                    fontWeight: '600',
+                                    minWidth: 0,
+                                    fontSize: '1.25rem',
+                                }}
+                            >
+                                {shipData.name}
+                            </span>
+
+                            {/* Level text stays attached on the baseline and never shrinks */}
+                            <span
+                                style={{
+                                    fontSize: '1rem',
+                                    fontWeight: '600',
+                                    flexShrink: 0,
+                                    whiteSpace: 'nowrap'
+                                }}
+                            >
+                                Lvl {shipData.level}
+                            </span>
+                        </div>
+
+                        {/* Right Container: Star Rating & Health Bar (Fixed size, won't shrink) */}
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '12px',
+                                flexShrink: 0,
+                                marginLeft: 'auto'
+                            }}
+                        >
+                            {/* Star Rating takes full width up to 5 stars */}
+                            <div style={{ flexShrink: 0 }}>
+                                <StarRating rating={5} />
+                            </div>
+
+                            {/* Health Bar Container */}
+                            <div style={{ width: '80px', flexShrink: 0 }}>
+                                <HealthBar
+                                    currentHp={shipData.currentHp}
+                                    maxHp={shipData.maxHp}
+                                    height={15}
+                                />
+                            </div>
                         </div>
                     </div>
 

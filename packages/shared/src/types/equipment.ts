@@ -29,7 +29,7 @@ export const EQUIPMENT_TAG = [
     "recon",
     "fighter",
     "dive_bomber",
-    "bomber",   //This needs to be removed later. There is a strange ghost involving bomber.
+    // "bomber",   //This needs to be removed later. There is a strange ghost involving bomber.
     "torpedo_bomber",
     "main_gun_small",   // Destroyer caliber (e.g., 120mm - 130mm)
     "main_gun_medium",  // Cruiser caliber (e.g., 140mm - 203mm)
@@ -56,14 +56,6 @@ export const EQUIPMENT_TAG = [
 export type EquipmentTag = typeof EQUIPMENT_TAG[number]
 
 export const EQUIPMENT_TAG_LABELS: Record<EquipmentTag, string> = {
-    airborne: "Airborne",
-    anti_sub: "Anti-Sub",
-    radar: "Radar",
-    recon: "Recon",
-    fighter: "Fighter",
-    dive_bomber: "Dive Bomber",
-    bomber: "Bomber",
-    torpedo_bomber: "Torpedo Bomber",
     main_gun_small: "Main Gun (S)",
     main_gun_medium: "Main Gun (M)",
     main_gun_large: "Main Gun (L)",
@@ -72,6 +64,14 @@ export const EQUIPMENT_TAG_LABELS: Record<EquipmentTag, string> = {
     secondary_gun_medium: "Secondary Gun (M)",
     highangle_gun: "High-Angle Gun",
     aa_gun: "AA Gun",
+    airborne: "Airborne",
+    anti_sub: "Anti-Sub",
+    radar: "Radar",
+    recon: "Recon",
+    fighter: "Fighter",
+    dive_bomber: "Dive Bomber",
+    //bomber: "Bomber",
+    torpedo_bomber: "Torpedo Bomber",
     landing_craft: "Landing Craft",
     auxiliary: "Auxiliary",
     auxiliary_resource: "Auxiliary Resource",

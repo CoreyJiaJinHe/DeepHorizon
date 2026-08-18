@@ -75,7 +75,7 @@ export const StarRating: React.FC<StarRatingProps> = ({ rating, size = 20 }) => 
     const theme = getTheme(count);
 
     return (
-        <div style={{ display: 'inline-flex', gap: '3px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '3px', alignItems: 'center' }}>
             {Array.from({ length: count }).map((_, index) => (
                 <svg
                     key={index}

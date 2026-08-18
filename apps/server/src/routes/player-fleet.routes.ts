@@ -12,11 +12,18 @@ interface PlayerFleetNameRenameRequest {
         newName: string;
     };
 }
+interface PlayerFleetMemberRemovalRequest {
+    Body: {
+        targetFleetId: number;
+        slotIndices: number[];
+    }
+}
+
 export interface FleetModificationPayload {
-        targetFleetId: number | null;       // Fleet receiving the moving ship
-        targetFleetNumber: number;
-        movingShipId: number;        // Ship being moved
-        toSlotIndex: number;         // Slot index in target fleet (0-5)
+    targetFleetId: number | null;       // Fleet receiving the moving ship
+    targetFleetNumber: number;
+    movingShipId: number;        // Ship being moved
+    toSlotIndex: number;         // Slot index in target fleet (0-5)
 }
 export interface PlayerFleetMemberModificationRequest {
     Body: FleetModificationPayload
@@ -78,7 +85,51 @@ export async function playerFleetRoutes(fastify: FastifyInstance) {
             }
         }
     );
+    fastify.post<PlayerFleetMemberRemovalRequest>(
+        "/api/player/fleet-modification-removal",
+        {
+            preHandler: [fastify.authenticate],
+            schema: {
+                body: {
+                    type: "object",
+                    required: ["targetFleetId", "slotIndices"],
+                    properties: {
+                        targetFleetId: { type: "integer" },
+                        slotIndices: {
+                            type: "array",
+                            items: {
+                                type: "integer",
+                                minimum: 0,
+                                maximum: 5
+                            }
+                        },
+                    },
+                }
+            }
+        },
+        async (request, reply) => {
+            const userId = request.user.id;
+            try {
+                const result = await playerFleetService.unassignFleetMembers(userId, request.body.targetFleetId, request.body.slotIndices);
 
+                return reply.send({
+                    success: true,
+                    data: result,
+                });
+            } catch (err: any) {
+                request.log.error(err);
+
+                // Handle known business rule errors (e.g., Flagship lock in Fleet 1)
+                const statusCode = err.statusCode || 400;
+                return reply.status(statusCode).send({
+                    success: false,
+                    message: err.message || "Failed to update fleet configuration.",
+                });
+
+            }
+            
+        }
+    )
     fastify.post<PlayerFleetMemberModificationRequest>(
         "/api/player/fleet-modification",
         {
@@ -89,7 +140,7 @@ export async function playerFleetRoutes(fastify: FastifyInstance) {
                     required: ["movingShipId", "toSlotIndex"],
                     properties: {
                         targetFleetId: { type: "integer", nullable: true },
-                        targetFleetNumber: { type: "integer", minimum: 1, maximum: 10},
+                        targetFleetNumber: { type: "integer", minimum: 1, maximum: 10 },
                         movingShipId: { type: "integer" },
                         toSlotIndex: { type: "integer", minimum: 0, maximum: 5 },
                     },

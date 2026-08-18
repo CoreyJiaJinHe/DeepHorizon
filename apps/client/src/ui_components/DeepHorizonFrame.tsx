@@ -11,13 +11,8 @@ import bauxiteIcon from '@assets/icons/bauxite.png';
 import { InventoryShelf } from './overlays/InventoryOverlay';
 import { AssemblyGantry } from './overlays/AssemblyGantry';
 import { useGameInventoryData } from '../context/InventoryDataContext';
-import { CORE_RESOURCES, SECONDARY_CORE_RESOURCES } from '@deephorizon/shared'
+import { type CoreResources, type SecondaryCoreResources } from '@deephorizon/shared'
 import { FleetOrganizer } from './overlays/FleetOrganizer';
-
-
-// 1. Extract the literal union types from your arrays
-type CoreResource = typeof CORE_RESOURCES[number];             // "fuel" | "ammo" | "steel" | "bauxite |rare_earths"
-type SecondaryResource = typeof SECONDARY_CORE_RESOURCES[number]; // "instant_repair" | "instant_construction" | ...
 
 // ============================================================================
 // REDUCER & STATE DEFINITIONS
@@ -63,8 +58,8 @@ function uiReducer(state: UIState, action: UIAction): UIState {
 }
 
 interface PlayerData extends
-    Partial<Record<CoreResource, number>>,
-    Partial<Record<SecondaryResource, number>> {
+    Partial<Record<CoreResources, number>>,
+    Partial<Record<SecondaryCoreResources, number>> {
     level: number;
 
 

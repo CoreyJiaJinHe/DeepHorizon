@@ -30,6 +30,9 @@ const FILTER_OPTIONS: { value: FilterTag; label: string }[] = [
     })),
 ];
 
+const TAG_ORDER_MAP: Record<string, number> = Object.fromEntries(
+    Object.keys(EQUIPMENT_TAG_LABELS).map((tag, index) => [tag, index])
+);
 
 // --- Main Component ---
 export const EquipmentDisassemblyPanel = ({
@@ -86,7 +89,26 @@ export const EquipmentDisassemblyPanel = ({
 
     // Filter Logic
     const filteredRoster = useMemo(() => {
-        return playerEquipmentRoster.filter((item) =>
+        const sorted = [...playerEquipmentRoster].sort((a, b) => {
+            // 1. Order by EQUIPMENT_TAG_LABELS definition sequence
+            const rankA = TAG_ORDER_MAP[a.type] ?? 999;
+            const rankB = TAG_ORDER_MAP[b.type] ?? 999;
+
+            if (rankA !== rankB) {
+                return rankA - rankB;
+            }
+
+            // 2. Order by Name (alphabetical)
+            const nameCompare = (a.name || '').localeCompare(b.name || '');
+            if (nameCompare !== 0) {
+                return nameCompare;
+            }
+
+            // 3. Order by ID (numeric ascending for duplicates)
+            return a.id - b.id;
+        });
+
+        return sorted.filter((item) =>
             activeFilter === 'all' ? true : item.type === activeFilter
         );
     }, [playerEquipmentRoster, activeFilter]);
