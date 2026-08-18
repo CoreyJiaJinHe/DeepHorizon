@@ -146,6 +146,8 @@ export class PlayerRosterService {
                                         baseStats: true,
                                         statMilestones: true,
                                         statMultiplierPerLevel: true,
+                                        speed: true,
+                                        range: true,
                                     }
                                 }
                             }

@@ -3,10 +3,11 @@ import React, { useReducer, useRef, useEffect, useState } from 'react';
 import styles from './DeepHorizonFrame.module.css';
 import { useClickOutside } from '../hooks/useClickOutside'
 import { OverlayWrapper } from './overlays/OverlayWrapper';
-import fuelIcon from '../assets/icons/fuel.png';
-import ammoIcon from '../assets/icons/ammo.png';
-import steelIcon from '../assets/icons/steel.png';
-import bauxiteIcon from '../assets/icons/bauxite.png';
+
+import fuelIcon from '@assets/icons/fuel.png';
+import ammoIcon from '@assets/icons/ammo.png';
+import steelIcon from '@assets/icons/steel.png';
+import bauxiteIcon from '@assets/icons/bauxite.png';
 import { InventoryShelf } from './overlays/InventoryOverlay';
 import { AssemblyGantry } from './overlays/AssemblyGantry';
 import { useGameInventoryData } from '../context/InventoryDataContext';

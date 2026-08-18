@@ -1,10 +1,12 @@
-import { StatMilestone, EquipmentStatsMap } from './equipment'
+import { StatMilestone, EquipmentStatsMap, EquipmentRange, EquipmentSpeed } from './equipment'
 
 export interface EquipmentTemplateData {
     name: string;
     baseStats: EquipmentStatsMap;
     statMilestones: StatMilestone[];
     statMultiplierPerLevel: number;
+    speed: EquipmentSpeed | null;
+    range: EquipmentRange | null;
 }
 
 export interface FlattenedEquipmentSlot {

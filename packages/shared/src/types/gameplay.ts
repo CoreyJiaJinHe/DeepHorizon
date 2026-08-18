@@ -8,3 +8,5 @@ export const hpThresholds: HpThresholds = {
     danger: 50,   // Corresponds to <= 50% (Dark Orange)
     warning: 80,  // Corresponds to <= 80% (Yellow)
 };
+
+export const commonThresholds = hpThresholds

@@ -1,3 +1,4 @@
+import { PlayerRosterEntry } from "./roster";
 
 export const NATIONALITY =[
         "Japan", //Japan
@@ -155,6 +156,20 @@ export const EQUIPMENT_STAT_MATRIX = EQUIPMENT_STAT_KEYS.map((statKey) => ({
   abbreviation: STAT_ABBREVIATIONS[statKey],
 }));
 
+export function getRosterCurrentStat(entry: PlayerRosterEntry, key: BaseStatKey): number {
+    const propMap: Record<BaseStatKey, keyof PlayerRosterEntry> = {
+        hp: 'currentHp',
+        firepower: 'currentFirepower',
+        torpedo: 'currentTorpedo',
+        aa: 'currentAa',
+        armor: 'currentArmor',
+        evasion: 'currentEvasion',
+        asw: 'currentAsw',
+        los: 'currentLos',
+        luck: 'currentLuck',
+    };
+    return (entry[propMap[key]] as number) ?? 0;
+}
 
 // --- Ranges ---
 export const RANGE_OPTIONS = [
