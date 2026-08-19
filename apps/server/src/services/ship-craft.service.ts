@@ -15,11 +15,13 @@ import {
 } from '../db/schema';
 import { eq, max, and, sql, lt } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
-import { ShipType } from '@deephorizon/shared'
+import { ShipType, AllResourceTypes } from '@deephorizon/shared'
 export type CraftingPool = typeof craftingPoolEnum.enumValues[number];
 
 import { PlayerDiscoveryService } from '../utils/player-discovery.utils';
 import { PlayerProgressionService } from '../utils/player-progression.utils';
+import { ResourceService } from './resource.service';
+
 interface CraftingInput {
     fuel: number;
     ammo: number;
@@ -30,7 +32,8 @@ interface CraftingInput {
 export class ShipCraftService {
     constructor(
         private readonly progressionService: PlayerProgressionService, // Inject progression service
-        private readonly playerDiscoveryService: PlayerDiscoveryService
+        private readonly playerDiscoveryService: PlayerDiscoveryService,
+        private readonly playerResourceService: ResourceService
     ) { }
 
     /**
@@ -91,6 +94,61 @@ export class ShipCraftService {
                 displayDurationSeconds: durationSeconds
             };
         });
+    }
+
+    public async finishShipConstruction(userId: number, shipyardIndex: number): Promise<{ result: boolean }> {
+        console.log("Attempting to finish construction early.")
+        const result = await db.transaction(async (tx) => {
+            // 1. Verify the shipyard slot exists
+            const existingSlot = await tx.query.shipyardSlot.findFirst({
+                where: and(
+                    eq(shipyardSlot.userId, userId),
+                    eq(shipyardSlot.shipyardIndex, shipyardIndex)
+                )
+            });
+
+            if (!existingSlot) {
+                throw new Error(`No active construction found in shipyard slot ${shipyardIndex}.`);
+            }
+
+            // Check if construction is already finished
+            if (existingSlot.endsAt && new Date(existingSlot.endsAt) <= new Date()) {
+                throw new Error(`Ship construction in slot ${shipyardIndex} is already completed.`);
+            }
+
+            // 2. Check for required resources
+            const hasEnough = await this.playerResourceService.hasEnoughResources(
+                { instant_construction: 1 },
+                userId,
+                tx
+            );
+            if (!hasEnough) {
+                throw new Error(`Player ${userId} does not have enough instant construction materials.`);
+            }
+
+            // 3. Consume resource and update completion time
+            const consume = await this.playerResourceService.consumeResource('instant_construction', 1, { id: userId }, tx);
+
+            if (consume) {
+                await tx
+                    .update(shipyardSlot)
+                    .set({
+                        endsAt: new Date(),
+                    })
+                    .where(
+                        and(
+                            eq(shipyardSlot.userId, userId),
+                            eq(shipyardSlot.shipyardIndex, shipyardIndex)
+                        )
+                    );
+            }
+
+            return {
+                result: consume,
+            };
+        });
+
+        return result;
     }
 
     /**

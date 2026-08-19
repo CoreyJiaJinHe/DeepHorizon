@@ -5,21 +5,20 @@ import {
     playerProfiles,
     playerBaseFacilities,
     playerResources,
-    allResourceTypes,
-    coreResourceTypes,
-    secondaryCoreResourceTypes,
     activeGameSessions
 } from "../db/schema"
 
 import { and, eq, sql, getTableColumns, Table, inArray, notInArray, gte } from "drizzle-orm";
 import { db } from "../db/client";
 
+import {AllResourceTypes, SECONDARY_CORE_RESOURCES, CORE_RESOURCES, CoreResources} from '@deephorizon/shared'
 
 
 // The four resource types you need to calculate
-type CoreResourceType = typeof coreResourceTypes.enumValues[number];
-type SecondaryResourceType = typeof secondaryCoreResourceTypes.enumValues[number];
-type ResourceType = typeof allResourceTypes.enumValues[number];
+type CoreResourceType = CoreResources //typeof coreResourceTypes.enumValues[number];
+// type SecondaryResourceType = typeof secondaryCoreResourceTypes.enumValues[number];
+type ResourceType = AllResourceTypes //typeof allResourceTypes.enumValues[number];
+
 export type ResourcePayload =
     | { type: ResourceType; quantity: number }
     | Partial<Record<ResourceType, number>>;
@@ -228,8 +227,8 @@ export class ResourceService {
 
         // 1. Combine the enum values into a single array for filtering
         const allowedTypes = [
-            ...coreResourceTypes.enumValues,
-            ...secondaryCoreResourceTypes.enumValues
+            ...CORE_RESOURCES,
+            ...SECONDARY_CORE_RESOURCES
         ];
 
         // 2. Query matching the userId AND checking if the type is in our allowed array
@@ -261,7 +260,7 @@ export class ResourceService {
         const client = tx ?? db;
 
         const excludedTypes = [
-            ...coreResourceTypes.enumValues,
+            ...CORE_RESOURCES,
             // ...secondaryCoreResourceTypes.enumValues
         ];
 
@@ -310,10 +309,10 @@ export class ResourceService {
 
         // 2. Separate core capped resources from uncapped inventory items
         const cappedItems = itemsToAward.filter(item =>
-            (coreResourceTypes.enumValues as readonly string[]).includes(item.type)
+            (CORE_RESOURCES as readonly string[]).includes(item.type)
         );
         const uncappedItems = itemsToAward.filter(item =>
-            !(coreResourceTypes.enumValues as readonly string[]).includes(item.type)
+            !(CORE_RESOURCES as readonly string[]).includes(item.type)
         );
 
         // 3. Process Capped Resources (Fuel, Ammo, Steel, Bauxite)

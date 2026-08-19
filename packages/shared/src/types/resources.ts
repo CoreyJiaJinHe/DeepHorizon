@@ -41,3 +41,6 @@ export const allResourceTypes = [
   ...SECONDARY_CORE_RESOURCES,
   ...OTHER_RESOURCES
 ] as const;
+
+
+export type AllResourceTypes = typeof allResourceTypes[number];

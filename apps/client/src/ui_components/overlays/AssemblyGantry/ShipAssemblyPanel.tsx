@@ -4,7 +4,7 @@ import { ResourceInputPanel, type ResourceInputState } from '../components/Resou
 import { PlusIcon } from '../components/PlusIcon'
 import { PadlockIcon } from '../components/PadlockIcon'
 import { type BaseApiPropsRareEarthsExtended } from './types'
-
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 const SlotTimer: React.FC<{ endsAt: string | number | null | undefined }> = ({ endsAt }) => {
     // 1. Pass target endsAt explicitly to avoid referencing out-of-scope variables
@@ -66,198 +66,208 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
     setError,
     showRareEarths,
 }) => {
-    const [unlockedSlotsCount, setUnlockedSlotsCount] = useState<number>(0);
-    const [shipyardSlots, setShipyardSlots] = useState<ShipyardSlot[]>([]);
-
+    const queryClient = useQueryClient();
     const TOTAL_SLOTS = 10;
-    useEffect(() => {
-        const fetchSlots = async () => {
-            setIsLoading(true);
-            setError(null);
-            try {
-                const response = await fetch(`${apiUrl}/api/player/shipyard-slots`, {
-                    method: 'GET',
-                    credentials: 'include',
-                });
-
-                if (!response.ok) {
-                    throw new Error(`Failed to fetch slots: ${response.statusText}`);
-                }
-
-                const data = await response.json();
-                    console.log(data.slots)
-
-                if (data.success && Array.isArray(data.slots)) {
-                    // Store the full array of 10 slots
-                    setShipyardSlots(data.slots);
-
-                    // Count how many slots do NOT have a 'locked' status
-                    const unlockedCount = data.slots.filter(
-                        (slot: any) => slot.availability !== 'locked'
-                    ).length;
-                    setUnlockedSlotsCount(unlockedCount);
-                } else {
-                    throw new Error("Invalid API response format");
-                }
-            } catch (err) {
-                console.error("Error fetching shipyard slots:", err);
-                setError("Failed to load shipyard data.");
-                setUnlockedSlotsCount(2); // Balanced visual fallback
-                const fallbackSlots = Array.from({ length: TOTAL_SLOTS }, (_, i) => ({
-                    shipyardIndex: i,
-                    availability: i < 2 ? 'available' as const : 'locked' as const,
-                }));
-                setShipyardSlots(fallbackSlots);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-        fetchSlots();
-    }, [apiUrl, setError]);
 
     const [isPanelOpen, setIsPanelOpen] = useState(false);
     const [selectedSlotIndex, setSelectedSlotIndex] = useState<number | null>(null);
-    const handleSlotClick = (index: number, slot: any) => {
-        if (slot?.availability === 'locked') return;
 
+    // ─── 1. FETCH SHIPYARD SLOTS ─────────────────────────────────────────────
+    const {
+        data: shipyardSlots = [],
+        isFetching,
+        isError,
+        error: queryError,
+    } = useQuery<ShipyardSlot[]>({
+        queryKey: ['shipyardSlots', apiUrl],
+        queryFn: async () => {
+            const response = await fetch(`${apiUrl}/api/player/shipyard-slots`, {
+                method: 'GET',
+                credentials: 'include',
+            });
+
+            if (!response.ok) {
+                throw new Error(`Failed to fetch slots: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            if (data.success && Array.isArray(data.slots)) {
+                return data.slots;
+            }
+            throw new Error('Invalid API response format');
+        },
+    });
+
+    // Count how many slots do NOT have a 'locked' status directly from query state
+    const unlockedSlotsCount = shipyardSlots.filter(
+        (slot) => slot.availability !== 'locked'
+    ).length;
+
+    // Sync loading & error status up to parent frame props
+    useEffect(() => {
+        setIsLoading(isFetching);
+    }, [isFetching, setIsLoading]);
+
+    useEffect(() => {
+        if (isError && queryError) {
+            setError(queryError.message || 'Failed to load shipyard data.');
+        }
+    }, [isError, queryError, setError]);
+
+    // ─── 2. MUTATIONS ────────────────────────────────────────────────────────
+    const beginConstructMutation = useMutation({
+        mutationFn: async (payload: ResourceInputState & { fastBuild: boolean; shipyardIndex: number }) => {
+            const response = await fetch(`${apiUrl}/api/player/craft-ship`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok) {
+                throw new Error(`Failed to initialize construction: ${response.statusText}`);
+            }
+            // Expected Data return format structure:
+            // { shipyardIndex: X, startedAt: ISO, endsAt: ISO, displayDurationSeconds: Y }
+            return response.json();
+        },
+        onMutate: () => {
+            setError(null);
+            setIsLoading(true);
+        },
+        onSuccess: () => {
+            setIsLoading(false);
+            queryClient.invalidateQueries({ queryKey: ['shipyardSlots'] });
+            // Close the panel after starting construction
+            setIsPanelOpen(false);
+            setSelectedSlotIndex(null);
+        },
+        onError: (err: Error) => {
+            setIsLoading(false);
+            console.error('Error creating hull sequence:', err);
+            setError(err.message || 'Failed to start construction sequence.');
+        },
+    });
+
+    const instantConstructMutation = useMutation({
+        mutationFn: async (shipyardIndex: number) => {
+            const response = await fetch(`${apiUrl}/api/player/instant-construct-ship`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ shipyardIndex }),
+            });
+
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error('Failed to execute instant construct');
+            }
+            return data;
+        },
+        onMutate: () => {
+            setError(null);
+            setIsLoading(true);
+        },
+        onSuccess: () => {
+            setIsLoading(false);
+            queryClient.invalidateQueries({ queryKey: ['shipyardSlots'] });
+            // Reset slot selection and close overlay
+            setSelectedSlotIndex(null);
+        },
+        onError: (err: Error) => {
+            setIsLoading(false);
+            console.error('Error executing instant construct sequence:', err);
+            setError(err.message || 'Instant construction sequence failed.');
+        },
+    });
+
+    const claimConstructMutation = useMutation({
+        mutationFn: async (shipyardIndex: number) => {
+            const response = await fetch(`${apiUrl}/api/player/claim-ship`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ shipyardIndex }),
+            });
+
+            if (!response.ok) {
+                throw new Error(`Failed to claim construction: ${response.statusText}`);
+            }
+            return response.json();
+        },
+        onMutate: () => {
+            setError(null);
+            setIsLoading(true);
+        },
+        onSuccess: () => {
+            setIsLoading(false);
+            queryClient.invalidateQueries({ queryKey: ['shipyardSlots'] });
+            // Invalidate roster queries across the app so other panels know a new ship exists.
+            queryClient.invalidateQueries({ queryKey: ['playerRoster'] });
+        },
+        onError: (err: Error) => {
+            setIsLoading(false);
+            console.error('Error claiming ship:', err);
+            setError(err.message || 'Failed to claim completed ship.');
+        },
+    });
+
+    // ─── HANDLERS ───────────────────────────────────────────────────────────
+    const handleSlotClick = (index: number, slot: ShipyardSlot) => {
+        if (slot?.availability === 'locked') return;
         // Handle Occupied slot interactions
         if (slot?.availability === 'occupied' || slot?.endsAt) {
             handleOccupiedSlotClick(index, slot);
-            return
+            return;
         }
-
         // Ready Slot: Launch overlay setup
         setSelectedSlotIndex(index);
         setIsPanelOpen(true);
     };
-    const handleOccupiedSlotClick = (index: number, slot: any) => {
-        console.log(`Occupied Bay Clicked (Index: ${index}). Hook endpoint for cancellation/acceleration next here.`, slot);
 
-        const isAlreadyComplete = slot?.endsAt ? (new Date(slot.endsAt).getTime() - Date.now() <= 0) : false;
+    const handleOccupiedSlotClick = (index: number, slot: ShipyardSlot) => {
+        //console.log(`Occupied Bay Clicked (Index: ${index}). Hook endpoint for cancellation/acceleration next here.`, slot);
+
+        const isAlreadyComplete = slot?.endsAt
+            ? new Date(slot.endsAt).getTime() - Date.now() <= 0
+            : false;
+
         if (isAlreadyComplete) {
-            claimConstruct(index);
-            console.log("A ship has been constructed.");
+            claimConstructMutation.mutate(index);
         } else {
             // Reuse selectedSlotIndex to track the clicked occupied bay
             setSelectedSlotIndex(index);
         }
     };
 
-
     const beginConstruct = async (resources: ResourceInputState, fastBuild: boolean) => {
         if (selectedSlotIndex === null) return;
-        try {
-            const response = await fetch(`${apiUrl}/api/player/craft-ship`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({
-                    shipyardIndex: selectedSlotIndex,
-                    fastBuild,
-                    ...resources
-                }),
-            });
-
-            if (!response.ok) {
-                throw new Error(`Failed to initialize construction: ${response.statusText}`);
-            }
-
-            const data = await response.json();
-            const slot = data.data
-            const targetIndex = slot.shipyardIndex ?? selectedSlotIndex;
-
-            // Expected Data return format structure:
-            // { shipyardIndex: X, startedAt: ISO, endsAt: ISO, displayDurationSeconds: Y }
-            setShipyardSlots((prevSlots) => {
-                const copy = [...prevSlots];
-
-                copy[targetIndex] = {
-                    ...copy[targetIndex],
-                    availability: 'occupied',
-                    // Explicitly fall back to data fields or structural payload if nested
-                    startedAt: slot.startedAt ?? new Date().toISOString(),
-                    endsAt: slot.endsAt,
-                    displayDurationSeconds: slot.displayDurationSeconds ?? 0,
-                    shipTemplateCode: slot.shipTemplateCode ?? copy[targetIndex].shipTemplateCode,
-                };
-                return copy;
-            });
-
-            // Close the panel after starting construction
-            setIsPanelOpen(false);
-            setSelectedSlotIndex(null);
-        } catch (err) {
-            console.error("Error creating hull sequence:", err);
-            throw err;
-        }
+        beginConstructMutation.mutate({
+            shipyardIndex: selectedSlotIndex,
+            fastBuild,
+            ...resources,
+        });
     };
 
-    const instantConstruct = async () => {
+    const instantConstruct = () => {
         if (selectedSlotIndex === null) return;
-
-        console.log(`Executing instantConstruct for slot ${selectedSlotIndex}...`);
-
-        try {
-            // TODO: Hook up API endpoint here
-
-            // Reset slot selection and close overlay
-            setSelectedSlotIndex(null);
-        } catch (err) {
-            console.error("Error executing instant construct sequence:", err);
-        }
-    };
-
-    const claimConstruct = async (index: number) => {
-        console.log(index)
-        if (index === null) return;
-
-        try {
-            const response = await fetch(`${apiUrl}/api/player/claim-ship`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({
-                    shipyardIndex: index
-                }),
-            });
-
-            if (!response.ok) {
-                throw new Error(`Failed to claim construction: ${response.statusText}`);
-            }
-
-            const data = await response.json();
-            console.log(data)
-            setShipyardSlots((prevSlots) => {
-                const copy = [...prevSlots];
-
-                // Reset the target slot to its default empty state
-                copy[data.shipyardIndex] = {
-                    shipyardIndex: data.shipyardIndex,
-                    availability: 'available',
-                    shipTemplateCode: null,
-                    startedAt: null,
-                    endsAt: null,
-                    displayDurationSeconds: 0,
-                    isComplete: false,
-                };
-                return copy;
-            });
-
-        } catch (err) {
-            console.error("Error creating hull sequence:", err);
-            throw err;
-        }
+        instantConstructMutation.mutate(selectedSlotIndex);
     };
 
     return (
         <div className={styles.shipAssemblyWrapper}>
-            <h2 style={{ 
-                fontSize: '1.25rem',
-                fontWeight: '700',
-                padding: '0.5rem 0',
-                flexShrink: '0',
-                color: 'var(--color-text, #0f172a)'
-                }}>Shipyard</h2>
+            <h2
+                style={{
+                    fontSize: '1.25rem',
+                    fontWeight: '700',
+                    padding: '0.5rem 0',
+                    flexShrink: '0',
+                    color: 'var(--color-text, #0f172a)',
+                }}
+            >
+                Shipyard
+            </h2>
+
             {/* Slide-out input panel element container overlay */}
             {isPanelOpen && (
                 <ResourceInputPanel
@@ -266,26 +276,29 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
                     onClose={() => setIsPanelOpen(false)}
                     showRareEarths={showRareEarths}
                     allowFastBuild={true}
-                    title = "Initiate Construction Matrix"
-                    submitLabel = "Begin Construction"
-                    submittingLabel = "Laying Down Hull..."
-                    minResourceLimit = {10}
-                    maxResourceLimit = {1000}
-                    minRareEarthsLimit = {0}
-                    maxRareEarthsLimit = {1000}
+                    title="Initiate Construction Matrix"
+                    submitLabel="Begin Construction"
+                    submittingLabel="Laying Down Hull..."
+                    minResourceLimit={10}
+                    maxResourceLimit={1000}
+                    minRareEarthsLimit={0}
+                    maxRareEarthsLimit={1000}
                     onSubmit={beginConstruct}
                 />
             )}
+
             {/* Instant Finish Modal Panel */}
-            {!isPanelOpen && selectedSlotIndex !== null && 
-            shipyardSlots[selectedSlotIndex]?.availability === 'occupied' && 
-            !shipyardSlots[selectedSlotIndex]?.isComplete && (
-                <InstantConstructModal
-                    bayIndex={selectedSlotIndex}
-                    onConfirm={instantConstruct}
-                    onClose={() => setSelectedSlotIndex(null)}
-                />
-            )}
+            {!isPanelOpen &&
+                selectedSlotIndex !== null &&
+                shipyardSlots[selectedSlotIndex]?.availability === 'occupied' &&
+                !shipyardSlots[selectedSlotIndex]?.isComplete && (
+                    <InstantConstructModal
+                        bayIndex={selectedSlotIndex}
+                        onConfirm={instantConstruct}
+                        onClose={() => setSelectedSlotIndex(null)}
+                    />
+                )}
+
             <div className={styles.shipAssemblyMetaHeader}>
                 <p style={{ margin: 0 }}>Select an available drydock slot to initiate active hull laying sequence.</p>
                 <div className={styles.shipAssemblyMetaStatus}>
@@ -297,22 +310,31 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
                 <div className={styles.shipAssemblyQueryLoading}>
                     Querying structural manifest registers...
                 </div>
-            ) : error && shipyardSlots.length === 0 ? (
-                <div className={styles.shipAssemblyErrorBanner}>{error}</div>
-            ) : (
+            ) 
+            // : error && shipyardSlots.length === 0 ? (
+            //     <div className={styles.shipAssemblyErrorBanner}>{error}</div>
+            // ) 
+            : (
                 <div className={styles.shipAssemblyScrollFrame}>
                     <div className={styles.shipAssemblyGrid}>
                         {shipyardSlots.map((slot, index) => {
                             const isLocked = slot?.availability === 'locked';
                             const isOccupied = slot?.availability === 'occupied' || !!slot?.endsAt;
-                            // Check if the timer has already expired based on current time
-                            const isAlreadyComplete = slot?.endsAt ? (new Date(slot.endsAt).getTime() - Date.now() <= 0) : false;
+                            const isAlreadyComplete = slot?.endsAt
+                                ? new Date(slot.endsAt).getTime() - Date.now() <= 0
+                                : false;
 
                             return (
                                 <div
                                     key={index}
                                     onClick={() => handleSlotClick(index, slot)}
-                                    className={`${styles.drydockSlotBay} ${isLocked ? styles.drydockSlotLocked : ''} ${isOccupied ? styles.drydockSlotOccupied : styles.drydockSlotReady}`}
+                                    className={`${styles.drydockSlotBay} ${
+                                        isLocked ? styles.drydockSlotLocked : ''
+                                    } ${
+                                        isOccupied
+                                            ? styles.drydockSlotOccupied
+                                            : styles.drydockSlotReady
+                                    }`}
                                 >
                                     {!isOccupied && (
                                         <span className={styles.bayLabel}>
@@ -348,11 +370,9 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
                     </div>
                 </div>
             )}
-
         </div>
     );
 };
-
 interface InstantConstructModalProps {
     bayIndex: number;
     onConfirm: () => void;

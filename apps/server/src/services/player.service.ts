@@ -68,6 +68,7 @@ export class PlayerService {
                 resourceData: resources,
             };
         }
+
         const [lastGameSession] = await db
             .select()
             .from(gameSessions)
@@ -95,11 +96,26 @@ export class PlayerService {
             .from(playerProfiles)
             .where(eq(playerProfiles.userId, userId))
             .limit(1);
+
+        const [accountCaps] = await db.select()
+        .from(playerAccountCaps)
+        .where(eq(playerAccountCaps.userId, userId))
+
+        console.log (accountCaps)
+        const fleetSize = (accountCaps?.activeFleetBaseCapacity ?? 1) + (accountCaps?.activeFleetBonusCapacity ?? 0);
+
+        // Combine player record with computed fleetSize
+        const playerDataWithFleet = {
+            ...updatedPlayer,
+            fleetSize,
+        };
+
         const resources = await ResourceService.getPlayerResources(userId)
         return {
             isNewPlayer: false,
-            playerData: updatedPlayer,
+            playerData: playerDataWithFleet,
             resourceData: resources,
+            
         };
     }
 

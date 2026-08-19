@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { ShipCraftService } from "../services/ship-craft.service";
 import { PlayerProgressionService } from "../utils/player-progression.utils";
 import { PlayerDiscoveryService } from "../utils/player-discovery.utils";
+import { ResourceService } from "../services/resource.service";
 
 interface CraftShipRequest {
     Body: {
@@ -22,12 +23,19 @@ interface ClaimShipRequest {
     };
 }
 
+interface InstantShipConstructRequest{
+    Body: {
+        shipyardIndex: number;
+    };
+}
+
 export async function shipCraftRoutes(fastify: FastifyInstance) {
     // 1. Instantiate the dependencies here inside the plugin scope
     const progressionService = new PlayerProgressionService();
     const playerDiscoveryService = new PlayerDiscoveryService();
+    const playerResourceService = new ResourceService();
     // Assuming db is accessible or imported in this file
-    const craftService = new ShipCraftService(progressionService, playerDiscoveryService);
+    const craftService = new ShipCraftService(progressionService, playerDiscoveryService, playerResourceService);
     
     /**
      * POST /api/player/craft-ship
@@ -114,6 +122,39 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
             }
         }
     );
+    fastify.post<InstantShipConstructRequest>(
+        "/api/player/instant-construct-ship",{
+            preHandler: [fastify.authenticate],
+            schema:{
+                body:{
+                    type: 'object',
+                    required: ['shipyardIndex'],
+                    properties:{
+                        shipyardIndex:{type:'integer', minimum:0, maximum:9}
+                    }
+                }
+            }
+        },
+        async (request,reply)=>{
+            const userId = request.user.id;
+            const { shipyardIndex } = request.body;
+            try{
+                const successResult = await craftService.finishShipConstruction(userId, shipyardIndex);
+                const responsePayload = {
+                    success: successResult,
+                    message: "New vessel construction finished.",
+                };
+                return responsePayload
+            }
+            catch (error: any){
+                fastify.log.error(error, `Failed to process instant ship construction in ${shipyardIndex} for user ${userId}`);
+                return reply.status(400).send({
+                    error: "Instant Construct Order Denied",
+                    message: error.message || "Failed to process instant ship construction request."
+                });
+            }
+        }
+    )
 
     /**
      * POST /api/player/claim-ship

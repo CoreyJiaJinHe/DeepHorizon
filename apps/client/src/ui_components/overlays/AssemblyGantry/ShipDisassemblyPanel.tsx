@@ -1,15 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import styles from './ShipDisassemblyPanel.module.css';
 import { type PlayerRoster, type PlayerRosterEntry } from '@deephorizon/shared';
 import { Toggle } from '../components/ReusableToggleButton';
 import { ShipRosterTable } from '../components/ShipRosterTable.tsx';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { BaseApiProps } from './types.ts';
 
-interface ShipDisassemblyPanelProps {
-    apiUrl: string;
-}
-
-export const ShipDisassemblyPanel: React.FC<ShipDisassemblyPanelProps> = ({ apiUrl }) => {
+export const ShipDisassemblyPanel: React.FC<BaseApiProps> = ({
+    apiUrl,
+    error,
+    setError,
+    isLoading,
+    setIsLoading,
+}) => {
     const queryClient = useQueryClient();
     const [selectedShipIds, setSelectedShipIds] = useState<number[]>([]);
     const [stripEquipment, setStripEquipment] = useState<boolean>(true);
@@ -42,8 +45,8 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyPanelProps> = ({ apiU
             return Array.isArray(data.data)
                 ? data.data
                 : Array.isArray(data.roster)
-                ? data.roster
-                : [];
+                    ? data.roster
+                    : [];
         },
     });
 
@@ -64,20 +67,36 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyPanelProps> = ({ apiU
 
             return data;
         },
+        onMutate: () => {
+            setError(null);
+        },
         onSuccess: (_, variables) => {
-            // Invalidate the playerRoster query key.
-            // Any other component listening to ['playerRoster', apiUrl] (e.g. FleetOrganizer) automatically refetches!
-            queryClient.invalidateQueries({ queryKey: ['playerRoster', apiUrl] });
+            // Signal the cache that roster is stale
+            queryClient.invalidateQueries({ queryKey: ['playerRoster'] });
 
             setSelectedShipIds([]);
-            setActionError(null);
+            setError(null);
             alert(`Successfully scrapped ${variables.playerShipIds.length} ship(s) and received resources!`);
         },
         onError: (err: Error) => {
-            setActionError(err.message || 'An error occurred during scrap execution.');
+            // Send mutation error straight to parent setter
+            setError(err.message || 'An error occurred during scrap execution.');
         },
     });
+    // ─── 3. SYNC TANSTACK STATE TO PARENT FRAME ─────────────────────────────
+    // Report query fetch errors to the parent frame
+    useEffect(() => {
+        if (isRosterError && rosterError) {
+            setError(rosterError.message || 'Failed to load roster data.');
+        }
+    }, [isRosterError, rosterError, setError]);
 
+    // Report active status (query pending OR mutation pending) to parent loader
+    useEffect(() => {
+        setIsLoading(isRosterPending || disassembleMutation.isPending);
+    }, [isRosterPending, disassembleMutation.isPending, setIsLoading]);
+
+    // ─── HANDLERS ───────────────────────────────────────────────────────────
     // Handle Toggling selections with the strict 1-10 limit
     const handleSelectShip = (ship: PlayerRosterEntry) => {
         setSelectedShipIds((prev) => {
@@ -137,7 +156,7 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyPanelProps> = ({ apiU
                 </h2>
 
                 {/* Error Banners */}
-                {(isRosterError || actionError) && (
+                {/* {(isRosterError || actionError) && (
                     <div
                         style={{
                             padding: '8px 12px',
@@ -150,7 +169,7 @@ export const ShipDisassemblyPanel: React.FC<ShipDisassemblyPanelProps> = ({ apiU
                     >
                         {actionError || rosterError?.message || 'Failed to load roster data.'}
                     </div>
-                )}
+                )} */}
 
                 {/* Reusable List Component */}
                 <ShipRosterTable
