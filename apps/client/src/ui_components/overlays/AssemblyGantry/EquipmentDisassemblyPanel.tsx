@@ -441,6 +441,7 @@ export const EquipmentSlot = ({
         verticalAlign: 'middle',
         fontSize: '1rem',
         fontWeight: 500,
+        lineHeight: 1.5,
     };
 
     const sectionStyle: React.CSSProperties = {
@@ -494,11 +495,17 @@ export const EquipmentSlot = ({
             <td style={cellStyle}>
                 <div style={sectionStyle}>
                     <span style={truncateStyle}>
-                        {equipment?.name}
-                        {equipment && equipment.upgradeLevel > 1 && (
-                            <span style={{ marginLeft: '0.4rem', color: '#f59e0b', fontWeight: 'bold' }}>
-                                ★{equipment.upgradeLevel}
-                            </span>
+                        {equipment ? (
+                            <>
+                                {equipment.name}
+                                {equipment.upgradeLevel > 1 && (
+                                    <span style={{ marginLeft: '0.4rem', color: '#f59e0b', fontWeight: 'bold' }}>
+                                        ★{equipment.upgradeLevel}
+                                    </span>
+                                )}
+                            </>
+                        ) : (
+                            '\u00A0' /* 3. Non-breaking space prevents container height collapse */
                         )}
                     </span>
                 </div>
@@ -547,7 +554,7 @@ export const EquipmentSlot = ({
                     onMouseLeave={onHideTooltip}
                 >
                     <div style={{ ...truncateStyle, cursor: equipment ? 'help' : 'default' }}>
-                        {equipment ? renderStats(equipment) || '---' : ''}
+                        {equipment ? (renderStats(equipment) || '---') : ''}
                     </div>
                 </div>
             </td>
@@ -562,24 +569,28 @@ export const EquipmentSlot = ({
                     paddingRight: '0.5rem',
                 }}
             >
-                {equipment && (
-                    <div
-                        style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', width: '100%' }}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <input
-                            type="checkbox"
-                            checked={isSelected}
-                            disabled={equipment.isLocked}
-                            onChange={handleRowClick}
-                            style={{
-                                width: '1rem',
-                                height: '1rem',
-                                cursor: equipment.isLocked ? 'not-allowed' : 'pointer',
-                            }}
-                        />
-                    </div>
-                )}
+                <div
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'flex-end',
+                        alignItems: 'center',
+                        width: '100%',
+                        visibility: equipment ? 'visible' : 'hidden', /* Keeps checkbox dimensions without rendering */
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <input
+                        type="checkbox"
+                        checked={isSelected}
+                        disabled={!equipment || equipment.isLocked}
+                        onChange={handleRowClick}
+                        style={{
+                            width: '1rem',
+                            height: '1rem',
+                            cursor: equipment?.isLocked ? 'not-allowed' : 'pointer',
+                        }}
+                    />
+                </div>
             </td>
         </tr>
     );

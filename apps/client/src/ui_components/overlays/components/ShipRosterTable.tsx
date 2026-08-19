@@ -201,7 +201,7 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
                                     />
                                 </div>
                             ) : (
-                                <div key={`empty-${idx}`} style={{ ...ROW_STYLE, width: '100%', height: '100%', visibility: 'hidden' }} />
+                                <div key={`empty-${idx}`} style={{ flex: 1, display: 'flex', alignItems: 'center' }} />
                             )
                         )}
                     </div>
