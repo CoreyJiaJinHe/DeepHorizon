@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect} from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { PlayerRoster, PlayerRosterEntry } from '@deephorizon/shared';
 import { ShipRosterTable } from './components/ShipRosterTable';
@@ -549,15 +549,15 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
 
                 {/* 2 Columns x 3 Rows Grid taking up remaining vertical and full horizontal space */}
                 <div style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(2, 1fr)',
-                        gridTemplateRows: 'repeat(3, 1fr)', // Distributes height equally across all 3 rows
-                        gap: '16px',
-                        width: '100%',
-                        flex: 1, // Expands grid vertically to fill all available space
-                        minHeight: 0, // Critical for grid items to shrink/grow inside flex container
-                        marginTop: '16px',
-                    }}
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(2, 1fr)',
+                    gridTemplateRows: 'repeat(3, 1fr)', // Distributes height equally across all 3 rows
+                    gap: '16px',
+                    width: '100%',
+                    flex: 1, // Expands grid vertically to fill all available space
+                    minHeight: 0, // Critical for grid items to shrink/grow inside flex container
+                    marginTop: '16px',
+                }}
                 >
                     {(() => {
                         const firstEmptyIndex = normalizedSlots.findIndex((slot) => slot === null);
@@ -689,6 +689,10 @@ import styles from './FleetOrganizerShipCard.module.css';
 import { HorizontalFleetSelectorWheel } from './components/HorizontalFleetSelectorWheel';
 import { HealthBar } from './components/HealthBarComponent';
 import { StarRating } from './components/StarRatingComponent';
+import ArmorIcon from './components/ArmorIcon';
+import FirepowerIcon from './components/FirepowerIcon';
+import TorpedoIcon from './components/TorpedoIcon';
+import { useEffectiveShipStats } from './components/useEffectiveShipStats';
 
 export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
     shipData,
@@ -734,6 +738,10 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
         );
     }
     // console.log(shipData)
+
+
+    const { effectiveStats, effectiveSpeed, effectiveRange, equipmentBonuses } =
+    useEffectiveShipStats(shipData);
     return (
         <div style={{ width: '100%', height: '100%' }}>
             <div
@@ -871,9 +879,23 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                     flex: 1,
                     minWidth: '0'
                 }}>
-                    <div className={styles.FleetOrganizerShipCardSimpleStats}>
-                        <label>
-
+                    <div className={styles.FleetOrganizerShipCardSimpleStats} style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(2, 1fr)',
+                    }}>
+                        
+                        <label style={{display:'flex', flexDirection:'row', alignItems:'center'}}>
+                            <FirepowerIcon size={20}/> FP: {effectiveStats.currentFirepower || shipData.currentFirepower}
+                        </label>
+                        <label style={{display:'flex', flexDirection:'row', alignItems:'center'}}>
+                        <TorpedoIcon size={20}/> TRP: {effectiveStats.currentTorpedo || shipData.currentTorpedo}
+                        </label>
+                        <label style={{display:'flex', flexDirection:'row', alignItems:'center'}}>
+                            AA: {effectiveStats.currentAa || shipData.currentAa}
+                        </label>
+                        <label style={{display:'flex', flexDirection:'row', alignItems:'center'}}>
+                            
+                        <ArmorIcon size={20}/> AR: {effectiveStats.currentArmor || shipData.currentArmor}
                         </label>
                     </div>
                     <div
@@ -928,4 +950,3 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
         </div>
     );
 };
-

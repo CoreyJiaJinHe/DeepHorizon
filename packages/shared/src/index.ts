@@ -12,3 +12,5 @@ export * from './types/roster'
 export * from './types/shared'
 export * from './types/ships'
 export * from './types/gameplay'
+
+export * from './utils/useEffectiveStats'
