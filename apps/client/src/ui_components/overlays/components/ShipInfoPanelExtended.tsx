@@ -4,9 +4,14 @@
 
 import { useState } from 'react'
 import styles from './ShipInfoPanel.module.css'
-import { type PlayerRoster, type PlayerRosterEntry } from '@deephorizon/shared'
+import { SHIP_STAT_MATRIX, type PlayerRoster, type PlayerRosterEntry } from '@deephorizon/shared'
 import { StarRating } from './StarRatingComponent'
 import { HealthBar } from './HealthBarComponent'
+import React from 'react'
+import { useEffectiveShipStats } from './useEffectiveShipStats'
+import { getStatIcon, } from './ShipStatMatrix'
+
+
 interface ShipInfoPanelExtendedProps {
     shipData: PlayerRosterEntry | null,
 }
@@ -24,29 +29,32 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
         );
     }
 
+    const { effectiveStats, effectiveSpeed, effectiveRange, equipmentBonuses } = useEffectiveShipStats(shipData);
+    console.log(effectiveSpeed)
+    
     return (
         <div style={{
-            zIndex:'1001',
+            zIndex: '1001',
             position: 'fixed',
             top: '0',
             right: '0',
-            width: '400px',
+            width: '900px', // Widened to accommodate the two-column split comfortably
             height: '100%',
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
             background: 'var(--bg-overlay)',
             margin: 0,
-            padding: '16px',
+            padding: '24px',
             boxSizing: 'border-box',
-        }}> SHIP INFO EXTENDED
+            gap: '24px',
+        }}>
+            {/* ================= LEFT COLUMN: Metadata, Stats & Equipment ================= */}
             <div style={{
+                flex: '1',
                 display: 'flex',
                 flexDirection: 'column',
-                width: '100%',
-                height: '100%',
-                gap: '12px',
-                boxSizing: 'border-box',
+                gap: '16px',
+                overflowY: 'auto',
+                paddingRight: '8px',
             }}>
                 {/* Header */}
                 <div className={styles.ShipInfoPanelHeader} style={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -57,7 +65,7 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                         alignItems: 'center',
                         width: '100%',
                     }}>
-                        <label className={styles.ShipInfoPanelShipNameLabel} style={{ fontWeight: 'bold', fontSize: '1.1rem', gridColumn: 'span 2' }}>
+                        <label className={styles.ShipInfoPanelShipNameLabel} style={{ fontWeight: 'bold', fontSize: '1.2rem', gridColumn: 'span 2' }}>
                             {shipData.name}
                         </label>
                         <label className={styles.ShipInfoPanelNationalityLabel} style={{ fontSize: '0.9rem', opacity: 0.8 }}>
@@ -85,49 +93,116 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                     </div>
                 </div>
 
-                {/* Image Container */}
-                <div className={styles.ShipInfoPanelImageContainer} style={{
-                    width: '100%',
-                    flex: 1,
-                    minHeight:'200px',
-                    maxHeight: '200px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: '6px',
-                    overflow: 'hidden',
-                    backgroundColor: 'rgba(203, 213, 225, 0.3)',
-                    position: 'relative',
-                }}>
-                    {shipData.imageUrl && !imageError ? (
-                        <img
-                            src={shipData.imageUrl}
-                            alt="Ship"
-                            onError={() => setImageError(true)}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                        />
-                    ) : null}
+                {/* Basic Stats & Resources (2-Column Grid Layout) */}
+                <div className={styles.ShipInfoPanelBasicStatsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div
+                        className={styles.ShipInfoPanelBasicStats}
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'max-content auto max-content auto',
+                            gap: '4px 16px',
+                            alignItems: 'center',
+                            width: '100%',
+                        }}
+                    >
+                        {(() => {
+                            const allStats = [
+                                ...SHIP_STAT_MATRIX.map(({ baseKey, abbreviation }) => {
+                                    const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}`;
+                                    return {
+                                        key: baseKey,
+                                        label: abbreviation,
+                                        value: effectiveStats[currentStatKey] ?? 0,
+                                        icon: getStatIcon(baseKey),
+                                    };
+                                }),
+                                {
+                                    key: 'airplaneCount',
+                                    label: 'Aircraft',
+                                    value: shipData?.maxAirplaneCount ?? 0,
+                                    icon: getStatIcon('airplaneCount'),
+                                },
+                                {
+                                    key: 'speed',
+                                    label: 'Speed',
+                                    value: effectiveSpeed ?? '-',
+                                    icon: getStatIcon('speed'),
+                                },
+                                {
+                                    key: 'range',
+                                    label: 'Range',
+                                    value: effectiveRange ?? '-',
+                                    icon: getStatIcon('range'),
+                                },
+                            ];
+
+                            return allStats.map(({ key, label, value, icon: StatIcon }) => (
+                                <React.Fragment key={key}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginRight: 'auto' }}>
+                                        {StatIcon && <StatIcon className={styles.StatIcon} size={20} />}
+                                        <span className={styles.StatLabel}>{label}</span>
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                                        <span>{value}</span>
+                                    </div>
+                                </React.Fragment>
+                            ));
+                        })()}
+                    </div>
                 </div>
 
                 {/* Equipment Slots */}
                 <div className={styles.ShipInfoPanelEquipmentSlotsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {[...(shipData?.equipment ?? [])]
-                    .sort((a, b) => a.slotIndex - b.slotIndex)
-                    .map((slot) => (
-                        <div key={slot.slotIndex}>
-                            {slot.template != null && slot.template.name}
-                        </div>
-                    ))}
+                        .sort((a, b) => a.slotIndex - b.slotIndex)
+                        .map((slot) => (
+                            <div key={slot.slotIndex}>
+                                {slot.template != null && slot.template.name}
+                            </div>
+                        ))}
                 </div>
+            </div>
 
-                {/* Basic Stats & Resources */}
-                <div className={styles.ShipInfoPanelBasicStatsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div className={styles.ShipInfoPanelBasicStats} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    </div>
-                    <div className={styles.ShipInfoPanelCurrentResources} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    </div>
+            {/* ================= RIGHT COLUMN: Large Image & Class Banner ================= */}
+            <div style={{
+                flex: '1.2',
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                position: 'relative',
+                borderRadius: '8px',
+                overflow: 'hidden',
+                backgroundColor: 'rgba(203, 213, 225, 0.2)',
+            }}>
+                {shipData.imageUrl && !imageError ? (
+                    <img
+                        src={shipData.imageUrl}
+                        alt="Ship Artwork"
+                        onError={() => setImageError(true)}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                ) : null}
+
+                {/* Ship Class Banner Stub (Overlapping bottom-left of the image) */}
+                <div style={{
+                    position: 'absolute',
+                    bottom: '16px',
+                    left: '16px',
+                    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+                    color: '#ffffff',
+                    padding: '8px 16px',
+                    borderRadius: '4px',
+                    fontSize: '0.9rem',
+                    fontWeight: 'bold',
+                    letterSpacing: '0.5px',
+                    backdropFilter: 'blur(4px)',
+                    border: '1px solid rgba(255, 255, 255, 0.15)',
+                    boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)',
+                }}>
+                    {shipData.shipType ?? 'Unknown Class'}
                 </div>
             </div>
         </div>
     );
-}
+};

@@ -1,0 +1,6 @@
+export * from './HeartIcon'
+export * from './AntiAirIcon'
+export * from './ArmorIcon'
+export * from './EvasionIcon'
+export * from './FirepowerIcon'
+export * from './TorpedoIcon'

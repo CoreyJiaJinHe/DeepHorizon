@@ -1,4 +1,4 @@
-import React, { useState, useEffect} from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { PlayerRoster, PlayerRosterEntry } from '@deephorizon/shared';
 import { ShipRosterTable } from './components/ShipRosterTable';
@@ -84,7 +84,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
             }
         },
     });
-
+    console.log(fleetsData)
     // Fetch Unlocked Fleet Slot Count via TanStack Query
     const { data: unlockedFleetCount = 1 } = useQuery({
         queryKey: ['playerFleetSlots', apiUrl],
@@ -693,6 +693,7 @@ import ArmorIcon from './components/ArmorIcon';
 import FirepowerIcon from './components/FirepowerIcon';
 import TorpedoIcon from './components/TorpedoIcon';
 import { useEffectiveShipStats } from './components/useEffectiveShipStats';
+import { AntiAirIcon } from './components/AntiAirIcon';
 
 export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
     shipData,
@@ -741,7 +742,7 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
 
 
     const { effectiveStats, effectiveSpeed, effectiveRange, equipmentBonuses } =
-    useEffectiveShipStats(shipData);
+        useEffectiveShipStats(shipData);
     return (
         <div style={{ width: '100%', height: '100%' }}>
             <div
@@ -882,20 +883,38 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                     <div className={styles.FleetOrganizerShipCardSimpleStats} style={{
                         display: 'grid',
                         gridTemplateColumns: 'repeat(2, 1fr)',
+                        gap: '8px'
                     }}>
-                        
-                        <label style={{display:'flex', flexDirection:'row', alignItems:'center'}}>
-                            <FirepowerIcon size={20}/> FP: {effectiveStats.currentFirepower || shipData.currentFirepower}
+
+                        <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginRight: 'auto' }}>
+                                <FirepowerIcon size={20} /> FP:
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                                {effectiveStats.currentFirepower || shipData.currentFirepower}
+                            </div>
                         </label>
-                        <label style={{display:'flex', flexDirection:'row', alignItems:'center'}}>
-                        <TorpedoIcon size={20}/> TRP: {effectiveStats.currentTorpedo || shipData.currentTorpedo}
+                        <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginRight: 'auto' }}>
+                                <TorpedoIcon size={20} /> TRP:
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                                {effectiveStats.currentTorpedo || shipData.currentTorpedo}
+                            </div>
                         </label>
-                        <label style={{display:'flex', flexDirection:'row', alignItems:'center'}}>
-                            AA: {effectiveStats.currentAa || shipData.currentAa}
+                        <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginRight: 'auto' }}>
+                                <AntiAirIcon size={20} />AA:
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                                {effectiveStats.currentAa || shipData.currentAa}</div>
                         </label>
-                        <label style={{display:'flex', flexDirection:'row', alignItems:'center'}}>
-                            
-                        <ArmorIcon size={20}/> AR: {effectiveStats.currentArmor || shipData.currentArmor}
+                        <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginRight: 'auto' }}>
+                                <ArmorIcon size={20} /> AR:
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                                {effectiveStats.currentArmor || shipData.currentArmor}</div>
                         </label>
                     </div>
                     <div
