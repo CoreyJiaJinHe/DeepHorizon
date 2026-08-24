@@ -1,5 +1,5 @@
 import { SHIP_STAT_MATRIX } from '@deephorizon/shared';
-import { HeartIcon, FirepowerIcon, TorpedoIcon, AntiAirIcon, ArmorIcon, EvasionIcon } from './Icons';
+import { HeartIcon, FirepowerIcon, TorpedoIcon, AntiAirIcon, ArmorIcon, EvasionIcon, ASWIcon, LoSIcon, LuckIcon, AircraftCountIcon, AccuracyIcon, SpeedIcon} from './Icons';
 
 export interface StatIconProps {
     className?: string;
@@ -15,13 +15,15 @@ const STAT_ICONS: Record<string, React.ComponentType<StatIconProps>> = {
     torpedo: TorpedoIcon,
     aa: AntiAirIcon,
     armor: ArmorIcon,
-    evasion: EvasionIcon
-//   asw: "ASW",
-//   los: "LoS",
-//   luck: "LCK",
-//   accuracy: "ACC",
-//   airplaneCount: "AC",
+    evasion: EvasionIcon,
+    asw: ASWIcon,
+    los: LoSIcon,
+    luck: LuckIcon,
+    accuracy: AccuracyIcon,
+    airplaneCount: AircraftCountIcon,
+    speed: SpeedIcon,
 };
+
 export const getStatIcon = (baseKey: string) => STAT_ICONS[baseKey];
 
 // Export an enriched matrix specifically for frontend UI components
