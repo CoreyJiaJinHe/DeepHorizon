@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import styles from './ShipInfoPanel.module.css'
-import { type PlayerRosterEntry, RANGE_OPTIONS, SHIP_STAT_MATRIX, SPEED_OPTIONS } from '@deephorizon/shared'
+import { type FlattenedEquipmentSlot, type PlayerRosterEntry, RANGE_OPTIONS, SHIP_STAT_MATRIX, SPEED_OPTIONS } from '@deephorizon/shared'
 import { StarRating } from './StarRatingComponent'
 import { HealthBar } from './HealthBarComponent'
 import React from 'react'
@@ -15,7 +15,7 @@ interface ShipInfoPanelProps {
     callbackfunction2: any
 }
 // Rank helper: returns array index as rank (-1 if null/undefined/not found)
-const getRank = <T extends string>(
+export const getRank = <T extends string>(
     value: string | null | undefined,
     options: readonly T[]
 ): number => {

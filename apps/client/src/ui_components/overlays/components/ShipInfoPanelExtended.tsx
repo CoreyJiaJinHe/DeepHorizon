@@ -30,7 +30,7 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
     }
 
     const { effectiveStats, effectiveSpeed, effectiveRange, equipmentBonuses } = useEffectiveShipStats(shipData);
-    console.log(effectiveSpeed)
+    // console.log(effectiveSpeed)
     
     return (
         <div style={{
@@ -125,13 +125,13 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                                 {
                                     key: 'speed',
                                     label: 'Speed',
-                                    value: effectiveSpeed ?? '-',
+                                    value: effectiveSpeed ?? shipData?.speed,
                                     icon: getStatIcon('speed'),
                                 },
                                 {
                                     key: 'range',
                                     label: 'Range',
-                                    value: effectiveRange ?? '-',
+                                    value: effectiveRange ?? shipData?.range,
                                     icon: getStatIcon('range'),
                                 },
                             ];

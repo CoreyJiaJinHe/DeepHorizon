@@ -98,28 +98,25 @@ export class PlayerFleetService {
                     orderBy: [asc(fleetMembers.slotIndex)],
                     with: {
                         rosterEntry: {
-                            with: {
-                                shipTemplate: true, // or shipTemplates, matching your schema relation key
+                            // We only need the ID to cross-reference against the client's playerRoster
+                            columns: {
+                                playerShipId: true,
                             },
                         },
                     },
                 },
             },
         });
+
         return userFleets.map((fleet) => {
-            // Pre-fill a 6-slot array with nulls
-            const slots: Array<(typeof rosterEntries.$inferSelect & { name?: string, originalShipCode?: string }) | null> = Array(6).fill(null);
+            // Pre-fill a 6-slot array with nulls, storing just an object with playerShipId
+            const slots: Array<{ playerShipId: number } | null> = Array(6).fill(null);
 
             // Map existing members into their respective zero-indexed slots
             for (const member of fleet.members) {
                 if (member.slotIndex >= 0 && member.slotIndex < 6 && member.rosterEntry) {
-                    const { shipTemplate, ...entryData } = member.rosterEntry;
-
                     slots[member.slotIndex] = {
-                        ...entryData,
-                        // Flatten the template name onto the slot object (or fall back if undefined)
-                        name: shipTemplate?.name,
-                        originalShipCode: shipTemplate?.originalShipCode
+                        playerShipId: member.rosterEntry.playerShipId,
                     };
                 }
             }
@@ -131,7 +128,7 @@ export class PlayerFleetService {
                 isLocked: fleet.isLocked,
                 createdAt: fleet.createdAt,
                 updatedAt: fleet.updatedAt,
-                slots, // Array of length 6: [RosterEntry, RosterEntry, null, null, null, null]
+                slots, // Array of length 6: [{ playerShipId: 123 }, null, ...]
             };
         });
     }
@@ -141,10 +138,9 @@ export class PlayerFleetService {
             this.retrieveFleets(userId),
             this.playerRosterService.getPlayerDetailedShipRoster(userId),
         ]);
-        console.log("Fleet Data:")
-        console.log(fleetsData, { depth: null })
-
-        //console.log(userRoster,{ depth: null })
+        // console.log("Fleet Data:")
+        // console.log(fleetsData, { depth: null })
+        // console.log(userRoster,{ depth: null })
         return {
             fleets: fleetsData,
             roster: userRoster ?? [],
@@ -316,32 +312,6 @@ export class PlayerFleetService {
             };
         });
     }
-
-    // public async unassignFleetMember(userId: number, fleetId: number, rosterEntryIdToRemove: number) {
-    //     // Scenarios G, H, I: Unassigning a ship entirely
-    //     return await db.transaction(async (tx) => {
-    //         // Scenario H: Flagship Guard
-    //         await this.validateFlagshipRule(tx, fleetId);
-
-    //         const targetSlot = await tx.query.fleetMembers.findFirst({
-    //             where: eq(fleetMembers.rosterEntryId, rosterEntryIdToRemove)
-    //         });
-
-    //         if (!targetSlot || targetSlot.fleetId !== fleetId) {
-    //             throw new Error("Specified member was not found in this fleet.");
-    //         }
-
-    //         // Vacate the chair
-    //         await tx.update(fleetMembers)
-    //             .set({ rosterEntryId: null })
-    //             .where(eq(fleetMembers.id, targetSlot.id));
-
-    //         // Scenario G: Compact the fleet to remove the gap
-    //         await this.compactFleetSlots(tx, fleetId);
-
-    //         return { success: true, removedRosterEntryId: rosterEntryIdToRemove };
-    //     });
-    // }
 
     // --- HELPER FUNCTIONS ---
 

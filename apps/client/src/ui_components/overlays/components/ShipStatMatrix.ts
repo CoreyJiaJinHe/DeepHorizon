@@ -1,5 +1,5 @@
 import { SHIP_STAT_MATRIX } from '@deephorizon/shared';
-import { HeartIcon, FirepowerIcon, TorpedoIcon, AntiAirIcon, ArmorIcon, EvasionIcon, ASWIcon, LoSIcon, LuckIcon, AircraftCountIcon, AccuracyIcon, SpeedIcon} from './Icons';
+import { HeartIcon, FirepowerIcon, TorpedoIcon, AntiAirIcon, ArmorIcon, EvasionIcon, ASWIcon, LoSIcon, LuckIcon, AircraftCountIcon, AccuracyIcon, SpeedIcon, RangeIcon} from './Icons';
 
 export interface StatIconProps {
     className?: string;
@@ -22,6 +22,7 @@ const STAT_ICONS: Record<string, React.ComponentType<StatIconProps>> = {
     accuracy: AccuracyIcon,
     airplaneCount: AircraftCountIcon,
     speed: SpeedIcon,
+    range: RangeIcon,
 };
 
 export const getStatIcon = (baseKey: string) => STAT_ICONS[baseKey];

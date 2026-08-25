@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { PlayerRoster, PlayerRosterEntry } from '@deephorizon/shared';
 import { ShipRosterTable } from './components/ShipRosterTable';
@@ -84,7 +84,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
             }
         },
     });
-    console.log(fleetsData)
+    // console.log(fleetsData)
     // Fetch Unlocked Fleet Slot Count via TanStack Query
     const { data: unlockedFleetCount = 1 } = useQuery({
         queryKey: ['playerFleetSlots', apiUrl],
@@ -111,9 +111,13 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
 
     const fleets = fleetsData?.fleets || [];
     const playerRoster = fleetsData?.roster || [];
+    // console.log("Fleets ",fleets)
+    // console.log("playerRoster", playerRoster)
+
 
     // Keep fleet name input synced when changing tabs or when the underlying fleet name actually changes
     const activeFleet = fleets[currentFleetIndex];
+    console.log("activeFleet", activeFleet)
     const activeFleetId = activeFleet?.id;
     const activeFleetName = activeFleet?.name;
 
@@ -343,12 +347,38 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
         setTargetSwapSlot(slotIndex);
     };
 
+    // 1. Create a lookup map of the player roster by playerShipId for fast O(1) resolution
+    const rosterMap = useMemo(() => {
+        const map = new Map<number, PlayerRosterEntry>();
+        playerRoster.forEach((ship) => {
+            if (ship?.playerShipId) {
+                map.set(ship.playerShipId, ship);
+            }
+        });
+        return map;
+    }, [playerRoster]);
+
     // Safely retrieve slots from the first fleet or fall back to an empty array
     // Retrieve active fleet slots and fill array up to 6 positions with nulls if sparse or missing
+    // 2. Safely retrieve raw slot identifiers/entries from activeFleet
     const rawSlots = activeFleet?.slots || [];
+    // 3. Normalize slots to length 6, resolving each slot's ID against the authoritative playerRoster
     const normalizedSlots: (PlayerRosterEntry | null)[] = Array.from(
         { length: SLOT_COUNT },
-        (_, i) => rawSlots[i] ?? null
+        (_, i) => {
+            const slotEntry = rawSlots[i];
+            if (!slotEntry) return null;
+
+            // Extract the ship ID whether the slot holds a full object or just an object reference containing an ID
+            const shipId = typeof slotEntry === 'object' && 'playerShipId' in slotEntry
+                ? slotEntry.playerShipId 
+                : (typeof slotEntry === 'number' ? slotEntry : null);
+
+            if (shipId === null) return null;
+
+            // Return the live ship from the roster map, falling back to the slotEntry itself if not found in roster
+            return rosterMap.get(shipId) || (slotEntry as PlayerRosterEntry);
+        }
     );
 
     // 1. Check how many non-null ships are in Fleet 1 (index 0)
