@@ -10,30 +10,11 @@ import { usePagination } from './hooks/useTablePagination.ts'
 import { fetchPlayerEquipmentRoster, filterAndSortEquipmentRoster } from './hooks/useEquipmentRoster.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EquipmentFilterSelect, type FilterTag } from '../EquipmentFilterSelect.tsx';
-
-// export interface RosterEquipment {
-//     id: number;
-//     userId: number;
-//     code: string; // References EquipmentData.code
-//     upgradeLevel: number;
-//     isLocked: boolean;
-//     isEquipped: boolean;
-//     upgradeStatsDelta: EquipmentStatsMap; // Typed consistently with baseStats
-//     template: EquipmentTemplateData | null
-// }
-// type FilterTag = EquipmentTag | 'all';
+import { EquipmentTooltip, renderStats } from './EquipmentTooltip.tsx';
+import { useEquipmentTooltip } from './hooks/useEquipmentTooltip.ts';
 
 // Columns for the table (inserted 70px for Nation while keeping all existing original widths intact)
 const COLUMN_WIDTHS = ['36px', '25%', '70px', '90px', 'auto', 'max-content'];
-
-// const FILTER_OPTIONS: { value: FilterTag; label: string }[] = [
-//     { value: 'all', label: 'All Types' },
-//     ...(Object.entries(EQUIPMENT_TAG_LABELS) as [EquipmentTag, string][]).map(([value, label]) => ({
-//         value,
-//         label,
-//     })),
-// ];
-
 
 // --- Main Component ---
 export const EquipmentDisassemblyPanel = ({
@@ -74,33 +55,6 @@ export const EquipmentDisassemblyPanel = ({
     useEffect(() => {
         setCurrentPage(0);
     }, [activeFilter]);
-
-    // // Filter Logic
-    // const filteredRoster = useMemo(() => {
-    //     const sorted = [...playerEquipmentRoster].sort((a, b) => {
-    //         // 1. Order by EQUIPMENT_TAG_LABELS definition sequence
-    //         const rankA = TAG_ORDER_MAP[a.type] ?? 999;
-    //         const rankB = TAG_ORDER_MAP[b.type] ?? 999;
-
-    //         if (rankA !== rankB) {
-    //             return rankA - rankB;
-    //         }
-
-    //         // 2. Order by Name (alphabetical)
-    //         const nameCompare = (a.name || '').localeCompare(b.name || '');
-    //         if (nameCompare !== 0) {
-    //             return nameCompare;
-    //         }
-
-    //         // 3. Order by ID (numeric ascending for duplicates)
-    //         return a.id - b.id;
-    //     });
-
-    //     return sorted.filter((item) =>
-    //         activeFilter === 'all' ? true : item.type === activeFilter
-    //     );
-    // }, [playerEquipmentRoster, activeFilter]);
-
     // Filter Logic
     const filteredRoster = useMemo(() => {
         return filterAndSortEquipmentRoster({
@@ -159,35 +113,38 @@ export const EquipmentDisassemblyPanel = ({
     };
 
     // Single popover overlay state managed at top level
-    const [activeTooltip, setActiveTooltip] = useState<{
-        equipment: RosterEquipment;
-        top: number;
-        left: number;
-        openDownwards: boolean;
-    } | null>(null);
+    // const [activeTooltip, setActiveTooltip] = useState<{
+    //     equipment: RosterEquipment;
+    //     top: number;
+    //     left: number;
+    //     openDownwards: boolean;
+    // } | null>(null);
+    // Reusable Tooltip Hook
+    const { activeTooltip, handleShowTooltip, handleHideTooltip } = useEquipmentTooltip(containerRef);
 
-    const handleShowTooltip = (equipment: RosterEquipment, cellRect: DOMRect, preferredOpenDownwards: boolean) => {
-        if (!containerRef.current) return;
 
-        const containerRect = containerRef.current.getBoundingClientRect();
-        const ESTIMATED_TOOLTIP_HEIGHT = 180;
+    // const handleShowTooltip = (equipment: RosterEquipment, cellRect: DOMRect, preferredOpenDownwards: boolean) => {
+    //     if (!containerRef.current) return;
 
-        const relativeLeft = cellRect.left - containerRect.left;
-        const spaceAbove = cellRect.top - containerRect.top;
+    //     const containerRect = containerRef.current.getBoundingClientRect();
+    //     const ESTIMATED_TOOLTIP_HEIGHT = 180;
 
-        const shouldOpenDownwards = preferredOpenDownwards || spaceAbove < ESTIMATED_TOOLTIP_HEIGHT;
+    //     const relativeLeft = cellRect.left - containerRect.left;
+    //     const spaceAbove = cellRect.top - containerRect.top;
 
-        const relativeTop = shouldOpenDownwards
-            ? cellRect.bottom - containerRect.top
-            : cellRect.top - containerRect.top;
+    //     const shouldOpenDownwards = preferredOpenDownwards || spaceAbove < ESTIMATED_TOOLTIP_HEIGHT;
 
-        setActiveTooltip({
-            equipment,
-            top: relativeTop,
-            left: relativeLeft,
-            openDownwards: shouldOpenDownwards,
-        });
-    };
+    //     const relativeTop = shouldOpenDownwards
+    //         ? cellRect.bottom - containerRect.top
+    //         : cellRect.top - containerRect.top;
+
+    //     setActiveTooltip({
+    //         equipment,
+    //         top: relativeTop,
+    //         left: relativeLeft,
+    //         openDownwards: shouldOpenDownwards,
+    //     });
+    // };
 
     return (
         <div
@@ -264,7 +221,7 @@ export const EquipmentDisassemblyPanel = ({
                                 isSelected={item ? selectedEquipmentIds.includes(item.id) : false}
                                 onToggleSelect={handleToggleSelect}
                                 onShowTooltip={handleShowTooltip}
-                                onHideTooltip={() => setActiveTooltip(null)}
+                                onHideTooltip={handleHideTooltip}
                             />
                         ))}
                     </tbody>
@@ -306,7 +263,8 @@ export const EquipmentDisassemblyPanel = ({
             </div>
 
             {/* SINGLE POPUP OVERLAY INSTANCE */}
-            {activeTooltip && (
+            {activeTooltip && <EquipmentTooltip tooltip={activeTooltip} />}
+            {/* {activeTooltip && (
                 <div
                     style={{
                         position: 'absolute',
@@ -344,7 +302,7 @@ export const EquipmentDisassemblyPanel = ({
                     <span><strong>Range:</strong> {activeTooltip.equipment.range || 'N/A'}</span>
                     <span><strong>Base Stats:</strong> {renderStats(activeTooltip.equipment) || 'None'}</span>
                 </div>
-            )}
+            )} */}
         </div>
     );
 };
@@ -370,29 +328,29 @@ const RARITY_GRADES: Record<number, string> = {
 
 const getRarityGrade = (rarity: number): string => RARITY_GRADES[rarity] || 'N/A';
 
-const renderStats = (equipment: RosterEquipment) => {
-    const detailsParts: string[] = [];
+// const renderStats = (equipment: RosterEquipment) => {
+//     const detailsParts: string[] = [];
 
-    if (equipment.baseStats && Object.keys(equipment.baseStats).length > 0) {
-        const statsString = Object.entries(equipment.baseStats)
-            .map(([key, val]) => {
-                const mappedLabel = STAT_ABBREVIATIONS[key as DisplayStatKey] || key.toUpperCase();
-                return `${mappedLabel}: ${val}`;
-            })
-            .join(' | ');
-        detailsParts.push(statsString);
-    }
+//     if (equipment.baseStats && Object.keys(equipment.baseStats).length > 0) {
+//         const statsString = Object.entries(equipment.baseStats)
+//             .map(([key, val]) => {
+//                 const mappedLabel = STAT_ABBREVIATIONS[key as DisplayStatKey] || key.toUpperCase();
+//                 return `${mappedLabel}: ${val}`;
+//             })
+//             .join(' | ');
+//         detailsParts.push(statsString);
+//     }
 
-    if (equipment.speed !== null && equipment.speed !== undefined) {
-        detailsParts.push(`SPD: ${equipment.speed}`);
-    }
+//     if (equipment.speed !== null && equipment.speed !== undefined) {
+//         detailsParts.push(`SPD: ${equipment.speed}`);
+//     }
 
-    if (equipment.range !== null && equipment.range !== undefined) {
-        detailsParts.push(`RNG: ${equipment.range}`);
-    }
+//     if (equipment.range !== null && equipment.range !== undefined) {
+//         detailsParts.push(`RNG: ${equipment.range}`);
+//     }
 
-    return detailsParts.join(' | ');
-};
+//     return detailsParts.join(' | ');
+// };
 
 export const EquipmentCard = ({
     equipment,

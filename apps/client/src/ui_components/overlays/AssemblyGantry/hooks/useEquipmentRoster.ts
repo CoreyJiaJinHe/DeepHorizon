@@ -24,7 +24,7 @@ export const fetchPlayerEquipmentRoster = async (apiUrl: string): Promise<Roster
 };
 
 
-import { EQUIPMENT_TAG_LABELS, type EquipmentTag, type RosterEquipment } from "@deephorizon/shared";
+import { EQUIPMENT_TAG_LABELS, type EquipmentTag } from "@deephorizon/shared";
 
 type FilterTag = EquipmentTag | 'all';
 
