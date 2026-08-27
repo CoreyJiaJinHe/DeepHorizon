@@ -173,9 +173,12 @@ export class EquipmentCraftService {
                 continue;
             }
 
-            const matchedRecipe = recipeMap.get(craftedItemCode);
-            const template = matchedRecipe?.equipmentTemplate;
+            const template = await client.query.equipmentTemplates.findFirst(
+                { where: eq(equipmentTemplates.code, craftedItemCode) }
+            )
+
             successCount++;
+            // console.log("template", template)
             successfulCodes.push(craftedItemCode);
             results.push({
                 outcome: "SUCCESS",
@@ -429,6 +432,13 @@ export class EquipmentCraftService {
             })
             .returning();
 
-        return newEquipment;
+        return {
+            ...newEquipment,
+            name: template.name,
+            description: template.description,
+            rarity: template.rarity,
+            type: template.type,
+            outcome: "SUCCESS",
+        };
     }
 }

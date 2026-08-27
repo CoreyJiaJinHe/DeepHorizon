@@ -1,22 +1,43 @@
-import { StatMilestone, EquipmentStatsMap, EquipmentRange, EquipmentSpeed } from './equipment'
+import { StatMilestone, EquipmentStatsMap, EquipmentRange, EquipmentSpeed, EquipmentBehaviorKey, EquipmentTag } from './equipment'
 
 export interface EquipmentTemplateData {
+    code: string;
     name: string;
+    serviceYear?: number;
+    type: EquipmentTag;
+
     baseStats: EquipmentStatsMap;
     statMilestones: StatMilestone[];
     statMultiplierPerLevel: number;
-    speed: EquipmentSpeed | null;
-    range: EquipmentRange | null;
+    
+    behaviorKey: EquipmentBehaviorKey;
+    nationality: Nationality;
+
+    speed?: EquipmentSpeed | null;
+    range?: EquipmentRange | null;
 }
 
 export interface FlattenedEquipmentSlot {
     slotIndex: number;
     planesAllocated: number;
-    id: number | null;
+    equipmentId: number | null;
     code: string | null;
     upgradeLevel: number | null;
     isLocked: boolean;
     template: EquipmentTemplateData | null;
+}
+
+export interface RosterEquipment extends EquipmentTemplateData{
+    id: number;
+    description: string;
+    rarity: number;
+
+    userId: number;
+    upgradeLevel: number;
+    isLocked: boolean;
+    isEquipped: boolean;
+    upgradeStatsDelta: EquipmentStatsMap; // Typed consistently with baseStats
+    // template: EquipmentTemplateData | null
 }
 
 import { Nationality } from './shared'
@@ -87,3 +108,12 @@ export interface PlayerRosterEntry extends ShipTemplateData {
 }
 
 export type PlayerRoster = PlayerRosterEntry[];
+
+
+
+// Updated interface to include slots structure
+export interface FleetConfig {
+    id?: number;
+    name?: string;
+    slots?: PlayerRosterEntry[];
+}

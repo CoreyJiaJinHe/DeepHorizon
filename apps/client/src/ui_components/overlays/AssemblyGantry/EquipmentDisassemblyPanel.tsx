@@ -1,38 +1,39 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { STAT_ABBREVIATIONS, type EquipmentTag, EQUIPMENT_TAG_LABELS, type DisplayStatKey, NATIONALITY_MAP, 
+import {
+    STAT_ABBREVIATIONS, type DisplayStatKey, NATIONALITY_MAP,
     type Nationality,
-    type EquipmentData,       // <--- Import base domain interface
-  type EquipmentStatsMap    
- } from '@deephorizon/shared';
+    type RosterEquipment
+} from '@deephorizon/shared';
 import { PadlockIcon } from '../components/PadlockIcon';
-import {type BaseApiProps} from './types'
-import {usePagination} from './hooks/useTablePagination.ts'
+import { type BaseApiProps } from './types'
+import { usePagination } from './hooks/useTablePagination.ts'
+import { fetchPlayerEquipmentRoster, filterAndSortEquipmentRoster } from './hooks/useEquipmentRoster.ts';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { EquipmentFilterSelect, type FilterTag } from '../EquipmentFilterSelect.tsx';
 
-export interface RosterEquipment extends EquipmentData {
-    id: number;
-    userId: number;
-    equipmentTemplateCode: string; // References EquipmentData.code
-    upgradeLevel: number;
-    isLocked: boolean;
-    isEquipped: boolean;
-    upgradeStatsDelta: EquipmentStatsMap; // Typed consistently with baseStats
-}
-type FilterTag = EquipmentTag | 'all';
+// export interface RosterEquipment {
+//     id: number;
+//     userId: number;
+//     code: string; // References EquipmentData.code
+//     upgradeLevel: number;
+//     isLocked: boolean;
+//     isEquipped: boolean;
+//     upgradeStatsDelta: EquipmentStatsMap; // Typed consistently with baseStats
+//     template: EquipmentTemplateData | null
+// }
+// type FilterTag = EquipmentTag | 'all';
 
 // Columns for the table (inserted 70px for Nation while keeping all existing original widths intact)
 const COLUMN_WIDTHS = ['36px', '25%', '70px', '90px', 'auto', 'max-content'];
 
-const FILTER_OPTIONS: { value: FilterTag; label: string }[] = [
-    { value: 'all', label: 'All Types' },
-    ...(Object.entries(EQUIPMENT_TAG_LABELS) as [EquipmentTag, string][]).map(([value, label]) => ({
-        value,
-        label,
-    })),
-];
+// const FILTER_OPTIONS: { value: FilterTag; label: string }[] = [
+//     { value: 'all', label: 'All Types' },
+//     ...(Object.entries(EQUIPMENT_TAG_LABELS) as [EquipmentTag, string][]).map(([value, label]) => ({
+//         value,
+//         label,
+//     })),
+// ];
 
-const TAG_ORDER_MAP: Record<string, number> = Object.fromEntries(
-    Object.keys(EQUIPMENT_TAG_LABELS).map((tag, index) => [tag, index])
-);
 
 // --- Main Component ---
 export const EquipmentDisassemblyPanel = ({
@@ -41,76 +42,71 @@ export const EquipmentDisassemblyPanel = ({
     setIsLoading,
     setError,
 }: BaseApiProps) => {
-    const [playerEquipmentRoster, setPlayerEquipmentRoster] = useState<RosterEquipment[]>([]);
+    const queryClient = useQueryClient();
     const [selectedEquipmentIds, setSelectedEquipmentIds] = useState<number[]>([]);
     const [activeFilter, setActiveFilter] = useState<FilterTag>('all');
 
     const containerRef = useRef<HTMLDivElement>(null);
 
-    // Fetch Equipment Roster
+    // TanStack Query Implementation
+    const {
+        data: playerEquipmentRoster = [],
+        isLoading: isQueryLoading,
+        error: queryError,
+    } = useQuery({
+        queryKey: ['playerEquipmentRoster'],
+        queryFn: () => fetchPlayerEquipmentRoster(apiUrl),
+    });
+    // Sync Query Loading & Error states back to parent controls
     useEffect(() => {
-        const fetchPlayerEquipmentRoster = async () => {
-            setIsLoading(true);
+        setIsLoading(isQueryLoading);
+    }, [isQueryLoading, setIsLoading]);
+
+    useEffect(() => {
+        if (queryError) {
+            setError(queryError instanceof Error ? queryError.message : 'Failed to load equipment roster data.');
+        } else {
             setError(null);
-            try {
-                const response = await fetch(`${apiUrl}/api/player/get-equipment-roster`, {
-                    method: 'GET',
-                    credentials: 'include',
-                });
-
-                if (!response.ok) {
-                    throw new Error(`Failed to fetch equipment: ${response.statusText}`);
-                }
-
-                const data = await response.json();
-                console.log(data);
-
-                if (data.success && data.data) {
-                    setPlayerEquipmentRoster(data.data);
-                } else if (data.success && Array.isArray(data.roster)) {
-                    setPlayerEquipmentRoster(data.roster);
-                } else {
-                    throw new Error('Invalid API response format');
-                }
-            } catch (err) {
-                console.error('Error fetching equipment roster data:', err);
-                setError('Failed to load equipment roster data.');
-            } finally {
-                setIsLoading(false);
-            }
-        };
-        fetchPlayerEquipmentRoster();
-    }, [apiUrl, setError, setIsLoading]);
+        }
+    }, [queryError, setError]);
 
     // Reset pagination when filter changes
     useEffect(() => {
         setCurrentPage(0);
     }, [activeFilter]);
 
+    // // Filter Logic
+    // const filteredRoster = useMemo(() => {
+    //     const sorted = [...playerEquipmentRoster].sort((a, b) => {
+    //         // 1. Order by EQUIPMENT_TAG_LABELS definition sequence
+    //         const rankA = TAG_ORDER_MAP[a.type] ?? 999;
+    //         const rankB = TAG_ORDER_MAP[b.type] ?? 999;
+
+    //         if (rankA !== rankB) {
+    //             return rankA - rankB;
+    //         }
+
+    //         // 2. Order by Name (alphabetical)
+    //         const nameCompare = (a.name || '').localeCompare(b.name || '');
+    //         if (nameCompare !== 0) {
+    //             return nameCompare;
+    //         }
+
+    //         // 3. Order by ID (numeric ascending for duplicates)
+    //         return a.id - b.id;
+    //     });
+
+    //     return sorted.filter((item) =>
+    //         activeFilter === 'all' ? true : item.type === activeFilter
+    //     );
+    // }, [playerEquipmentRoster, activeFilter]);
+
     // Filter Logic
     const filteredRoster = useMemo(() => {
-        const sorted = [...playerEquipmentRoster].sort((a, b) => {
-            // 1. Order by EQUIPMENT_TAG_LABELS definition sequence
-            const rankA = TAG_ORDER_MAP[a.type] ?? 999;
-            const rankB = TAG_ORDER_MAP[b.type] ?? 999;
-
-            if (rankA !== rankB) {
-                return rankA - rankB;
-            }
-
-            // 2. Order by Name (alphabetical)
-            const nameCompare = (a.name || '').localeCompare(b.name || '');
-            if (nameCompare !== 0) {
-                return nameCompare;
-            }
-
-            // 3. Order by ID (numeric ascending for duplicates)
-            return a.id - b.id;
+        return filterAndSortEquipmentRoster({
+            roster: playerEquipmentRoster,
+            activeFilter,
         });
-
-        return sorted.filter((item) =>
-            activeFilter === 'all' ? true : item.type === activeFilter
-        );
     }, [playerEquipmentRoster, activeFilter]);
 
     //Table Pagination
@@ -142,11 +138,10 @@ export const EquipmentDisassemblyPanel = ({
             });
 
             if (!response.ok) throw new Error('Failed to process disassembly.');
-            
+
             alert(`Successfully requested disassembly for ${selectedEquipmentIds.length} items!`);
-            setPlayerEquipmentRoster((prev) =>
-                prev.filter((item) => !selectedEquipmentIds.includes(item.id))
-            );
+            // Invalidate and refetch roster from server
+            await queryClient.invalidateQueries({ queryKey: ['playerEquipmentRoster'] });
             setSelectedEquipmentIds([]);
         } catch (err) {
             console.error(err);
@@ -209,15 +204,16 @@ export const EquipmentDisassemblyPanel = ({
                 fontFamily: 'sans-serif',
                 height: '100%',
                 boxSizing: 'border-box',
-        padding: '16px',
+                padding: '16px',
             }}
         >
-            <h2 style ={{fontSize: '1.25rem',
+            <h2 style={{
+                fontSize: '1.25rem',
                 fontWeight: '700',
                 padding: '0.5rem 0',
                 flexShrink: '0',
                 color: 'var(--color-text, #0f172a)'
-                }}>Equipment Recycler</h2>
+            }}>Equipment Recycler</h2>
             {/* Table Container */}
             <div style={{ width: '100%', flex: 1, minHeight: 0, overflow: 'hidden' }}>
                 <table
@@ -251,37 +247,17 @@ export const EquipmentDisassemblyPanel = ({
                             <th style={{ textAlign: 'center' }}>Rarity</th>
                             <th style={{ textAlign: 'left' }}>Item Details</th>
                             <th style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                <select
+                                <EquipmentFilterSelect
                                     value={activeFilter}
-                                    onChange={(e) => setActiveFilter(e.target.value as FilterTag)}
-                                    style={{
-                                        background: '#1e293b',
-                                        color: '#f8fafc',
-                                        border: '1px solid #334155',
-                                        borderRadius: '4px',
-                                        fontSize: '0.85rem',
-                                        cursor: 'pointer',
-                                        textTransform: 'uppercase',
-                                        fontWeight: 'bold',
-                                        padding: '0.3rem 0.5rem',
-                                        width: 'auto',
-                                        maxWidth: '100%',
-                                        boxSizing: 'border-box',
-                                    }}
-                                >
-                                    {FILTER_OPTIONS.map(({ value, label }) => (
-                                        <option key={value} value={value}>
-                                            {label}
-                                        </option>
-                                    ))}
-                                </select>
+                                    onChange={setActiveFilter}
+                                />
                             </th>
                         </tr>
                     </thead>
 
                     <tbody style={{ height: 'calc(100% - 2.2rem)' }}>
                         {paddedRoster.map((item, idx) => (
-                            <EquipmentSlot
+                            <EquipmentCard
                                 key={item ? item.id : `spacer-${idx}`}
                                 equipment={item}
                                 indexOnPage={idx}
@@ -307,7 +283,7 @@ export const EquipmentDisassemblyPanel = ({
                     flexShrink: 0,
                 }}
             >
-                <span style={{ }}>
+                <span style={{}}>
                     Page {filteredRoster.length === 0 ? 0 : currentPage + 1} of {totalPages} (Scroll to page)
                 </span>
                 <button
@@ -355,18 +331,18 @@ export const EquipmentDisassemblyPanel = ({
                     }}
                 >
                     <div>
-                        <h4 style={{margin: 0, color: '#3b82f6', fontSize: '1.05rem', }}>
-                        {activeTooltip.equipment.name}
-                    </h4>
-                    <p style={{ color: '#cbd5e1', fontStyle: 'italic',wordBreak:'keep-all', overflowWrap: 'break-word',}}>
-                        {activeTooltip.equipment.description}
-                    </p>
+                        <h4 style={{ margin: 0, color: '#3b82f6', fontSize: '1.05rem', }}>
+                            {activeTooltip.equipment.name}
+                        </h4>
+                        <p style={{ color: '#cbd5e1', fontStyle: 'italic', wordBreak: 'keep-all', overflowWrap: 'break-word', }}>
+                            {activeTooltip.equipment.description}
+                        </p>
                     </div>
                     <hr style={{ border: 'none', borderTop: '1px solid #334155', margin: '0.1rem' }} />
-                        <span><strong>Type:</strong> {activeTooltip.equipment.type}</span>
-                        <span><strong>Nation:</strong> {activeTooltip.equipment.nationality}</span>
-                        <span><strong>Range:</strong> {activeTooltip.equipment.range || 'N/A'}</span>
-                        <span><strong>Base Stats:</strong> {renderStats(activeTooltip.equipment) || 'None'}</span>
+                    <span><strong>Type:</strong> {activeTooltip.equipment.type}</span>
+                    <span><strong>Nation:</strong> {activeTooltip.equipment.nationality}</span>
+                    <span><strong>Range:</strong> {activeTooltip.equipment.range || 'N/A'}</span>
+                    <span><strong>Base Stats:</strong> {renderStats(activeTooltip.equipment) || 'None'}</span>
                 </div>
             )}
         </div>
@@ -374,7 +350,7 @@ export const EquipmentDisassemblyPanel = ({
 };
 
 // --- Subcomponent: Individual Equipment Row ---
-interface EquipmentSlotProps {
+interface EquipmentCardProps {
     equipment: RosterEquipment | null;
     indexOnPage: number;
     isSelected: boolean;
@@ -406,7 +382,7 @@ const renderStats = (equipment: RosterEquipment) => {
             .join(' | ');
         detailsParts.push(statsString);
     }
-    
+
     if (equipment.speed !== null && equipment.speed !== undefined) {
         detailsParts.push(`SPD: ${equipment.speed}`);
     }
@@ -418,14 +394,14 @@ const renderStats = (equipment: RosterEquipment) => {
     return detailsParts.join(' | ');
 };
 
-export const EquipmentSlot = ({
+export const EquipmentCard = ({
     equipment,
     indexOnPage,
     isSelected,
     onToggleSelect,
     onShowTooltip,
     onHideTooltip,
-}: EquipmentSlotProps) => {
+}: EquipmentCardProps) => {
     const handleRowClick = () => {
         if (equipment && !equipment.isLocked) {
             onToggleSelect(equipment.id);

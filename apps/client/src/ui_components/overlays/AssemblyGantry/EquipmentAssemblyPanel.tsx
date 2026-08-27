@@ -134,8 +134,13 @@ export const EquipmentAssemblyPanel = ({
                     body: JSON.stringify({ equipmentTemplateCode: recipe.equipmentTemplateCode, count })
                 })
             const resBody = await response.json();
-            if (response.ok && resBody.success && Array.isArray(resBody.data)) {
-                setCraftResults(resBody.data);
+            if (response.ok && resBody.success && resBody.data) {
+                // Normalize single object or array into an array
+                const normalizedResults = Array.isArray(resBody.data)
+                    ? resBody.data
+                    : [resBody.data];
+
+                setCraftResults(normalizedResults);
                 setIsCraftResultPanelOpen(true);
             } else {
                 setError(resBody.message || 'Failed to craft equipment.');
@@ -156,7 +161,7 @@ export const EquipmentAssemblyPanel = ({
 
         setIsCrafting(true);
         try {
-            console.log('[STUB] Submitting Random Crafting Resources:', resources);
+            console.log('Submitting Random Crafting Resources:', resources);
             const response = await fetch(`${apiUrl}/api/player/craft-random-equipment`,
                 {
                     method: 'POST',
@@ -168,7 +173,7 @@ export const EquipmentAssemblyPanel = ({
                     })
                 })
             const resBody = await response.json();
-            console.log(resBody)
+            console.log("resBody", resBody)
             if (response.ok && resBody.success && Array.isArray(resBody.data)) {
                 setCraftResults(resBody.data);
                 setIsCraftResultPanelOpen(true);

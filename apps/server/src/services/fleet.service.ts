@@ -102,6 +102,14 @@ export class PlayerFleetService {
                             columns: {
                                 playerShipId: true,
                             },
+                            with: {
+                                shipTemplate:
+                                {
+                                    columns:{
+                                        originalShipCode: true
+                                    }
+                                }
+                            },
                         },
                     },
                 },
@@ -110,13 +118,14 @@ export class PlayerFleetService {
 
         return userFleets.map((fleet) => {
             // Pre-fill a 6-slot array with nulls, storing just an object with playerShipId
-            const slots: Array<{ playerShipId: number } | null> = Array(6).fill(null);
+            const slots: Array<{ playerShipId: number, originalShipCode: string } | null> = Array(6).fill(null);
 
             // Map existing members into their respective zero-indexed slots
             for (const member of fleet.members) {
                 if (member.slotIndex >= 0 && member.slotIndex < 6 && member.rosterEntry) {
                     slots[member.slotIndex] = {
                         playerShipId: member.rosterEntry.playerShipId,
+                        originalShipCode: member.rosterEntry.shipTemplate.originalShipCode
                     };
                 }
             }

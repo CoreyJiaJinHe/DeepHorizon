@@ -14,6 +14,8 @@ import { useGameInventoryData } from '../context/InventoryDataContext';
 import { type CoreResources, type SecondaryCoreResources } from '@deephorizon/shared'
 import { FleetOrganizer } from './overlays/FleetOrganizer';
 
+import {RefitYard} from './overlays/RefitYard'
+
 // ============================================================================
 // REDUCER & STATE DEFINITIONS
 // ============================================================================
@@ -380,6 +382,16 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                             <FleetOrganizer apiUrl={apiUrl} onBack={() => handleNavigation('home')} />
                         )}
                     </OverlayWrapper>
+                    <OverlayWrapper
+                        isOpen={state.currentView === 'refit'}
+                        headerText="REFIT"
+                        onClose={() => handleNavigation('home')}
+                        className={'highPriorityLayer'}
+                        showBackButton={false}
+                    >
+                        <RefitYard apiUrl={apiUrl} onBack={() => handleNavigation('home')} />
+                    </OverlayWrapper>
+
                     {/* Encapsulated Item View Overlay */}
                     <OverlayWrapper
                         isOpen={state.currentView === 'item'}
