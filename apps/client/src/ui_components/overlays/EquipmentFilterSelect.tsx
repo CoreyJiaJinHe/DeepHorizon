@@ -1,10 +1,11 @@
 import React from 'react';
 import { type EquipmentTag, EQUIPMENT_TAG_LABELS } from '@deephorizon/shared'; // Adjust import path as needed
 
-export type FilterTag = EquipmentTag | 'all';
+export type FilterTag = 'compatible' | 'all' | EquipmentTag;
 
 export const FILTER_OPTIONS: { value: FilterTag; label: string }[] = [
-    { value: 'all', label: 'All Types' },
+    { value: 'compatible', label: 'All Compatible' },
+    { value: 'all', label: 'All Types (Include Incompatible)' },
     ...(Object.entries(EQUIPMENT_TAG_LABELS) as [EquipmentTag, string][]).map(([value, label]) => ({
         value,
         label,

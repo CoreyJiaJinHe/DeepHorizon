@@ -9,11 +9,13 @@ import { StarRating } from './StarRatingComponent'
 import { HealthBar } from './HealthBarComponent'
 import React from 'react'
 import { useEffectiveShipStats } from './useEffectiveShipStats'
-import { getStatIcon, } from './ShipStatMatrix'
+import { getStatIcon, } from './IconMatrix'
+import { EquipmentSlot } from './ShipInfoPanel'
 
 
 interface ShipInfoPanelExtendedProps {
     shipData: PlayerRosterEntry | null,
+
 }
 
 export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ shipData }) => {
@@ -31,7 +33,7 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
 
     const { effectiveStats, effectiveSpeed, effectiveRange, equipmentBonuses } = useEffectiveShipStats(shipData);
     // console.log(effectiveSpeed)
-    
+
     return (
         <div style={{
             zIndex: '1001',
@@ -92,6 +94,26 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                         </div>
                     </div>
                 </div>
+                {/* Equipment Slots */}
+                <div className={styles.ShipInfoPanelEquipmentSlotsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {Array.from({ length: 6 }).map((_, index) => {
+                        const slot = shipData?.equipment?.find((s: any) => s.slotIndex === index);
+                        const isUnlockedSlot = index < (shipData?.slotCount ?? 0);
+                        return (
+                            <EquipmentSlot
+                                key={index}
+                                equipmentData={slot ?? null}
+
+                                isSlotUsable={isUnlockedSlot}
+                                isClickable={false}
+                                showPlaneAllocation={true}
+                                callbackfunction1={() => {
+                                    console.log(`Clicked slot index ${index}`);
+                                }}
+                            />
+                        );
+                    })}
+                </div>
 
                 {/* Basic Stats & Resources (2-Column Grid Layout) */}
                 <div className={styles.ShipInfoPanelBasicStatsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -151,16 +173,7 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                     </div>
                 </div>
 
-                {/* Equipment Slots */}
-                <div className={styles.ShipInfoPanelEquipmentSlotsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {[...(shipData?.equipment ?? [])]
-                        .sort((a, b) => a.slotIndex - b.slotIndex)
-                        .map((slot) => (
-                            <div key={slot.slotIndex}>
-                                {slot.template != null && slot.template.name}
-                            </div>
-                        ))}
-                </div>
+
             </div>
 
             {/* ================= RIGHT COLUMN: Large Image & Class Banner ================= */}

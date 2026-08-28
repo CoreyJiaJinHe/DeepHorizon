@@ -10,7 +10,7 @@ import { equipmentTemplates } from "./equipment";
 // =========================================================================
 export const shipTemplatesRelations = relations(shipTemplates, ({ many }) => ({
   equipmentSlots: many(shipTemplateEquipmentSlots),
-  equipmentRestrictions: many(shipEquipmentRestrictions),
+  shipEquipmentRestrictions: many(shipEquipmentRestrictions),
   outgoingEvolutions: many(templateEvolutionRules, {
     relationName: "fromTemplateEvolutions",
   }),

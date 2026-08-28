@@ -3,6 +3,12 @@ import { db } from "../db/client";
 import { eq } from "drizzle-orm";
 import { PlayerRosterService } from "../services/player-roster.service";
 
+interface GetPlayerEquipmentRoster{
+    Querystring:{
+        getEquipped: boolean;
+    }
+}
+
 interface GetActiveEquipmentPathRequest {
     Params: {
         playerShipId: number;
@@ -116,13 +122,24 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
         }
     )
 
-    fastify.get(
+    fastify.get<GetPlayerEquipmentRoster>(
         "/api/player/get-equipment-roster",
-        {preHandler:[fastify.authenticate]},
+        {
+            preHandler: [fastify.authenticate],
+            schema: {
+                querystring: {
+                    type: 'object',
+                    properties: {
+                        getEquipped: { type: 'boolean', default: true }
+                    }
+                }
+            }
+        },
         async (request,reply)=>{
             const userId= request.user.id
             try{
-                const playerEquipmentRoster = await RosterService.getPlayerEquipmentRoster(userId, true) 
+                const { getEquipped = false } = (request.query as { getEquipped?: boolean }) || {};
+                const playerEquipmentRoster = await RosterService.getPlayerEquipmentRoster(userId, getEquipped) 
                 //True for the disassembly equipment panel overlay.
                 //It essentially means, don't show if it is currently equipped.
                 const safePayload = JSON.parse(

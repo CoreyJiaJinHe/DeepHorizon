@@ -9,9 +9,10 @@ import {
     shipTemplateEquipmentSlots,
     playerBaseFacilities,
     playerEquipment,
-    rosterEquipmentAssignments
+    rosterEquipmentAssignments,
+    shipEquipmentRestrictions
 } from '../db/schema';
-import { eq, max, and, asc, sql, inArray, notInArray } from 'drizzle-orm';
+import { eq, max, and, asc, sql, inArray, notInArray, isNull } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 import { PlayerRoster } from '@deephorizon/shared'
 
@@ -98,6 +99,23 @@ export class PlayerRosterService {
         }));
     }
     public async getPlayerDetailedShipRoster(userId: number): Promise<PlayerRoster | null> {
+        // 1. Fetch global ship-type level restrictions (where template code is NULL)
+        const globalTypeRestrictions = await db.query.shipEquipmentRestrictions.findMany({
+            where: isNull(shipEquipmentRestrictions.shipTemplateCode),
+            columns: {
+                shipType: true,
+                allowedEquipmentType: true,
+            },
+        });
+
+        // Group global restrictions by shipType for fast O(1) lookup
+        const globalTypeMap = new Map<string, string[]>();
+        for (const rule of globalTypeRestrictions) {
+            if (!rule.shipType) continue;
+            const existing = globalTypeMap.get(rule.shipType) ?? [];
+            existing.push(rule.allowedEquipmentType);
+            globalTypeMap.set(rule.shipType, existing);
+        }
         const playerRoster = await db.query.rosterEntries.findMany({
             where: eq(rosterEntries.userId, userId),
             orderBy: [asc(rosterEntries.playerShipId)],
@@ -124,6 +142,13 @@ export class PlayerRosterService {
                         capASW: true,
                         capLOS: true,
                         capLuck: true,
+                    },
+                    with: {
+                        shipEquipmentRestrictions: {
+                            columns: {
+                                allowedEquipmentType: true,
+                            }
+                        }
                     }
                 },
                 equipmentAssignments: {
@@ -142,7 +167,11 @@ export class PlayerRosterService {
                             with: {
                                 template: {
                                     columns: {
+                                        code: true,            // <-- Fix: Required by EquipmentTemplateData
                                         name: true,
+                                        type: true,            // <-- Fix: Required by EquipmentTemplateData
+                                        behaviorKey: true,     // <-- Fix: Required by EquipmentTemplateData
+                                        nationality: true,
                                         baseStats: true,
                                         statMilestones: true,
                                         statMultiplierPerLevel: true,
@@ -176,18 +205,34 @@ export class PlayerRosterService {
         // console.log(playerRoster)
         console.dir(playerRoster, { depth: null });
 
-        return playerRoster.map(({ 
-            shipTemplate, 
-            fleetMember, 
-            equipmentAssignments, 
+        return playerRoster.map(({
+            shipTemplate,
+            fleetMember,
+            equipmentAssignments,
             currentExp,
             totalExp,
             createdAt,
             updatedAt,
-            ...rest 
-        }) => ({
+            ...rest
+        }) => {
+            const currentShipType = shipTemplate?.shipType ?? 'destroyer';
+
+            // 1. Base class allowed equipment types
+            const baseClassTypes = globalTypeMap.get(currentShipType) ?? [];
+
+            // 2. Variant-specific allowed equipment types
+            const variantTypes = shipTemplate?.shipEquipmentRestrictions?.map(
+                (r) => r.allowedEquipmentType
+            ) ?? [];
+
+            // 3. Merge into a unique array of type strings
+            const allowedEquipmentTypes = Array.from(
+                new Set([...baseClassTypes, ...variantTypes])
+            );
+
             // Spread the safe remaining entry fields (id, userId, level, etc.)
-            ...rest,
+            return {
+                ...rest,
                 // // API serialization safety
                 currentExp: currentExp.toString(),
                 totalExp: totalExp.toString(),
@@ -216,18 +261,20 @@ export class PlayerRosterService {
                 capLOS: shipTemplate?.capLOS ?? 0,
                 capLuck: shipTemplate?.capLuck ?? 0,
 
+                allowedEquipmentTypes,
                 // Mapped Equipment Array
                 equipment: equipmentAssignments.map(assignment => ({
                     slotIndex: assignment.slotIndex,
                     planesAllocated: assignment.planesAllocated,
-                    id: assignment.equipmentInstance?.id ?? null,
+                    equipmentId: assignment.equipmentInstance?.id ?? null,
                     code: assignment.equipmentInstance?.equipmentTemplateCode ?? null,
                     upgradeLevel: assignment.equipmentInstance?.upgradeLevel ?? null,
                     isLocked: assignment.equipmentInstance?.isLocked ?? false,
                     template: assignment.equipmentInstance?.template ?? null,
                 })),
                 assignedFleetNumber: fleetMember?.fleet?.fleetNumber ?? null,
-        }));
+            };
+        });
     }
 
     public async getPlayerShipEquipment(userId: number, playerShipId: number): Promise<any> {
@@ -349,7 +396,7 @@ export class PlayerRosterService {
         });
     }
 
-    public async getPlayerEquipmentRoster(userId: number, forScrap: boolean = false): Promise<any> {
+    public async getPlayerEquipmentRoster(userId: number, getEquipped: boolean = false): Promise<any> {
         // 1. Fetch all equipment IDs currently assigned to any ship slot for this user
         const activeAssignments = await db.query.rosterEquipmentAssignments.findMany({
             columns: {
@@ -368,7 +415,7 @@ export class PlayerRosterService {
 
         // If filtering for the scrap screen, omit items actively in use on ships.
         // Locked items (isLocked: true) REMAIN in the array so the UI can display them as locked.
-        if (forScrap && assignedEquipmentIds.length > 0) {
+        if (!getEquipped && assignedEquipmentIds.length > 0) {
             conditions.push(notInArray(playerEquipment.id, assignedEquipmentIds));
         }
         // 3. Query inventory with deep relations for base stats & level modifiers

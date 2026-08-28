@@ -24,7 +24,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
         error: queryError,
     } = useQuery({
         queryKey: ['playerEquipmentRoster'],
-        queryFn: () => fetchPlayerEquipmentRoster(apiUrl),
+        queryFn: () => fetchPlayerEquipmentRoster(apiUrl, true),
     });
 
 
@@ -340,6 +340,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                             }}>
                                 <EquipmentRosterPanel
                                     playerEquipmentRoster={playerEquipmentRoster}
+                                    allowedEquipmentTypes={activeOverlayShip.allowedEquipmentTypes} 
                                     SwapFunctionCallback={handleEquipmentChange}
                                 />
                             </div>
@@ -352,28 +353,22 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
 }
 
 
-const RARITY_GRADES: Record<number, string> = {
-    1: 'D',
-    2: 'C',
-    3: 'B',
-    4: 'A',
-    5: 'S',
-    6: 'SS',
-};
-
-const getRarityGrade = (rarity: number): string => RARITY_GRADES[rarity] || 'N/A';
-
 // --- Subcomponent: Individual Equipment Row ---
 interface EquipmentCardProps {
     equipment: RosterEquipment | null;
+    isCompatible?: boolean; // <-- Added compatibility prop
     handleSelect: any;
 }
 
 
 export const EquipmentCard = ({
     equipment,
+    isCompatible = true,
     handleSelect,
 }: EquipmentCardProps) => {
+
+    const isInteractive = equipment && isCompatible;
+
     const handleRowClick = () => {
         if (equipment) {
             handleSelect(equipment.id);
@@ -388,6 +383,7 @@ export const EquipmentCard = ({
         fontSize: '1rem',
         fontWeight: 500,
         lineHeight: 1.5,
+        opacity: isCompatible ? 1 : 0.45, // Dim content if incompatible
     };
 
     const sectionStyle: React.CSSProperties = {
@@ -404,7 +400,7 @@ export const EquipmentCard = ({
         whiteSpace: 'nowrap',
         overflow: 'hidden',
         textOverflow: 'ellipsis',
-        color: '#f8fafc',
+        color: isCompatible ? '#f8fafc' : '#64748b',
         width: '100%',
         textAlign: 'left',
     };
@@ -414,12 +410,11 @@ export const EquipmentCard = ({
             onClick={handleRowClick}
             style={{
                 height: '10%',
-                cursor: equipment && !equipment.isLocked ? 'pointer' : 'default',
-                transition: 'background 0.15s ease',
+                cursor: isInteractive ? 'pointer' : isCompatible ? 'default' : 'not-allowed',
+                transition: 'background 0.15s ease, opacity 0.15s ease',
+                filter: isCompatible ? 'none' : 'grayscale(0.6)', // Visual dimming effect
             }}
         >
-            
-
             {/* 2. Name & Upgrade Level */}
             <td style={cellStyle}>
                 <div style={sectionStyle}>
@@ -428,13 +423,13 @@ export const EquipmentCard = ({
                             <>
                                 {equipment.name}
                                 {equipment.upgradeLevel > 1 && (
-                                    <span style={{ marginLeft: '0.4rem', color: '#f59e0b', fontWeight: 'bold' }}>
+                                    <span style={{ marginLeft: '0.4rem', color: isCompatible ? '#f59e0b' : '#78350f', fontWeight: 'bold' }}>
                                         ★{equipment.upgradeLevel}
                                     </span>
                                 )}
                             </>
                         ) : (
-                            '\u00A0' /* 3. Non-breaking space prevents container height collapse */
+                            '\u00A0'
                         )}
                     </span>
                 </div>
@@ -444,7 +439,7 @@ export const EquipmentCard = ({
             <td style={cellStyle}>
                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%' }}>
                     {equipment && (
-                        <span style={{ color: '#cbd5e1', fontSize: '0.9rem', textAlign: 'center', fontWeight: 'bold' }}>
+                        <span style={{ color: isCompatible ? '#cbd5e1' : '#64748b', fontSize: '0.9rem', textAlign: 'center', fontWeight: 'bold' }}>
                             {NATIONALITY_MAP[equipment.nationality as Nationality] || equipment.nationality}
                         </span>
                     )}
@@ -457,7 +452,7 @@ export const EquipmentCard = ({
                     {equipment && (
                         <span
                             style={{
-                                color: '#f8fafc',
+                                color: isCompatible ? '#f8fafc' : '#64748b',
                                 fontWeight: 'bold',
                                 fontSize: '0.9rem',
                                 borderRadius: '4px',
@@ -469,19 +464,19 @@ export const EquipmentCard = ({
                     )}
                 </div>
             </td>
+
             {/* 5. Details Popover */}
             <td style={cellStyle}>
-                
-                    <div style={{ ...truncateStyle, cursor: equipment ? 'help' : 'default' }}>
-                        {equipment ? (renderStats(equipment) || '---') : ''}
-                    </div>
+                <div style={{ ...truncateStyle, cursor: equipment ? 'help' : 'default' }}>
+                    {equipment ? renderStats(equipment) || '---' : ''}
+                </div>
             </td>
 
             {/* Lock Icon */}
             <td
                 style={{
                     ...cellStyle,
-                    borderLeft: equipment ? `1px solid {'#334155'}` : '1px solid transparent',
+                    borderLeft: equipment ? '1px solid #334155' : '1px solid transparent',
                     borderTopLeftRadius: equipment ? '6px' : '0',
                     borderBottomLeftRadius: equipment ? '6px' : '0',
                     padding: 0,
@@ -500,22 +495,26 @@ export const EquipmentCard = ({
 
 interface EquipmentRosterProps {
     playerEquipmentRoster: RosterEquipment[];
+    allowedEquipmentTypes?: string[]; 
     SwapFunctionCallback: (equipment: RosterEquipment) => void;
 }
-export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEquipmentRoster, SwapFunctionCallback }) => {
+export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEquipmentRoster, allowedEquipmentTypes, SwapFunctionCallback }) => {
 
-    const [activeFilter, setActiveFilter] = useState<FilterTag>('all');
+    const [activeFilter, setActiveFilter] = useState<FilterTag>('compatible');
+    const [seeEquippedItems, setSeeEquippedItems] = useState<boolean>(false)
     const filteredRoster = useMemo(() => {
         return filterAndSortEquipmentRoster({
             roster: playerEquipmentRoster,
             activeFilter,
+            seeEquippedItems,
+            allowedEquipmentTypes
         });
-    }, [playerEquipmentRoster, activeFilter]);
+    }, [playerEquipmentRoster, activeFilter, seeEquippedItems, allowedEquipmentTypes]);
 
     // Reset pagination when filter changes
     useEffect(() => {
         setCurrentPage(0);
-    }, [activeFilter]);
+    }, [activeFilter, seeEquippedItems, allowedEquipmentTypes]);
 
     const {
         currentPage,
@@ -589,6 +588,9 @@ export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEqu
                                         value={activeFilter}
                                         onChange={setActiveFilter}
                                     />
+                                    <button onClick={() => setSeeEquippedItems(prev => !prev)}>
+                                        {seeEquippedItems ? "Showing Equipped Items" : "Showing Unequipped Items"}
+                                    </button>
                                 </th>
                                 <th style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                                     
@@ -597,13 +599,20 @@ export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEqu
                         </thead>
 
                         <tbody style={{ height: 'calc(100% - 2.2rem)' }}>
-                            {paddedRoster.map((item, idx) => (
-                                <EquipmentCard
-                                    key={item ? item.id : `spacer-${idx}`}
-                                    equipment={item}
-                                    handleSelect={null}
-                                />
-                            ))}
+                            {paddedRoster.map((item, idx) => {
+                                const isCompatible = item
+                                    ? !allowedEquipmentTypes || allowedEquipmentTypes.includes(item.type)
+                                    : true;
+
+                                return (
+                                    <EquipmentCard
+                                        key={item ? item.id : `spacer-${idx}`}
+                                        equipment={item}
+                                        isCompatible={isCompatible}
+                                        handleSelect={SwapFunctionCallback}
+                                    />
+                                );
+                            })}
                         </tbody>
                     </table>
                 </div>
@@ -613,7 +622,7 @@ export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEqu
 }
 
 import styles from './components/ShipInfoPanel.module.css'
-import { NATIONALITY_MAP, SHIP_STAT_MATRIX, } from '@deephorizon/shared'
+import { getRarityGrade, NATIONALITY_MAP, SHIP_STAT_MATRIX, } from '@deephorizon/shared'
 import { useEffectiveShipStats } from './components/useEffectiveShipStats.tsx';
 import { HealthBar } from './components/HealthBarComponent.tsx';
 import { getStatIcon } from './components/IconMatrix.ts';

@@ -20,7 +20,7 @@ export function usePagination<T>({
     }, [safeItems.length]);
 
     // Page Calculations
-    const totalPages = Math.max(1, Math.ceil(safeItems.length / itemsPerPage));
+    const totalPages = Math.max(0, Math.ceil(safeItems.length / itemsPerPage));
 
     const displayedItems = useMemo(() => {
         return safeItems.slice(

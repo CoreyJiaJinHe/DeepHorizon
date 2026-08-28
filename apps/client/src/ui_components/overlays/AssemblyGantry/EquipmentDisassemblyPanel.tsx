@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
-    STAT_ABBREVIATIONS, type DisplayStatKey, NATIONALITY_MAP,
+    NATIONALITY_MAP,
     type Nationality,
-    type RosterEquipment
+    type RosterEquipment,
+    getRarityGrade
 } from '@deephorizon/shared';
 import { PadlockIcon } from '../components/PadlockIcon';
 import { type BaseApiProps } from './types'
@@ -111,40 +112,8 @@ export const EquipmentDisassemblyPanel = ({
             prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
         );
     };
-
-    // Single popover overlay state managed at top level
-    // const [activeTooltip, setActiveTooltip] = useState<{
-    //     equipment: RosterEquipment;
-    //     top: number;
-    //     left: number;
-    //     openDownwards: boolean;
-    // } | null>(null);
     // Reusable Tooltip Hook
     const { activeTooltip, handleShowTooltip, handleHideTooltip } = useEquipmentTooltip(containerRef);
-
-
-    // const handleShowTooltip = (equipment: RosterEquipment, cellRect: DOMRect, preferredOpenDownwards: boolean) => {
-    //     if (!containerRef.current) return;
-
-    //     const containerRect = containerRef.current.getBoundingClientRect();
-    //     const ESTIMATED_TOOLTIP_HEIGHT = 180;
-
-    //     const relativeLeft = cellRect.left - containerRect.left;
-    //     const spaceAbove = cellRect.top - containerRect.top;
-
-    //     const shouldOpenDownwards = preferredOpenDownwards || spaceAbove < ESTIMATED_TOOLTIP_HEIGHT;
-
-    //     const relativeTop = shouldOpenDownwards
-    //         ? cellRect.bottom - containerRect.top
-    //         : cellRect.top - containerRect.top;
-
-    //     setActiveTooltip({
-    //         equipment,
-    //         top: relativeTop,
-    //         left: relativeLeft,
-    //         openDownwards: shouldOpenDownwards,
-    //     });
-    // };
 
     return (
         <div
@@ -264,45 +233,7 @@ export const EquipmentDisassemblyPanel = ({
 
             {/* SINGLE POPUP OVERLAY INSTANCE */}
             {activeTooltip && <EquipmentTooltip tooltip={activeTooltip} />}
-            {/* {activeTooltip && (
-                <div
-                    style={{
-                        position: 'absolute',
-                        top: `${activeTooltip.top}px`,
-                        left: `${activeTooltip.left}px`,
-                        transform: activeTooltip.openDownwards ? 'none' : 'translateY(-100%)',
-                        width: '320px',
-                        background: '#0f172a',
-                        border: '1px solid #475569',
-                        padding: '1rem',
-                        borderRadius: '6px',
-                        zIndex: 9999,
-                        boxShadow: '0 10px 20px rgba(0, 0, 0, 0.8)',
-                        color: '#f8fafc',
-                        pointerEvents: 'none',
-                        textAlign: 'left',
-                        fontSize: '0.9rem',
 
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.75rem'
-                    }}
-                >
-                    <div>
-                        <h4 style={{ margin: 0, color: '#3b82f6', fontSize: '1.05rem', }}>
-                            {activeTooltip.equipment.name}
-                        </h4>
-                        <p style={{ color: '#cbd5e1', fontStyle: 'italic', wordBreak: 'keep-all', overflowWrap: 'break-word', }}>
-                            {activeTooltip.equipment.description}
-                        </p>
-                    </div>
-                    <hr style={{ border: 'none', borderTop: '1px solid #334155', margin: '0.1rem' }} />
-                    <span><strong>Type:</strong> {activeTooltip.equipment.type}</span>
-                    <span><strong>Nation:</strong> {activeTooltip.equipment.nationality}</span>
-                    <span><strong>Range:</strong> {activeTooltip.equipment.range || 'N/A'}</span>
-                    <span><strong>Base Stats:</strong> {renderStats(activeTooltip.equipment) || 'None'}</span>
-                </div>
-            )} */}
         </div>
     );
 };
@@ -316,42 +247,6 @@ interface EquipmentCardProps {
     onShowTooltip: (equipment: RosterEquipment, rect: DOMRect, openDownwards: boolean) => void;
     onHideTooltip: () => void;
 }
-
-const RARITY_GRADES: Record<number, string> = {
-    1: 'D',
-    2: 'C',
-    3: 'B',
-    4: 'A',
-    5: 'S',
-    6: 'SS',
-};
-
-const getRarityGrade = (rarity: number): string => RARITY_GRADES[rarity] || 'N/A';
-
-// const renderStats = (equipment: RosterEquipment) => {
-//     const detailsParts: string[] = [];
-
-//     if (equipment.baseStats && Object.keys(equipment.baseStats).length > 0) {
-//         const statsString = Object.entries(equipment.baseStats)
-//             .map(([key, val]) => {
-//                 const mappedLabel = STAT_ABBREVIATIONS[key as DisplayStatKey] || key.toUpperCase();
-//                 return `${mappedLabel}: ${val}`;
-//             })
-//             .join(' | ');
-//         detailsParts.push(statsString);
-//     }
-
-//     if (equipment.speed !== null && equipment.speed !== undefined) {
-//         detailsParts.push(`SPD: ${equipment.speed}`);
-//     }
-
-//     if (equipment.range !== null && equipment.range !== undefined) {
-//         detailsParts.push(`RNG: ${equipment.range}`);
-//     }
-
-//     return detailsParts.join(' | ');
-// };
-
 export const EquipmentCard = ({
     equipment,
     indexOnPage,

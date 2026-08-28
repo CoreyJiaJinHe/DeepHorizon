@@ -2,8 +2,8 @@ import type { RosterEquipment } from "@deephorizon/shared";
 
 
 
-export const fetchPlayerEquipmentRoster = async (apiUrl: string): Promise<RosterEquipment[]> => {
-    const response = await fetch(`${apiUrl}/api/player/get-equipment-roster`, {
+export const fetchPlayerEquipmentRoster = async (apiUrl: string, getEquipped: boolean = false): Promise<RosterEquipment[]> => {
+    const response = await fetch(`${apiUrl}/api/player/get-equipment-roster?getEquipped=${getEquipped}`, {
         method: 'GET',
         credentials: 'include',
     });
@@ -35,12 +35,16 @@ const TAG_ORDER_MAP: Record<string, number> = Object.fromEntries(
 export interface FilterAndSortRosterOptions {
     roster: RosterEquipment[];
     activeFilter: FilterTag | string;
+    seeEquippedItems?: boolean;
+    allowedEquipmentTypes?: string[]; 
     tagOrderMap?: Record<string, number>;
 }
 
 export const filterAndSortEquipmentRoster = ({
     roster,
     activeFilter,
+    seeEquippedItems = false,
+    allowedEquipmentTypes,
     tagOrderMap = TAG_ORDER_MAP,
 }: FilterAndSortRosterOptions): RosterEquipment[] => {
     const sorted = [...roster].sort((a, b) => {
@@ -62,7 +66,28 @@ export const filterAndSortEquipmentRoster = ({
         return a.id - b.id;
     });
 
-    return sorted.filter((item) =>
-        activeFilter === 'all' ? true : item.type === activeFilter
-    );
+    return sorted.filter((item) => {
+        // Step 1: Always enforce equipped vs unequipped view toggle
+        if (item.isEquipped !== seeEquippedItems) {
+            return false;
+        }
+
+        // Step 2: Check if item tag is allowed on current ship
+        const isCompatible = !allowedEquipmentTypes || allowedEquipmentTypes.includes(item.type);
+
+        // Step 3: Branch filter based on the dropdown selection
+        if (activeFilter === 'compatible') {
+            // "ALL COMPATIBLE" -> Show everything allowed on this ship
+            return isCompatible;
+        }
+
+        if (activeFilter === 'all') {
+            // "ALL TYPES" -> Show entire inventory (ignores ship restriction)
+            return true;
+        }
+
+        // SPECIFIC TAG (e.g. 'small_main_gun')
+        // Show item if category matches AND ship can equip it
+        return item.type === activeFilter && isCompatible;
+    });
 };
