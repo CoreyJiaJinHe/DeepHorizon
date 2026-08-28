@@ -1,0 +1,846 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { EquipmentData, EquipmentStatsMap, EquipmentTag, FleetConfig, Nationality, PlayerRoster, PlayerRosterEntry, RosterEquipment } from '@deephorizon/shared';
+import { HorizontalFleetSelectorWheel } from './components/HorizontalFleetSelectorWheel';
+import { usePagination } from './AssemblyGantry/hooks/useTablePagination';
+import { fetchPlayerEquipmentRoster, filterAndSortEquipmentRoster } from './AssemblyGantry/hooks/useEquipmentRoster';
+
+import { EquipmentFilterSelect, type FilterTag } from './EquipmentFilterSelect.tsx';
+
+interface RefitYardProps {
+    apiUrl: string;
+    onBack: () => void;
+}
+
+const SLOT_COUNT = 6;
+
+export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
+    const queryClient = useQueryClient();
+
+    // TanStack Query Implementation
+    const {
+        data: playerEquipmentRoster = [],
+        isLoading: isQueryLoading,
+        error: queryError,
+    } = useQuery({
+        queryKey: ['playerEquipmentRoster'],
+        queryFn: () => fetchPlayerEquipmentRoster(apiUrl),
+    });
+
+
+    const [currentFleetIndex, setCurrentFleetIndex] = useState<number>(0);
+    const [activeOverlayShip, setActiveOverlayShip] = useState<PlayerRosterEntry | null>(null);
+    const [currentSlotIndex, setCurrentSlotIndex] = useState<number>(0);
+    const [activeOverlayEquipment, setActiveOverlayEquipment] = useState<boolean>(false);
+
+    const infoPanelEquipmentSlotCallback = (slotIndex: number) => {
+        setCurrentSlotIndex(slotIndex)
+        setActiveOverlayEquipment(true)
+    }
+
+    // Fetch Fleets and Player Roster Data via TanStack Query
+    const {
+        data: fleetsData,
+        isPending: isFleetsLoading,
+        error: fetchError,
+    } = useQuery({
+        queryKey: ['playerFleetsData', apiUrl],
+        queryFn: async () => {
+            const response = await fetch(`${apiUrl}/api/player/get-player-allowed-fleets`, {
+                method: 'GET',
+                credentials: 'include',
+            });
+
+            if (!response.ok) {
+                throw new Error(`Failed to fetch ships: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            console.log('[RefitYard] Response received:', data);
+
+            if (data?.success) {
+                // Safely extract fleets and roster from data.data or fallback to top-level/empty array
+                const safeFleets: FleetConfig[] = Array.isArray(data.data?.fleets)
+                    ? data.data.fleets
+                    : Array.isArray(data.fleets)
+                        ? data.fleets
+                        : [];
+
+                const safeRoster: PlayerRoster = Array.isArray(data.data?.roster)
+                    ? data.data.roster
+                    : Array.isArray(data.roster)
+                        ? data.roster
+                        : [];
+
+                return { fleets: safeFleets, roster: safeRoster };
+            } else {
+                throw new Error(data?.message || 'Invalid API response format');
+            }
+        },
+    });
+
+    const fleets = fleetsData?.fleets || [];
+    const playerRoster = fleetsData?.roster || [];
+
+
+    const activeFleet = fleets[currentFleetIndex];
+    const activeFleetId = activeFleet?.id;
+
+    const handleSelectShip = (ship: PlayerRosterEntry) => {
+        setActiveOverlayShip(ship);
+    };
+    console.log(activeFleet)
+
+    // 1. Create a lookup map of the player roster by playerShipId for fast O(1) resolution
+    const rosterMap = useMemo(() => {
+        const map = new Map<number, PlayerRosterEntry>();
+        playerRoster.forEach((ship) => {
+            if (ship?.playerShipId) {
+                map.set(ship.playerShipId, ship);
+            }
+        });
+        return map;
+    }, [playerRoster]);
+
+    const rawSlots = activeFleet?.slots || [];
+    // 3. Normalize slots to length 6, resolving each slot's ID against the authoritative playerRoster
+
+    const normalizedSlots: (PlayerRosterEntry | null)[] = Array.from(
+        { length: SLOT_COUNT },
+        (_, i) => {
+            const slotEntry = rawSlots[i];
+            if (!slotEntry) return null;
+
+            // Extract the ship ID whether the slot holds a full object or just an object reference containing an ID
+            const shipId = typeof slotEntry === 'object' && 'playerShipId' in slotEntry
+                ? slotEntry.playerShipId
+                : (typeof slotEntry === 'number' ? slotEntry : null);
+
+            if (shipId === null) return null;
+
+            // Return the live ship from the roster map, falling back to the slotEntry itself if not found in roster
+            return rosterMap.get(shipId) || (slotEntry as PlayerRosterEntry);
+        }
+    );
+
+    const isActionPending = false //modifyShipMutation.isPending 
+    //     modifyFleetMutation.isPending || clearFleetMutation.isPending || renameFleetMutation.isPending;
+
+    const { data: unlockedFleetCount = 1 } = useQuery({
+        queryKey: ['playerFleetSlots', apiUrl],
+        queryFn: async () => {
+            const response = await fetch(`${apiUrl}/api/player/get-player-fleet-slots`, {
+                method: 'GET',
+                credentials: 'include',
+            });
+
+            if (!response.ok) {
+                throw new Error(`Failed to fetch fleet slot data: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            console.log('[RefitYard] Response received:', data);
+
+            if (data?.success) {
+                return data.data as number;
+            } else {
+                throw new Error(data?.message || 'Invalid API response format');
+            }
+        },
+    });
+
+    const handleEquipmentChange = (equipment: RosterEquipment) => {
+        const slotIndex = currentSlotIndex
+        const shipId = activeOverlayShip
+    }
+    // Click handler to dismiss panels step-by-step
+    const handleDismissRightPanels = (e: React.MouseEvent<HTMLDivElement>) => {
+        // Prevent click events inside the panel from triggering the dismiss step
+        e.stopPropagation();
+
+        if (activeOverlayEquipment) {
+            setActiveOverlayEquipment(false);
+        } else if (activeOverlayShip != null) {
+            setActiveOverlayShip(null);
+        }
+    };
+    
+    if (isFleetsLoading) {
+        return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Fleets...</div>;
+    }
+
+    return (
+        <>
+            <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                width: '100%',
+                height: '100%',
+                minHeight: 0,
+                overflow: 'hidden',
+                boxSizing: 'border-box',
+                opacity: isActionPending ? 0.7 : 1,
+                pointerEvents: isActionPending ? 'none' : 'auto',
+                transition: 'opacity 0.2s ease',
+            }}>
+                {/* Main content grid split */}
+                <div style={{
+                    padding: '16px 0 16px 16px', // Removed right padding so the right column hits the edge
+                    display: 'flex',
+                    flexDirection: 'row',
+                    gap: '16px',
+                    width: '100%',
+                    flex: 1,
+                    minHeight: 0,
+                    overflow: 'hidden',
+                    position: 'relative',
+                }}>
+                    {/* Left Column: Fleet Selector + Vertical Slots */}
+                    <div style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        width: '300px',
+                        flexShrink: 0,
+                        gap: '12px',
+                        height: '100%',
+                    }}>
+                        <h2 style={{
+                            fontSize: '1.25rem',
+                            fontWeight: '700',
+                            padding: '0.5rem 0',
+                            flexShrink: 0,
+                            color: 'var(--color-text, #0f172a)',
+                        }}>
+                            Refit
+                        </h2>
+
+                        <HorizontalFleetSelectorWheel
+                            selectedFleet={currentFleetIndex + 1}
+                            unlockedCount={unlockedFleetCount}
+                            onSelectFleet={(fleetNum) => setCurrentFleetIndex(fleetNum - 1)}
+                        />
+
+                        {/* Dedicated Column for Mapped Slots */}
+                        <div style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            overflowY: 'auto',
+                            flex: 1,
+                            paddingRight: '4px',
+                        }}>
+                            {normalizedSlots.map((shipData, index) => {
+                                const isOccupied = shipData != null;
+                                const isSelected = activeOverlayShip?.id === shipData?.id;
+
+                                return (
+                                    <div
+                                        key={shipData?.id ?? `empty-slot-${index}`}
+                                        onClick={() => isOccupied && handleSelectShip(shipData)}
+                                        style={{
+                                            height: '120px',
+                                            width: '100%',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            borderRadius: '6px',
+                                            overflow: 'hidden',
+                                            boxSizing: 'border-box',
+                                            cursor: isOccupied ? 'pointer' : 'default',
+                                            border: isSelected ? '2px solid #3b82f6' : '2px solid black',
+                                            backgroundColor: isOccupied ? 'var(--bg-main)' : 'rgba(203, 213, 225, 0.08)',
+                                            transition: 'all 0.15s ease-in-out',
+                                        }}
+                                    >
+                                        {isOccupied ? (
+                                            <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+                                                {shipData.imageUrl ? (
+                                                    <img
+                                                        src={shipData.imageUrl}
+                                                        alt={shipData.name ?? 'Ship'}
+                                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                    />
+                                                ) : (
+                                                    <div style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        height: '100%',
+                                                        color: 'var(--color-text)',
+                                                        fontSize: '0.875rem',
+                                                    }}>
+                                                        {shipData.name ?? 'Occupied Ship'}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <div style={{
+                                                color: '#64748b',
+                                                fontSize: '0.85rem',
+                                                fontStyle: 'italic',
+                                                border: '1px dashed rgba(255, 255, 255, 0.2)',
+                                                width: '100%',
+                                                height: '100%',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                borderRadius: '6px',
+                                            }}>
+                                                Empty Slot
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Outside-Click Dismissal Backdrop */}
+                    {(activeOverlayShip != null || activeOverlayEquipment) && (
+                        <div className={styles.RefitYardDismissalBackdrop}
+                            onClick={handleDismissRightPanels}
+                            style={{
+                                position: 'absolute',
+                                inset: 0,
+                                zIndex: 5,
+                            }}
+                        />
+                    )}
+
+                    {/* Right Column: Stacked Overlay Panels */}
+                    <div style={{
+                        flex: 1,
+                        minWidth: 0,
+                        height: '100%',
+                        position: 'relative',
+                        zIndex: 10,
+                    }}>
+                        {/* Base Layer: Ship Extended Info */}
+                        {activeOverlayShip != null && (
+                            <div style={{
+                                position: 'absolute',
+                                inset: 0,
+                                zIndex: 1,
+                                overflowY: 'auto',
+                            }}>
+                                <RefitShipInfoPanel
+                                    shipData={activeOverlayShip}
+                                    callback={infoPanelEquipmentSlotCallback}
+                                />
+                            </div>
+                        )}
+
+                        {/* Top Layer: Equipment Roster (Only accessible when RefitShipInfoPanel is active) */}
+                        {activeOverlayShip != null && activeOverlayEquipment && (
+                            <div style={{
+                                position: 'absolute',
+                                inset: 0,
+                                zIndex: 2,
+                                overflowY: 'auto',
+                            }}>
+                                <EquipmentRosterPanel
+                                    playerEquipmentRoster={playerEquipmentRoster}
+                                    SwapFunctionCallback={handleEquipmentChange}
+                                />
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </>
+    );
+}
+
+
+const RARITY_GRADES: Record<number, string> = {
+    1: 'D',
+    2: 'C',
+    3: 'B',
+    4: 'A',
+    5: 'S',
+    6: 'SS',
+};
+
+const getRarityGrade = (rarity: number): string => RARITY_GRADES[rarity] || 'N/A';
+
+// --- Subcomponent: Individual Equipment Row ---
+interface EquipmentCardProps {
+    equipment: RosterEquipment | null;
+    handleSelect: any;
+}
+
+
+export const EquipmentCard = ({
+    equipment,
+    handleSelect,
+}: EquipmentCardProps) => {
+    const handleRowClick = () => {
+        if (equipment) {
+            handleSelect(equipment.id);
+        }
+    };
+
+    const cellStyle: React.CSSProperties = {
+        background: equipment ? ('#1e293b') : 'transparent',
+        borderTop: equipment ? `1px solid {'#334155'}` : '1px solid transparent',
+        borderBottom: equipment ? `1px solid {'#334155'}` : '1px solid transparent',
+        verticalAlign: 'middle',
+        fontSize: '1rem',
+        fontWeight: 500,
+        lineHeight: 1.5,
+    };
+
+    const sectionStyle: React.CSSProperties = {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'flex-start',
+        textAlign: 'left',
+        justifyContent: 'center',
+        minWidth: 0,
+        width: '100%',
+    };
+
+    const truncateStyle: React.CSSProperties = {
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        color: '#f8fafc',
+        width: '100%',
+        textAlign: 'left',
+    };
+
+    return (
+        <tr
+            onClick={handleRowClick}
+            style={{
+                height: '10%',
+                cursor: equipment && !equipment.isLocked ? 'pointer' : 'default',
+                transition: 'background 0.15s ease',
+            }}
+        >
+            
+
+            {/* 2. Name & Upgrade Level */}
+            <td style={cellStyle}>
+                <div style={sectionStyle}>
+                    <span style={truncateStyle}>
+                        {equipment ? (
+                            <>
+                                {equipment.name}
+                                {equipment.upgradeLevel > 1 && (
+                                    <span style={{ marginLeft: '0.4rem', color: '#f59e0b', fontWeight: 'bold' }}>
+                                        ★{equipment.upgradeLevel}
+                                    </span>
+                                )}
+                            </>
+                        ) : (
+                            '\u00A0' /* 3. Non-breaking space prevents container height collapse */
+                        )}
+                    </span>
+                </div>
+            </td>
+
+            {/* 3. Nationality */}
+            <td style={cellStyle}>
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%' }}>
+                    {equipment && (
+                        <span style={{ color: '#cbd5e1', fontSize: '0.9rem', textAlign: 'center', fontWeight: 'bold' }}>
+                            {NATIONALITY_MAP[equipment.nationality as Nationality] || equipment.nationality}
+                        </span>
+                    )}
+                </div>
+            </td>
+
+            {/* 4. Rarity Grade */}
+            <td style={cellStyle}>
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%' }}>
+                    {equipment && (
+                        <span
+                            style={{
+                                color: '#f8fafc',
+                                fontWeight: 'bold',
+                                fontSize: '0.9rem',
+                                borderRadius: '4px',
+                                textAlign: 'center',
+                            }}
+                        >
+                            {getRarityGrade(equipment.rarity)}
+                        </span>
+                    )}
+                </div>
+            </td>
+            {/* 5. Details Popover */}
+            <td style={cellStyle}>
+                
+                    <div style={{ ...truncateStyle, cursor: equipment ? 'help' : 'default' }}>
+                        {equipment ? (renderStats(equipment) || '---') : ''}
+                    </div>
+            </td>
+
+            {/* Lock Icon */}
+            <td
+                style={{
+                    ...cellStyle,
+                    borderLeft: equipment ? `1px solid {'#334155'}` : '1px solid transparent',
+                    borderTopLeftRadius: equipment ? '6px' : '0',
+                    borderBottomLeftRadius: equipment ? '6px' : '0',
+                    padding: 0,
+                }}
+            >
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                    {equipment && equipment.isLocked && (
+                        <PadlockIcon style={{ width: '1.25rem', height: '1.25rem', color: '#ef4444' }} />
+                    )}
+                </div>
+            </td>
+        </tr>
+    );
+};
+
+
+interface EquipmentRosterProps {
+    playerEquipmentRoster: RosterEquipment[];
+    SwapFunctionCallback: (equipment: RosterEquipment) => void;
+}
+export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEquipmentRoster, SwapFunctionCallback }) => {
+
+    const [activeFilter, setActiveFilter] = useState<FilterTag>('all');
+    const filteredRoster = useMemo(() => {
+        return filterAndSortEquipmentRoster({
+            roster: playerEquipmentRoster,
+            activeFilter,
+        });
+    }, [playerEquipmentRoster, activeFilter]);
+
+    // Reset pagination when filter changes
+    useEffect(() => {
+        setCurrentPage(0);
+    }, [activeFilter]);
+
+    const {
+        currentPage,
+        setCurrentPage,
+        totalPages,
+        paddedItems: paddedRoster,
+        handleWheelPagination,
+    } = usePagination({
+        items: filteredRoster,
+    });
+
+
+    const containerRef = useRef<HTMLDivElement>(null);
+
+
+    const COLUMN_WIDTHS = ['250px', '70px', '90px', 'auto', '36px', ];
+    return (
+        <>
+            <div className={styles.EquipmentRosterPanelContainer}
+                ref={containerRef}
+                onWheel={handleWheelPagination}
+                style={{
+                    position: 'fixed',
+                    top: '0',
+                    right: '0',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    width: '100%',
+                    maxWidth: '900px',
+                    fontFamily: 'sans-serif',
+                    height: '100%',
+                    boxSizing: 'border-box',
+                    padding: '16px',
+                    zIndex: '1002',
+                    border: '1px solid black',
+                    borderRadius: '6px',
+                    backgroundColor: 'var(--bg-overlay)',
+                }}
+            >
+                <div style={{ width: '100%', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+                    <table
+                        style={{
+                            width: '100%',
+                            height: '100%',
+                            borderCollapse: 'separate',
+                            borderSpacing: '0 0.2rem',
+                            tableLayout: 'fixed',
+                        }}
+                    >
+                        <colgroup>
+                            {COLUMN_WIDTHS.map((width, idx) => (
+                                <col key={idx} style={{ width }} />
+                            ))}
+                        </colgroup>
+
+                        <thead>
+                            <tr
+                                style={{
+                                    fontSize: '0.9rem',
+                                    textTransform: 'uppercase',
+                                    fontWeight: 'bold',
+                                    letterSpacing: '0.05em',
+                                    height: '2.2rem',
+                                }}
+                            >
+                                <th style={{ textAlign: 'left' }}>Name</th>
+                                <th style={{ textAlign: 'center' }}>Nation</th>
+                                <th style={{ textAlign: 'center' }}>Rarity</th>
+                                <th style={{ textAlign: 'left' }}>Item Details
+                                    <EquipmentFilterSelect
+                                        value={activeFilter}
+                                        onChange={setActiveFilter}
+                                    />
+                                </th>
+                                <th style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                    
+                                </th>
+                            </tr>
+                        </thead>
+
+                        <tbody style={{ height: 'calc(100% - 2.2rem)' }}>
+                            {paddedRoster.map((item, idx) => (
+                                <EquipmentCard
+                                    key={item ? item.id : `spacer-${idx}`}
+                                    equipment={item}
+                                    handleSelect={null}
+                                />
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </>
+    )
+}
+
+import styles from './components/ShipInfoPanel.module.css'
+import { NATIONALITY_MAP, SHIP_STAT_MATRIX, } from '@deephorizon/shared'
+import { useEffectiveShipStats } from './components/useEffectiveShipStats.tsx';
+import { HealthBar } from './components/HealthBarComponent.tsx';
+import { getStatIcon } from './components/IconMatrix.ts';
+import { StarRating } from './components/StarRatingComponent.tsx';
+import { EquipmentSlot } from './components/ShipInfoPanel.tsx';
+import { renderStats } from './AssemblyGantry/EquipmentTooltip.tsx';
+import { PadlockIcon } from './components/PadlockIcon.tsx';
+
+interface RefitShipInfoPanelProps {
+    shipData: PlayerRosterEntry | null,
+    callback: (slotIndex: number) => void;
+}
+
+export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({ shipData, callback }) => {
+    console.log("This is RefitShipInfoPanel:", shipData)
+
+    const [imageError, setImageError] = useState(false);
+
+    if (!shipData) {
+        return (
+            <div>
+                How did you get here?
+            </div>
+        );
+    }
+
+    const { effectiveStats, effectiveSpeed, effectiveRange, equipmentBonuses } = useEffectiveShipStats(shipData);
+    // console.log(effectiveSpeed)
+
+    return (
+        <div style={{
+            zIndex: '1001',
+            position: 'fixed',
+            top: '0',
+            right: '0',
+            width: '900px', // Widened to accommodate the two-column split comfortably
+            height: '100%',
+            display: 'flex',
+            background: 'var(--bg-overlay)',
+            margin: 0,
+            padding: '24px',
+            boxSizing: 'border-box',
+            gap: '24px',
+            border: '1px solid black',
+            borderRadius: '6px',
+            backgroundColor: 'var(--bg-overlay)',
+        }}>
+            {/* ================= LEFT COLUMN: Metadata, Stats & Equipment ================= */}
+            <div style={{
+                flex: '1',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px',
+                overflowY: 'auto',
+                paddingRight: '8px',
+            }}>
+                {/* Header */}
+                <div className={styles.RefitShipInfoPanelHeader} style={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
+                    <div className={styles.RefitShipInfoPanelHeaderGrid} style={{
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1fr',
+                        gap: '8px',
+                        alignItems: 'center',
+                        width: '100%',
+                    }}>
+                        <label className={styles.RefitShipInfoPanelShipNameLabel} style={{ fontWeight: 'bold', fontSize: '1.2rem', gridColumn: 'span 2' }}>
+                            {shipData.name}
+                        </label>
+                        <label className={styles.RefitShipInfoPanelNationalityLabel} style={{ fontSize: '0.9rem', opacity: 0.8 }}>
+                            {shipData.nationality}
+                        </label>
+                        <label className={styles.RefitShipInfoPanelLevelLabel} style={{ fontSize: '0.9rem', textAlign: 'right' }}>
+                            Level {shipData.level}
+                        </label>
+                        <div className={styles.RefitShipInfoPanelHealthBar} style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <div className={styles.RefitShipInfoPanelHealthBarLabel} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                                <span>HP</span>
+                                <span>{shipData.currentHp}/{shipData.maxHp}</span>
+                            </div>
+                            <HealthBar
+                                currentHp={shipData.currentHp}
+                                maxHp={shipData.maxHp}
+                                height={15}
+                                showText={false}
+                            />
+                        </div>
+                        <div className={styles.RefitShipInfoPanelLimitBreak} style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <label style={{ fontSize: '0.85rem' }}>Limit Break:</label>
+                            <StarRating rating={5} />
+                        </div>
+                    </div>
+                </div>
+                    
+                {/* Equipment Slots */}
+                <div className={styles.RefitShipInfoPanelEquipmentSlotsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {Array.from({ length: 6 }).map((_, index) => {
+                        const slot = shipData?.equipment?.find((s: any) => s.slotIndex === index);
+                        const isUnlockedSlot = index < (shipData?.slotCount ?? 0);
+                        return (
+                            <EquipmentSlot
+                                key={index}
+                                equipmentData={slot ?? null}
+                                isSlotUsable={isUnlockedSlot}
+                                isClickable={isUnlockedSlot}
+                                showPlaneAllocation={true}
+                                callbackfunction1={() => {callback(index)}}
+                            />
+                        );
+                    })}
+                </div>
+                {/* Basic Stats & Resources (2-Column Grid Layout) */}
+                <div className={styles.RefitShipInfoPanelBasicStatsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div
+                        className={styles.RefitShipInfoPanelBasicStats}
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'max-content auto max-content auto',
+                            gap: '4px 16px',
+                            alignItems: 'center',
+                            width: '100%',
+                        }}
+                    >
+                        {(() => {
+                            const allStats = [
+                                ...SHIP_STAT_MATRIX.map(({ baseKey, abbreviation }) => {
+                                    const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}`;
+                                    return {
+                                        key: baseKey,
+                                        label: abbreviation,
+                                        value: effectiveStats[currentStatKey] ?? 0,
+                                        icon: getStatIcon(baseKey),
+                                    };
+                                }),
+                                {
+                                    key: 'airplaneCount',
+                                    label: 'Aircraft',
+                                    value: shipData?.maxAirplaneCount ?? 0,
+                                    icon: getStatIcon('airplaneCount'),
+                                },
+                                {
+                                    key: 'speed',
+                                    label: 'Speed',
+                                    value: effectiveSpeed ?? shipData?.speed,
+                                    icon: getStatIcon('speed'),
+                                },
+                                {
+                                    key: 'range',
+                                    label: 'Range',
+                                    value: effectiveRange ?? shipData?.range,
+                                    icon: getStatIcon('range'),
+                                },
+                            ];
+
+                            return allStats.map(({ key, label, value, icon: StatIcon }) => (
+                                <React.Fragment key={key}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginRight: 'auto' }}>
+                                        {StatIcon && <StatIcon className={styles.StatIcon} size={20} />}
+                                        <span className={styles.StatLabel}>{label}</span>
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                                        <span>{value}</span>
+                                    </div>
+                                </React.Fragment>
+                            ));
+                        })()}
+                    </div>
+                </div>
+                <div className={styles.RefitShipInfoPanelEquipmentSlotsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'row', gap: '8px', justifyContent:'center'}}>
+                <button>
+                    Modernize
+                </button>
+                <button>
+                    Limit Break
+                </button>
+                
+                </div>
+            </div>
+
+            {/* ================= RIGHT COLUMN: Large Image & Class Banner ================= */}
+            <div style={{
+                flex: '1.2',
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                position: 'relative',
+                borderRadius: '8px',
+                overflow: 'hidden',
+                backgroundColor: 'rgba(203, 213, 225, 0.2)',
+            }}>
+                {shipData.imageUrl && !imageError ? (
+                    <img
+                        src={shipData.imageUrl}
+                        alt="Ship Artwork"
+                        onError={() => setImageError(true)}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                ) : null}
+
+                {/* Ship Class Banner Stub (Overlapping bottom-left of the image) */}
+                <div style={{
+                    position: 'absolute',
+                    bottom: '16px',
+                    left: '16px',
+                    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+                    color: '#ffffff',
+                    padding: '8px 16px',
+                    borderRadius: '4px',
+                    fontSize: '0.9rem',
+                    fontWeight: 'bold',
+                    letterSpacing: '0.5px',
+                    backdropFilter: 'blur(4px)',
+                    border: '1px solid rgba(255, 255, 255, 0.15)',
+                    boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)',
+                }}>
+                    {formatShipType(shipData.shipType)}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export const formatShipType = (type?: string | null): string => {
+    if (!type) return 'Unknown Class';
+    
+    return type
+        .split('_')
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        .join(' ');
+};
