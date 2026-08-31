@@ -189,3 +189,15 @@ export const SPEED_OPTIONS = [
     "fast",
     "fastest",
 ] as const;
+
+
+export const RARITY_GRADES: Record<number, string> = {
+    1: 'D',
+    2: 'C',
+    3: 'B',
+    4: 'A',
+    5: 'S',
+    6: 'SS',
+};
+
+export const getRarityGrade = (rarity: number): string => RARITY_GRADES[rarity] || 'N/A';

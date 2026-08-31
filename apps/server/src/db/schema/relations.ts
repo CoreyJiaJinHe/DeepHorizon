@@ -203,13 +203,13 @@ export * from './equipment.relations'
 
 
 //Player Equipment Relations
-export const playerEquipmentRelations = relations(playerEquipment, ({ one }) => ({
+export const playerEquipmentRelations = relations(playerEquipment, ({ one, many}) => ({
     // Links a player's distinct weapon instance back to the static dictionary data
     template: one(equipmentTemplates, {
         fields: [playerEquipment.equipmentTemplateCode],
         references: [equipmentTemplates.code],
     }),
-
+    assignments: many(rosterEquipmentAssignments),
     // Links the item instance to the user who owns it
     owner: one(users, {
         fields: [playerEquipment.userId],

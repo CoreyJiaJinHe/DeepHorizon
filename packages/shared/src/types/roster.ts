@@ -63,6 +63,7 @@ export interface ShipTemplateData {
     capASW: number;
     capLOS: number;
     capLuck: number;
+    allowedEquipmentTypes?: string[];
 }
 
 
