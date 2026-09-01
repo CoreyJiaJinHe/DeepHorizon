@@ -18,7 +18,7 @@ export const fleets = pgTable(
     {
         id: serial("id").primaryKey(), // Global PK for FK references
         userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-        fleetNumber: integer("fleet_number").notNull().default(0), // <--- Per-user identifier (1-10)
+        fleetNumber: integer("fleet_number").notNull().default(1), // <--- Per-user identifier (1-10)
         name: text("name").notNull(),
         isLocked: boolean("is_locked").notNull().default(false),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

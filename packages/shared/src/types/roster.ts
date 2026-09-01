@@ -27,6 +27,13 @@ export interface FlattenedEquipmentSlot {
     template: EquipmentTemplateData | null;
 }
 
+export interface EquippedBy{
+    playerShipId: number;
+    name: string;
+    level: number;
+    fleetNumber: number;
+}
+
 export interface RosterEquipment extends EquipmentTemplateData{
     id: number;
     description: string;
@@ -37,6 +44,7 @@ export interface RosterEquipment extends EquipmentTemplateData{
     isLocked: boolean;
     isEquipped: boolean;
     upgradeStatsDelta: EquipmentStatsMap; // Typed consistently with baseStats
+    equippedBy?: EquippedBy;
     // template: EquipmentTemplateData | null
 }
 

@@ -203,7 +203,7 @@ export class PlayerRosterService {
 
 
         // console.log(playerRoster)
-        console.dir(playerRoster, { depth: null });
+        //console.dir(playerRoster, { depth: null });
 
         return playerRoster.map(({
             shipTemplate,
@@ -423,9 +423,36 @@ export class PlayerRosterService {
             where: and(...conditions),
             with: {
                 template: true, // equipmentTemplates contains baseStats and statMilestones as JSONB
+            assignments: {
+                with: {
+                    rosterEntry: {
+                        columns: {
+                            playerShipId: true,
+                            level: true,
+                        },
+                        with: {
+                            shipTemplate: {
+                                columns: {
+                                    name: true,
+                                },
+                            },
+                            fleetMember: {
+                                with: {
+                                    // Assumes the relation on fleetMembers to fleets is named 'fleet'
+                                    fleet: {
+                                        columns: {
+                                            fleetNumber: true,
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
-        });
-        //console.dir(rawInventory, { depth: null });
+        }
+    });
+        console.dir(rawInventory, { depth: null });
         // console.log("Next")
         // 4. Map and separate base stats from accumulated upgrade deltas
         return rawInventory.map((item) => {
@@ -454,7 +481,19 @@ export class PlayerRosterService {
                     }
                 }
             }
-
+            let equippedBy = null;
+            if (item.assignments && item.assignments.length > 0) {
+                const activeRosterEntry = item.assignments[0].rosterEntry;
+                if (activeRosterEntry) {
+                    equippedBy = {
+                        playerShipId: activeRosterEntry.playerShipId,
+                        name: activeRosterEntry.shipTemplate?.name,
+                        level: activeRosterEntry.level,
+                        fleetNumber: activeRosterEntry.fleetMember?.fleet?.fleetNumber ?? null,
+                    };
+                }
+            }
+            
             return {
                 id: item.id,
                 userId: item.userId,
@@ -469,6 +508,7 @@ export class PlayerRosterService {
                 range: baseTemplate?.range,
                 nationality: baseTemplate?.nationality,
                 isEquipped: assignedEquipmentIds.includes(item.id),
+                equippedBy, 
                 baseStats,
                 upgradeStatsDelta,
             };

@@ -275,7 +275,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                                             </div>
                                         ) : (
                                             <div style={{
-                                                color: '#64748b',
+                                                color: 'var(--color-text)',
                                                 fontSize: '0.85rem',
                                                 fontStyle: 'italic',
                                                 border: '1px dashed rgba(255, 255, 255, 0.2)',
@@ -366,7 +366,26 @@ export const EquipmentCard = ({
     isCompatible = true,
     handleSelect,
 }: EquipmentCardProps) => {
+    // --- Backend API Stub ---
+    const toggleEquipmentLock = async (equipmentId: number, isLocked: boolean): Promise<{ success: boolean }> => {
+        // TODO: Connect to backend API endpoint (e.g., PATCH /api/player-equipment/:id/lock)
+        console.log(`[API Stub] Toggling lock status for equipment ${equipmentId} to ${isLocked}`);
+        
+        /* 
+        const response = await fetch(`/api/player-equipment/${equipmentId}/lock`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ isLocked }),
+        });
+        if (!response.ok) throw new Error('Failed to update lock status');
+        return response.json();
+        */
 
+        return { success: true };
+    };
+
+    
+    const [isLockHovered, setIsLockHovered] = useState(false);
     const isInteractive = equipment && isCompatible;
 
     const handleRowClick = () => {
@@ -375,10 +394,20 @@ export const EquipmentCard = ({
         }
     };
 
+    const handleLockClick = async (e: React.MouseEvent) => {
+        e.stopPropagation(); // Prevents row selection from firing when clicking the lock
+        if (!equipment) return;
+
+        const nextLockState = !equipment.isLocked;
+        try {
+            await toggleEquipmentLock(equipment.id, nextLockState);
+            // Optional: trigger local UI state update or refetch
+        } catch (err) {
+            console.error('Failed to toggle lock:', err);
+        }
+    };
+
     const cellStyle: React.CSSProperties = {
-        background: equipment ? ('#1e293b') : 'transparent',
-        borderTop: equipment ? `1px solid {'#334155'}` : '1px solid transparent',
-        borderBottom: equipment ? `1px solid {'#334155'}` : '1px solid transparent',
         verticalAlign: 'middle',
         fontSize: '1rem',
         fontWeight: 500,
@@ -400,7 +429,7 @@ export const EquipmentCard = ({
         whiteSpace: 'nowrap',
         overflow: 'hidden',
         textOverflow: 'ellipsis',
-        color: isCompatible ? '#f8fafc' : '#64748b',
+        color: isCompatible ? 'var(--color-text)' : 'var(--color-text)',
         width: '100%',
         textAlign: 'left',
     };
@@ -413,10 +442,12 @@ export const EquipmentCard = ({
                 cursor: isInteractive ? 'pointer' : isCompatible ? 'default' : 'not-allowed',
                 transition: 'background 0.15s ease, opacity 0.15s ease',
                 filter: isCompatible ? 'none' : 'grayscale(0.6)', // Visual dimming effect
+                borderTop: equipment ? '1px solid black': '1px solid transparent',
+                borderBottom: '1px solid black'
             }}
         >
             {/* 2. Name & Upgrade Level */}
-            <td style={cellStyle}>
+            <td style={{...cellStyle, paddingLeft:'10px'}}>
                 <div style={sectionStyle}>
                     <span style={truncateStyle}>
                         {equipment ? (
@@ -439,7 +470,7 @@ export const EquipmentCard = ({
             <td style={cellStyle}>
                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%' }}>
                     {equipment && (
-                        <span style={{ color: isCompatible ? '#cbd5e1' : '#64748b', fontSize: '0.9rem', textAlign: 'center', fontWeight: 'bold' }}>
+                        <span style={{ color: isCompatible ? 'var(--color-text)' : 'var(--color-text-muted)', fontSize: '0.9rem', textAlign: 'center', fontWeight: 'bold' }}>
                             {NATIONALITY_MAP[equipment.nationality as Nationality] || equipment.nationality}
                         </span>
                     )}
@@ -452,7 +483,7 @@ export const EquipmentCard = ({
                     {equipment && (
                         <span
                             style={{
-                                color: isCompatible ? '#f8fafc' : '#64748b',
+                                color: isCompatible ? 'var(--color-text)' : 'var(--color-text)',
                                 fontWeight: 'bold',
                                 fontSize: '0.9rem',
                                 borderRadius: '4px',
@@ -472,19 +503,54 @@ export const EquipmentCard = ({
                 </div>
             </td>
 
+            <td style={cellStyle}>
+                {equipment !=null && equipment.equippedBy != null && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ color: 'cyan', width: '45px', display: 'inline-block' }}>
+                            {equipment.equippedBy.fleetNumber ? `F${equipment.equippedBy.fleetNumber}` : ''}
+                        </span>
+                        <span style={{ color: 'var(--color-text-muted)' }}>
+                            {equipment.equippedBy.name} Lvl {equipment.equippedBy.level}
+                        </span>
+                    </div>
+                )}
+            </td>
             {/* Lock Icon */}
-            <td
-                style={{
-                    ...cellStyle,
-                    borderLeft: equipment ? '1px solid #334155' : '1px solid transparent',
-                    borderTopLeftRadius: equipment ? '6px' : '0',
-                    borderBottomLeftRadius: equipment ? '6px' : '0',
-                    padding: 0,
-                }}
-            >
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                    {equipment && equipment.isLocked && (
-                        <PadlockIcon style={{ width: '1.25rem', height: '1.25rem', color: '#ef4444' }} />
+            {/* 7. Lock Cell */}
+            <td style={{ ...cellStyle, padding: 0 }}>
+                <div
+                    onClick={handleLockClick}
+                    onMouseEnter={() => setIsLockHovered(true)}
+                    onMouseLeave={() => setIsLockHovered(false)}
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        cursor: equipment ? 'pointer' : 'default',
+                        padding: '0.5rem',
+                    }}
+                    title={equipment?.isLocked ? 'Click to unlock' : 'Click to lock'}
+                >
+                    {equipment && (
+                        equipment.isLocked ? (
+                            <PadlockIcon
+                                style={{
+                                    width: '1.25rem',
+                                    height: '1.25rem',
+                                    color: '#d244ef',
+                                }}
+                            />
+                        ) : isLockHovered ? (
+                            /* Unlocked padlock icon on hover when item is NOT locked */
+                            <PadlockUnlockedIcon
+                                style={{
+                                    width: '1.25rem',
+                                    height: '1.25rem',
+                                    color: '#9ca3af',
+                                    opacity: 0.8,
+                                }}
+                            />
+                        ) : null
                     )}
                 </div>
             </td>
@@ -525,12 +591,12 @@ export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEqu
     } = usePagination({
         items: filteredRoster,
     });
-
+    console.log(filteredRoster)
 
     const containerRef = useRef<HTMLDivElement>(null);
 
 
-    const COLUMN_WIDTHS = ['250px', '70px', '90px', 'auto', '36px', ];
+    const COLUMN_WIDTHS = ['250px', '70px', '90px', '200px', '200px','36px' ];
     return (
         <>
             <div className={styles.EquipmentRosterPanelContainer}
@@ -559,7 +625,7 @@ export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEqu
                         style={{
                             width: '100%',
                             height: '100%',
-                            borderCollapse: 'separate',
+                            borderCollapse: 'collapse',
                             borderSpacing: '0 0.2rem',
                             tableLayout: 'fixed',
                         }}
@@ -583,17 +649,16 @@ export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEqu
                                 <th style={{ textAlign: 'left' }}>Name</th>
                                 <th style={{ textAlign: 'center' }}>Nation</th>
                                 <th style={{ textAlign: 'center' }}>Rarity</th>
-                                <th style={{ textAlign: 'left' }}>Item Details
+                                <th style={{ textAlign: 'left', }}>Item Details
                                     <EquipmentFilterSelect
                                         value={activeFilter}
                                         onChange={setActiveFilter}
                                     />
+                                </th>
+                                <th style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                                     <button onClick={() => setSeeEquippedItems(prev => !prev)}>
                                         {seeEquippedItems ? "Showing Equipped Items" : "Showing Unequipped Items"}
                                     </button>
-                                </th>
-                                <th style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                    
                                 </th>
                             </tr>
                         </thead>
@@ -629,7 +694,7 @@ import { getStatIcon } from './components/IconMatrix.ts';
 import { StarRating } from './components/StarRatingComponent.tsx';
 import { EquipmentSlot } from './components/ShipInfoPanel.tsx';
 import { renderStats } from './AssemblyGantry/EquipmentTooltip.tsx';
-import { PadlockIcon } from './components/PadlockIcon.tsx';
+import { PadlockIcon, PadlockUnlockedIcon } from './components/PadlockIcon.tsx';
 
 interface RefitShipInfoPanelProps {
     shipData: PlayerRosterEntry | null,

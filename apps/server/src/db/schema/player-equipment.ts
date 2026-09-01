@@ -56,6 +56,7 @@ export const rosterEquipmentAssignments = pgTable(
 
         slotIndex: integer("slot_index").notNull(),
         planesAllocated: integer("planes_allocated").notNull().default(0),
+        currentPlaneCount: integer("current_plane_count").default(0),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
