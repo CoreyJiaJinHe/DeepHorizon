@@ -3,47 +3,61 @@ import { db } from "../db/client";
 import { eq } from "drizzle-orm";
 import { PlayerFleetService } from "../services/fleet.service";
 import { PlayerRosterService } from '../services/player-roster.service';
-
+import {PlayerShipRefitService} from '../services/player-ship-refit.service'
 interface BaseShipRefitRequest {
     targetShipId: number;
 }
+
+// Refit / Equipment actions (A through F)
 interface PlayerShipEquipmentRefitRequest extends BaseShipRefitRequest {
-    playerEquipmentId: number;
-    toSlotIndex: number;         // Equipment Slot index on ship
+    incomingPlayerEquipmentId?: number | null;
+    targetSlotIndex?: number | null;
+    isStripShip?: boolean;
 }
 
-interface PlayerShipRefitRequest {
-    Body: PlayerShipEquipmentRefitRequest
-}
-interface PlayerShipModernizationRequest {
-    Body: {
-        BaseShipRefitRequest: number,
-        consumedShipIds: number[];
-    }
-}
-interface PlayerShipLimitBreakRequest {
-    Body: {
-        BaseShipRefitRequest: number,
-        consumedShipId: number;
-    }
-}
-interface PlayerShipHangarExpansionRequest {
-    Body: BaseShipRefitRequest
+export interface PlayerShipRefitRequest {
+    Body: PlayerShipEquipmentRefitRequest;
 }
 
-interface PlayerShipPlaneReallocationRequest {
-    Body: {
-        BaseShipRefitRequest: number;
-        slotIndexShipAllocation: number[];
-    }
+// Modernization
+interface PlayerShipModernizationBody extends BaseShipRefitRequest {
+    consumedShipIds: number[];
+}
+
+export interface PlayerShipModernizationRequest {
+    Body: PlayerShipModernizationBody;
+}
+
+// Limit Break
+interface PlayerShipLimitBreakBody extends BaseShipRefitRequest {
+    consumedShipId: number;
+}
+
+export interface PlayerShipLimitBreakRequest {
+    Body: PlayerShipLimitBreakBody;
+}
+
+// Hangar Expansion
+export interface PlayerShipHangarExpansionRequest {
+    Body: BaseShipRefitRequest;
+}
+
+// Plane Reallocation
+interface PlayerShipPlaneReallocationBody extends BaseShipRefitRequest {
+    slotIndexShipAllocation: number[];
+}
+
+export interface PlayerShipPlaneReallocationRequest {
+    Body: PlayerShipPlaneReallocationBody;
 }
 
 export async function playerShipRefitRoutes(fastify: FastifyInstance) {
     const playerRosterService = new PlayerRosterService()
-    const playerFleetService = new PlayerFleetService(playerRosterService)
+    const refitService = new PlayerShipRefitService(playerRosterService)
 
+    // 1. SHIP REFIT REQUEST (Scenarios A - F)
     fastify.post<PlayerShipRefitRequest>(
-        "api/player/ship-refit-request",
+        "/api/player/ship-refit-request",
         {
             preHandler: [fastify.authenticate],
             schema: {
@@ -51,36 +65,48 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                     type: 'object',
                     properties: {
                         targetShipId: { type: 'number' },
-                        playerEquipmentId: { type: 'number' },
-                        toSlotIndex: { type: 'number' }
+                        incomingPlayerEquipmentId: { type: ['number', 'null'] },
+                        targetSlotIndex: { type: ['number', 'null'] },
+                        isStripShip: { type: 'boolean' }
                     },
-                    required: ['targetShipId', 'playerEquipmentId', 'toSlotIndex']
+                    required: ['targetShipId']
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
+            const { targetShipId, incomingPlayerEquipmentId, targetSlotIndex, isStripShip } = request.body;
+
             try {
+                const result = await refitService.processEquipmentAction(
+                    null, // Transaction created inside processEquipmentAction
+                    userId,
+                    targetShipId,
+                    {
+                        incomingPlayerEquipmentId: incomingPlayerEquipmentId ?? null,
+                        targetSlotIndex: targetSlotIndex ?? null,
+                        isStripShip: isStripShip ?? false
+                    }
+                );
+
                 return reply.send({
                     success: true,
+                    data: result
                 });
             } catch (err: any) {
                 request.log.error(err);
-
-                // Handle known business rule errors
                 const statusCode = err.statusCode || 400;
                 return reply.status(statusCode).send({
                     success: false,
                     message: err.message || "Failed to update ship configuration.",
                 });
-
             }
         }
-    )
+    );
 
-
+    // 2. SHIP MODERNIZATION REQUEST
     fastify.post<PlayerShipModernizationRequest>(
-        "api/player/ship-modernization-request",
+        "/api/player/ship-modernization-request",
         {
             preHandler: [fastify.authenticate],
             schema: {
@@ -89,10 +115,9 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                     properties: {
                         targetShipId: { type: 'number' },
                         consumedShipIds: {
-                            type: 'array', items: {
-                                type: "integer"
-                            }
-                        },
+                            type: 'array',
+                            items: { type: 'integer' }
+                        }
                     },
                     required: ['targetShipId', 'consumedShipIds']
                 }
@@ -100,26 +125,27 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
         },
         async (request, reply) => {
             const userId = request.user.id;
+            const { targetShipId, consumedShipIds } = request.body;
+
             try {
+                // Call modernization service logic here when ready
                 return reply.send({
-                    success: true,
+                    success: true
                 });
             } catch (err: any) {
                 request.log.error(err);
-
-                // Handle known business rule errors
                 const statusCode = err.statusCode || 400;
                 return reply.status(statusCode).send({
                     success: false,
-                    message: err.message || "Failed to modernize ship.",
+                    message: err.message || "Failed to modernize ship."
                 });
-
             }
         }
-    )
+    );
 
+    // 3. SHIP LIMIT BREAK REQUEST
     fastify.post<PlayerShipLimitBreakRequest>(
-        "api/player/ship-limit-break-request",
+        "/api/player/ship-limit-break-request",
         {
             preHandler: [fastify.authenticate],
             schema: {
@@ -127,7 +153,7 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                     type: 'object',
                     properties: {
                         targetShipId: { type: 'number' },
-                        consumedShipId: { type: 'number' },
+                        consumedShipId: { type: 'number' }
                     },
                     required: ['targetShipId', 'consumedShipId']
                 }
@@ -135,33 +161,34 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
         },
         async (request, reply) => {
             const userId = request.user.id;
+            const { targetShipId, consumedShipId } = request.body;
+
             try {
+                // Call limit break service logic here when ready
                 return reply.send({
-                    success: true,
+                    success: true
                 });
             } catch (err: any) {
                 request.log.error(err);
-
-                // Handle known business rule errors
                 const statusCode = err.statusCode || 400;
                 return reply.status(statusCode).send({
                     success: false,
-                    message: err.message || "Failed to modernize ship.",
+                    message: err.message || "Failed to limit break ship."
                 });
-
             }
         }
-    )
+    );
 
+    // 4. SHIP HANGAR EXPANSION REQUEST
     fastify.post<PlayerShipHangarExpansionRequest>(
-        "api/player/ship-hangar-expansion-request",
+        "/api/player/ship-hangar-expansion-request",
         {
             preHandler: [fastify.authenticate],
             schema: {
                 body: {
                     type: 'object',
                     properties: {
-                        targetShipId: { type: 'number' },
+                        targetShipId: { type: 'number' }
                     },
                     required: ['targetShipId']
                 }
@@ -169,26 +196,27 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
         },
         async (request, reply) => {
             const userId = request.user.id;
+            const { targetShipId } = request.body;
+
             try {
+                // Call hangar expansion service logic here when ready
                 return reply.send({
-                    success: true,
+                    success: true
                 });
             } catch (err: any) {
                 request.log.error(err);
-
-                // Handle known business rule errors
                 const statusCode = err.statusCode || 400;
                 return reply.status(statusCode).send({
                     success: false,
-                    message: err.message || "Failed to enlarge hangar size.",
+                    message: err.message || "Failed to enlarge hangar size."
                 });
-
             }
         }
-    )
+    );
 
+    // 5. SHIP PLANE REALLOCATION REQUEST
     fastify.post<PlayerShipPlaneReallocationRequest>(
-        "api/player/ship-plane-reallocation-request",
+        "/api/player/ship-plane-reallocation-request",
         {
             preHandler: [fastify.authenticate],
             schema: {
@@ -197,9 +225,8 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                     properties: {
                         targetShipId: { type: 'number' },
                         slotIndexShipAllocation: {
-                            type: 'array', items: {
-                                type: "integer"
-                            }
+                            type: 'array',
+                            items: { type: 'integer' }
                         }
                     },
                     required: ['targetShipId', 'slotIndexShipAllocation']
@@ -208,22 +235,21 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
         },
         async (request, reply) => {
             const userId = request.user.id;
+            const { targetShipId, slotIndexShipAllocation } = request.body;
+
             try {
+                // Call plane reallocation service logic here when ready
                 return reply.send({
-                    success: true,
+                    success: true
                 });
             } catch (err: any) {
                 request.log.error(err);
-
-                // Handle known business rule errors
                 const statusCode = err.statusCode || 400;
                 return reply.status(statusCode).send({
                     success: false,
-                    message: err.message || "Failed to reallocate planes.",
+                    message: err.message || "Failed to reallocate planes."
                 });
-
             }
         }
-    )
-
+    );
 }
