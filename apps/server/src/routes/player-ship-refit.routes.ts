@@ -5,7 +5,7 @@ import { PlayerFleetService } from "../services/fleet.service";
 import { PlayerRosterService } from '../services/player-roster.service';
 import {PlayerShipRefitService} from '../services/player-ship-refit.service'
 interface BaseShipRefitRequest {
-    targetShipId: number;
+    targetPlayerShipId: number;
 }
 
 // Refit / Equipment actions (A through F)
@@ -64,24 +64,24 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                 body: {
                     type: 'object',
                     properties: {
-                        targetShipId: { type: 'number' },
+                        targetPlayerShipId: { type: 'number' },
                         incomingPlayerEquipmentId: { type: ['number', 'null'] },
                         targetSlotIndex: { type: ['number', 'null'] },
                         isStripShip: { type: 'boolean' }
                     },
-                    required: ['targetShipId']
+                    required: ['targetPlayerShipId']
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { targetShipId, incomingPlayerEquipmentId, targetSlotIndex, isStripShip } = request.body;
+            const { targetPlayerShipId, incomingPlayerEquipmentId, targetSlotIndex, isStripShip } = request.body;
 
             try {
                 const result = await refitService.processEquipmentAction(
                     null, // Transaction created inside processEquipmentAction
                     userId,
-                    targetShipId,
+                    targetPlayerShipId,
                     {
                         incomingPlayerEquipmentId: incomingPlayerEquipmentId ?? null,
                         targetSlotIndex: targetSlotIndex ?? null,
@@ -113,19 +113,19 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                 body: {
                     type: 'object',
                     properties: {
-                        targetShipId: { type: 'number' },
+                        targetPlayerShipId: { type: 'number' },
                         consumedShipIds: {
                             type: 'array',
                             items: { type: 'integer' }
                         }
                     },
-                    required: ['targetShipId', 'consumedShipIds']
+                    required: ['targetPlayerShipId', 'consumedShipIds']
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { targetShipId, consumedShipIds } = request.body;
+            const { targetPlayerShipId, consumedShipIds } = request.body;
 
             try {
                 // Call modernization service logic here when ready
@@ -152,16 +152,16 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                 body: {
                     type: 'object',
                     properties: {
-                        targetShipId: { type: 'number' },
+                        targetPlayerShipId: { type: 'number' },
                         consumedShipId: { type: 'number' }
                     },
-                    required: ['targetShipId', 'consumedShipId']
+                    required: ['targetPlayerShipId', 'consumedShipId']
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { targetShipId, consumedShipId } = request.body;
+            const { targetPlayerShipId, consumedShipId } = request.body;
 
             try {
                 // Call limit break service logic here when ready
@@ -188,15 +188,15 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                 body: {
                     type: 'object',
                     properties: {
-                        targetShipId: { type: 'number' }
+                        targetPlayerShipId: { type: 'number' }
                     },
-                    required: ['targetShipId']
+                    required: ['targetPlayerShipId']
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { targetShipId } = request.body;
+            const { targetPlayerShipId } = request.body;
 
             try {
                 // Call hangar expansion service logic here when ready
@@ -223,19 +223,19 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                 body: {
                     type: 'object',
                     properties: {
-                        targetShipId: { type: 'number' },
+                        targetPlayerShipId: { type: 'number' },
                         slotIndexShipAllocation: {
                             type: 'array',
                             items: { type: 'integer' }
                         }
                     },
-                    required: ['targetShipId', 'slotIndexShipAllocation']
+                    required: ['targetPlayerShipId', 'slotIndexShipAllocation']
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { targetShipId, slotIndexShipAllocation } = request.body;
+            const { targetPlayerShipId, slotIndexShipAllocation } = request.body;
 
             try {
                 // Call plane reallocation service logic here when ready

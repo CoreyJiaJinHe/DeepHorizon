@@ -419,10 +419,12 @@ export const EquipmentSlot: React.FC<EquipmentSlotProps> = ({
             {/* Upgrade Level Star */}
             {showUpgrade && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '2px', fontSize: '0.8rem', color: '#eab308', flexShrink: 0 }}>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                    {upgradeLevel > 1 && (
+                                    <span style={{ marginLeft: '0.4rem', color: 'currentColor', fontWeight: 'bold' }}>
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
-                    </svg>
-                    <span>+{upgradeLevel}</span>
+                    </svg></span>
+                    )}
                 </div>
             )}
 

@@ -3,6 +3,7 @@ import {
     fleets,
     fleetMembers,
     rosterEntries,
+    playerEquipment,
     playerAccountCaps,
     rosterEquipmentAssignments,
     shipEquipmentRestrictions
@@ -21,44 +22,52 @@ type EquipmentActionPayload = {
 export class PlayerShipRefitService {
     constructor(private playerRosterService: PlayerRosterService) { }
 
-    public async retrieveEquipmentDetails(userId: number, targetEquipmentId:number, tx?:any){
+    public async retrieveEquipmentDetails(userId: number, targetEquipmentId: number, tx?: any) {
         const client = (tx ?? db) as typeof db;
-
-        const equipment = await client.query.rosterEquipmentAssignments.findFirst({
+        const equipment = await client.query.playerEquipment.findFirst({
             where: and(
-                eq(rosterEquipmentAssignments.playerEquipmentId, targetEquipmentId),
-                eq(rosterEquipmentAssignments.userId, userId)
+                eq(playerEquipment.id, targetEquipmentId),
+                eq(playerEquipment.userId, userId)
             ),
             with: {
-            equipmentInstance: {
-                with: {
-                    template: {
-                        columns: {
-                            type: true,
-                            serviceYear: true,
-                            isAbyssalGear: true
-                        }
-                    }
-                }
-            }
-        }});
-        
+                template: {
+                    columns: {
+                        type: true,
+                        serviceYear: true,
+                        isAbyssalGear: true,
+                    },
+                },
+                // Fetch assignment information if it exists
+                assignments: {
+                    columns: {
+                        slotIndex: true,
+                        playerShipId: true,
+                    },
+                },
+            },
+        });
 
         if (!equipment) return undefined;
 
+        // Get the first assignment record if equipped (or null/undefined if unequipped)
+        const assignment = equipment.assignments?.[0];
+
         return {
+            playerEquipmentId: equipment.id,
             userId: equipment.userId,
-            slotIndex: equipment.slotIndex,
-            playerShipId: equipment.playerShipId,
-            playerEquipmentId: equipment.playerEquipmentId,
-            equipmentType: equipment.equipmentInstance?.template?.type ?? null,
-            serviceYear: equipment.equipmentInstance?.template?.serviceYear,
-            faction: equipment.equipmentInstance?.template?.isAbyssalGear ? "abyssal" : "normal"
+            // Equipment template specs
+            equipmentType: equipment.template?.type ?? null,
+            serviceYear: equipment.template?.serviceYear,
+            faction: equipment.template?.isAbyssalGear ? "abyssal" : "normal",
+            // Equipped state context
+            isEquipped: Boolean(assignment),
+            playerShipId: assignment?.playerShipId ?? null,
+            slotIndex: assignment?.slotIndex ?? null,
         };
-        
+
     }
 
-    public async retrieveEquipmentAssignment(userId: number, targetEquipmentId: number, tx?: any){
+    public async retrieveEquipmentAssignment(userId: number, targetEquipmentId: number, tx?: any) {
         const client = (tx ?? db) as typeof db;
 
         const equipment = await client.query.rosterEquipmentAssignments.findFirst({
@@ -200,24 +209,24 @@ export class PlayerShipRefitService {
      * Prevents database swap traps and enforces the "Static Slots" architecture.
      */
     public async processEquipmentAction(
-        tx: any, 
-        userId: number, 
-        targetPlayerShipId: number, 
+        tx: any,
+        userId: number,
+        targetPlayerShipId: number,
         payload: EquipmentActionPayload
     ) {
-        let {targetSlotIndex, incomingPlayerEquipmentId, isStripShip} = payload
+        let { targetSlotIndex, incomingPlayerEquipmentId, isStripShip } = payload
 
-        return await db.transaction(async(tx)=>{
+        return await db.transaction(async (tx) => {
             const playerShipDetail = await this.retrieveShipDetails(userId, targetPlayerShipId, tx)
 
-            if (!playerShipDetail){
-                return {type:"ERROR", success: false}
+            if (!playerShipDetail) {
+                return { type: "ERROR", success: false }
             }
 
             // =========================================================================
             // ROUTE 1: REMOVAL & STRIPPING (No incoming equipment)
             // =========================================================================
-            
+
             // Scenario F: Full Ship Strip
             if (isStripShip) {
                 return await this.handleStripShip(userId, targetPlayerShipId, tx);
@@ -226,22 +235,22 @@ export class PlayerShipRefitService {
             // Scenario E: Single Slot Removal + Cascade
             if (incomingPlayerEquipmentId == null) {
                 if (targetSlotIndex !== undefined && targetSlotIndex !== null) {
-                return await this.handleUnassignAndCascade(userId, targetPlayerShipId, targetSlotIndex, tx);
+                    return await this.handleUnassignAndCascade(userId, targetPlayerShipId, targetSlotIndex, tx);
                 }
-                    throw new Error("Target slot index required for unassignment.");
+                throw new Error("Target slot index required for unassignment.");
             }
 
-            
+
             // =========================================================================
             // ROUTE 2: EQUIPMENT ASSIGNMENT & SWAPS (Valid incoming equipment)
             // =========================================================================
-            
+
             if (targetSlotIndex === undefined || targetSlotIndex === null) {
                 throw new Error("Target slot index required for assignment.");
             }
 
             // --- GUARDS & VALIDATIONS ---
-        
+
             // Guard 1: Slot Bounds Check
             await this.validateSlotBounds(
                 targetSlotIndex,
@@ -250,8 +259,8 @@ export class PlayerShipRefitService {
 
             // Fetch details of incoming equipment (and ensure ownership)
             const targetEquipmentDetails = await this.retrieveEquipmentDetails(
-                userId, 
-                incomingPlayerEquipmentId, 
+                userId,
+                incomingPlayerEquipmentId,
                 tx
             );
 
@@ -260,14 +269,14 @@ export class PlayerShipRefitService {
             }
             // Guard 2: Allowed Equipment Tag Check
             await this.validateAllowedEquipmentType(
-                playerShipDetail.allowedEquipmentTypes, 
+                playerShipDetail.allowedEquipmentTypes,
                 targetEquipmentDetails.equipmentType
             );
 
             // Guard 3: Tech Era Threshold Check (Equipment Service Year <= Ship Launch Year + 20)
             if (targetEquipmentDetails.serviceYear && playerShipDetail.launchYear) {
                 await this.validateTechEraThreshold(
-                    playerShipDetail.launchYear, 
+                    playerShipDetail.launchYear,
                     targetEquipmentDetails.serviceYear
                 );
             }
@@ -294,9 +303,9 @@ export class PlayerShipRefitService {
                 // Frankly speaking, I don't think should break at all. It should not be possible to move an equipment into an empty slot (front end should prevent it)
                 // so theoretically, I don't need to implement an additional redundancy to check 
                 // if the incomingPlayerEquipmentId is in the slot that is also the current target slot index.
-                if (targetSlot && isOccupied){
+                if (targetSlot && isOccupied) {
                     return await this.handleSwap(
-                        userId, 
+                        userId,
                         playerShipDetail,
                         { targetSlotIndex, incomingPlayerEquipmentId },
                         tx
@@ -320,9 +329,9 @@ export class PlayerShipRefitService {
             }
             // Scenario A / B: Standard Assignment from Inventory
             // Scenario A (target empty) & Scenario B (target occupied - displacement to inventory)
-            return await this.handleAssignment(userId, playerShipDetail, {targetSlotIndex, incomingPlayerEquipmentId}, tx);
+            return await this.handleAssignment(userId, playerShipDetail, { targetSlotIndex, incomingPlayerEquipmentId }, tx);
         }
-    )
+        )
     }
 
     // ==========================================
@@ -392,10 +401,10 @@ export class PlayerShipRefitService {
      *  3. Assign Eq A to Slot B
      */
     private async handleSwap(
-        userId: number, 
-        shipState: any, 
-        payload: any, 
-        tx: any, 
+        userId: number,
+        shipState: any,
+        payload: any,
+        tx: any,
     ) {
         const { targetSlotIndex, incomingPlayerEquipmentId } = payload;
 
@@ -410,7 +419,7 @@ export class PlayerShipRefitService {
         const sourceEquipmentId = incomingPlayerEquipmentId;
         const targetEquipmentId = targetSlot.playerEquipmentId;
 
-        // 1. Nullify Slot A (Source)
+        // 1. Clear BOTH slots first so no item is attached to either slot
         await tx
             .update(rosterEquipmentAssignments)
             .set({ playerEquipmentId: null, updatedAt: new Date() })
@@ -418,10 +427,11 @@ export class PlayerShipRefitService {
                 and(
                     eq(rosterEquipmentAssignments.userId, userId),
                     eq(rosterEquipmentAssignments.playerShipId, shipState.playerShipId),
-                    eq(rosterEquipmentAssignments.slotIndex, sourceSlot.slotIndex)
+                    inArray(rosterEquipmentAssignments.slotIndex, [sourceSlot.slotIndex, targetSlotIndex])
                 )
             );
-        // 2. Assign Eq B to Slot A
+
+        // 2. Assign targetEquipmentId to sourceSlot
         await tx
             .update(rosterEquipmentAssignments)
             .set({ playerEquipmentId: targetEquipmentId, updatedAt: new Date() })
@@ -433,7 +443,7 @@ export class PlayerShipRefitService {
                 )
             );
 
-        // 3. Assign Eq A to Slot B
+        // 3. Assign sourceEquipmentId to targetSlot
         await tx
             .update(rosterEquipmentAssignments)
             .set({ playerEquipmentId: sourceEquipmentId, updatedAt: new Date() })
@@ -447,7 +457,7 @@ export class PlayerShipRefitService {
 
         return { type: "SWAP", success: true };
     }
-    
+
     //     throw new Error("Not implemented");
     // }
     /**
@@ -480,7 +490,7 @@ export class PlayerShipRefitService {
             tx
         );
 
-        return {type: "CROSS SHIP", success:'success'}
+        return { type: "CROSS SHIP", success: 'success' }
     }
     /**
      * Scenario E: Removing equipment from an occupied slot.
@@ -488,20 +498,20 @@ export class PlayerShipRefitService {
      * WARNING: Must recalculate planesAllocated based on the new physical slot indices.
      */
     private async handleUnassignAndCascade(
-        userId: number, 
-        targetShipId: number, 
+        userId: number,
+        targetShipId: number,
         targetSlotIndex: number,
-        tx: any, 
+        tx: any,
     ) {
         const client = (tx ?? db) as typeof db;
 
         await client.update(rosterEquipmentAssignments)
-        .set({playerEquipmentId: null})
-        .where(
-            and(
-                eq(rosterEquipmentAssignments.userId, userId),
-                eq(rosterEquipmentAssignments.playerShipId, targetShipId),
-                eq(rosterEquipmentAssignments.slotIndex, targetSlotIndex)))
+            .set({ playerEquipmentId: null })
+            .where(
+                and(
+                    eq(rosterEquipmentAssignments.userId, userId),
+                    eq(rosterEquipmentAssignments.playerShipId, targetShipId),
+                    eq(rosterEquipmentAssignments.slotIndex, targetSlotIndex)))
 
 
         const currentAssignments = await client.query.rosterEquipmentAssignments.findMany({
@@ -525,7 +535,7 @@ export class PlayerShipRefitService {
             // Update the slot row if its contents changed
             if (slot.playerEquipmentId !== newEquipmentId) {
                 await client.update(rosterEquipmentAssignments)
-                    .set({ 
+                    .set({
                         playerEquipmentId: newEquipmentId,
                         // Optional: reset planes to 0 if shifting into an empty/new slot, 
                         // or let your plane-allocation logic handle it downstream.
@@ -541,7 +551,7 @@ export class PlayerShipRefitService {
             }
         }
 
-        return {type:"UNASSIGN", success: true};
+        return { type: "UNASSIGN", success: true };
     }
 
     /**
@@ -549,21 +559,21 @@ export class PlayerShipRefitService {
      * Bulk updates all assigned rows for this playerShipId to playerEquipmentId = null.
      */
     private async handleStripShip(
-        userId: number, 
+        userId: number,
         targetPlayerShipId: number,
-        tx: any, 
+        tx: any,
     ) {
-        
+
         const client = (tx ?? db) as typeof db;
 
         await client.update(rosterEquipmentAssignments)
-        .set({playerEquipmentId: null})
-        .where(
-            and(
-                eq(rosterEquipmentAssignments.userId, userId),
-                eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId)))
-        
-        return {type: "STRIP", success: true};
+            .set({ playerEquipmentId: null })
+            .where(
+                and(
+                    eq(rosterEquipmentAssignments.userId, userId),
+                    eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId)))
+
+        return { type: "STRIP", success: true };
     }
 
     // ==========================================
@@ -602,14 +612,12 @@ export class PlayerShipRefitService {
      */
     private validateSlotBounds(targetSlotIndex: number, totalSlots: number): void {
         if (targetSlotIndex > totalSlots)
-            throw new Error (`Invalid slot index: ${targetSlotIndex}`)
+            throw new Error(`Invalid slot index: ${targetSlotIndex}`)
     }
 
-    private validateFactionEquipment(equipmentFaction: string, shipFaction: string): void{
-        if (equipmentFaction != shipFaction)
-        {
-            if (equipmentFaction == "abyssal" && shipFaction=="normal")
-            {
+    private validateFactionEquipment(equipmentFaction: string, shipFaction: string): void {
+        if (equipmentFaction != shipFaction) {
+            if (equipmentFaction == "abyssal" && shipFaction == "normal") {
                 throw new Error("Equipment incompatible! Friendly units cannot equip hostile-faction equipment!")
             }
             throw new Error("Equipment incompatible! Captured bosses can only equip hostile-faction equipment! ")
