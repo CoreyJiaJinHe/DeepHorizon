@@ -1,5 +1,6 @@
 
 import {RANGE_OPTIONS, SPEED_OPTIONS} from './shared'
+import { FlattenedEquipmentSlot } from './roster';
 
 export type EquipmentRange = typeof RANGE_OPTIONS[number]
 export type EquipmentSpeed = typeof SPEED_OPTIONS[number];
@@ -21,16 +22,19 @@ export const EQUIPMENT_BEHAVIOR_KEY = [
 
 export type EquipmentBehaviorKey = typeof EQUIPMENT_BEHAVIOR_KEY[number];
 
-// Broad classification tags used by filters and composition checks.
-export const EQUIPMENT_TAG = [
+export const AIRCRAFT_TAGS = [
     "airborne",
-    "anti_sub",
-    "radar",
     "recon",
     "fighter",
     "dive_bomber",
-    // "bomber",   //This needs to be removed later. There is a strange ghost involving bomber.
     "torpedo_bomber",
+] as const;
+
+// Broad classification tags used by filters and composition checks.
+export const EQUIPMENT_TAG = [
+    ...AIRCRAFT_TAGS,
+    "anti_sub",
+    "radar",
     "main_gun_small",   // Destroyer caliber (e.g., 120mm - 130mm)
     "main_gun_medium",  // Cruiser caliber (e.g., 140mm - 203mm)
     "main_gun_large",   // Battleship/Capital caliber (e.g., 280mm - 460mm)
@@ -52,6 +56,13 @@ export const EQUIPMENT_TAG = [
     "special",
     "none"
 ] as const
+
+const aircraftTagSet = new Set<string>(AIRCRAFT_TAGS);
+
+export const isAircraftEquipment = (slot: FlattenedEquipmentSlot | null): boolean => {
+    if (!slot?.template?.type) return false;
+    return aircraftTagSet.has(slot.template.type);
+};
 
 export type EquipmentTag = typeof EQUIPMENT_TAG[number]
 
@@ -175,4 +186,6 @@ export interface EquipmentFamilyData {
     items: EquipmentData[];
     evolutionLinks?: EvolutionLink[]; // Populates `equipment_evolutions`
 }
+
+
 

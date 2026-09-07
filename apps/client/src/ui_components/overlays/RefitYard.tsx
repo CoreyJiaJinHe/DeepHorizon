@@ -37,6 +37,8 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
     const [currentFleetIndex, setCurrentFleetIndex] = useState<number>(0);
     const [currentSlotIndex, setCurrentSlotIndex] = useState<number>(0);
     const [activeOverlayEquipment, setActiveOverlayEquipment] = useState<boolean>(false);
+    const [isHangarModalOpen, setIsHangarModalOpen] = useState<boolean>(false);
+    const [isPlaneAllocationModalOpen, setIsPlaneAllocationModalOpen] = useState<boolean>(false)
 
     const infoPanelEquipmentSlotCallback = (slotIndex: number) => {
         setCurrentSlotIndex(slotIndex);
@@ -268,6 +270,16 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
     };
     const isRefitUpdating = refitMutation.isPending || isFleetsFetching;
 
+    const handleHangarModification = () => {
+
+    }
+
+    const handleAirplaneAllocation = () => {
+
+    }
+
+
+
     const isActionPending = false; //modifyShipMutation.isPending
     //     modifyFleetMutation.isPending || clearFleetMutation.isPending || renameFleetMutation.isPending;
 
@@ -434,6 +446,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                                 onSlotClickCallback={infoPanelEquipmentSlotCallback}
                                 onSwapEquipmentCallback={handleSwapSlots}
                                 isUpdating={isRefitUpdating}
+
                             />
                         </div>
 
@@ -453,6 +466,26 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                             </div>
                         )}
                     </div>
+                    {activeOverlayShip != null && isHangarModalOpen && (
+                        <div>
+                            <ShipHangarExpansionModal
+                                shipData={activeOverlayShip}
+                                onClose={() => setIsHangarModalOpen(false)}
+                                onSave={handleHangarModification}
+                            />
+                        </div>
+                    )
+                    }
+                    {activeOverlayShip != null && isPlaneAllocationModalOpen && (
+                        <div>
+                            <ShipPlaneAllocationModal
+                                shipData={activeOverlayShip}
+                                onClose={() => setIsPlaneAllocationModalOpen(false)}
+                                onSave={handleAirplaneAllocation}
+                            />
+                        </div>
+                    )
+                    }
                 </div>
             </div>
         </>
@@ -483,6 +516,7 @@ interface DraggableEquipmentSlotProps {
     onSlotClick: (index: number) => void;
     onSwapSlots: (fromIndex: number, toIndex: number) => void;
     onUnequipSlot: (slotIndex: number) => void;
+    onModifyPlaneAllocation?: () => void;
 }
 
 const DraggableEquipmentSlot: React.FC<DraggableEquipmentSlotProps> = ({
@@ -494,6 +528,7 @@ const DraggableEquipmentSlot: React.FC<DraggableEquipmentSlotProps> = ({
     onSlotClick,
     onSwapSlots,
     onUnequipSlot,
+    onModifyPlaneAllocation
 }) => {
     const ref = useRef<HTMLDivElement>(null);
 
@@ -562,7 +597,7 @@ const DraggableEquipmentSlot: React.FC<DraggableEquipmentSlotProps> = ({
                 isClickable={isClickable}
                 showPlaneAllocation={showPlaneAllocation}
                 onSlotClick={() => onSlotClick(index)}
-
+                modifyPlaneAllocationCallback={onModifyPlaneAllocation}
             />
         </div>
     );
@@ -903,7 +938,7 @@ export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEqu
 }
 
 import styles from './components/ShipInfoPanel.module.css'
-import { getRarityGrade, NATIONALITY_MAP, SHIP_STAT_MATRIX, } from '@deephorizon/shared'
+import { getRarityGrade, isAircraftEquipment, NATIONALITY_MAP, SHIP_STAT_MATRIX, } from '@deephorizon/shared'
 import { useEffectiveShipStats } from './components/useEffectiveShipStats.tsx';
 import { HealthBar } from './components/HealthBarComponent.tsx';
 import { getStatIcon } from './components/IconMatrix.ts';
@@ -917,6 +952,8 @@ interface RefitShipInfoPanelProps {
     onSlotClickCallback: (slotIndex: number) => void;
     onSwapEquipmentCallback: (slotIndex: number, equipmentId: number) => void;
     isUpdating?: boolean; // Passed from mutation.isPending
+    onOpenHangarExpansionModal?: () => void;
+    onOpenPlaneAllocationModal?: () => void;
 }
 
 export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
@@ -924,12 +961,12 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
     onSlotClickCallback,
     onSwapEquipmentCallback,
     isUpdating = false,
+    onOpenHangarExpansionModal,
+    onOpenPlaneAllocationModal,
 }) => {
     console.log("This is RefitShipInfoPanel:", shipData)
 
     const [imageError, setImageError] = useState(false);
-
-
     const { effectiveStats, effectiveSpeed, effectiveRange, equipmentBonuses } = useEffectiveShipStats(shipData);
     // console.log(effectiveSpeed)
 
@@ -1100,6 +1137,7 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                                             onSlotClick={onSlotClickCallback}
                                                             onSwapSlots={onSwapEquipmentCallback}
                                                             onUnequipSlot={(slotIndex) => console.log('Stub: Unequip slot', slotIndex)}
+                                                            onModifyPlaneAllocation={onOpenPlaneAllocationModal}
                                                         />
                                                     );
                                                 })}
@@ -1192,7 +1230,7 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                         icon: getStatIcon('airplaneCount'),
                                         // Added properties for step 3
                                         isClickable: (shipData?.maxAirplaneCount ?? 0) > 0,
-                                        onClick: () => console.log('Stub: Plane allocation clicked'),
+                                        onClick: () => {console.log('Stub: Plane allocation clicked'), onOpenHangarExpansionModal},
                                         valueColor: 'var(--color-airplane-highlight, lightblue)'
                                     },
                                     {
@@ -1288,31 +1326,428 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
         </DndProvider>
     );
 };
-interface RefitShipPlaneAllocationProps{
+
+
+interface ShipPlaneAllocationModalProps {
     shipData: PlayerRosterEntry,
+    onClose: any,
+    onSave: (updatedAllocations: Record<number, number>) => void;
 }
 
+export const ShipPlaneAllocationModal: React.FC<ShipPlaneAllocationModalProps> = ({
+    shipData,
+    onClose,
+    onSave,
+}) => {
+    // Single source of truth for total available aircraft capacity
+    const totalCapacity = shipData.maxAirplaneCount ?? 0;
+    // Bound the unlocked slot count to a maximum of 6 slots
+    const unlockedCount = Math.min(shipData.slotCount ?? 0, 6);
 
-interface RefitShipHangarExpansionProps{
-    shipId: number,
+    // Local state tracking slotIndex -> planesAllocated mapping
+    const [allocations, setAllocations] = useState<Record<number, number>>(() => {
+        const initialMap: Record<number, number> = {};
+        for (let i = 0; i < unlockedCount; i++) {
+            // Coalesce undefined to null so types match FlattenedEquipmentSlot | null
+            const slot = shipData.equipment?.find((s) => s.slotIndex === i) ?? null;
+            initialMap[i] = slot?.planesAllocated ?? 0;
+        }
+        return initialMap;
+    });
 
-}
+    // Toggle state indicating whether auto-balance mode is active
+    const [isAutoBalanced, setIsAutoBalanced] = useState<boolean>(false);
+    // Cached snapshot of manual allocations prior to enabling auto-balance
+    const [manualSnapshot, setManualSnapshot] = useState<Record<number, number>>(allocations);
 
-export const RefitShipHangarExpansionModal: React.FC<RefitShipHangarExpansionProps>=({
-})=>{
+    // Compute total allocated planes across all slots and calculate remaining headroom
+    const currentTotalAllocated = Object.values(allocations).reduce((sum, val) => sum + val, 0);
+    const unassignedCapacity = totalCapacity - currentTotalAllocated;
 
+    // Dynamically enforce total capacity limit when shifting sliders
+    const handleAllocationChange = (changedSlotIndex: number, rawValue: number) => {
+        // Disengage auto-balance toggle if the user makes a manual tweak
+        if (isAutoBalanced) {
+            setIsAutoBalanced(false);
+        }
 
-    return(
-        <div>
-        
-        
-        
+        const targetVal = Math.max(0, Math.floor(rawValue));
+        const currentVal = allocations[changedSlotIndex] ?? 0;
+
+        if (targetVal === currentVal) return;
+
+        const updated = { ...allocations };
+
+        if (targetVal > currentVal) {
+            // Increasing slot allocation
+            let needed = targetVal - currentVal;
+
+            // 1. Consume unassigned capacity first
+            const takeFromUnassigned = Math.min(needed, unassignedCapacity);
+            needed -= takeFromUnassigned;
+
+            // 2. If unassigned capacity is insufficient, draw from other slots starting from the bottom
+            if (needed > 0) {
+                for (let i = unlockedCount - 1; i >= 0; i--) {
+                    if (i === changedSlotIndex) continue;
+                    const availableInOther = updated[i] ?? 0;
+                    const canTake = Math.min(needed, availableInOther);
+
+                    updated[i] -= canTake;
+                    needed -= canTake;
+
+                    if (needed === 0) break;
+                }
+            }
+
+            // Cap the target slot to whatever capacity was successfully freed up
+            updated[changedSlotIndex] = targetVal - needed;
+        } else {
+            // Decreasing allocation safely reclaims unassigned capacity
+            updated[changedSlotIndex] = targetVal;
+        }
+
+        setAllocations(updated);
+    };
+
+    // Calculate equal plane distribution across equipment slots
+    const computeBalancedAllocations = (): Record<number, number> => {
+        const aircraftSlots: number[] = [];
+
+        // Identify slots currently holding aircraft equipment
+        for (let i = 0; i < unlockedCount; i++) {
+            const slot = shipData.equipment?.find((s) => s.slotIndex === i) ?? null;
+            if (isAircraftEquipment(slot)) {
+                aircraftSlots.push(i);
+            }
+        }
+
+        const newAllocations: Record<number, number> = {};
+        // Fall back to all unlocked slots if no actual aircraft are equipped
+        const targetSlots = aircraftSlots.length > 0 
+            ? aircraftSlots 
+            : Array.from({ length: unlockedCount }, (_, i) => i);
+
+        const perSlot = Math.floor(totalCapacity / targetSlots.length);
+        let remainder = totalCapacity % targetSlots.length;
+
+        for (let i = 0; i < unlockedCount; i++) {
+            if (targetSlots.includes(i)) {
+                newAllocations[i] = perSlot + (remainder > 0 ? 1 : 0);
+                if (remainder > 0) remainder--;
+            } else {
+                newAllocations[i] = 0;
+            }
+        }
+
+        return newAllocations;
+    };
+
+    // Toggle auto-balance on and off while preserving manual setup
+    const handleToggleAutoBalance = () => {
+        if (isAutoBalanced) {
+            // Turning OFF: Restore custom allocations snapshot
+            setAllocations(manualSnapshot);
+            setIsAutoBalanced(false);
+        } else {
+            // Turning ON: Snapshot manual allocations, then calculate balanced distribution
+            setManualSnapshot(allocations);
+            setAllocations(computeBalancedAllocations());
+            setIsAutoBalanced(true);
+        }
+    };
+
+    return (
+        <div style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 2000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: 'rgba(0, 0, 0, 0.65)',
+            backdropFilter: 'blur(4px)',
+        }}>
+            <div style={{
+                width: '480px',
+                backgroundColor: 'var(--bg-overlay, #1e293b)',
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                borderRadius: '8px',
+                padding: '24px',
+                color: 'var(--color-text, #f8fafc)',
+                boxShadow: '0 10px 25px rgba(0, 0, 0, 0.5)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px',
+            }}>
+                {/* Modal Header & Auto-Balance Toggle Button */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Aircraft Allocation</h3>
+                    
+                    <button
+                        type="button"
+                        onClick={handleToggleAutoBalance}
+                        style={{
+                            padding: '6px 12px',
+                            fontSize: '0.8rem',
+                            fontWeight: 600,
+                            borderRadius: '20px',
+                            border: isAutoBalanced 
+                                ? '1px solid #38bdf8' 
+                                : '1px solid rgba(255, 255, 255, 0.2)',
+                            backgroundColor: isAutoBalanced 
+                                ? '#0284c7' 
+                                : 'rgba(255, 255, 255, 0.06)',
+                            color: isAutoBalanced ? '#ffffff' : '#94a3b8',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            transition: 'all 0.15s ease-in-out',
+                        }}
+                    >
+                        <span style={{
+                            width: '8px',
+                            height: '8px',
+                            borderRadius: '50%',
+                            backgroundColor: isAutoBalanced ? '#4ade80' : '#64748b',
+                            display: 'inline-block',
+                        }} />
+                        {isAutoBalanced ? 'Auto-Balanced ON' : 'Auto-Balance Aircraft'}
+                    </button>
+                </div>
+
+                {/* Capacity & Unassigned Readout Header */}
+                <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    padding: '8px 12px',
+                    borderRadius: '6px',
+                    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+                    fontSize: '0.9rem',
+                }}>
+                    <span>Total Hangar Capacity: <strong>{totalCapacity}</strong></span>
+                    <span style={{ color: unassignedCapacity === 0 ? '#4ade80' : 'inherit' }}>
+                        Unassigned: <strong>{unassignedCapacity}</strong>
+                    </span>
+                </div>
+
+                {/* Unlocked Equipment Slots Allocation List */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '320px', overflowY: 'auto' }}>
+                    {Array.from({ length: unlockedCount }).map((_, index) => {
+                        const slot = shipData.equipment?.find((s) => s.slotIndex === index) ?? null;
+                        const isPlane = isAircraftEquipment(slot);
+                        const assignedValue = allocations[index] ?? 0;
+
+                        return (
+                            <div
+                                key={index}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '12px',
+                                    padding: '8px 12px',
+                                    borderRadius: '6px',
+                                    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                                    border: isPlane
+                                        ? '1px solid rgba(56, 189, 248, 0.3)'
+                                        : '1px solid rgba(255, 255, 255, 0.08)',
+                                }}
+                            >
+                                {/* Slot Identifier and Equipped Template Name */}
+                                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                    <span style={{ fontSize: '0.75rem', opacity: 0.6 }}>Slot {index + 1}</span>
+                                    <span style={{
+                                        fontSize: '0.85rem',
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                        color: slot?.template ? 'inherit' : '#64748b',
+                                    }}>
+                                        {slot?.template?.name ?? 'Empty Slot'}
+                                    </span>
+                                </div>
+
+                                {/* Slider and Numeric Allocation Inputs */}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <input
+                                        type="range"
+                                        min={0}
+                                        max={totalCapacity}
+                                        value={assignedValue}
+                                        onChange={(e) => handleAllocationChange(index, Number(e.target.value))}
+                                        style={{ width: '90px', cursor: 'pointer' }}
+                                    />
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={totalCapacity}
+                                        value={assignedValue}
+                                        onChange={(e) => handleAllocationChange(index, Number(e.target.value))}
+                                        style={{
+                                            width: '50px',
+                                            padding: '4px',
+                                            borderRadius: '4px',
+                                            border: '1px solid rgba(255, 255, 255, 0.2)',
+                                            backgroundColor: 'rgba(0, 0, 0, 0.3)',
+                                            color: '#ffffff',
+                                            textAlign: 'center',
+                                            fontSize: '0.85rem',
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+
+                {/* Modal Footer Controls */}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '8px' }}>
+                    <button
+                        onClick={onClose}
+                        style={{
+                            padding: '6px 14px',
+                            borderRadius: '4px',
+                            border: '1px solid rgba(255, 255, 255, 0.2)',
+                            background: 'transparent',
+                            color: 'inherit',
+                            cursor: 'pointer',
+                        }}
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        onClick={() => onSave(allocations)}
+                        style={{
+                            padding: '6px 14px',
+                            borderRadius: '4px',
+                            border: 'none',
+                            backgroundColor: '#3b82f6',
+                            color: '#ffffff',
+                            fontWeight: 'bold',
+                            cursor: 'pointer',
+                        }}
+                    >
+                        Save Allocation
+                    </button>
+                </div>
+            </div>
         </div>
+    );
+};
 
-
-    )
-
+interface ShipHangarExpansionModalProps {
+    shipData: PlayerRosterEntry,
+    onClose: any,
+    onSave: () => void;
 }
+import { getHangarExpansionRule } from '@deephorizon/shared'; // Adjust path as needed
+
+export const ShipHangarExpansionModal: React.FC<ShipHangarExpansionModalProps> = ({
+    shipData,
+    onClose,
+    onSave
+}) => {
+    const expansionRule = getHangarExpansionRule(
+        shipData.shipType,
+        shipData.maxAirplaneCount ?? 0);
+
+    return (
+        <div style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 2000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: 'rgba(0, 0, 0, 0.6)',
+            backdropFilter: 'blur(4px)',
+        }}>
+            <div style={{
+                width: '400px',
+                backgroundColor: 'var(--bg-overlay, #1e293b)',
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                borderRadius: '8px',
+                padding: '20px',
+                color: 'var(--color-text, #f8fafc)',
+                boxShadow: '0 10px 25px rgba(0, 0, 0, 0.5)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px',
+            }}>
+                <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Hangar Expansion</h3>
+
+                {!expansionRule ? (
+                    <div style={{ color: '#94a3b8', fontSize: '0.9rem', textAlign: 'center', padding: '12px 0' }}>
+                        This ship cannot undergo hangar expansion as it has no base aircraft capacity.
+                    </div>
+                ) : (
+                    <>
+                        <div style={{ fontSize: '0.9rem', lineHeight: '1.4' }}>
+                            Expand hangar capacity for <strong>{shipData.name}</strong>?
+                            <div style={{ marginTop: '8px', color: 'var(--color-airplane-highlight, lightblue)' }}>
+                                Airplane Capacity: {shipData.maxAirplaneCount} ➔ {shipData.maxAirplaneCount + expansionRule.planesGranted} (+{expansionRule.planesGranted})
+                            </div>
+                        </div>
+
+                        {/* Resource Costs List */}
+                        <div style={{
+                            backgroundColor: 'rgba(0, 0, 0, 0.25)',
+                            padding: '12px',
+                            borderRadius: '6px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '6px',
+                        }}>
+                            <span style={{ fontSize: '0.8rem', opacity: 0.7, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                Required Resources
+                            </span>
+                            {expansionRule.costs.map((cost, idx) => (
+                                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem' }}>
+                                    <span style={{ textTransform: 'capitalize' }}>{cost.resource.replace(/_/g, ' ')}</span>
+                                    <span style={{ fontWeight: 'bold' }}>x{cost.amount}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </>
+                )}
+
+                {/* Actions */}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '8px' }}>
+                    <button
+                        onClick={onClose}
+                        style={{
+                            padding: '6px 14px',
+                            borderRadius: '4px',
+                            border: '1px solid rgba(255, 255, 255, 0.2)',
+                            background: 'transparent',
+                            color: 'inherit',
+                            cursor: 'pointer',
+                        }}
+                    >
+                        Cancel
+                    </button>
+                    {expansionRule && (
+                        <button
+                            onClick={onSave}
+                            style={{
+                                padding: '6px 14px',
+                                borderRadius: '4px',
+                                border: 'none',
+                                backgroundColor: '#3b82f6',
+                                color: '#ffffff',
+                                fontWeight: 'bold',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            Confirm Expansion
+                        </button>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
 
 export const formatShipType = (type?: string | null): string => {
     if (!type) return 'Unknown Class';
