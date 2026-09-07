@@ -561,7 +561,8 @@ const DraggableEquipmentSlot: React.FC<DraggableEquipmentSlotProps> = ({
                 isSlotUsable={isSlotUsable}
                 isClickable={isClickable}
                 showPlaneAllocation={showPlaneAllocation}
-                callbackfunction1={() => onSlotClick(index)}
+                onSlotClick={() => onSlotClick(index)}
+
             />
         </div>
     );
@@ -1074,53 +1075,91 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                 </style>
                             </div>
                         )}
-                        <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', width: '100%' }}>
-                            {/* Equipment Slots Column */}
-                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                {Array.from({ length: 6 }).map((_, index) => {
-                                    const slot = shipData?.equipment?.find((s: any) => s.slotIndex === index);
-                                    const isUnlockedSlot = index < (shipData?.slotCount ?? 0);
+                        {(() => {
+                            // Determine the split point between unlocked and locked slots
+                            const unlockedCount = Math.min(shipData?.slotCount ?? 0, 6);
+                            const lockedCount = 6 - unlockedCount;
 
-                                    return (
-                                        <DraggableEquipmentSlot
-                                            key={index}
-                                            index={index}
-                                            equipmentData={slot ?? null}
-                                            isSlotUsable={isUnlockedSlot}
-                                            isClickable={isUnlockedSlot && !isUpdating}
-                                            showPlaneAllocation={true}
-                                            onSlotClick={onSlotClickCallback}
-                                            onSwapSlots={onSwapEquipmentCallback}
-                                            // Added for Step 2
-                                            onUnequipSlot={(slotIndex) => console.log('Stub: Unequip slot', slotIndex)}
-                                        />
-                                    );
-                                })}
-                            </div>
-                            {/* Remove All Equipment Side Bar */}
-                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '24px', paddingBottom: '4px' }}>
-                                <div style={{ flex: 1, width: '2px', backgroundColor: 'rgba(255, 255, 255, 0.2)', marginBottom: '6px' }} />
-                                <button
-                                    onClick={() => console.log('Stub: Unequip ALL equipment')}
-                                    style={{
-                                        background: 'transparent',
-                                        border: '1px solid rgba(255, 255, 255, 0.4)',
-                                        color: 'var(--color-text, #fff)',
-                                        borderRadius: '4px',
-                                        width: '24px',
-                                        height: '24px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        cursor: 'pointer',
-                                        fontSize: '0.8rem'
-                                    }}
-                                    title="Unequip All"
-                                >
-                                    ✕
-                                </button>
-                            </div>
-                        </div>
+                            return (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
+
+                                    {/* Unlocked Slots + Remove All Sidebar */}
+                                    {unlockedCount > 0 && (
+                                        <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', width: '100%' }}>
+                                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                                {Array.from({ length: unlockedCount }).map((_, index) => {
+                                                    const slot = shipData?.equipment?.find((s: any) => s.slotIndex === index);
+                                                    return (
+                                                        <DraggableEquipmentSlot
+                                                            key={index}
+                                                            index={index}
+                                                            equipmentData={slot ?? null}
+                                                            isSlotUsable={true}
+                                                            isClickable={!isUpdating}
+                                                            showPlaneAllocation={true}
+                                                            onSlotClick={onSlotClickCallback}
+                                                            onSwapSlots={onSwapEquipmentCallback}
+                                                            onUnequipSlot={(slotIndex) => console.log('Stub: Unequip slot', slotIndex)}
+                                                        />
+                                                    );
+                                                })}
+                                            </div>
+
+                                            {/* Dynamic Sidebar - spans only the height of the unlocked flex container */}
+                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '24px', paddingBottom: '4px' }}>
+                                                <div style={{ flex: 1, width: '2px', backgroundColor: 'rgba(255, 255, 255, 0.2)', marginBottom: '6px' }} />
+                                                <button
+                                                    onClick={() => console.log('Stub: Unequip ALL equipment')}
+                                                    style={{
+                                                        background: 'transparent',
+                                                        border: '1px solid rgba(255, 255, 255, 0.4)',
+                                                        color: 'var(--color-text, #fff)',
+                                                        borderRadius: '4px',
+                                                        width: '24px',
+                                                        height: '24px',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        cursor: 'pointer',
+                                                        fontSize: '0.8rem'
+                                                    }}
+                                                    title="Unequip All"
+                                                >
+                                                    ✕
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Locked Slots */}
+                                    {lockedCount > 0 && (
+                                        <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', width: '100%' }}>
+                                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                                {Array.from({ length: lockedCount - 1 }).map((_, i) => {
+                                                    const index = unlockedCount + i;
+                                                    const slot = shipData?.equipment?.find((s: any) => s.slotIndex === index);
+                                                    return (
+                                                        <DraggableEquipmentSlot
+                                                            key={index}
+                                                            index={index}
+                                                            equipmentData={slot ?? null}
+                                                            isSlotUsable={false}
+                                                            isClickable={false}
+                                                            showPlaneAllocation={true}
+                                                            onSlotClick={onSlotClickCallback}
+                                                            onSwapSlots={onSwapEquipmentCallback}
+                                                            onUnequipSlot={(slotIndex) => console.log('Stub: Unequip slot', slotIndex)}
+                                                        />
+                                                    );
+                                                })}
+                                            </div>
+                                            {/* Invisible spacer to maintain perfect width alignment with the row above */}
+                                            <div style={{ width: '24px' }} />
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })()}
                     </div>
 
                     {/* Basic Stats Container */}
@@ -1179,16 +1218,16 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                         </div>
                                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
                                             <span
-                                            onClick={isClickable ? onClick : undefined}
-                                            style={{
-                                                color: isClickable && valueColor ? valueColor : 'inherit',
-                                                cursor: isClickable ? 'pointer' : 'inherit',
-                                                textDecoration: isClickable ? 'underline' : 'none',
-                                                transition: 'color 0.15s ease' // Optional: smooth transition if it updates dynamically
-                                            }}
-                                        >
-                                            {value}
-                                        </span>
+                                                onClick={isClickable ? onClick : undefined}
+                                                style={{
+                                                    color: isClickable && valueColor ? valueColor : 'inherit',
+                                                    cursor: isClickable ? 'pointer' : 'inherit',
+                                                    textDecoration: isClickable ? 'underline' : 'none',
+                                                    transition: 'color 0.15s ease' // Optional: smooth transition if it updates dynamically
+                                                }}
+                                            >
+                                                {value}
+                                            </span>
                                         </div>
                                     </React.Fragment>
                                 ));
@@ -1249,6 +1288,31 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
         </DndProvider>
     );
 };
+interface RefitShipPlaneAllocationProps{
+    shipData: PlayerRosterEntry,
+}
+
+
+interface RefitShipHangarExpansionProps{
+    shipId: number,
+
+}
+
+export const RefitShipHangarExpansionModal: React.FC<RefitShipHangarExpansionProps>=({
+})=>{
+
+
+    return(
+        <div>
+        
+        
+        
+        </div>
+
+
+    )
+
+}
 
 export const formatShipType = (type?: string | null): string => {
     if (!type) return 'Unknown Class';

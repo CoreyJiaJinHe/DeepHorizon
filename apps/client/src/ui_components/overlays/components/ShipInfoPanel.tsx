@@ -211,7 +211,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                                 isSlotUsable={isUnlockedSlot}
                                 isClickable={false}
                                 showPlaneAllocation={true}
-                                callbackfunction1={() => {
+                                onSlotClick={() => {
                                     console.log(`Clicked slot index ${index}`);
                                 }}
                             />
@@ -309,7 +309,8 @@ export interface EquipmentSlotProps {
     isClickable: boolean;
     isSlotUsable: boolean; // <--- Determines if this slot index is usable by the ship
     showPlaneAllocation: boolean;
-    callbackfunction1: any;
+    onSlotClick: any;
+    modifyPlaneAllocationCallback?: () => void; 
 }
 
 export const EquipmentSlot: React.FC<EquipmentSlotProps> = ({
@@ -317,7 +318,8 @@ export const EquipmentSlot: React.FC<EquipmentSlotProps> = ({
     isSlotUsable = true,
     isClickable = false,
     showPlaneAllocation = false,
-    callbackfunction1,
+    onSlotClick,
+    modifyPlaneAllocationCallback
 }) => {
     // 1. Locked / Unusable Slot State (Exceeds ship's usable slot capacity)
     if (!isSlotUsable) {
@@ -343,7 +345,7 @@ export const EquipmentSlot: React.FC<EquipmentSlotProps> = ({
     if (!equipmentData || !equipmentData.template) {
         return (
             <div 
-                onClick={isClickable ? callbackfunction1 : undefined}
+                onClick={isClickable ? onSlotClick : undefined}
                 style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -380,7 +382,7 @@ export const EquipmentSlot: React.FC<EquipmentSlotProps> = ({
 
     return (
         <div 
-            onClick={isClickable ? callbackfunction1 : undefined}
+            onClick={isClickable ? onSlotClick : undefined}
             style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -397,7 +399,25 @@ export const EquipmentSlot: React.FC<EquipmentSlotProps> = ({
         >
             {/* Plane Allocation (if enabled and applicable) */}
             {showPlaneAllocation && (
-                <span style={{ fontSize: '0.85rem', minWidth: '20px', textAlign: 'right', color: '#cbd5e1', fontWeight: 500 }}>
+                <span 
+                    onClick={(e) => {
+                        // Only trigger if planes are allocated AND the callback was provided
+                        if (showPlanes && modifyPlaneAllocationCallback) {
+                            e.stopPropagation(); // Prevents triggering onSlotClick
+                            modifyPlaneAllocationCallback();
+                        }
+                    }}
+                    style={{ 
+                        fontSize: '0.85rem', 
+                        minWidth: '20px', 
+                        textAlign: 'right', 
+                        // Highlight color, underline, and pointer only if it's clickable
+                        color: (showPlanes && modifyPlaneAllocationCallback) ? 'var(--color-airplane-highlight, lightblue)' : '#cbd5e1', 
+                        fontWeight: 500,
+                        cursor: (showPlanes && modifyPlaneAllocationCallback) ? 'pointer' : 'inherit',
+                        textDecoration: (showPlanes && modifyPlaneAllocationCallback) ? 'underline' : 'none',
+                    }}
+                >
                     {showPlanes ? equipmentData.planesAllocated : ''}
                 </span>
             )}
