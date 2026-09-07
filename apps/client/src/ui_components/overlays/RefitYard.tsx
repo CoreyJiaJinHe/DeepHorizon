@@ -23,84 +23,146 @@ export interface PlayerShipEquipmentRefitRequest {
 
 export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
     const queryClient = useQueryClient();
-    // --- Local UI State ---
-    const [currentFleetIndex, setCurrentFleetIndex] = useState<number>(0);
-    const [currentSlotIndex, setCurrentSlotIndex] = useState<number | null>(null);
-    const [activeOverlayEquipment, setActiveOverlayEquipment] = useState<boolean>(false);
-    const [activeShipId, setActiveShipId] = useState<number | null>(null);
 
-    // --- Queries ---
-    const { data: playerEquipmentRoster = [] } = useQuery({
+    // TanStack Query Implementation
+    const {
+        data: playerEquipmentRoster = [],
+        isLoading: isQueryLoading,
+        error: queryError,
+    } = useQuery({
         queryKey: ['playerEquipmentRoster'],
         queryFn: () => fetchPlayerEquipmentRoster(apiUrl, true),
     });
+    // --- Local UI State ---
+    const [currentFleetIndex, setCurrentFleetIndex] = useState<number>(0);
+    const [currentSlotIndex, setCurrentSlotIndex] = useState<number>(0);
+    const [activeOverlayEquipment, setActiveOverlayEquipment] = useState<boolean>(false);
 
-    const { data: unlockedFleetCount = 1 } = useQuery({
-        queryKey: ['playerFleetSlots', apiUrl],
-        queryFn: async () => {
-            const res = await fetch(`${apiUrl}/api/player/get-player-fleet-slots`, { credentials: 'include' });
-            if (!res.ok) throw new Error('Failed to fetch fleet slot data');
-            const data = await res.json();
-            return data?.success ? (data.data as number) : 1;
-        },
-    });
+    const infoPanelEquipmentSlotCallback = (slotIndex: number) => {
+        setCurrentSlotIndex(slotIndex);
+        setActiveOverlayEquipment(true);
+    };
+
     // Fetch Fleets and Player Roster Data via TanStack Query
-    const { 
+    const {
         data: fleetsData,
         isPending: isFleetsLoading,
-         isFetching: isFleetsFetching,
-        error: fetchError
-        } = useQuery({
+        isFetching: isFleetsFetching,
+        error: fetchError,
+    } = useQuery({
         queryKey: ['playerFleetsData', apiUrl],
         queryFn: async () => {
-            const res = await fetch(`${apiUrl}/api/player/get-player-allowed-fleets`, { credentials: 'include' });
-            if (!res.ok) throw new Error('Failed to fetch ships');
-            const data = await res.json();
+            const response = await fetch(`${apiUrl}/api/player/get-player-allowed-fleets`, {
+                method: 'GET',
+                credentials: 'include',
+            });
+
+            if (!response.ok) {
+                throw new Error(`Failed to fetch ships: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            console.log('[RefitYard] Response received:', data);
 
             if (data?.success) {
-                const safeFleets = Array.isArray(data.data?.fleets) ? data.data.fleets : (data.fleets || []);
-                const safeRoster = Array.isArray(data.data?.roster) ? data.data.roster : (data.roster || []);
+                // Safely extract fleets and roster from data.data or fallback to top-level/empty array
+                const safeFleets: FleetConfig[] = Array.isArray(data.data?.fleets)
+                    ? data.data.fleets
+                    : Array.isArray(data.fleets)
+                        ? data.fleets
+                        : [];
+
+                const safeRoster: PlayerRoster = Array.isArray(data.data?.roster)
+                    ? data.data.roster
+                    : Array.isArray(data.roster)
+                        ? data.roster
+                        : [];
+
                 return { fleets: safeFleets, roster: safeRoster };
+            } else {
+                throw new Error(data?.message || 'Invalid API response format');
             }
-            throw new Error(data?.message || 'Invalid API response');
         },
     });
 
     // --- Derived State ---
     const fleets = fleetsData?.fleets || [];
     const playerRoster = fleetsData?.roster || [];
+
     const activeFleet = fleets[currentFleetIndex];
-
     // 1. Resolve Active Ship from ID
-    const activeOverlayShip = useMemo(() => {
-        if (!activeShipId || !playerRoster.length) return null;
-        return playerRoster.find((ship: { playerShipId: number; }) => ship.playerShipId === activeShipId) ?? null;
-    }, [activeShipId, playerRoster]);
+    const handleSelectShip = (ship: PlayerRosterEntry) => {
+        setActiveShipId(ship.playerShipId);
+    };
+    console.log(activeFleet);
 
-    // 2.Create a lookup map of the player roster by playerShipId for fast O(1) resolution
+    //const [activeOverlayShip, setActiveOverlayShip] = useState<PlayerRosterEntry | null>(null);
+
+    const [activeShipId, setActiveShipId] = useState<number | null>(null);
+
+    // Find the fresh ship object directly from query data on every render:
+    const activeOverlayShip = useMemo(() => {
+        if (!activeShipId || !fleetsData?.roster) return null;
+        return fleetsData.roster.find((ship) => ship.playerShipId === activeShipId) ?? null;
+    }, [activeShipId, fleetsData]);
+
+    // 1. Create a lookup map of the player roster by playerShipId for fast O(1) resolution
     const rosterMap = useMemo(() => {
         const map = new Map<number, PlayerRosterEntry>();
-        playerRoster.forEach((ship: PlayerRosterEntry) => ship?.playerShipId && map.set(ship.playerShipId, ship));
+        playerRoster.forEach((ship) => {
+            if (ship?.playerShipId) {
+                map.set(ship.playerShipId, ship);
+            }
+        });
         return map;
     }, [playerRoster]);
 
     // 3. Normalize slots to length 6, resolving each slot's ID against the authoritative playerRoster
-    const normalizedSlots = useMemo(() => {
+    const normalizedSlots: (PlayerRosterEntry | null)[] = useMemo(() => {
         const rawSlots = activeFleet?.slots || [];
-        return Array.from({ length:SLOT_COUNT }, (_, i) => {
-            const slotEntry = rawSlots[i];
-            if (!slotEntry) return null;
+        return Array.from(
+            { length: SLOT_COUNT },
+            (_, i) => {
+                const slotEntry = rawSlots[i];
+                if (!slotEntry) return null;
 
-            // Extract the ship ID whether the slot holds a full object or just an object reference containing an ID
-            const shipId = typeof slotEntry === 'object' && 'playerShipId' in slotEntry
-                ? slotEntry.playerShipId
-                : (typeof slotEntry === 'number' ? slotEntry : null);
-            // Return the live ship from the roster map, falling back to the slotEntry itself if not found in roster
-            return shipId ? (rosterMap.get(shipId) || (slotEntry as PlayerRosterEntry)) : null;
-        });
+                // Extract the ship ID whether the slot holds a full object or just an object reference containing an ID
+                const shipId = typeof slotEntry === 'object' && 'playerShipId' in slotEntry
+                    ? slotEntry.playerShipId
+                    : (typeof slotEntry === 'number' ? slotEntry : null);
+
+                if (shipId === null) return null;
+
+                // Return the live ship from the roster map, falling back to the slotEntry itself if not found in roster
+                return rosterMap.get(shipId) || (slotEntry as PlayerRosterEntry);
+            }
+        );
     }, [activeFleet, rosterMap]);
 
-    // --- Mutations ---
+    const { data: unlockedFleetCount = 1 } = useQuery({
+        queryKey: ['playerFleetSlots', apiUrl],
+        queryFn: async () => {
+            const response = await fetch(`${apiUrl}/api/player/get-player-fleet-slots`, {
+                method: 'GET',
+                credentials: 'include',
+            });
+
+            if (!response.ok) {
+                throw new Error(`Failed to fetch fleet slot data: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            console.log('[RefitYard] Response received:', data);
+
+            if (data?.success) {
+                return data.data as number;
+            } else {
+                throw new Error(data?.message || 'Invalid API response format');
+            }
+        },
+    });
+
+    // Single mutation for all refit operations (equip, swap, unequip, strip)
     const refitMutation = useMutation({
         mutationFn: async (payload: {
             targetPlayerShipId: number;
@@ -108,40 +170,43 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
             targetSlotIndex?: number | null;
             isStripShip?: boolean;
         }) => {
-            const res = await fetch(`${apiUrl}/api/player/ship-refit-request`, {
+            console.log(payload);
+            const response = await fetch(`${apiUrl}/api/player/ship-refit-request`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
                 body: JSON.stringify(payload),
             });
-            if (!res.ok) throw new Error('Failed to refit ship equipment');
-            return res.json();
+
+            if (!response.ok) {
+                throw new Error('Failed to refit ship equipment');
+            }
+
+            return response.json();
         },
         onSuccess: async () => {
-            setActiveOverlayEquipment(false); // Close equipment roster on success
+            setActiveOverlayEquipment(false);
 
-            // RETURNING this Promise.all is the magic trick. 
-            // It forces refitMutation.isPending to stay TRUE until the refetch is completely finished.
-            return Promise.all([
-                queryClient.invalidateQueries({ queryKey: ['playerFleetsData'] }),
-                queryClient.invalidateQueries({ queryKey: ['playerEquipmentRoster'] })
+            // Await query invalidation so refitMutation.isPending remains true until fresh data arrives
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: ['playerFleetsData'],
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: ['playerEquipmentRoster'],
+                }),
             ]);
         },
-        onError: (error) => console.error('Failed to perform refit action:', error),
+        onError: (error) => {
+            console.error('Failed to perform refit action:', error);
+        },
     });
 
-    // --- Handlers ---
-    const handleSelectShip = (ship: PlayerRosterEntry) => {
-        setActiveShipId(ship.playerShipId);
-    };
-
-    const handleSlotClick = (slotIndex: number) => {
-        setCurrentSlotIndex(slotIndex);
-        setActiveOverlayEquipment(true);
-    };
-
+    // Event Handler:
+    // 1. Equip from roster
     const handleEquipmentChange = (equipment: RosterEquipment) => {
         if (!activeOverlayShip || currentSlotIndex === null) return;
+        console.log("equipment", equipment);
         refitMutation.mutate({
             targetPlayerShipId: activeOverlayShip.playerShipId,
             incomingPlayerEquipmentId: equipment.id,
@@ -149,9 +214,15 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
         });
     };
 
+    // Backend handler when a swap is valid
+    // 2. Drag-and-drop swap
     const handleSwapSlots = (fromIndex: number, toIndex: number) => {
         if (!activeOverlayShip) return;
-        const sourceSlot = activeOverlayShip.equipment?.find((s: any) => s.slotIndex === fromIndex);
+
+        const sourceSlot = activeOverlayShip.equipment?.find(
+            (s: any) => s.slotIndex === fromIndex
+        );
+
         if (!sourceSlot) return;
 
         refitMutation.mutate({
@@ -160,118 +231,231 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
             targetSlotIndex: toIndex,
         });
     };
-    // Click handler to dismiss panels step-by-step
-    const handleDismissRightPanels = (e: React.MouseEvent<HTMLDivElement>) => {
-        // Prevent click events inside the panel from triggering the dismiss step
-         e.stopPropagation();
-        if (activeOverlayEquipment) {
-            setActiveOverlayEquipment(false);
-        } else if (activeOverlayShip) {
-            setActiveShipId(null);
+
+    // Auto-selects the first ship when switching fleets
+    const handleSelectFleet = (fleetNum: number) => {
+        const newFleetIndex = fleetNum - 1;
+        setCurrentFleetIndex(newFleetIndex);
+        setActiveOverlayEquipment(false);
+
+        const targetFleet = fleets[newFleetIndex];
+        const targetRawSlots = targetFleet?.slots || [];
+
+        let firstShipId: number | null = null;
+        for (let i = 0; i < SLOT_COUNT; i++) {
+            const slotEntry = targetRawSlots[i];
+            if (slotEntry) {
+                const shipId = typeof slotEntry === 'object' && 'playerShipId' in slotEntry
+                    ? slotEntry.playerShipId
+                    : (typeof slotEntry === 'number' ? slotEntry : null);
+
+                if (shipId !== null) {
+                    firstShipId = shipId;
+                    break;
+                }
+            }
         }
+
+        setActiveShipId(firstShipId);
     };
 
-    // --- Render ---
+    // Click handler to dismiss panels step-by-step
+    const handleDismissRightPanels = (e: React.MouseEvent<HTMLDivElement>) => {
+        e.stopPropagation();
+        if (activeOverlayEquipment) {
+            setActiveOverlayEquipment(false);
+        }
+    };
+    const isRefitUpdating = refitMutation.isPending || isFleetsFetching;
+
+    const isActionPending = false; //modifyShipMutation.isPending
+    //     modifyFleetMutation.isPending || clearFleetMutation.isPending || renameFleetMutation.isPending;
+
     if (isFleetsLoading) {
         return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Fleets...</div>;
     }
-    const isRefitUpdating = refitMutation.isPending || isFleetsFetching;
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', height: '100%', minHeight: 0, overflow: 'hidden' }}>
+        <>
+            <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                width: '100%',
+                height: '100%',
+                minHeight: 0,
+                overflow: 'hidden',
+                boxSizing: 'border-box',
+                opacity: isActionPending ? 0.7 : 1,
+                pointerEvents: isActionPending ? 'none' : 'auto',
+                transition: 'opacity 0.2s ease',
+            }}>
+                {/* Main content grid split */}
+                <div style={{
+                    padding: '16px 0 16px 16px', // Removed right padding so the right column hits the edge
+                    display: 'flex',
+                    flexDirection: 'row',
+                    gap: '16px',
+                    width: '100%',
+                    flex: 1,
+                    minHeight: 0,
+                    overflow: 'hidden',
+                    position: 'relative',
+                }}>
+                    {/* Left Column: Fleet Selector + Vertical Slots */}
+                    <div style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        width: '300px',
+                        flexShrink: 0,
+                        gap: '12px',
+                        height: '100%',
+                    }}>
+                        <h2 style={{
+                            fontSize: '1.25rem',
+                            fontWeight: '700',
+                            padding: '0.5rem 0',
+                            flexShrink: 0,
+                            color: 'var(--color-text, #0f172a)',
+                        }}>
+                            Refit
+                        </h2>
 
-            <div style={{ padding: '16px 0 16px 16px', display: 'flex', gap: '16px', width: '100%', flex: 1, minHeight: 0, position: 'relative' }}>
+                        <HorizontalFleetSelectorWheel
+                            selectedFleet={currentFleetIndex + 1}
+                            unlockedCount={unlockedFleetCount}
+                            onSelectFleet={handleSelectFleet}
+                        />
 
-                {/* Left Column: Fleet Selector + Vertical Slots */}
-                <div style={{ display: 'flex', flexDirection: 'column', width: '300px', flexShrink: 0, gap: '12px', height: '100%' }}>
-                    <h2 style={{ fontSize: '1.25rem', fontWeight: '700', padding: '0.5rem 0', color: 'var(--color-text, #0f172a)' }}>
-                        Refit
-                    </h2>
+                        {/* Dedicated Column for Mapped Slots */}
+                        <div style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            overflowY: 'auto',
+                            flex: 1,
+                            paddingRight: '4px',
+                        }}>
+                            {normalizedSlots.map((shipData, index) => {
+                                const isOccupied = shipData != null;
+                                const isSelected = activeOverlayShip?.playerShipId === shipData?.playerShipId;
 
-                    <HorizontalFleetSelectorWheel
-                        selectedFleet={currentFleetIndex + 1}
-                        unlockedCount={unlockedFleetCount}
-                        onSelectFleet={(fleetNum) => setCurrentFleetIndex(fleetNum - 1)}
-                    />
-
-                    {/* Fleet Slots */}
-                    <div style={{ display: 'flex', flexDirection: 'column', overflowY: 'auto', flex: 1, paddingRight: '4px' }}>
-                        {normalizedSlots.map((shipData, index) => {
-                            const isOccupied = shipData != null;
-                            // FIXED: Checking playerShipId instead of id
-                            const isSelected = activeOverlayShip?.playerShipId === shipData?.playerShipId;
-
-                            return (
-                                <div
-                                    key={shipData?.playerShipId ?? `empty-slot-${index}`}
-                                    onClick={() => isOccupied && handleSelectShip(shipData)}
-                                    style={{
-                                        height: '120px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        borderRadius: '6px', overflow: 'hidden', boxSizing: 'border-box',
-                                        cursor: isOccupied ? 'pointer' : 'default',
-                                        border: isSelected ? '2px solid #3b82f6' : '2px solid black',
-                                        backgroundColor: isOccupied ? 'var(--bg-main)' : 'rgba(203, 213, 225, 0.08)',
-                                        transition: 'all 0.15s ease-in-out',
-                                    }}
-                                >
-                                    {isOccupied ? (
-                                        <div style={{ width: '100%', height: '100%' }}>
-                                            {shipData.imageUrl ? (
-                                                <img src={shipData.imageUrl} alt={shipData.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                            ) : (
-                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', fontSize: '0.875rem' }}>
-                                                    {shipData.name ?? 'Occupied Ship'}
-                                                </div>
-                                            )}
-                                        </div>
-                                    ) : (
-                                        <div style={{ fontSize: '0.85rem', fontStyle: 'italic', border: '1px dashed rgba(255,255,255,0.2)', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '6px' }}>
-                                            Empty Slot
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
+                                return (
+                                    <div
+                                        key={shipData?.playerShipId ?? `empty-slot-${index}`}
+                                        onClick={() => isOccupied && handleSelectShip(shipData)}
+                                        style={{
+                                            height: '120px',
+                                            width: '100%',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            borderRadius: '6px',
+                                            overflow: 'hidden',
+                                            boxSizing: 'border-box',
+                                            cursor: isOccupied ? 'pointer' : 'default',
+                                            border: isSelected ? '2px solid #3b82f6' : '2px solid black',
+                                            backgroundColor: isOccupied ? 'var(--bg-main)' : 'rgba(203, 213, 225, 0.08)',
+                                            transition: 'all 0.15s ease-in-out',
+                                        }}
+                                    >
+                                        {isOccupied ? (
+                                            <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+                                                {shipData.imageUrl ? (
+                                                    <img
+                                                        src={shipData.imageUrl}
+                                                        alt={shipData.name ?? 'Ship'}
+                                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                    />
+                                                ) : (
+                                                    <div style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        height: '100%',
+                                                        color: 'var(--color-text)',
+                                                        fontSize: '0.875rem',
+                                                    }}>
+                                                        {shipData.name ?? 'Occupied Ship'}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <div style={{
+                                                color: 'var(--color-text)',
+                                                fontSize: '0.85rem',
+                                                fontStyle: 'italic',
+                                                border: '1px dashed rgba(255, 255, 255, 0.2)',
+                                                width: '100%',
+                                                height: '100%',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                borderRadius: '6px',
+                                            }}>
+                                                Empty Slot
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
                     </div>
-                </div>
 
-                {/* Dismissal Backdrop */}
-                {(activeOverlayShip || activeOverlayEquipment) && (
-                    <div
-                        className={styles.RefitYardDismissalBackdrop}
-                        onClick={handleDismissRightPanels}
-                        style={{ position: 'absolute', inset: 0, zIndex: 5 }}
-                    />
-                )}
+                    {/* Outside-Click Dismissal Backdrop */}
+                    {activeOverlayEquipment && (
+                        <div className={styles.RefitYardDismissalBackdrop}
+                            onClick={handleDismissRightPanels}
+                            style={{
+                                position: 'absolute',
+                                inset: 0,
+                                zIndex: 5,
+                            }}
+                        />
+                    )}
 
-                {/* Right Column: Dynamic Overlays */}
-                <div style={{ flex: 1, minWidth: 0, height: '100%', position: 'relative', zIndex: 10 }}>
+                    {/* Right Column: Stacked Overlay Panels */}
+                    <div style={{
+                        flex: 1,
+                        minWidth: 0,
+                        height: '100%',
+                        position: 'relative',
+                        zIndex: 10,
+                    }}>
+                        {/* Base Layer: Ship Extended Info */}
 
-                    {/* Ship Details Panel */}
-                    {activeOverlayShip && (
-                        <div style={{ position: 'absolute', inset: 0, zIndex: 1, overflowY: 'auto' }}>
+                        <div style={{
+                            position: 'absolute',
+                            inset: 0,
+                            zIndex: 1,
+                            overflowY: 'auto',
+                        }}>
                             <RefitShipInfoPanel
                                 shipData={activeOverlayShip}
-                                onSlotClickCallback={handleSlotClick}
+                                onSlotClickCallback={infoPanelEquipmentSlotCallback}
                                 onSwapEquipmentCallback={handleSwapSlots}
                                 isUpdating={isRefitUpdating}
                             />
                         </div>
-                    )}
 
-                    {/* Equipment Selector Panel (Only accessible when RefitShipInfoPanel is active) */}
-                    {(activeOverlayShip && activeOverlayEquipment) && (
-                        <div style={{ position: 'absolute', inset: 0, zIndex: 2, overflowY: 'auto' }}>
-                            <EquipmentRosterPanel
-                                playerEquipmentRoster={playerEquipmentRoster}
-                                allowedEquipmentTypes={activeOverlayShip.allowedEquipmentTypes}
-                                SwapFunctionCallback={handleEquipmentChange}
-                            />
-                        </div>
-                    )}
+                        {/* Top Layer: Equipment Roster (Only accessible when RefitShipInfoPanel is active) */}
+                        {activeOverlayShip != null && activeOverlayEquipment && (
+                            <div style={{
+                                position: 'absolute',
+                                inset: 0,
+                                zIndex: 2,
+                                overflowY: 'auto',
+                            }}>
+                                <EquipmentRosterPanel
+                                    playerEquipmentRoster={playerEquipmentRoster}
+                                    allowedEquipmentTypes={activeOverlayShip.allowedEquipmentTypes}
+                                    SwapFunctionCallback={handleEquipmentChange}
+                                />
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
-        </div>
+        </>
     );
 };
 
@@ -298,6 +482,7 @@ interface DraggableEquipmentSlotProps {
     showPlaneAllocation: boolean;
     onSlotClick: (index: number) => void;
     onSwapSlots: (fromIndex: number, toIndex: number) => void;
+    onUnequipSlot: (slotIndex: number) => void;
 }
 
 const DraggableEquipmentSlot: React.FC<DraggableEquipmentSlotProps> = ({
@@ -308,6 +493,7 @@ const DraggableEquipmentSlot: React.FC<DraggableEquipmentSlotProps> = ({
     showPlaneAllocation,
     onSlotClick,
     onSwapSlots,
+    onUnequipSlot,
 }) => {
     const ref = useRef<HTMLDivElement>(null);
 
@@ -343,6 +529,12 @@ const DraggableEquipmentSlot: React.FC<DraggableEquipmentSlotProps> = ({
             equipmentData,
         }),
         canDrag: () => isSlotUsable && Boolean(equipmentData), // You can drag as long as the slot index is unlocked/usable on the ship AND there is an item in it
+        // NEW: Check if the drop was successful; if not, trigger unequip
+        end: (item, monitor) => {
+            if (!monitor.didDrop()) {
+                onUnequipSlot(item.slotIndex);
+            }
+        },
         collect: (monitor) => ({
             isDragging: monitor.isDragging(),
         }),
@@ -736,17 +928,35 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
 
     const [imageError, setImageError] = useState(false);
 
-    if (!shipData) {
-        return (
-            <div>
-                How did you get here?
-            </div>
-        );
-    }
 
     const { effectiveStats, effectiveSpeed, effectiveRange, equipmentBonuses } = useEffectiveShipStats(shipData);
     // console.log(effectiveSpeed)
 
+    if (!shipData) {
+        return (
+            <div
+                style={{
+                    zIndex: '1001',
+                    position: 'fixed',
+                    top: '0',
+                    right: '0',
+                    width: '900px',
+                    height: '100%',
+                    display: 'flex',
+                    background: 'var(--bg-overlay)',
+                    margin: 0,
+                    padding: '24px',
+                    boxSizing: 'border-box',
+                    gap: '24px',
+                    border: '1px solid black',
+                    borderRadius: '6px',
+                    backgroundColor: 'var(--bg-overlay)',
+                }}
+            >
+                <h1 style={{ color: 'var(--color-text, #0f172a)' }}>There is no active ship data.</h1>
+            </div>
+        );
+    }
 
     return (
         <DndProvider backend={HTML5Backend}>
@@ -856,32 +1066,61 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                 />
                                 <style>
                                     {`
-                    @keyframes spin {
-                      0% { transform: rotate(0deg); }
-                      100% { transform: rotate(360deg); }
-                    }
-                  `}
+                                        @keyframes spin {
+                                        0% { transform: rotate(0deg); }
+                                        100% { transform: rotate(360deg); }
+                                        }
+                                    `}
                                 </style>
                             </div>
                         )}
+                        <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', width: '100%' }}>
+                            {/* Equipment Slots Column */}
+                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                {Array.from({ length: 6 }).map((_, index) => {
+                                    const slot = shipData?.equipment?.find((s: any) => s.slotIndex === index);
+                                    const isUnlockedSlot = index < (shipData?.slotCount ?? 0);
 
-                        {Array.from({ length: 6 }).map((_, index) => {
-                            const slot = shipData?.equipment?.find((s: any) => s.slotIndex === index);
-                            const isUnlockedSlot = index < (shipData?.slotCount ?? 0);
-
-                            return (
-                                <DraggableEquipmentSlot
-                                    key={index}
-                                    index={index}
-                                    equipmentData={slot ?? null}
-                                    isSlotUsable={isUnlockedSlot}
-                                    isClickable={isUnlockedSlot && !isUpdating}
-                                    showPlaneAllocation={true}
-                                    onSlotClick={onSlotClickCallback}
-                                    onSwapSlots={onSwapEquipmentCallback}
-                                />
-                            );
-                        })}
+                                    return (
+                                        <DraggableEquipmentSlot
+                                            key={index}
+                                            index={index}
+                                            equipmentData={slot ?? null}
+                                            isSlotUsable={isUnlockedSlot}
+                                            isClickable={isUnlockedSlot && !isUpdating}
+                                            showPlaneAllocation={true}
+                                            onSlotClick={onSlotClickCallback}
+                                            onSwapSlots={onSwapEquipmentCallback}
+                                            // Added for Step 2
+                                            onUnequipSlot={(slotIndex) => console.log('Stub: Unequip slot', slotIndex)}
+                                        />
+                                    );
+                                })}
+                            </div>
+                            {/* Remove All Equipment Side Bar */}
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '24px', paddingBottom: '4px' }}>
+                                <div style={{ flex: 1, width: '2px', backgroundColor: 'rgba(255, 255, 255, 0.2)', marginBottom: '6px' }} />
+                                <button
+                                    onClick={() => console.log('Stub: Unequip ALL equipment')}
+                                    style={{
+                                        background: 'transparent',
+                                        border: '1px solid rgba(255, 255, 255, 0.4)',
+                                        color: 'var(--color-text, #fff)',
+                                        borderRadius: '4px',
+                                        width: '24px',
+                                        height: '24px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        cursor: 'pointer',
+                                        fontSize: '0.8rem'
+                                    }}
+                                    title="Unequip All"
+                                >
+                                    ✕
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     {/* Basic Stats Container */}
@@ -912,6 +1151,10 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                         label: 'Aircraft',
                                         value: shipData?.maxAirplaneCount ?? 0,
                                         icon: getStatIcon('airplaneCount'),
+                                        // Added properties for step 3
+                                        isClickable: (shipData?.maxAirplaneCount ?? 0) > 0,
+                                        onClick: () => console.log('Stub: Plane allocation clicked'),
+                                        valueColor: 'var(--color-airplane-highlight, lightblue)'
                                     },
                                     {
                                         key: 'speed',
@@ -927,14 +1170,25 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                     },
                                 ];
 
-                                return allStats.map(({ key, label, value, icon: StatIcon }) => (
+                                // Added destructuring for the new custom properties
+                                return allStats.map(({ key, label, value, icon: StatIcon, isClickable, onClick, valueColor }: any) => (
                                     <React.Fragment key={key}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginRight: 'auto' }}>
                                             {StatIcon && <StatIcon className={styles.StatIcon} size={20} />}
                                             <span className={styles.StatLabel}>{label}</span>
                                         </div>
                                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
-                                            <span>{value}</span>
+                                            <span
+                                            onClick={isClickable ? onClick : undefined}
+                                            style={{
+                                                color: isClickable && valueColor ? valueColor : 'inherit',
+                                                cursor: isClickable ? 'pointer' : 'inherit',
+                                                textDecoration: isClickable ? 'underline' : 'none',
+                                                transition: 'color 0.15s ease' // Optional: smooth transition if it updates dynamically
+                                            }}
+                                        >
+                                            {value}
+                                        </span>
                                         </div>
                                     </React.Fragment>
                                 ));

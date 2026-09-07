@@ -458,8 +458,6 @@ export class PlayerShipRefitService {
         return { type: "SWAP", success: true };
     }
 
-    //     throw new Error("Not implemented");
-    // }
     /**
      * SCENARIO D / D2: Cross-Ship Transfer
      * Removes equipment from a source ship (compacting its remaining slots),
@@ -505,15 +503,7 @@ export class PlayerShipRefitService {
     ) {
         const client = (tx ?? db) as typeof db;
 
-        await client.update(rosterEquipmentAssignments)
-            .set({ playerEquipmentId: null })
-            .where(
-                and(
-                    eq(rosterEquipmentAssignments.userId, userId),
-                    eq(rosterEquipmentAssignments.playerShipId, targetShipId),
-                    eq(rosterEquipmentAssignments.slotIndex, targetSlotIndex)))
-
-
+        // 1. Fetch current assignments for this ship
         const currentAssignments = await client.query.rosterEquipmentAssignments.findMany({
             where: and(
                 eq(rosterEquipmentAssignments.userId, userId),
@@ -521,34 +511,37 @@ export class PlayerShipRefitService {
             ),
             orderBy: (table, { asc }) => [asc(table.slotIndex)],
         });
-        // 3. Extract all currently active (non-null) equipment IDs, preserving their order
+
+        // 2. Extract remaining active equipment IDs in order, excluding the target slot being unassigned
         const activeEquipmentIds = currentAssignments
-            .map(a => a.playerEquipmentId)
+            .filter(slot => slot.slotIndex !== targetSlotIndex)
+            .map(slot => slot.playerEquipmentId)
             .filter((id): id is number => id !== null);
 
-        // 4. Re-assign them sequentially back into the physical slot chairs
-        for (let i = 0; i < currentAssignments.length; i++) {
-            const slot = currentAssignments[i];
-            // If we have an active equipment ID for this index, assign it. Otherwise, set to null.
-            const newEquipmentId = activeEquipmentIds[i] ?? null;
+        // 3. Clear ALL slots on this ship first to release the uniqueIndex locks
+        await client.update(rosterEquipmentAssignments)
+            .set({ playerEquipmentId: null, updatedAt: new Date() })
+            .where(
+                and(
+                    eq(rosterEquipmentAssignments.userId, userId),
+                    eq(rosterEquipmentAssignments.playerShipId, targetShipId)
+                )
+            );
 
-            // Update the slot row if its contents changed
-            if (slot.playerEquipmentId !== newEquipmentId) {
-                await client.update(rosterEquipmentAssignments)
-                    .set({
-                        playerEquipmentId: newEquipmentId,
-                        // Optional: reset planes to 0 if shifting into an empty/new slot, 
-                        // or let your plane-allocation logic handle it downstream.
-                        // planesAllocated: newEquipmentId === null ? 0 : slot.planesAllocated 
-                    })
-                    .where(
-                        and(
-                            eq(rosterEquipmentAssignments.userId, userId),
-                            eq(rosterEquipmentAssignments.playerShipId, targetShipId),
-                            eq(rosterEquipmentAssignments.slotIndex, slot.slotIndex)
-                        )
-                    );
-            }
+        // 4. Re-assign remaining active equipment sequentially starting from slotIndex 0
+        for (let i = 0; i < activeEquipmentIds.length; i++) {
+            await client.update(rosterEquipmentAssignments)
+                .set({
+                    playerEquipmentId: activeEquipmentIds[i],
+                    updatedAt: new Date()
+                })
+                .where(
+                    and(
+                        eq(rosterEquipmentAssignments.userId, userId),
+                        eq(rosterEquipmentAssignments.playerShipId, targetShipId),
+                        eq(rosterEquipmentAssignments.slotIndex, i)
+                    )
+                );
         }
 
         return { type: "UNASSIGN", success: true };
