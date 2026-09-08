@@ -14,6 +14,13 @@ interface GetActiveEquipmentPathRequest {
         playerShipId: number;
     };
 }
+
+interface PatchLockEquipmentRequest{
+    Body:{
+        targetEquipmentId: number;
+    }
+}
+
 interface GetActiveEquipmentQueryRequest {
     Querystring: {
         playerShipId: number;
@@ -81,8 +88,7 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
     
     fastify.post(
         "/api/player/disassemble-ships",
-        {preHandler:[fastify.authenticate]}
-        ,
+        {preHandler:[fastify.authenticate]},
         async (request,reply) =>{
             const userId= request.user.id
             const { playerShipIds, stripEquipment } = request.body as {
@@ -139,7 +145,9 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
             const userId= request.user.id
             try{
                 const { getEquipped = false } = (request.query as { getEquipped?: boolean }) || {};
-                const playerEquipmentRoster = await RosterService.getPlayerEquipmentRoster(userId, getEquipped) 
+                const playerEquipmentRoster = await RosterService.getPlayerEquipmentRoster(userId, getEquipped)
+
+                // console.log("PlayerEquipmentRoster", playerEquipmentRoster, { depth: null })
                 //True for the disassembly equipment panel overlay.
                 //It essentially means, don't show if it is currently equipped.
                 const safePayload = JSON.parse(
@@ -161,11 +169,43 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
                     message: error.message || "Unable to retrieve player equipment roster context."
                 })
             }
-
-
         }
     )
 
+    fastify.post<PatchLockEquipmentRequest>(
+        "/api/player/lock-equipment-request/",
+        {
+            preHandler: [fastify.authenticate],
+            schema: {
+                body: {
+                    type: 'object',
+                    properties: {
+                        targetEquipmentId: { type: 'integer', minimum: 1}
+                    },
+                    required: ['targetEquipmentId']
+                },
+            }
+        },
+        async (request,reply)=>{
+            const userId= request.user.id
+            const equipmentId = request.body.targetEquipmentId
+            try{
+                //const playerEquipmentRoster = await RosterService.getPlayerEquipmentRoster(userId)
+
+                return reply.status(200).send({
+                    success: true,
+                    equipmentId
+                });
+            }
+            catch (error:any){
+                fastify.log.error(error, `Failed to lock equipment ${equipmentId} for user ${userId}`);
+                return reply.status(400).send({
+                    error: "Roster Request Denied",
+                    message: error.message || "Failed to lock player equipment roster context."
+                })
+            }
+        }
+    )
 
 
 
