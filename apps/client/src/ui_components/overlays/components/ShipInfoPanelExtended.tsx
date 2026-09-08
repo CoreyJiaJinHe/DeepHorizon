@@ -10,7 +10,7 @@ import { HealthBar } from './HealthBarComponent'
 import React from 'react'
 import { useEffectiveShipStats } from './useEffectiveShipStats'
 import { getStatIcon, } from './IconMatrix'
-import { EquipmentSlot } from './ShipInfoPanel'
+import { EquipmentSlot } from './EquipmentSlot'
 
 
 interface ShipInfoPanelExtendedProps {
@@ -107,7 +107,7 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                                 isSlotUsable={isUnlockedSlot}
                                 isClickable={false}
                                 showPlaneAllocation={true}
-                                callbackfunction1={() => {
+                                onSlotClick={() => {
                                     console.log(`Clicked slot index ${index}`);
                                 }}
                             />
