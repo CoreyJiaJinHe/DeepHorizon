@@ -39,14 +39,14 @@ export const allResourceTypes = pgEnum("all_resource_types", [
 
 export type ResourceTypeEnum = (typeof allResourceTypes.enumValues)[number];
 
-import {EQUIPMENT_BEHAVIOR_KEY, EQUIPMENT_TAG, EquipmentStatBlock} from '@deephorizon/shared'
+import {EQUIPMENT_BEHAVIOR_KEY, EQUIPMENT_TAG, EQUIPMENT_STAT_KEYS} from '@deephorizon/shared'
 
 // Categorical stats
 export const equipmentSpeedEnum = pgEnum("equipment_speed", SPEED_OPTIONS);
 export const equipmentRangeEnum = pgEnum("equipment_range", RANGE_OPTIONS);
 
 // Numeric stat keys (create rows only for stats the item actually has)
-export const equipmentStatKeyEnum = pgEnum("equipment_stat_key", STAT_KEY);
+export const equipmentStatKeyEnum = pgEnum("equipment_stat_key", EQUIPMENT_STAT_KEYS);
 
 // Shared mechanic hook for unique gameplay behavior.
 // Multiple items can map to the same behavior key.

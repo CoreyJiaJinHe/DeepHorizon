@@ -67,10 +67,10 @@ export const ShipHangarExpansionModal: React.FC<ShipHangarExpansionModalProps> =
                             <span style={{ fontSize: '0.8rem', opacity: 0.7, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                                 Required Resources
                             </span>
-                            {expansionRule.costs.map((cost, idx) => (
+                            {Object.entries(expansionRule.costs).map(([resource, amount], idx) => (
                                 <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem' }}>
-                                    <span style={{ textTransform: 'capitalize' }}>{cost.resource.replace(/_/g, ' ')}</span>
-                                    <span style={{ fontWeight: 'bold' }}>x{cost.amount}</span>
+                                    <span style={{ textTransform: 'capitalize' }}>{resource.replace(/_/g, ' ')}</span>
+                                    <span style={{ fontWeight: 'bold' }}>x{amount}</span>
                                 </div>
                             ))}
                         </div>

@@ -2,7 +2,7 @@
   padding: 20px;
   background: var(--dev-bg, #1e1e2d);
   border-radius: 6px;
-  margin-bottom: 20px;
+  margin-bottom: 2px;
   /* Thickened border weight for crisp visibility in light environments */
   border: 2px solid var(--dev-nav-bg, #4a5568);
 }

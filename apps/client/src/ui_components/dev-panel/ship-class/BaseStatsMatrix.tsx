@@ -143,7 +143,8 @@ export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", basel
                     </label>
 
                     {allowHpCapEdit && (
-                        <label className={styles.baseStatMatrixHpHullLabel}>
+                        <label className={styles.baseStatMatrixHpHullLabel}
+                            title="The value that represents how much ADDITIONAL health you can add. Aka, Base HP Cap + Max Bonus Cap HP = True HP CAP">
                             Max Bonus Cap HP:
                             <IncrementalInput
                                 value={stats.maxBonusCapHP ?? 0}

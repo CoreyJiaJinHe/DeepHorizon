@@ -82,6 +82,11 @@ export const STAT_CAP_KEYS = Object.fromEntries(
 export const EQUIPMENT_STAT_KEYS = [
   ...BASE_STAT_KEYS,
   "accuracy",
+  "fighterPower",
+  "aircraftTorpedo",
+  "aircraftBomb",
+  "aircraftInterception",
+
 ] as const;
 
 // ============================================================================
@@ -111,7 +116,7 @@ export interface EquipmentStatBlock extends Partial<BaseStatBlock> {
 // ============================================================================
 
 // All possible keys for UI display labels
-export type DisplayStatKey = BaseStatKey | "accuracy" | "airplaneCount";
+export type DisplayStatKey = BaseStatKey | "accuracy" | "airplaneCount"| "fighterPower"| "aircraftTorpedo"| "aircraftBomb"| "aircraftInterception"
 
 export const STAT_LABELS: Record<DisplayStatKey, string> = {
   hp: "HP",
@@ -125,6 +130,10 @@ export const STAT_LABELS: Record<DisplayStatKey, string> = {
   luck: "Luck Roll",
   accuracy: "Accuracy",
   airplaneCount: "Aircraft Count",
+  fighterPower: "Fighter Power",
+  aircraftTorpedo: "Aircraft Torpedo",
+  aircraftBomb: "Aircraft Bomb",
+  aircraftInterception: "Aircraft Interception",
 };
 
 export const STAT_ABBREVIATIONS: Record<DisplayStatKey, string> = {
@@ -139,6 +148,10 @@ export const STAT_ABBREVIATIONS: Record<DisplayStatKey, string> = {
   luck: "LCK",
   accuracy: "ACC",
   airplaneCount: "AC",
+  fighterPower: "FFP",
+  aircraftTorpedo: "PTP",
+  aircraftBomb: "PB",
+  aircraftInterception: "PI",
 };
 
 // 1. Pure Ship Matrix (Base stats + caps)

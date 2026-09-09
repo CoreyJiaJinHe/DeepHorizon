@@ -10,8 +10,9 @@ import {
 } from '../db/schema';
 import { eq, max, and, sql, inArray, notInArray, asc, or } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
-import { PlayerRoster } from '@deephorizon/shared'
+import { getHangarExpansionRule, PlayerRoster } from '@deephorizon/shared'
 import { PlayerRosterService } from './player-roster.service';
+import { ResourceService } from './resource.service';
 
 type EquipmentActionPayload = {
     incomingPlayerEquipmentId?: number | null;
@@ -20,7 +21,10 @@ type EquipmentActionPayload = {
 };
 
 export class PlayerShipRefitService {
-    constructor(private playerRosterService: PlayerRosterService) { }
+    constructor(
+        private playerRosterService: PlayerRosterService,
+        private readonly playerResourceService: ResourceService
+    ) { }
 
     public async retrieveEquipmentDetails(userId: number, targetEquipmentId: number, tx?: any) {
         const client = (tx ?? db) as typeof db;
@@ -151,6 +155,7 @@ export class PlayerShipRefitService {
         return {
             playerShipId: ship.playerShipId,
             launchYear: ship.shipTemplate.launchYear,
+            shipType: ship.shipTemplate.shipType,
             faction: ship.shipTemplate?.templateType === "abyssal_unit" ? "abyssal" : "normal",
             limitBreakData: {
                 limitBreakCount: ship.limitBreakCount,
@@ -643,4 +648,58 @@ export class PlayerShipRefitService {
             throw new Error("Equipment incompatible! Captured bosses can only equip hostile-faction equipment! ")
         }
     }
+
+    public async processHangarExpansion(userId: number, targetPlayerShipId: number) {
+        
+        return await db.transaction(async (tx) => {
+            //Grab ship from DB to verify ownership
+            const playerShipDetail = await this.retrieveShipDetails(userId, targetPlayerShipId, tx)
+            if (!playerShipDetail){
+                throw new Error("Player does not have that ship."); 
+            }
+            
+            //Grab the expansion rules
+            const expansionRulesandCosts= getHangarExpansionRule(
+                playerShipDetail.shipType,
+                playerShipDetail.airplaneData.maxAirplaneCount ?? 0);
+            if (!expansionRulesandCosts){
+                throw new Error("Ship does not have a modifiable hangar.")
+            }
+            
+            //Check to see if the costs can be paid
+            const canPayCosts= await this.playerResourceService.hasEnoughResources(expansionRulesandCosts.costs, userId, tx)
+            if (!canPayCosts){
+                throw new Error ("Player does not have enough resources for the hangar expansion.")
+            }
+            
+            //Pay costs
+            const payCosts = await this.playerResourceService.consumeMultipleResources(expansionRulesandCosts.costs, userId, tx)
+            
+            //Expand hangar (roster maxAirplaneCount)
+            return await tx.update(rosterEntries)
+            .set({
+                maxAirplaneCount: playerShipDetail.airplaneData.maxAirplaneCount + expansionRulesandCosts.planesGranted,
+                updatedAt: new Date()
+            })
+            .where(
+                and(
+                    eq(rosterEntries.userId, userId),
+                    eq(rosterEntries.playerShipId, playerShipDetail.playerShipId)
+                )
+            )
+        })
+    }
+
+
+    public async processAircraftReallocation(userId: number, playerShipId: number, slotAllocations: Record<number, number>) {
+        //Grab ship from DB to verify ownership
+
+        //Grab the equipment slots
+
+        //Update the planesAllocated column for each record
+
+    }
+
+
+
 }

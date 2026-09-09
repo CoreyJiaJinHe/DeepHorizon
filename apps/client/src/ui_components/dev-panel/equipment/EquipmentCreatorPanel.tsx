@@ -159,7 +159,7 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         // Clean links: Avoid double prefixing if code already starts with groupCode
         const rawEvolutionLinks = equipmentData.evolutionLinks ?? [];
         const groupCode = equipmentData.groupCode.toLowerCase();
-
+        // console.log("RawEvolutionLinks",rawEvolutionLinks)
         const finalizedEvolutionLinks: EvolutionLink[] = rawEvolutionLinks
             .map((link) => {
                 const formatCode = (code: string) => {
@@ -169,9 +169,13 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                 return {
                     from: formatCode(link.from),
                     to: formatCode(link.to),
-                };
+                ...(link.fodderCosts && Object.keys(link.fodderCosts).length > 0 && { fodderCosts: link.fodderCosts }),
+                ...(link.resourceCosts && Object.keys(link.resourceCosts).length > 0 && { resourceCosts: link.resourceCosts })
+            };
             })
             .filter((l) => l.from !== '' && l.to !== '');
+
+        // console.log("finalizedLinks", finalizedEvolutionLinks)
 
         // Map component form fields to accurate API fields
         // 2. Map directly into the strict Version 2 contract
@@ -392,7 +396,7 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                                         name="range"
                                         value={equipmentData.range || ''}
                                         onChange={handleInputChange}
-                                        required
+                                        // required
                                         className={styles.equipmentCreatorInput}
                                     />
                                 </label>

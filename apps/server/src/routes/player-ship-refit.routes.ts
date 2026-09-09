@@ -3,6 +3,7 @@ import { db } from "../db/client";
 import { eq } from "drizzle-orm";
 import { PlayerFleetService } from "../services/fleet.service";
 import { PlayerRosterService } from '../services/player-roster.service';
+import {ResourceService} from '../services/resource.service'
 import {PlayerShipRefitService} from '../services/player-ship-refit.service'
 interface BaseShipRefitRequest {
     targetPlayerShipId: number;
@@ -53,7 +54,8 @@ export interface PlayerShipPlaneReallocationRequest {
 
 export async function playerShipRefitRoutes(fastify: FastifyInstance) {
     const playerRosterService = new PlayerRosterService()
-    const refitService = new PlayerShipRefitService(playerRosterService)
+    const playerResourceService = new ResourceService()
+    const refitService = new PlayerShipRefitService(playerRosterService, playerResourceService)
 
     // 1. SHIP REFIT REQUEST (Scenarios A - F)
     fastify.post<PlayerShipRefitRequest>(
