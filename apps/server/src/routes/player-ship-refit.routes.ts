@@ -44,7 +44,7 @@ export interface PlayerShipHangarExpansionRequest {
 
 // Plane Reallocation
 interface PlayerShipPlaneReallocationBody extends BaseShipRefitRequest {
-    slotIndexShipAllocation: number[];
+    slotAllocations: Record<number, number>;
 }
 
 export interface PlayerShipPlaneReallocationRequest {
@@ -88,7 +88,8 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                         isStripShip: isStripShip ?? false
                     }
                 );
-
+                
+                console.log("Refit action:", result)
                 return reply.send({
                     success: true,
                     data: result
@@ -224,18 +225,18 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                     type: 'object',
                     properties: {
                         targetPlayerShipId: { type: 'number' },
-                        slotIndexShipAllocation: {
+                        slotAllocations: {
                             type: 'array',
                             items: { type: 'integer' }
                         }
                     },
-                    required: ['targetPlayerShipId', 'slotIndexShipAllocation']
+                    required: ['targetPlayerShipId', 'slotAllocations']
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { targetPlayerShipId, slotIndexShipAllocation } = request.body;
+            const { targetPlayerShipId, slotAllocations } = request.body;
 
             try {
                 // Call plane reallocation service logic here when ready

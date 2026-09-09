@@ -352,12 +352,15 @@ export class PlayerShipRefitService {
     ) {
         const { targetSlotIndex, incomingPlayerEquipmentId } = payload;
 
-        const occupiedSlots = playerShipDetail.equipmentSlots.filter((slot: any) => !slot.isEmpty);
+        const occupiedSlots = playerShipDetail.equipmentSlots.filter(
+            (slot: any) => slot.playerEquipmentId != null
+        );
+
         // 1. Check if a slot row already exists for this index
         const targetSlot = playerShipDetail.equipmentSlots.find(
             (slot: any) => slot.slotIndex === targetSlotIndex
         );
-        const isOccupied = targetSlot ? !targetSlot.isEmpty : false;
+        const isOccupied = targetSlot ? targetSlot.playerEquipmentId != null : false;
 
         if (isOccupied) {
             // SCENARIO B: Occupied Slot -> UPDATE
@@ -375,18 +378,42 @@ export class PlayerShipRefitService {
                     )
                 );
         } else {
+            // SCENARIO A: Empty Slot. Enforce compact array by clamping to next available index.
             const nextAvailableSlotIndex = occupiedSlots.length;
-            // SCENARIO A: Empty Slot -> INSERT
-            await tx
-                .insert(rosterEquipmentAssignments)
-                .values({
-                    userId: userId,
-                    playerShipId: playerShipDetail.playerShipId,
-                    slotIndex: nextAvailableSlotIndex,
-                    playerEquipmentId: incomingPlayerEquipmentId,
-                    createdAt: new Date(),
-                    updatedAt: new Date()
-                });
+            const effectiveIndex = Math.min(targetSlotIndex, nextAvailableSlotIndex);
+
+            // check if the row exists. If it does, UPDATE it. If the ship has zero rows, INSERT.
+            const rowExists = playerShipDetail.equipmentSlots.some(
+                (slot: any) => slot.slotIndex === effectiveIndex
+            );
+
+            if (rowExists) {
+                await tx
+                    .update(rosterEquipmentAssignments)
+                    .set({
+                        playerEquipmentId: incomingPlayerEquipmentId,
+                        updatedAt: new Date()
+                    })
+                    .where(
+                        and(
+                            eq(rosterEquipmentAssignments.userId, userId),
+                            eq(rosterEquipmentAssignments.playerShipId, playerShipDetail.playerShipId),
+                            eq(rosterEquipmentAssignments.slotIndex, effectiveIndex)
+                        )
+                    );
+            } else {
+                await tx
+                    .insert(rosterEquipmentAssignments)
+                    .values({
+                        userId: userId,
+                        playerShipId: playerShipDetail.playerShipId,
+                        slotIndex: effectiveIndex,
+                        isEmpty: false,
+                        playerEquipmentId: incomingPlayerEquipmentId,
+                        createdAt: new Date(),
+                        updatedAt: new Date()
+                    });
+            }
         }
 
         return { type: "DIRECT", success: true };

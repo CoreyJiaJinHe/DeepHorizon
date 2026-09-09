@@ -13,7 +13,6 @@ import { EquipmentSlot } from './EquipmentSlot'
 interface ShipInfoPanelProps {
     shipData: PlayerRosterEntry | null,
     modifyFleetCallback: (ship: PlayerRosterEntry) => void
-    callbackfunction2: any
 }
 // Rank helper: returns array index as rank (-1 if null/undefined/not found)
 export const getRank = <T extends string>(
@@ -23,7 +22,7 @@ export const getRank = <T extends string>(
     return value ? options.indexOf(value as T) : -1;
 };
 
-export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFleetCallback, callbackfunction2 }) => {
+export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFleetCallback }) => {
     console.log("This is shipinfopanel:", shipData)
 
     const [imageError, setImageError] = useState(false);

@@ -15,7 +15,8 @@ interface RefitShipInfoPanelProps {
     isUpdating?: boolean; // Passed from mutation.isPending
     onOpenHangarExpansionModal?: () => void;
     onOpenPlaneAllocationModal?: () => void;
-    onUnequipSlotCallback?: (slotIndex: number)=> void;
+    onUnequipSlotCallback: (slotIndex: number)=> void;
+    onUnequipAllCallback: ()=> void;
 }
 
 export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
@@ -25,7 +26,8 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
     isUpdating = false,
     onOpenHangarExpansionModal,
     onOpenPlaneAllocationModal,
-    onUnequipSlotCallback
+    onUnequipSlotCallback,
+    onUnequipAllCallback
 }) => {
     console.log("This is RefitShipInfoPanel:", shipData)
 
@@ -199,7 +201,7 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                                             showPlaneAllocation={true}
                                                             onSlotClick={onSlotClickCallback}
                                                             onSwapSlots={onSwapEquipmentCallback}
-                                                            onUnequipSlot={(slotIndex) => {console.log('Stub: Unequip slot', slotIndex), onUnequipSlotCallback}}
+                                                            onUnequipSlot={onUnequipSlotCallback}
                                                             onModifyPlaneAllocation={onOpenPlaneAllocationModal}
                                                         />
                                                     );
@@ -210,7 +212,7 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '24px', paddingBottom: '4px' }}>
                                                 <div style={{ flex: 1, width: '2px', backgroundColor: 'rgba(255, 255, 255, 0.2)', marginBottom: '6px' }} />
                                                 <button
-                                                    onClick={() => console.log('Stub: Unequip ALL equipment')}
+                                                    onClick={onUnequipAllCallback}
                                                     style={{
                                                         background: 'transparent',
                                                         border: '1px solid rgba(255, 255, 255, 0.4)',

@@ -676,7 +676,6 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                         <ShipInfoPanel
                             shipData={activeOverlayShip}
                             modifyFleetCallback={handleFleetModification}
-                            callbackfunction2={undefined}
                         />
                     )}
                 </div>
