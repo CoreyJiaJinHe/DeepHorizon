@@ -202,9 +202,11 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
             const { targetPlayerShipId } = request.body;
 
             try {
+                const response = await refitService.processHangarExpansion(userId,targetPlayerShipId)
                 // Call hangar expansion service logic here when ready
                 return reply.send({
-                    success: true
+                    success: true,
+                    message: response
                 });
             } catch (err: any) {
                 request.log.error(err);
@@ -228,8 +230,8 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                     properties: {
                         targetPlayerShipId: { type: 'number' },
                         slotAllocations: {
-                            type: 'array',
-                            items: { type: 'integer' }
+                            type: 'object',
+                            additionalProperties: { type: 'integer' }
                         }
                     },
                     required: ['targetPlayerShipId', 'slotAllocations']
@@ -241,9 +243,11 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
             const { targetPlayerShipId, slotAllocations } = request.body;
 
             try {
+                const response = await refitService.processAircraftReallocation(userId, targetPlayerShipId, slotAllocations)
                 // Call plane reallocation service logic here when ready
                 return reply.send({
-                    success: true
+                    success: true,
+                    message: response
                 });
             } catch (err: any) {
                 request.log.error(err);

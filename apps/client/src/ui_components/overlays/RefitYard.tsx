@@ -314,6 +314,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                     queryKey: ['playerFleetsData'],
                 })
             ]);
+            setIsHangarModalOpen(false)
         },
         onError: (error) => {
             console.error('Failed to expand ship hangar:', error);
@@ -352,6 +353,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                     queryKey: ['playerFleetsData'],
                 })
             ]);
+            setIsPlaneAllocationModalOpen(false)
         },
         onError: (error) => {
             console.error('Failed to reallocate aircraft on ship:', error);
@@ -361,6 +363,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
     //Note to self: Aircraft and Airplane are used interchangeably. I've used Airplane so much that I cannot change it without having to trog through the whole codebase.
     // Though I should really be using Aircraft.
     const handleAircraftAllocation = (allocations: Record<number, number>) => {
+        console.log("Attempting allocation redistribution")
         if (!activeOverlayShip || currentSlotIndex === null) return;
         aircraftAllocationMutation.mutate({
             targetPlayerShipId: activeOverlayShip.playerShipId,
@@ -580,6 +583,8 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                                 isUpdating={isRefitUpdating}
                                 onUnequipSlotCallback={handleUnequipSlot}
                                 onUnequipAllCallback={handleUnequipAll}
+                                onOpenPlaneAllocationModal={() => setIsPlaneAllocationModalOpen(true)}
+                                onOpenHangarExpansionModal={() => setIsHangarModalOpen(true)}
                             />
                         </div>
 

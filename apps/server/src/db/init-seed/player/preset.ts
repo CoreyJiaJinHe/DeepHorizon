@@ -45,11 +45,18 @@ export async function seedPresets() {
     throw new Error("Cannot seed presets: No roster entries found for test user.");
     }
 
-    await db.insert(fleetPresetMembers).values({
-    fleetPresetId: seededFleetPreset.id,
-    slotIndex: 0,
-    rosterEntryId: firstRosterEntry.id, // Dynamic ID lookup
-    });
+    const existingPreset = await db.query.fleetPresetMembers.findFirst({
+        where: eq(fleetPresetMembers.fleetPresetId, seededFleetPreset.id )
+    })
+
+    if (!existingPreset){
+        await db.insert(fleetPresetMembers).values({
+        fleetPresetId: seededFleetPreset.id,
+        slotIndex: 0,
+        rosterEntryId: firstRosterEntry.id, // Dynamic ID lookup
+        });
+    }
+
 
     await db.insert(shipEquipmentPresets).values({
         userId: seededUser.id,

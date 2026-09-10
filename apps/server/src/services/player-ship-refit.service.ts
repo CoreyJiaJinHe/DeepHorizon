@@ -141,7 +141,6 @@ export class PlayerShipRefitService {
             return {
                 slotIndex: index,
                 isEmpty: !assignment,
-
                 // Fallback to 0, or preferably a static template value if the slot is empty
                 planesAllocated: assignment?.planesAllocated ?? 0,
 
@@ -366,7 +365,7 @@ export class PlayerShipRefitService {
             (slot: any) => slot.slotIndex === targetSlotIndex
         );
         const isOccupied = targetSlot ? targetSlot.playerEquipmentId != null : false;
-
+        console.log("Attempting direct assignment", targetSlotIndex, incomingPlayerEquipmentId)
         if (isOccupied) {
             // SCENARIO B: Occupied Slot -> UPDATE
             await tx
@@ -387,11 +386,18 @@ export class PlayerShipRefitService {
             const nextAvailableSlotIndex = occupiedSlots.length;
             const effectiveIndex = Math.min(targetSlotIndex, nextAvailableSlotIndex);
 
-            // check if the row exists. If it does, UPDATE it. If the ship has zero rows, INSERT.
-            const rowExists = playerShipDetail.equipmentSlots.some(
-                (slot: any) => slot.slotIndex === effectiveIndex
-            );
+            // Check if an actual row exists in PostgreSQL for this slotIndex
+            const existingRow = await tx.query.rosterEquipmentAssignments.findFirst({
+                where: and(
+                    eq(rosterEquipmentAssignments.userId, userId),
+                    eq(rosterEquipmentAssignments.playerShipId, playerShipDetail.playerShipId),
+                    eq(rosterEquipmentAssignments.slotIndex, effectiveIndex)
+                )
+            });
 
+            const rowExists = Boolean(existingRow);
+            // console.log("Scenario A is triggered.", rowExists, " effective index:", effectiveIndex)
+            // console.log(playerShipDetail.equipmentSlots)
             if (rowExists) {
                 await tx
                     .update(rosterEquipmentAssignments)
@@ -650,55 +656,121 @@ export class PlayerShipRefitService {
     }
 
     public async processHangarExpansion(userId: number, targetPlayerShipId: number) {
-        
+
         return await db.transaction(async (tx) => {
             //Grab ship from DB to verify ownership
             const playerShipDetail = await this.retrieveShipDetails(userId, targetPlayerShipId, tx)
-            if (!playerShipDetail){
-                throw new Error("Player does not have that ship."); 
+            if (!playerShipDetail) {
+                throw new Error("Player does not have that ship.");
             }
-            
+
             //Grab the expansion rules
-            const expansionRulesandCosts= getHangarExpansionRule(
+            const expansionRulesandCosts = getHangarExpansionRule(
                 playerShipDetail.shipType,
                 playerShipDetail.airplaneData.maxAirplaneCount ?? 0);
-            if (!expansionRulesandCosts){
+            if (!expansionRulesandCosts) {
                 throw new Error("Ship does not have a modifiable hangar.")
             }
-            
+
             //Check to see if the costs can be paid
-            const canPayCosts= await this.playerResourceService.hasEnoughResources(expansionRulesandCosts.costs, userId, tx)
-            if (!canPayCosts){
-                throw new Error ("Player does not have enough resources for the hangar expansion.")
+            const {hasEnough, missing} = await this.playerResourceService.hasEnoughResources(expansionRulesandCosts.costs, userId, tx)
+            if (!hasEnough) {
+                const missingStr = Object.entries(missing)
+                    .map(([res, amt]) => `${res}: ${amt}`)
+                    .join(", ");
+                throw new Error(`Player ${userId} does not have enough resources for the hangar expansion. Missing: ${missingStr}`)
             }
-            
+
             //Pay costs
             const payCosts = await this.playerResourceService.consumeMultipleResources(expansionRulesandCosts.costs, userId, tx)
-            
+
+            if (!payCosts) {
+                throw new Error("Something went wrong. Costs could not be paid.")
+            }
+
             //Expand hangar (roster maxAirplaneCount)
             return await tx.update(rosterEntries)
-            .set({
-                maxAirplaneCount: playerShipDetail.airplaneData.maxAirplaneCount + expansionRulesandCosts.planesGranted,
-                updatedAt: new Date()
-            })
-            .where(
-                and(
-                    eq(rosterEntries.userId, userId),
-                    eq(rosterEntries.playerShipId, playerShipDetail.playerShipId)
+                .set({
+                    maxAirplaneCount: playerShipDetail.airplaneData.maxAirplaneCount + expansionRulesandCosts.planesGranted,
+                    updatedAt: new Date()
+                })
+                .where(
+                    and(
+                        eq(rosterEntries.userId, userId),
+                        eq(rosterEntries.playerShipId, playerShipDetail.playerShipId)
+                    )
                 )
-            )
         })
     }
 
 
-    public async processAircraftReallocation(userId: number, playerShipId: number, slotAllocations: Record<number, number>) {
-        //Grab ship from DB to verify ownership
+    public async processAircraftReallocation(userId: number, targetPlayerShipId: number, slotAllocations: Record<number, number>) {
+        return await db.transaction(async (tx) => {
+        // 1. Grab ship from DB to verify ownership and check max slot capacity
+        const playerShipDetail = await this.retrieveShipDetails(userId, targetPlayerShipId, tx);
+        if (!playerShipDetail) {
+            throw new Error("Player does not have that ship.");
+        }
 
-        //Grab the equipment slots
+        const entries = Object.entries(slotAllocations);
+        if (entries.length === 0) {
+            return;
+        }
 
-        //Update the planesAllocated column for each record
+        const maxAllowedSlots = playerShipDetail.equipmentSlots.length
 
-    }
+        // 2. Validate all requested slot indexes against the ship's max capacity
+        for (const [slotIndexStr] of entries) {
+            const slotIndex = Number(slotIndexStr);
+            if (isNaN(slotIndex) || slotIndex < 0 || slotIndex >= maxAllowedSlots) {
+                throw new Error(`Slot index ${slotIndex} exceeds ship's usable capacity of ${maxAllowedSlots}.`);
+            }
+        }
+
+        // 3. Process each allocation
+        for (const [slotIndexStr, planesAllocated] of entries) {
+            const slotIndex = Number(slotIndexStr);
+
+            // Check if a row exists in PostgreSQL for this slotIndex
+            const existingRow = await tx.query.rosterEquipmentAssignments.findFirst({
+                where: and(
+                    eq(rosterEquipmentAssignments.userId, userId),
+                    eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId),
+                    eq(rosterEquipmentAssignments.slotIndex, slotIndex)
+                )
+            });
+
+            if (existingRow) {
+                // Row exists: update planesAllocated regardless of value
+                await tx.update(rosterEquipmentAssignments)
+                    .set({ 
+                        planesAllocated,
+                        updatedAt: new Date()
+                    })
+                    .where(
+                        and(
+                            eq(rosterEquipmentAssignments.userId, userId),
+                            eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId),
+                            eq(rosterEquipmentAssignments.slotIndex, slotIndex)
+                        )
+                    );
+            } else if (planesAllocated > 0) {
+                // Row does NOT exist: only instantiate a new slot if allocation is > 0
+                await tx.insert(rosterEquipmentAssignments)
+                    .values({
+                        userId,
+                        playerShipId: targetPlayerShipId,
+                        slotIndex,
+                        playerEquipmentId: null,
+                        planesAllocated,
+                        createdAt: new Date(),
+                        updatedAt: new Date()
+                    });
+            }
+            // If existingRow is false and planesAllocated <= 0, do nothing (skip instantiation)
+        }
+    });
+}
 
 
 

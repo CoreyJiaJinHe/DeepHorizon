@@ -1,4 +1,4 @@
-import { SHIP_STAT_MATRIX, type PlayerRosterEntry, } from '@deephorizon/shared'
+import { isAircraftEquipment, SHIP_STAT_MATRIX, type PlayerRosterEntry, } from '@deephorizon/shared'
 import { useEffectiveShipStats } from '../components/useEffectiveShipStats.tsx';
 import { HealthBar } from '../components/HealthBarComponent.tsx';
 import { getStatIcon } from '../components/IconMatrix.ts';
@@ -191,6 +191,8 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                                 {Array.from({ length: unlockedCount }).map((_, index) => {
                                                     const slot = shipData?.equipment?.find((s: any) => s.slotIndex === index);
+                                                    const hasAircraft = isAircraftEquipment(slot);
+                                                    
                                                     return (
                                                         <DraggableEquipmentSlot
                                                             key={index}
@@ -198,7 +200,7 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                                             equipmentData={slot ?? null}
                                                             isSlotUsable={true}
                                                             isClickable={!isUpdating}
-                                                            showPlaneAllocation={true}
+                                                            showPlaneAllocation={hasAircraft}
                                                             onSlotClick={onSlotClickCallback}
                                                             onSwapSlots={onSwapEquipmentCallback}
                                                             onUnequipSlot={onUnequipSlotCallback}
@@ -271,7 +273,7 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                             className={'RefitShipInfoPanelBasicStats'}
                             style={{
                                 display: 'grid',
-                                gridTemplateColumns: 'max-content auto max-content auto',
+                                gridTemplateColumns: 'auto minmax(0, 1fr) auto minmax(0, 1fr)',
                                 gap: '4px 16px',
                                 alignItems: 'center',
                                 width: '100%',
@@ -295,7 +297,7 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                         icon: getStatIcon('airplaneCount'),
                                         // Added properties for step 3
                                         isClickable: (shipData?.maxAirplaneCount ?? 0) > 0,
-                                        onClick: () => {console.log('Stub: Plane allocation clicked'), onOpenHangarExpansionModal},
+                                        onClick: (onOpenHangarExpansionModal),
                                         valueColor: 'var(--color-airplane-highlight, lightblue)'
                                     },
                                     {
@@ -326,6 +328,7 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                                     color: isClickable && valueColor ? valueColor : 'inherit',
                                                     cursor: isClickable ? 'pointer' : 'inherit',
                                                     textDecoration: isClickable ? 'underline' : 'none',
+                                                    fontVariantNumeric: 'tabular-nums', // Keeps numeric characters at a fixed width so digits don't jitter
                                                     transition: 'color 0.15s ease' // Optional: smooth transition if it updates dynamically
                                                 }}
                                             >

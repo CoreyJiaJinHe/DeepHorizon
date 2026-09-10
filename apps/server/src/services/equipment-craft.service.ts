@@ -95,11 +95,13 @@ export class EquipmentCraftService {
         }
         // 3. Fail-fast resource verification at the service boundary
         console.log(validationInput)
-        const hasResources = await this.playerResourceService.hasEnoughResources(validationInput, userId, client);
-        if (!hasResources) {
-            throw new Error("Insufficient resources for this crafting batch.");
+        const { hasEnough, missing } = await this.playerResourceService.hasEnoughResources(validationInput, userId, client);
+        if (!hasEnough) {
+            const missingStr = Object.entries(missing)
+                .map(([res, amt]) => `${res}: ${amt}`)
+                .join(", ");
+            throw new Error(`Insufficient resources for this crafting batch. Missing: ${missingStr}`);
         }
-
         // 1. Fetch craftable recipes using Drizzle relations
         const rawRecipes = await client.query.equipmentRecipes.findMany({
             with: {
@@ -415,9 +417,12 @@ export class EquipmentCraftService {
         };
 
         // 3. Fail-fast resource verification at the service boundary
-        const hasResources = await this.playerResourceService.hasEnoughResources(resourceCosts, userId, client);
-        if (!hasResources) {
-            throw new Error("Insufficient resources for this crafting batch.");
+        const { hasEnough, missing } = await this.playerResourceService.hasEnoughResources(resourceCosts, userId, client);
+        if (!hasEnough) {
+            const missingStr = Object.entries(missing)
+                .map(([res, amt]) => `${res}: ${amt}`)
+                .join(", ");
+            throw new Error(`Insufficient resources for this crafting batch. Missing: ${missingStr}`);
         }
 
         // 4. Consume costs using the typed JSONB object (ResourceCostsMap)

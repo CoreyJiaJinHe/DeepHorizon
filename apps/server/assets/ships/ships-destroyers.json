@@ -40,7 +40,7 @@
     "defaultEquipmentSlots": [
       {
         "slotIndex": 0,
-        "equipmentCode": "wpn_dd_127mm_twin"
+        "equipmentCode": "wpn_dd_127mm/50_type3_twin"
       }
     ],
     "tiers": [
@@ -93,11 +93,11 @@
             "defaultEquipmentSlots": [
               {
                 "slotIndex": 0,
-                "equipmentCode": "wpn_dd_127mm_twin_mk2"
+                "equipmentCode": "wpn_dd_127mm/50_type3_twin"
               },
               {
                 "slotIndex": 1,
-                "equipmentCode": "wpn_dd_127mm_twin_mk2"
+                "equipmentCode": "wpn_dd_127mm/50_type3_twin"
               }
             ]
           }
@@ -159,7 +159,7 @@
     "defaultEquipmentSlots": [
       {
         "slotIndex": 0,
-        "equipmentCode": "wpn_dd_127mm_twin"
+        "equipmentCode": "wpn_dd_127mm/50_type3_twin"
       },
       {
         "slotIndex": 1,
@@ -233,7 +233,7 @@
     "defaultEquipmentSlots": [
       {
         "slotIndex": 0,
-        "equipmentCode": "wpn_dd_127mm_twin"
+        "equipmentCode": "wpn_dd_127mm/50_type3_twin"
       }
     ],
     "tiers": [
@@ -278,7 +278,7 @@
         "defaultEquipmentSlots": [
           {
             "slotIndex": 0,
-            "equipmentCode": "wpn_dd_127mm_twin_mk2"
+            "equipmentCode": "wpn_dd_127mm/50_type3_twin"
           },
           {
             "slotIndex": 1,

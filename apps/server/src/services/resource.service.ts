@@ -27,19 +27,36 @@ interface CapCalculationParams {
     playerLevel: number;
     warehouseLevel: number;
 }
+
+interface ResourceCheckResult {
+    hasEnough: boolean;
+    missing: Partial<Record<ResourceType, number>>;
+}
+
 export class ResourceService {
-    public async hasEnoughResources(requiredResources: Partial<Record<ResourceType, number>>, userId: number, tx?: any): Promise<boolean>{
-        const client =tx ?? db;
+    public async hasEnoughResources(requiredResources: Partial<Record<ResourceType, number>>, userId: number, tx?: any): Promise<ResourceCheckResult>{
+        const client = tx ?? db;
         const playerResources = await ResourceService.getPlayerResources(userId, client);
-        console.log(playerResources)
+
+        const missing: Partial<Record<ResourceType, number>> = {};
+        let hasEnough = true;
+
         for (const [resource, cost] of Object.entries(requiredResources)) {
+            if (cost == null || cost <= 0) continue;
+
             const resKey = resource as ResourceType;
             const available = playerResources[resKey] ?? 0;
-            if (available < (cost ?? 0)) {
-                return false;
+
+            if (available < cost) {
+                hasEnough = false;
+                missing[resKey] = cost - available;
             }
         }
-        return true;
+
+        return {
+            hasEnough,
+            missing,
+        };
     }
 
 

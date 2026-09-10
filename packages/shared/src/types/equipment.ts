@@ -59,7 +59,7 @@ export const EQUIPMENT_TAG = [
 
 const aircraftTagSet = new Set<string>(AIRCRAFT_TAGS);
 
-export const isAircraftEquipment = (slot: FlattenedEquipmentSlot | null): boolean => {
+export const isAircraftEquipment = (slot?: FlattenedEquipmentSlot | null): boolean => {
     if (!slot?.template?.type) return false;
     return aircraftTagSet.has(slot.template.type);
 };

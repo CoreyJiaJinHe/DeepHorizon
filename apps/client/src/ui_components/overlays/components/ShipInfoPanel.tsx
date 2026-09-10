@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import styles from './ShipInfoPanel.module.css'
-import { type PlayerRosterEntry, RANGE_OPTIONS, SHIP_STAT_MATRIX, SPEED_OPTIONS } from '@deephorizon/shared'
+import { isAircraftEquipment, type PlayerRosterEntry, RANGE_OPTIONS, SHIP_STAT_MATRIX, SPEED_OPTIONS} from '@deephorizon/shared'
 import { StarRating } from './StarRatingComponent'
 import { HealthBar } from './HealthBarComponent'
 import React from 'react'
@@ -112,7 +112,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
         setEffectiveRange(highestRange);
     }, [shipData]);
 
-
+    
     return (
         <div style={{
             zIndex: '1001',
@@ -203,6 +203,11 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                     {Array.from({ length: 6 }).map((_, index) => {
                         const slot = shipData?.equipment?.find((s: any) => s.slotIndex === index);
                         const isUnlockedSlot = index < (shipData?.slotCount ?? 0);
+
+                        
+                        // Determine if plane allocation controls should render for this slot
+                        const hasAircraft = isAircraftEquipment(slot);
+
                         return (
                             <EquipmentSlot
                                 key={index}
@@ -210,7 +215,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
 
                                 isSlotUsable={isUnlockedSlot}
                                 isClickable={false}
-                                showPlaneAllocation={true}
+                                showPlaneAllocation={hasAircraft}
                                 onSlotClick={() => {
                                     console.log(`Clicked slot index ${index}`);
                                 }}

@@ -56,9 +56,14 @@ export const EquipmentSlot: React.FC<EquipmentSlotProps> = ({
                     cursor: isClickable ? 'pointer' : 'default',
                 }}
             >
-                {showPlaneAllocation && (
-                    <span style={{ fontSize: '0.85rem', minWidth: '20px', textAlign: 'right' }} />
-                )}
+                {/* Reserved plane allocation space */}
+                <span style={{ 
+                    fontSize: '0.85rem', 
+                    minWidth: '20px', 
+                    textAlign: 'right',
+                    visibility: 'hidden' 
+                }} />
+
                 <div className={'IconContainer'} style={{ width: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <div style={{ width: '12px', height: '12px', backgroundColor: 'transparent', borderRadius: '2px' }} />
                 </div>
@@ -73,7 +78,7 @@ export const EquipmentSlot: React.FC<EquipmentSlotProps> = ({
     const truncatedName = rawName.length > truncateThreshold ? `${rawName.substring(0, truncateThreshold)}...` : rawName;
     const upgradeLevel = equipmentData.upgradeLevel;
     const showUpgrade = upgradeLevel != null && upgradeLevel !== 1;
-    const showPlanes = showPlaneAllocation && equipmentData.planesAllocated != null && equipmentData.planesAllocated > 0;
+    const isInteractivePlaneSlot = showPlaneAllocation && Boolean(modifyPlaneAllocationCallback);
     const isItemLocked = equipmentData.isLocked ?? false;
 
     return (
@@ -93,30 +98,28 @@ export const EquipmentSlot: React.FC<EquipmentSlotProps> = ({
                 cursor: isClickable ? 'pointer' : 'default',
             }}
         >
-            {/* Plane Allocation (if enabled and applicable) */}
-            {showPlaneAllocation && (
-                <span 
-                    onClick={(e) => {
-                        // Only trigger if planes are allocated AND the callback was provided
-                        if (showPlanes && modifyPlaneAllocationCallback) {
-                            e.stopPropagation(); // Prevents triggering onSlotClick
-                            modifyPlaneAllocationCallback();
-                        }
-                    }}
-                    style={{ 
-                        fontSize: '0.85rem', 
-                        minWidth: '20px', 
-                        textAlign: 'right', 
-                        // Highlight color, underline, and pointer only if it's clickable
-                        color: (showPlanes && modifyPlaneAllocationCallback) ? 'var(--color-airplane-highlight, lightblue)' : '#cbd5e1', 
-                        fontWeight: 500,
-                        cursor: (showPlanes && modifyPlaneAllocationCallback) ? 'pointer' : 'inherit',
-                        textDecoration: (showPlanes && modifyPlaneAllocationCallback) ? 'underline' : 'none',
-                    }}
-                >
-                    {showPlanes ? equipmentData.planesAllocated : ''}
-                </span>
-            )}
+            {/* Plane Allocation Placeholder (Always renders to preserve column alignment) */}
+            <span 
+                onClick={(e) => {
+                    console.log("Attempting aircraft allocation callback", isInteractivePlaneSlot)
+                    if (isInteractivePlaneSlot) {
+                        e.stopPropagation();
+                        modifyPlaneAllocationCallback!();
+                    }
+                }}
+                style={{ 
+                    fontSize: '0.85rem', 
+                    minWidth: '20px', 
+                    textAlign: 'right',
+                    color: isInteractivePlaneSlot ? 'var(--color-airplane-highlight, lightblue)' : '#cbd5e1', 
+                    fontWeight: 500,
+                    cursor: isInteractivePlaneSlot ? 'pointer' : 'inherit',
+                    textDecoration: isInteractivePlaneSlot ? 'underline' : 'none',
+                    visibility: showPlaneAllocation ? 'visible' : 'hidden'
+                }}
+            >
+                {equipmentData.planesAllocated ?? 0}
+            </span>
 
             {/* Img / Icon Slot */}
             <div className={'IconContainer'} style={{ width: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>

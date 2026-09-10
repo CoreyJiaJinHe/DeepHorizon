@@ -117,7 +117,7 @@ export class ShipCraftService {
             }
 
             // 2. Check for required resources
-            const hasEnough = await this.playerResourceService.hasEnoughResources(
+            const { hasEnough, missing } = await this.playerResourceService.hasEnoughResources(
                 { instant_construction: 1 },
                 userId,
                 tx

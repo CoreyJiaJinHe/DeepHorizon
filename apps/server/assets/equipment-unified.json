@@ -1,9 +1,7 @@
 [
   {
-    "groupCode": "wpn_dd_127mm",
+    "groupCode": "wpn_dd_127mm/50_type3",
     "type": "main_gun_small",
-    "behaviorKey": "none",
-    "range": "short",
     "serviceYear": 1928,
     "nationality": "Japan",
     "items": [
@@ -18,9 +16,9 @@
           "aa": 1
         },
         "recipeCosts": {
-          "fuel": 100,
-          "ammo": 150,
-          "steel": 200,
+          "fuel": 10,
+          "ammo": 15,
+          "steel": 20,
           "bauxite": 0
         },
         "upgradeTiers": [
@@ -40,41 +38,138 @@
               "firepower": 1
             }
           }
-        ]
+        ],
+        "fodderCosts": []
       },
       {
-        "code": "twin_mk2",
-        "name": "12.7cm Twin Gun Mount Mk2",
-        "description": "Advanced tracking anti-air dual purpose variant.",
-        "rarity": 3,
-        "serviceYear": 1943,
-        "isCraftable": false,
+        "code": "twin_model_a",
+        "name": "12.7cm Twin Gun Mount Model A",
+        "description": "",
+        "type": "main_gun_small",
+        "rarity": 1,
+        "isCraftable": true,
+        "isAbyssalGear": false,
+        "maxUpgradeLevel": 10,
+        "statMultiplierPerLevel": 0,
         "baseStats": {
-          "firepower": 3,
-          "aa": 3
+          "firepower": 2,
+          "aa": 1,
+          "accuracy": 0,
+          "evasion": 0
         },
-        "upgradeTiers": [
-          {
-            "fromLevel": 1,
-            "toLevel": 6,
-            "resourceCosts": {
-              "fuel": 40,
-              "steel": 60
-            }
-          }
-        ]
+        "statMilestones": [],
+        "upgradeTiers": [],
+        "recipeCosts": {
+          "fuel": 10,
+          "ammo": 15,
+          "steel": 20
+        },
+        "fodderCosts": []
+      },
+      {
+        "code": "twin_model_b",
+        "name": "12.7cm Twin Gun Mount Model B",
+        "description": "",
+        "type": "main_gun_small",
+        "rarity": 1,
+        "isCraftable": true,
+        "isAbyssalGear": false,
+        "maxUpgradeLevel": 10,
+        "statMultiplierPerLevel": 0,
+        "baseStats": {
+          "aa": 2,
+          "firepower": 2
+        },
+        "statMilestones": [],
+        "upgradeTiers": [],
+        "recipeCosts": {
+          "fuel": 10,
+          "ammo": 15,
+          "steel": 20
+        },
+        "fodderCosts": []
+      },
+      {
+        "code": "twin_model_c",
+        "name": "12.7cm Twin Gun Mount Model C",
+        "description": "",
+        "type": "main_gun_small",
+        "rarity": 1,
+        "isCraftable": true,
+        "isAbyssalGear": false,
+        "maxUpgradeLevel": 10,
+        "statMultiplierPerLevel": 0,
+        "baseStats": {
+          "firepower": 2,
+          "evasion": 1
+        },
+        "statMilestones": [],
+        "upgradeTiers": [],
+        "recipeCosts": {
+          "fuel": 10,
+          "ammo": 15,
+          "steel": 20
+        },
+        "fodderCosts": []
+      },
+      {
+        "code": "twin_model_d",
+        "name": "12.7cm Twin Gun Mount Model D",
+        "description": "",
+        "type": "main_gun_small",
+        "rarity": 1,
+        "isCraftable": true,
+        "isAbyssalGear": false,
+        "maxUpgradeLevel": 10,
+        "statMultiplierPerLevel": 0,
+        "baseStats": {
+          "aa": 2,
+          "firepower": 2,
+          "accuracy": 1
+        },
+        "statMilestones": [],
+        "upgradeTiers": [],
+        "recipeCosts": {
+          "fuel": 10,
+          "ammo": 15,
+          "steel": 20
+        },
+        "fodderCosts": []
       }
     ],
+    "range": "short",
     "evolutionLinks": [
       {
-        "from": "wpn_dd_127mm_twin",
-        "to": "wpn_dd_127mm_twin_mk2",
-        "fodderCosts": [
-          {
-            "fodderEquipmentTemplateCode": "wpn_dd_127mm_twin",
-            "quantity": 1
-          }
-        ]
+        "from": "wpn_dd_127mm/50_type3_twin",
+        "to": "wpn_dd_127mm/50_type3_twin_model_a",
+        "resourceCosts": {
+          "development_material": 1,
+          "improvement_material": 1
+        }
+      },
+      {
+        "from": "wpn_dd_127mm/50_type3_twin",
+        "to": "wpn_dd_127mm/50_type3_twin_model_b",
+        "resourceCosts": {
+          "development_material": 1,
+          "improvement_material": 1
+        }
+      },
+      {
+        "from": "wpn_dd_127mm/50_type3_twin",
+        "to": "wpn_dd_127mm/50_type3_twin_model_c",
+        "resourceCosts": {
+          "improvement_material": 1,
+          "development_material": 1
+        }
+      },
+      {
+        "from": "wpn_dd_127mm/50_type3_twin",
+        "to": "wpn_dd_127mm/50_type3_twin_model_d",
+        "resourceCosts": {
+          "development_material": 1,
+          "improvement_material": 1
+        }
       }
     ]
   },
