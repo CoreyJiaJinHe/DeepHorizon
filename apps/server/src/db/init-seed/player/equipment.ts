@@ -10,13 +10,13 @@ import { eq, and } from "drizzle-orm"
 
 export async function seedPlayerEquipment() {
     const seededUser = await seedUsers();
-    const targetCode = "wpn_dd_127mm_twin";
+    const targetCode = "wpn_dd_127mm/50_type3_twin";
     // 1. Fetch the equipment template first so we can pinpoint the exact item
     const twinGun = await db.query.equipmentTemplates.findFirst({
         where: eq(equipmentTemplates.code, targetCode),
     });
     if (!twinGun) {
-        throw new Error("Seed equipment template missing: wpn_dd_127mm_twin");
+        throw new Error("Seed equipment template missing: wpn_dd_127mm/50_type3_twin");
     }
 
     // 2. Query for this SPECIFIC combination instead of just any equipment the user has

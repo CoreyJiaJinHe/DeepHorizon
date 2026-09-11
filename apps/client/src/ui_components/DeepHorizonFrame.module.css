@@ -50,12 +50,19 @@
   align-items: center;
   padding: 6px 20px;
   background: var(--bg-sub-bar);
+
+  
+  /* Prevent any vertical wrapping across child blocks */
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .profileMeta {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-shrink: 0; /* Prevents user identity info from being crushed */
 }
 
 .username { 
@@ -75,6 +82,7 @@
   display: flex;
   align-items: center;
   gap: 20px; /* Adjust spacing between the materials list and the logout button */
+    min-width: 0;   /* CRITICAL for flexbox text truncation */
 }
 
 .metaPlaceholders {

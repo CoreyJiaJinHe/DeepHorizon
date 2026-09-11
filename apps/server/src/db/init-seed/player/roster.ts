@@ -9,16 +9,7 @@ import {
 } from "../../schema";
 import { db } from "../../client"
 import { eq, max } from "drizzle-orm"
-
-
-export async function calculateHighestPlayerShipID(playerID: number) {
-    const highestShip = await db.select({ currentMax: max(rosterEntries.playerShipId) })
-        .from(rosterEntries)
-        .where(eq(rosterEntries.userId, playerID))
-
-    const nextPlayerShipID = (highestShip[0]?.currentMax ?? 0) + 1;
-    return nextPlayerShipID
-}
+import { calculateHighestPlayerShipID } from "../../../utils/calculateHighestPlayerShipId";
 
 
 export async function seedPlayerRoster() {

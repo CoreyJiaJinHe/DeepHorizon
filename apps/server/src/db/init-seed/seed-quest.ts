@@ -253,7 +253,7 @@ export async function seedQuestRewards() {
 
     const fubukiTemplate = await getShipTemplateByCodeName("japan_fubuki_1927_base")
 
-    const twinGun = await getEquipmentTemplate("wpn_dd_127mm_twin")
+    const twinGun = await getEquipmentTemplate("wpn_dd_127mm/50_type3_twin")
 
     await db.insert(questRewards).values([
         {

@@ -240,7 +240,7 @@ export const ShipCardRow: React.FC<ShipCardRowProps> = ({
     const hasLockedEquipment = equipmentList.some((item) => item.isLocked);
 
     // Lock if disabled flag is explicitly set, OR if ship/gear locked (unless ignoreLock bypasses locks)
-    const isProtected = isDisabled || (!ignoreLock && (shipData.isLocked || hasLockedEquipment)) || (shipData.assignedFleetNumber != undefined);
+    const isProtected = isDisabled || (!ignoreLock && (shipData.isLocked || hasLockedEquipment)); //|| (shipData.assignedFleetNumber != undefined);
 
 
     // 2. Convert keys to abbreviated versions
@@ -249,7 +249,7 @@ export const ShipCardRow: React.FC<ShipCardRowProps> = ({
         shipType: SHIP_TYPE_MAP[shipData.shipType] || shipData.shipType || '??',
         nationality: NATIONALITY_MAP[shipData.nationality] || shipData.nationality || 'UNK',
     };
-    console.log(shipData)
+    // console.log(shipData)
     const handleClick = () => {
         if (!isProtected) {
             onClick(shipData);

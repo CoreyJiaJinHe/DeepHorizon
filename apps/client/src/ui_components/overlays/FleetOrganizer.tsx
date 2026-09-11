@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { PlayerRoster, PlayerRosterEntry } from '@deephorizon/shared';
+import type { PlayerRoster, PlayerRosterEntry, } from '@deephorizon/shared';
 import { ShipRosterTable } from './components/ShipRosterTable';
 import { ShipInfoPanel } from './components/ShipInfoPanel';
 import { ShipInfoPanelExtended } from './components/ShipInfoPanelExtended';
@@ -288,6 +288,38 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
         clearFleetMutation.mutate(payload);
     };
 
+    // Handler for dragging a ship from one slot to another
+    const handleSwapSlots = (fromSlotIndex: number, toSlotIndex: number) => {
+        const movingShip = normalizedSlots[fromSlotIndex];
+        if (!movingShip) return;
+
+        const payload = {
+            targetFleetId: activeFleet?.id ?? null,
+            targetFleetNumber: currentFleetIndex + 1,
+            movingShipId: movingShip.playerShipId,
+            fromSlotIndex,
+            toSlotIndex,
+        };
+
+        modifyFleetMutation.mutate(payload);
+    };
+
+    // Handler for dropping a ship outside valid slots (Unequip/Remove)
+    const handleRemoveShip = (slotIndex: number) => {
+        if (!activeFleet?.id) return;
+
+        // Prevent removing Fleet 1's last flagship if it's the sole remaining ship
+        if (currentFleetIndex === 0 && isFleet1SingleShip) {
+            setErrorMsg('Cannot remove the last flagship from Fleet 1.');
+            return;
+        }
+
+        clearFleetMutation.mutate({
+            targetFleetId: activeFleet.id,
+            slotIndices: [slotIndex],
+        });
+    };
+
     const handleRenameFleet = async () => {
         const originalName = activeFleet?.name || `Fleet ${currentFleetIndex + 1}`;
 
@@ -371,7 +403,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
 
             // Extract the ship ID whether the slot holds a full object or just an object reference containing an ID
             const shipId = typeof slotEntry === 'object' && 'playerShipId' in slotEntry
-                ? slotEntry.playerShipId 
+                ? slotEntry.playerShipId
                 : (typeof slotEntry === 'number' ? slotEntry : null);
 
             if (shipId === null) return null;
@@ -419,19 +451,59 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     if (targetSlotOccupant?.playerShipId) {
         disabledShipIds.push(targetSlotOccupant.playerShipId);
     }
+    
+    // Helper to check if a ship violates the two-way swap rules
+    const causesDuplicate = (candidateShip: { playerShipId: number; originalShipCode?: string }, candidateFleet?: any, candidateSlotIndex?: number) => {
+        const candidateCode = candidateShip.originalShipCode;
+        const isAlreadyInActiveFleet = activeFleetShipIds.has(candidateShip.playerShipId);
 
+        // Check 1: Active Fleet duplicate check (skip if already inside active fleet)
+        if (!isAlreadyInActiveFleet && candidateCode && activeFleetOriginalCodes.has(candidateCode)) {
+            return true; // Would cause duplicate in active fleet
+        }
+
+        // Check 2: Remote Fleet duplicate check (only applies if swapping from another fleet and we have an evicted occupant)
+        if (candidateFleet && targetSlotOccupant && candidateCode) {
+            const evictedCode = targetSlotOccupant.originalShipCode;
+            if (evictedCode) {
+                // Check if remote fleet has the evicted code *outside* of the candidate's slot
+                const hasRemoteDuplicate = candidateFleet.slots.some((slot: any, idx: number) => {
+                    if (!slot) return false;
+                    if (idx === candidateSlotIndex) return false; // Skip the slot being vacated
+                    return slot.originalShipCode === evictedCode;
+                });
+
+                // If remote fleet would get a duplicate, it's only allowed if the candidate ship itself was holding that exact code
+                if (hasRemoteDuplicate && candidateCode !== evictedCode) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    };
     // Rule C: Disable BENCH / UNASSIGNED ships that share a code with active fleet members
     playerRoster.forEach((ship) => {
-        const isAlreadyInActiveFleet = activeFleetShipIds.has(ship.playerShipId);
-
-        // Skip duplicate check for ships already in the active fleet to permit intra-fleet swaps
-        if (!isAlreadyInActiveFleet) {
-            if (ship.originalShipCode && activeFleetOriginalCodes.has(ship.originalShipCode)) {
-                disabledShipIds.push(ship.playerShipId);
-            }
+        if (causesDuplicate(ship)) {
+            disabledShipIds.push(ship.playerShipId);
         }
     });
 
+    // Rule D: Disable SHIPS IN OTHER FLEETS that violate duplication rules in either direction
+    fleets.forEach((fleet) => {
+        if (fleet.id === activeFleet.id) return;
+
+        fleet?.slots?.forEach((slot, slotIndex) => {
+            if (!slot) return;
+            const shipData = { playerShipId: Number(slot.playerShipId), originalShipCode: slot.originalShipCode };
+
+            if (causesDuplicate(shipData, fleet, slotIndex)) {
+                disabledShipIds.push(shipData.playerShipId);
+            }
+        });
+    });
+
+    console.log("disabledShipIds", disabledShipIds)
     const isActionPending =
         modifyFleetMutation.isPending || clearFleetMutation.isPending || renameFleetMutation.isPending;
 
@@ -441,263 +513,379 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
 
     return (
         <>
-            <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                width: '100%',
-                height: '100%',
-                minHeight: 0, // Prevents flex container from overflowing parent
-                overflow: 'hidden',
-                padding: '16px',
-                boxSizing: 'border-box',
-                opacity: isActionPending ? 0.7 : 1,
-                pointerEvents: isActionPending ? 'none' : 'auto',
-                transition: 'opacity 0.2s ease',
-            }}
-            >
-                <h2
-                    style={{
-                        fontSize: '1.25rem',
-                        fontWeight: '700',
-                        padding: '0.5rem 0',
-                        flexShrink: '0',
-                        color: 'var(--color-text, #0f172a)',
-                    }}
+            <DndProvider backend={HTML5Backend}>
+                <div style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    width: '100%',
+                    height: '100%',
+                    minHeight: 0, // Prevents flex container from overflowing parent
+                    overflow: 'hidden',
+                    padding: '16px',
+                    boxSizing: 'border-box',
+                    opacity: isActionPending ? 0.7 : 1,
+                    pointerEvents: isActionPending ? 'none' : 'auto',
+                    transition: 'opacity 0.2s ease',
+                }}
                 >
-                    Fleet Organizer
-                </h2>
-
-                {(errorMsg || fetchError) && (
-                    <div
+                    <h2
                         style={{
-                            padding: '6px 12px',
-                            backgroundColor: '#fef2f2',
-                            color: '#ef4444',
-                            borderRadius: '4px',
-                            marginBottom: '8px',
-                            fontSize: '0.9rem',
+                            fontSize: '1.25rem',
+                            fontWeight: '700',
+                            padding: '0.5rem 0',
+                            flexShrink: '0',
+                            color: 'var(--color-text, #0f172a)',
                         }}
                     >
-                        {errorMsg || (fetchError as Error)?.message}
-                    </div>
-                )}
+                        Fleet Organizer
+                    </h2>
 
-                {/* Header Control Bar */}
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        width: '100%',
-                        maxWidth: '800px',
-                        gap: '16px',
-                        margin: '8px 0',
-                        flexShrink: 0,
-                    }}
-                >
-                    {/* Horizontal Radial Fleet Wheel Selector */}
-                    <HorizontalFleetSelectorWheel
-                        selectedFleet={currentFleetIndex + 1}
-                        unlockedCount={unlockedFleetCount}
-                        onSelectFleet={(fleetNum) => setCurrentFleetIndex(fleetNum - 1)}
-                    />
+                    {(errorMsg || fetchError) && (
+                        <div
+                            style={{
+                                padding: '6px 12px',
+                                backgroundColor: '#fef2f2',
+                                color: '#ef4444',
+                                borderRadius: '4px',
+                                marginBottom: '8px',
+                                fontSize: '0.9rem',
+                            }}
+                        >
+                            {errorMsg || (fetchError as Error)?.message}
+                        </div>
+                    )}
 
-                    {/* Clear All Ships Button */}
-                    <button
-                        onClick={handleClearAllShips}
-                        disabled={isActionPending}
-                        style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#ef4444',
-                            fontWeight: '600',
-                            fontSize: '0.9rem',
-                            cursor: 'pointer',
-                            padding: '6px 12px',
-                            transition: 'opacity 0.2s ease',
-                        }}
-                    >
-                        Clear All Ships
-                    </button>
-
-                    {/* Fleet Name Input & Rename Button Group */}
+                    {/* Header Control Bar */}
                     <div
                         style={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: '8px',
+                            justifyContent: 'space-between',
+                            width: '100%',
+                            maxWidth: '800px',
+                            gap: '16px',
+                            margin: '8px 0',
+                            flexShrink: 0,
                         }}
                     >
-                        <label
-                            htmlFor="fleet-name-input"
-                            style={{
-                                fontSize: '1.5rem',
-                                fontWeight: '600',
-                                color: '#475569',
-                            }}
-                        >
-                            Name:
-                        </label>
-                        <input
-                            id="fleet-name-input"
-                            type="text"
-                            value={fleetNameInput}
-                            onChange={(e) => {
-                                setFleetNameInput(e.target.value);
-                                if (renameFailed) setRenameFailed(false);
-                            }}
-                            style={{
-                                padding: '6px 10px',
-                                fontSize: '1.5rem',
-                                borderRadius: '4px',
-                                border: renameFailed ? '2px solid #ef4444' : '1px solid #cbd5e1',
-                                outline: 'none',
-                                width: '140px',
-                                backgroundColor: renameFailed ? '#fef2f2' : '#ffffff',
-                                transition: 'border-color 0.2s ease, background-color 0.2s ease',
-                            }}
+                        {/* Horizontal Radial Fleet Wheel Selector */}
+                        <HorizontalFleetSelectorWheel
+                            selectedFleet={currentFleetIndex + 1}
+                            unlockedCount={unlockedFleetCount}
+                            onSelectFleet={(fleetNum) => setCurrentFleetIndex(fleetNum - 1)}
                         />
+
+                        {/* Clear All Ships Button */}
                         <button
-                            onClick={handleRenameFleet}
+                            onClick={handleClearAllShips}
                             disabled={isActionPending}
                             style={{
-                                padding: '6px 12px',
-                                fontSize: '1.5rem',
-                                fontWeight: '600',
-                                backgroundColor: '#3b82f6',
-                                color: '#ffffff',
+                                background: 'transparent',
                                 border: 'none',
-                                borderRadius: '4px',
+                                color: '#ef4444',
+                                fontWeight: '600',
+                                fontSize: '0.9rem',
                                 cursor: 'pointer',
+                                padding: '6px 12px',
+                                transition: 'opacity 0.2s ease',
                             }}
                         >
-                            Save
+                            Clear All Ships
                         </button>
+
+                        {/* Fleet Name Input & Rename Button Group */}
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                            }}
+                        >
+                            <label
+                                htmlFor="fleet-name-input"
+                                style={{
+                                    fontSize: '1.5rem',
+                                    fontWeight: '600',
+                                    color: '#475569',
+                                }}
+                            >
+                                Name:
+                            </label>
+                            <input
+                                id="fleet-name-input"
+                                type="text"
+                                value={fleetNameInput}
+                                onChange={(e) => {
+                                    setFleetNameInput(e.target.value);
+                                    if (renameFailed) setRenameFailed(false);
+                                }}
+                                style={{
+                                    padding: '6px 10px',
+                                    fontSize: '1.5rem',
+                                    borderRadius: '4px',
+                                    border: renameFailed ? '2px solid #ef4444' : '1px solid #cbd5e1',
+                                    outline: 'none',
+                                    width: '140px',
+                                    backgroundColor: renameFailed ? '#fef2f2' : '#ffffff',
+                                    transition: 'border-color 0.2s ease, background-color 0.2s ease',
+                                }}
+                            />
+                            <button
+                                onClick={handleRenameFleet}
+                                disabled={isActionPending}
+                                style={{
+                                    padding: '6px 12px',
+                                    fontSize: '1.5rem',
+                                    fontWeight: '600',
+                                    backgroundColor: '#3b82f6',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    borderRadius: '4px',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Save
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* 2 Columns x 3 Rows Grid taking up remaining vertical and full horizontal space */}
+                    <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(2, 1fr)',
+                        gridTemplateRows: 'repeat(3, 1fr)', // Distributes height equally across all 3 rows
+                        gap: '16px',
+                        width: '100%',
+                        flex: 1, // Expands grid vertically to fill all available space
+                        minHeight: 0, // Critical for grid items to shrink/grow inside flex container
+                        marginTop: '16px',
+                    }}
+                    >
+                        {(() => {
+                            const firstEmptyIndex = normalizedSlots.findIndex((slot) => slot === null);
+
+                            return normalizedSlots.map((shipData, index) => (
+                                <DraggableFleetShipCard
+                                    key={shipData?.playerShipId ?? `empty-slot-${index}`}
+                                    shipData={shipData}
+                                    slotIndex={index}
+                                    isFirstEmptySlot={index === firstEmptyIndex}
+                                    InfoFunctionCallback={() => handleSelectShip(shipData)}
+                                    onSwapClick={() => handleSwapClick(index)}
+                                    onSwapSlots={handleSwapSlots}
+                                    onRemoveShip={handleRemoveShip}
+                                />
+                            ));
+                        })()}
                     </div>
                 </div>
 
-                {/* 2 Columns x 3 Rows Grid taking up remaining vertical and full horizontal space */}
-                <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(2, 1fr)',
-                    gridTemplateRows: 'repeat(3, 1fr)', // Distributes height equally across all 3 rows
-                    gap: '16px',
-                    width: '100%',
-                    flex: 1, // Expands grid vertically to fill all available space
-                    minHeight: 0, // Critical for grid items to shrink/grow inside flex container
-                    marginTop: '16px',
-                }}
-                >
-                    {(() => {
-                        const firstEmptyIndex = normalizedSlots.findIndex((slot) => slot === null);
-
-                        return normalizedSlots.map((shipData, index) => (
-                            <FleetOrganizerShipCard
-                                key={shipData?.id ?? `empty-slot-${index}`}
-                                shipData={shipData}
-                                slotIndex={index}
-                                isFirstEmptySlot={index === firstEmptyIndex} // <--- Pass true only for the first null slot
-                                InfoFunctionCallback={() => handleSelectShip(shipData)}
-                                onSwapClick={() => handleSwapClick(index)}
-                            />
-                        ));
-                    })()}
-                </div>
-            </div>
-
-            <div
-                className="closable-overlay"
-                onClick={() => {
-                    setIsShipSelectionPanelOpen(false);
-                    setIsShipInfoPanelOpen(false);
-                }} // Optional: click backdrop to close
-                style={{
-                    position: 'fixed',
-                    inset: '0',
-                    width: '100%',
-                    height: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    zIndex: 1000,
-                    margin: 0,
-                    padding: 0,
-                    boxSizing: 'border-box',
-                    // Smoothly fade backdrop in/out alongside the panel
-                    opacity: isShipSelectionPanelOpen ? 1 : 0,
-                    pointerEvents: isShipSelectionPanelOpen ? 'auto' : 'none',
-                    transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                }}
-            >
                 <div
-                    onClick={(e) => e.stopPropagation()} // Prevent backdrop click from closing when clicking inside panel
+                    className="closable-overlay"
+                    onClick={() => {
+                        setIsShipSelectionPanelOpen(false);
+                        setIsShipInfoPanelOpen(false);
+                    }} // Optional: click backdrop to close
                     style={{
                         position: 'fixed',
-                        top: '0',
-                        bottom: '0',
-                        right: '0',
-                        width: 'max-content' /* Increased canvas size width */,
+                        inset: '0',
+                        width: '100%',
+                        height: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 1000,
+                        margin: 0,
+                        padding: 0,
                         boxSizing: 'border-box',
-
-                        background: 'var(--bg-overlay)',
-                        borderLeft: '1px solid var(--border-color)',
-                        boxShadow: '-10px 0 40px rgba(0, 0, 0, 0.35)',
-
-                        /* Slide out transition mechanics requiring the panel to stay mounted */
-                        transform: isShipSelectionPanelOpen ? 'translateX(0)' : 'translateX(100%)',
-                        transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                        zIndex: '1000',
+                        // Smoothly fade backdrop in/out alongside the panel
+                        opacity: isShipSelectionPanelOpen ? 1 : 0,
+                        pointerEvents: isShipSelectionPanelOpen ? 'auto' : 'none',
+                        transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
                     }}
                 >
-                    <ShipRosterTable
-                        roster={playerRoster}
-                        enableSelection={false} // Hides checkboxes and select column header
-                        ignoreLock={true} // Allows clicking locked ships to inspect them
-                        disabledShipIds={disabledShipIds} // <--- Prevent clicking the last Fleet 1 flagship
-                        onShipClick={(ship) => handleOpenInfoShipPanel(ship)}
-                    />
+                    <div
+                        onClick={(e) => e.stopPropagation()} // Prevent backdrop click from closing when clicking inside panel
+                        style={{
+                            position: 'fixed',
+                            top: '0',
+                            bottom: '0',
+                            right: '0',
+                            width: 'max-content' /* Increased canvas size width */,
+                            boxSizing: 'border-box',
+
+                            background: 'var(--bg-overlay)',
+                            borderLeft: '1px solid var(--border-color)',
+                            boxShadow: '-10px 0 40px rgba(0, 0, 0, 0.35)',
+
+                            /* Slide out transition mechanics requiring the panel to stay mounted */
+                            transform: isShipSelectionPanelOpen ? 'translateX(0)' : 'translateX(100%)',
+                            transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+                            zIndex: '1000',
+                        }}
+                    >
+                        <ShipRosterTable
+                            roster={playerRoster}
+                            enableSelection={false} // Hides checkboxes and select column header
+                            ignoreLock={true} // Allows clicking locked ships to inspect them
+                            disabledShipIds={disabledShipIds} // <--- Prevent clicking the last Fleet 1 flagship
+                            onShipClick={(ship) => handleOpenInfoShipPanel(ship)}
+                        />
+                    </div>
+
+                    <div
+                        onClick={(e) => {
+                            e.stopPropagation(); // Stops event from reaching Backdrop 1
+                            handleCloseShipInfoPanel(); // Closes ONLY ShipInfoPanel
+                        }}
+                        style={{
+                            position: 'fixed',
+                            inset: '0',
+                            zIndex: 1001,
+                            transform: isShipInfoPanelOpen ? 'translateX(0)' : 'translateX(100%)',
+                            transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+                        }}
+                    >
+                        {activeOverlayShip != null && (
+                            <ShipInfoPanel
+                                shipData={activeOverlayShip}
+                                modifyFleetCallback={handleFleetModification}
+                            />
+                        )}
+                    </div>
                 </div>
 
                 <div
                     onClick={(e) => {
                         e.stopPropagation(); // Stops event from reaching Backdrop 1
-                        handleCloseShipInfoPanel(); // Closes ONLY ShipInfoPanel
+                        handleCloseShipInfoPanelExtended(); // Closes ONLY ShipInfoPanel
                     }}
                     style={{
                         position: 'fixed',
                         inset: '0',
-                        zIndex: 1001,
-                        transform: isShipInfoPanelOpen ? 'translateX(0)' : 'translateX(100%)',
+                        zIndex: 1002,
+                        pointerEvents: isShipInfoPanelExtendedOpen ? 'auto' : 'none',
+                        transform: isShipInfoPanelExtendedOpen ? 'translateX(0)' : 'translateX(100%)',
                         transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
                     }}
                 >
-                    {activeOverlayShip != null && (
-                        <ShipInfoPanel
-                            shipData={activeOverlayShip}
-                            modifyFleetCallback={handleFleetModification}
-                        />
-                    )}
+                    {activeOverlayShip != null && <ShipInfoPanelExtended shipData={activeOverlayShip} />}
                 </div>
-            </div>
-
-            <div
-                onClick={(e) => {
-                    e.stopPropagation(); // Stops event from reaching Backdrop 1
-                    handleCloseShipInfoPanelExtended(); // Closes ONLY ShipInfoPanel
-                }}
-                style={{
-                    position: 'fixed',
-                    inset: '0',
-                    zIndex: 1002,
-                    pointerEvents: isShipInfoPanelExtendedOpen ? 'auto' : 'none',
-                    transform: isShipInfoPanelExtendedOpen ? 'translateX(0)' : 'translateX(100%)',
-                    transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                }}
-            >
-                {activeOverlayShip != null && <ShipInfoPanelExtended shipData={activeOverlayShip} />}
-            </div>
+            </DndProvider>
         </>
+    );
+};
+
+
+import { useDrop, useDrag, DndProvider } from 'react-dnd';
+
+export const ItemTypes = {
+    FLEET_SHIP_SLOT: 'FLEET_SHIP_SLOT',
+};
+
+interface DragItem {
+    slotIndex: number;
+    shipData: PlayerRosterEntry | null;
+}
+
+interface DraggableFleetShipCardProps {
+    slotIndex: number;
+    shipData: PlayerRosterEntry | null;
+    isFirstEmptySlot: boolean;
+    InfoFunctionCallback: () => void;
+    onSwapClick: () => void;
+    onSwapSlots: (fromSlotIndex: number, toSlotIndex: number) => void;
+    onRemoveShip: (slotIndex: number) => void;
+}
+
+export const DraggableFleetShipCard: React.FC<DraggableFleetShipCardProps> = ({
+    slotIndex,
+    shipData,
+    isFirstEmptySlot,
+    InfoFunctionCallback,
+    onSwapClick,
+    onSwapSlots,
+    onRemoveShip,
+}) => {
+    const ref = useRef<HTMLDivElement>(null);
+    const isOccupied = Boolean(shipData && shipData.playerShipId);
+
+    // 1. Drop Hook
+    const [{ isOver }, drop] = useDrop<DragItem, { handled: boolean }, { isOver: boolean }>({
+        accept: ItemTypes.FLEET_SHIP_SLOT,
+        drop: (draggedItem) => {
+            const sourceIndex = draggedItem.slotIndex;
+            const targetIndex = slotIndex;
+
+            if (sourceIndex !== targetIndex) {
+                onSwapSlots(sourceIndex, targetIndex);
+            }
+
+            return { handled: true };
+        },
+        collect: (monitor) => ({
+            isOver: monitor.isOver(),
+        }),
+    });
+
+    // 2. Drag Hook (Only valid when slot is occupied)
+    const [{ isDragging }, drag] = useDrag({
+        type: ItemTypes.FLEET_SHIP_SLOT,
+        item: (): DragItem => ({
+            slotIndex,
+            shipData,
+        }),
+        canDrag: () => isOccupied,
+        end: (item, monitor) => {
+            const dropResult = monitor.getDropResult<{ handled: boolean }>();
+
+            // Dropped outside any valid drop target -> Trigger unequip/removal
+            if (!monitor.didDrop() || !dropResult?.handled) {
+                onRemoveShip(item.slotIndex);
+            }
+        },
+        collect: (monitor) => ({
+            isDragging: monitor.isDragging(),
+        }),
+    });
+
+    // Attach drag and drop ref listeners
+    drag(drop(ref));
+    // Only connect drag handler if the slot actually contains a ship
+    if (isOccupied) {
+        drag(ref);
+    }
+
+
+    return (
+        <div
+            ref={ref}
+            style={{
+                // Critical flex and grid overrides to keep empty and filled slots uniform
+                display: 'flex',
+                flexDirection: 'column',
+                width: '100%',
+                height: '100%',
+                minWidth: 0,
+                minHeight: 0,
+
+                opacity: isDragging ? 0.35 : 1,
+                outline: isOver ? '2px dashed #3b82f6' : 'none',
+                borderRadius: '6px',
+                boxSizing: 'border-box',
+                transition: 'opacity 0.15s ease, outline 0.15s ease',
+                cursor: isOccupied ? 'grab' : 'default',
+            }}
+        >
+            <FleetOrganizerShipCard
+                shipData={shipData}
+                slotIndex={slotIndex}
+                isFirstEmptySlot={isFirstEmptySlot}
+                InfoFunctionCallback={InfoFunctionCallback}
+                onSwapClick={onSwapClick}
+            />
+        </div>
     );
 };
 
@@ -723,6 +911,7 @@ import FirepowerIcon from './components/FirepowerIcon';
 import TorpedoIcon from './components/TorpedoIcon';
 import { useEffectiveShipStats } from './components/useEffectiveShipStats';
 import { AntiAirIcon } from './components/AntiAirIcon';
+import { HTML5Backend } from 'react-dnd-html5-backend';
 
 export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
     shipData,
@@ -741,6 +930,7 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 minHeight: '140px',
+                height: '100%',
                 border: '2px dashed #cbd5e1',
                 borderRadius: '8px',
                 backgroundColor: 'rgba(241, 245, 249, 0.5)'

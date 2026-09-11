@@ -1,4 +1,4 @@
-import { eq, desc, DrizzleError } from 'drizzle-orm';
+import { eq, desc, DrizzleError, count } from 'drizzle-orm';
 import {
     users,
     playerProfiles,
@@ -9,7 +9,8 @@ import {
     facilityTypeEnum,
     activeGameSessions,
     gameSessions,
-    fleets
+    fleets,
+    rosterEntries
 } from '../db/schema';
 import { db } from '../db/client';
 import { ensureUser, syncColumnsOnConflict, seedUsers } from "../db/init-seed/seed-index";
@@ -104,10 +105,15 @@ export class PlayerService {
         console.log (accountCaps)
         const fleetSize = (accountCaps?.activeFleetBaseCapacity ?? 1) + (accountCaps?.activeFleetBonusCapacity ?? 0);
 
+        const [{ value: rosterSize }] = await db
+            .select({ value: count() })
+            .from(rosterEntries)
+            .where(eq(rosterEntries.userId, userId));
         // Combine player record with computed fleetSize
         const playerDataWithFleet = {
             ...updatedPlayer,
             fleetSize,
+            rosterSize
         };
 
         const resources = await ResourceService.getPlayerResources(userId)

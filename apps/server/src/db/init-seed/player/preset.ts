@@ -74,7 +74,7 @@ export async function seedPresets() {
     }
 
 
-    const twinGun = await getEquipmentTemplate("wpn_dd_127mm_twin")
+    const twinGun = await getEquipmentTemplate("wpn_dd_127mm/50_type3_twin")
 
     const twinGunEquipment = await getEquipmentRoster(twinGun.code, seededUser.id)
 

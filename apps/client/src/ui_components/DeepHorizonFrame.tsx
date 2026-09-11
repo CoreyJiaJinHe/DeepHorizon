@@ -16,10 +16,79 @@ import { FleetOrganizer } from './overlays/FleetOrganizer';
 
 import {RefitYard} from './overlays/RefitYard'
 
+
+
 // ============================================================================
 // REDUCER & STATE DEFINITIONS
 // ============================================================================
 type ViewType = 'home' | 'base' | 'fleet' | 'resupply' | 'refit' | 'repair' | 'build' | 'improve' | 'item';
+
+interface OverlayConfig {
+  header: string;
+  showBackButton?: boolean;
+  highPriority?: boolean;
+  render: (apiUrl: string, handleNavigation: (view: ViewType) => void) => React.ReactNode;
+}
+
+const OVERLAY_MODULES: Record<string, OverlayConfig> = {
+  fleet: {
+    header: 'FLEET ORGANIZER',
+    showBackButton: false,
+    highPriority: true,
+    render: (apiUrl, handleNav) => <FleetOrganizer apiUrl={apiUrl} onBack={() => handleNav('home')} />,
+  },
+  build: {
+    header: 'ARSENAL',
+    showBackButton: true, // Needs back button in bottom-right
+    highPriority: true,
+    render: (apiUrl, handleNav) => <AssemblyGantry apiUrl={apiUrl} onBack={() => handleNav('home')} />,
+  },
+  refit: {
+    header: 'REFIT',
+    showBackButton: false,
+    highPriority: true,
+    render: (apiUrl, handleNav) => <RefitYard apiUrl={apiUrl} onBack={() => handleNav('home')} />,
+  },
+  item: {
+    header: 'QUARTERMASTER STORAGE & INVENTORY PROFILE',
+    showBackButton: true, // Needs back button in bottom-right
+    highPriority: true,
+    render: (apiUrl, handleNav) => <InventoryShelf onBack={() => handleNav('home')} />,
+  },
+  // Default fallback panels for simple modules
+  resupply: {
+    header: 'RESUPPLY COMMAND MODULE',
+    showBackButton: false,
+    render: () => <p>Custom content for Resupply module.</p>,
+  },
+  repair: {
+    header: 'REPAIR COMMAND MODULE',
+    showBackButton: false,
+    render: () => <p>Custom content for Repair module.</p>,
+  },
+  base: {
+    header: 'BASE COMMAND MODULE',
+    showBackButton: false,
+    render: () => <p>Custom content for Base module.</p>,
+  },
+  improve: {
+    header: 'IMPROVE COMMAND MODULE',
+    showBackButton: false,
+    render: () => <p>Custom content for Improve module.</p>,
+  },
+};
+
+// Moved out of render body to prevent array allocations on window resize/state updates
+const SIDEBAR_BUTTONS: { id: ViewType; label: string }[] = [
+    { id: 'fleet', label: 'Fleet' },
+    { id: 'resupply', label: 'Resupply' },
+    { id: 'refit', label: 'Refit' },
+    { id: 'repair', label: 'Repair' },
+    { id: 'build', label: 'Build' },
+    { id: 'base', label: 'Base' },
+    { id: 'improve', label: 'Improve' },
+];
+
 
 interface UIState {
     currentView: ViewType;
@@ -63,9 +132,8 @@ interface PlayerData extends
     Partial<Record<CoreResources, number>>,
     Partial<Record<SecondaryCoreResources, number>> {
     level: number;
-
-
     fleetSize?: number;
+    rosterSize?: number;
     // Expand this interface as your backend structure grows
 }
 interface DeepHorizonFrameProps {
@@ -149,8 +217,6 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
         }
     };
 
-
-
     const { fetchInventory } = useGameInventoryData()
     // Lazy load or refresh data through Context state dynamically on navigation
     useEffect(() => {
@@ -187,6 +253,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     const [profile, setProfile] = useState({
         level: initialPlayerData?.level ?? 1,
         fleetSize: initialPlayerData?.fleetSize ?? 1,
+        rosterSize: initialPlayerData?.rosterSize ?? 0,
     });
     // Synchronize local resource state if initialPlayerData changes externally
     useEffect(() => {
@@ -194,6 +261,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
             setProfile({
                 level: initialPlayerData.level ?? 1,
                 fleetSize: initialPlayerData.fleetSize ?? 1,
+                rosterSize: initialPlayerData?.rosterSize ?? 0,
             });
             setResources((prev) => ({
                 ...prev, // Keep existing construction/material values intact!
@@ -222,24 +290,6 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
         console.log(`Launching operational mode: ${mode}`);
     };
 
-    // Easily extendable Left Sidebar button configuration array
-    const sidebarButtons: { id: ViewType; label: string }[] = [
-        { id: 'fleet', label: 'Fleet' },
-        { id: 'resupply', label: 'Resupply' },
-        { id: 'refit', label: 'Refit' },
-        { id: 'repair', label: 'Repair' },
-        { id: 'build', label: 'Build' },
-        { id: 'base', label: 'Base' },
-        { id: 'improve', label: 'Improve' },
-    ];
-
-
-
-
-
-
-
-
     const frameRef = useRef<HTMLDivElement>(null);
 
     // Track viewport scale to dynamically calculate button dimensions
@@ -262,15 +312,16 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     return (
         <div ref={frameRef} className={styles.frameContainer} data-theme={currentTheme}>
             {/* =========================================================
-          1. TOP ROW: META BAR & GAME NAVIGATION BAR
-          ========================================================= */}
+            1. TOP ROW: META BAR & GAME NAVIGATION BAR
+            ========================================================= */}
             <header className={styles.topBarArea}>
                 {/* Row A: Meta Profile Bar */}
                 <div className={styles.metaProfileBar}>
                     <div className={styles.profileMeta}>
                         <span className={styles.username}>{userName}</span>
                         <span className={styles.levelBadge}>LVL {profile.level || 1}</span>
-                        <div className={styles.metaPlaceholder}>Fleet Size: {profile.fleetSize}</div>
+                        <div className={styles.metaPlaceholder}># Fleet: {profile.fleetSize}</div>
+                        <div className={styles.metaPlaceholder}>Roster: {profile.rosterSize}</div>
                     </div>
                     <div className={styles.rightGroup}>
                         <div className={styles.metaPlaceholders}>
@@ -327,7 +378,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
             <div className={styles.mainLayoutContent}>
                 {/* Left Side Menu - Dynamically scaleable and dynamic visibility toggled*/}
                 <aside className={`${styles.leftSidebar} ${isTopOverlayOpen ? styles.sidebarHidden : ''}`}>
-                    {sidebarButtons.map((btn) => (
+                    {SIDEBAR_BUTTONS.map((btn) => (
                         <button
                             key={btn.id}
                             onClick={() => handleNavigation(btn.id)}
@@ -345,62 +396,30 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                         <h2>Main Base Viewport Layer</h2>
                         <p>This background layer remains active behind sliding command nodes.</p>
                     </div>
-
                     {/* =========================================================
-                      DYNAMIC OVERLAY ENGINE (Using our new Shell Component)
-                      ========================================================= */}
-                    {sidebarButtons.filter(b => b.id !== 'home').map((button) => (
-                        <OverlayWrapper
-                            key={button.id}
-                            isOpen={state.currentView === button.id}
-                            headerText={`${button.label.toUpperCase()} COMMAND OVERLAY MODULE`}
-                            onClose={() => handleNavigation('home')}
-                            showBackButton={false}
-                        >
-                            {/* FUTURE SPECIALIZED CONTENT GOES HERE:
-                                
-                            */}
-                            <p>Custom content specialized for the {button.label} module will load directly inside this section.</p>
-                        </OverlayWrapper>
-                    ))}
-                    <OverlayWrapper
-                        isOpen={state.currentView === 'build'}
-                        headerText="ARSENAL"
-                        onClose={() => handleNavigation('home')}
-                        className={'highPriorityLayer'}
-                    >
-                        <AssemblyGantry apiUrl={apiUrl} onBack={() => handleNavigation('home')} />
-                    </OverlayWrapper>
-                    <OverlayWrapper
-                        isOpen={state.currentView === 'fleet'}
-                        headerText="FLEET ORGANIZER"
-                        onClose={() => handleNavigation('home')}
-                        className={'highPriorityLayer'}
-                        showBackButton={false}
-                    >
-                        {state.currentView === 'fleet' && (
-                            <FleetOrganizer apiUrl={apiUrl} onBack={() => handleNavigation('home')} />
-                        )}
-                    </OverlayWrapper>
-                    <OverlayWrapper
-                        isOpen={state.currentView === 'refit'}
-                        headerText="REFIT"
-                        onClose={() => handleNavigation('home')}
-                        className={'highPriorityLayer'}
-                        showBackButton={false}
-                    >
-                        <RefitYard apiUrl={apiUrl} onBack={() => handleNavigation('home')} />
-                    </OverlayWrapper>
+                        DYNAMIC OVERLAY ENGINE (Single Shell Instance Per View)
+                    ========================================================= */}
+                        {Object.entries(OVERLAY_MODULES).map(([viewId, config]) => {
+                            const isOpen = state.currentView === viewId;
 
-                    {/* Encapsulated Item View Overlay */}
-                    <OverlayWrapper
-                        isOpen={state.currentView === 'item'}
-                        headerText="QUARTERMASTER STORAGE & INVENTORY PROFILE"
-                        onClose={() => handleNavigation('home')}
-                        className={'highPriorityLayer'}
-                    >
-                        <InventoryShelf onBack={() => handleNavigation('home')} />
-                    </OverlayWrapper>
+                            return (
+                                <OverlayWrapper
+                                    key={viewId}
+                                    isOpen={isOpen}
+                                    headerText={config.header}
+                                    onClose={() => handleNavigation('home')}
+                                    showBackButton={config.showBackButton ?? false}
+                                    className={config.highPriority ? 'highPriorityLayer' : ''}
+                                >
+                                    {/* 
+                                    Mount content ONLY when open. 
+                                    This prevents background updates/mounting overhead 
+                                    while preserving slide CSS transitions on the wrapper itself.
+                                    */}
+                                    {isOpen && config.render(apiUrl, handleNavigation)}
+                                </OverlayWrapper>
+                            );
+                        })}
                 </main>
             </div>
 
