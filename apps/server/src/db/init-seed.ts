@@ -5,35 +5,6 @@ import {sql, type Table, getTableColumns} from "drizzle-orm";
 import * as Seed from "./init-seed/seed-index";
 
 
-/**
- * Dynamically builds a full `set` update payload for `onConflictDoUpdate`
- * Automatically maps schema changes and handles column conversions.
- * 
- * @param table The Drizzle table object (e.g., shipTemplates, users, items)
- * @param conflictKeys Keys that trigger the conflict (will be excluded from the update)
- */
-export function syncColumnsOnConflict<T extends Table>(
-  table: T,
-  conflictKeys: (keyof T['_']['columns'])[]
-) {
-  // getTableColumns() handles the underlying structural metadata mapping natively
-  const columns = getTableColumns(table);
-  const updateSet: Record<string, any> = {};
-
-  for (const columnName in columns) {
-    // Automatically skip primary keys/uniques causing the conflict
-    if (conflictKeys.includes(columnName as keyof T['_']['columns'])) {
-      continue;
-    }
-
-    const dbColumnName = columns[columnName].name;
-    // Map the JS property name to the raw SQL excluded counterpart
-    updateSet[columnName] = sql.raw(`excluded.${dbColumnName}`);
-  }
-
-  return updateSet;
-}
-
 async function main() {
   // 1) Seed class slot rules. REMOVED
   

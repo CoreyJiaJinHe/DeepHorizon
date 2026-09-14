@@ -7,11 +7,11 @@ import {
     type PlayerRoster,
 } from '@deephorizon/shared';
 import { Toggle } from './ReusableToggleButton.tsx';
-import { usePagination } from '../AssemblyGantry/hooks/useTablePagination.ts';
+import { usePagination } from '../../../hooks/useTablePagination.ts';
 import { useState, useMemo, useRef, useLayoutEffect, useEffect } from 'react';
 import React from 'react';
 import { HealthBar } from './HealthBarComponent.tsx';
-import { useEffectiveShipStats } from './useEffectiveShipStats.tsx';
+import { useEffectiveShipStats } from '../../../hooks/useEffectiveShipStats.tsx';
 
 // Shared row style to keep the containers identical
 const ROW_STYLE: React.CSSProperties = {

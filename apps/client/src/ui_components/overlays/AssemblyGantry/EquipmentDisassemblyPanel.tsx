@@ -7,12 +7,12 @@ import {
 } from '@deephorizon/shared';
 import { PadlockIcon } from '../components/PadlockIcon';
 import { type BaseApiProps } from './types'
-import { usePagination } from './hooks/useTablePagination.ts'
-import { fetchPlayerEquipmentRoster, filterAndSortEquipmentRoster } from './hooks/useEquipmentRoster.ts';
+import { usePagination } from '../../../hooks/useTablePagination.ts'
+import { fetchPlayerEquipmentRoster, filterAndSortEquipmentRoster } from '../../../hooks/useEquipmentRoster.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EquipmentFilterSelect, type FilterTag } from '../EquipmentFilterSelect.tsx';
 import { EquipmentTooltip, renderStats } from './EquipmentTooltip.tsx';
-import { useEquipmentTooltip } from './hooks/useEquipmentTooltip.ts';
+import { useEquipmentTooltip } from '../../../hooks/useEquipmentTooltip.ts';
 
 // Columns for the table (inserted 70px for Nation while keeping all existing original widths intact)
 const COLUMN_WIDTHS = ['36px', '25%', '70px', '90px', 'auto', 'max-content'];

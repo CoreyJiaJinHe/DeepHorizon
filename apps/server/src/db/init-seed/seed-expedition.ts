@@ -10,7 +10,7 @@ import {
     expeditionRewardModifiers,
     allResourceTypes as resourceTypeEnum,
     shipTypeEnum,
-    shipStatKeyEnum,
+    shipStatEnum,
     shipSpeedEnum,
     shipRangeEnum,
     equipmentTagEnum,
@@ -82,7 +82,7 @@ export interface JsonShipTypeReq {
     minimumCount: number;
 }
 export interface JsonStatReq { 
-    statKey: typeof shipStatKeyEnum.enumValues[number]; 
+    statKey: typeof shipStatEnum.enumValues[number]; 
     minimumValue: number; 
 }
 export interface JsonEquipReq {

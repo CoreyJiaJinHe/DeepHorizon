@@ -1,5 +1,5 @@
 import React from 'react';
-import { type TooltipState } from './hooks/useEquipmentTooltip';
+import { type TooltipState } from '../../../hooks/useEquipmentTooltip';
 import { type RosterEquipment, STAT_ABBREVIATIONS, type DisplayStatKey } from '@deephorizon/shared';
 
 interface EquipmentTooltipProps {

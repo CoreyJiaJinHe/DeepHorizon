@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { PlayerRoster, PlayerRosterEntry, } from '@deephorizon/shared';
-import { ShipRosterTable } from './components/ShipRosterTable';
-import { ShipInfoPanel } from './components/ShipInfoPanel';
-import { ShipInfoPanelExtended } from './components/ShipInfoPanelExtended';
+import { ShipRosterTable } from '../components/ShipRosterTable';
+import { ShipInfoPanel } from '../components/ShipInfoPanel';
+import { ShipInfoPanelExtended } from '../components/ShipInfoPanelExtended';
 
 //          OKAY. BIG THING. FUTURE THING.
 //          TANSTACKQUERY. It needs to be elevated to DeepHorizonFrame.tsx.
@@ -903,14 +903,14 @@ interface FleetOrganizerShipCardProps {
 }
 
 import styles from './FleetOrganizerShipCard.module.css';
-import { HorizontalFleetSelectorWheel } from './components/HorizontalFleetSelectorWheel';
-import { HealthBar } from './components/HealthBarComponent';
-import { StarRating } from './components/StarRatingComponent';
-import ArmorIcon from './components/ArmorIcon';
-import FirepowerIcon from './components/FirepowerIcon';
-import TorpedoIcon from './components/TorpedoIcon';
-import { useEffectiveShipStats } from './components/useEffectiveShipStats';
-import { AntiAirIcon } from './components/AntiAirIcon';
+import { HorizontalFleetSelectorWheel } from '../components/HorizontalFleetSelectorWheel';
+import { HealthBar } from '../components/HealthBarComponent';
+import { StarRating } from '../components/StarRatingComponent';
+import ArmorIcon from '../components/ArmorIcon';
+import FirepowerIcon from '../components/FirepowerIcon';
+import TorpedoIcon from '../components/TorpedoIcon';
+import { useEffectiveShipStats } from '../../../hooks/useEffectiveShipStats';
+import { AntiAirIcon } from '../components/AntiAirIcon';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 
 export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
@@ -982,7 +982,8 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                 }}
             >
                 {/* Left Stack: Capped at 50% max-width */}
-                <div style={{
+                <div className={styles.FleetOrganizerShipCardLeft}
+                style={{
                     display: 'flex',
                     flexDirection: 'column',
                     width: '50%',
@@ -1092,7 +1093,8 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                 </div>
 
                 {/* Right Stack: Action Buttons */}
-                <div style={{
+                <div className={styles.FleetOrganizerShipCardRight}
+                style={{
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'flex-end',
@@ -1105,7 +1107,7 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                         gap: '8px'
                     }}>
 
-                        <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}>
+                        <label className={styles.FleetOrganizerShipCardLabel} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginRight: 'auto' }}>
                                 <FirepowerIcon size={20} /> FP:
                             </div>
@@ -1137,14 +1139,14 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                         </label>
                     </div>
                     <div
-                        className={styles.FleetOrganizerShipCardButtonContainer}
+                        className={styles.FleetOrganizerShipCardButtonContainerRow}
                         style={{
                             display: 'flex',
                             gap: '6px',
                             width: '100%'
                         }}
                     >
-                        <button
+                        <button className={styles.FleetOrganizerShipCardButton}
                             onClick={() => InfoFunctionCallback(shipData)}
                             style={{
                                 flex: 1,
@@ -1163,7 +1165,7 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                         >
                             Info
                         </button>
-                        <button
+                        <button className={styles.FleetOrganizerShipCardButton}
                             onClick={() => onSwapClick()}
                             style={{
                                 flex: 1,

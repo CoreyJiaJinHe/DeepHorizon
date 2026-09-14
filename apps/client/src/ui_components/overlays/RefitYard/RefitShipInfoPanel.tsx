@@ -1,5 +1,5 @@
 import { isAircraftEquipment, SHIP_STAT_MATRIX, type PlayerRosterEntry, } from '@deephorizon/shared'
-import { useEffectiveShipStats } from '../components/useEffectiveShipStats.tsx';
+import { useEffectiveShipStats } from '../../../hooks/useEffectiveShipStats.tsx';
 import { HealthBar } from '../components/HealthBarComponent.tsx';
 import { getStatIcon } from '../components/IconMatrix.ts';
 import { StarRating } from '../components/StarRatingComponent.tsx';

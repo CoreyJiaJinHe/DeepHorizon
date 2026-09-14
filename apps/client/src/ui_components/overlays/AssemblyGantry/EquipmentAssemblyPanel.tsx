@@ -4,7 +4,7 @@ import {
     EQUIPMENT_TAG,
     EQUIPMENT_TAG_LABELS,
 } from '@deephorizon/shared'; // Adjust path according to your structure
-import { usePagination } from './hooks/useTablePagination.ts'
+import { usePagination } from '../../../hooks/useTablePagination.ts'
 import { ResourceInputPanel, type ResourceInputState } from '../components/ResourceInputPanel.tsx';
 
 import { EquipmentRecipeCard } from './EquipmentRecipeCard.tsx'

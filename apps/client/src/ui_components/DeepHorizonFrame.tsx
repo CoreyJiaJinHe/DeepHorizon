@@ -12,7 +12,7 @@ import { InventoryShelf } from './overlays/InventoryOverlay';
 import { AssemblyGantry } from './overlays/AssemblyGantry';
 import { useGameInventoryData } from '../context/InventoryDataContext';
 import { type CoreResources, type SecondaryCoreResources } from '@deephorizon/shared'
-import { FleetOrganizer } from './overlays/FleetOrganizer';
+import { FleetOrganizer } from './overlays/FleetOrganizer/FleetOrganizer';
 
 import {RefitYard} from './overlays/RefitYard'
 

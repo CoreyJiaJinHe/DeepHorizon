@@ -1,8 +1,8 @@
 import { type RosterEquipment, NATIONALITY_MAP, type Nationality, getRarityGrade } from "@deephorizon/shared";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { renderStats } from "../AssemblyGantry/EquipmentTooltip";
-import { filterAndSortEquipmentRoster } from "../AssemblyGantry/hooks/useEquipmentRoster";
-import { usePagination } from "../AssemblyGantry/hooks/useTablePagination";
+import { filterAndSortEquipmentRoster } from "../../../hooks/useEquipmentRoster";
+import { usePagination } from "../../../hooks/useTablePagination";
 import { PadlockIcon, PadlockUnlockedIcon } from "../components/PadlockIcon";
 import { type FilterTag, EquipmentFilterSelect } from "../EquipmentFilterSelect";
 

@@ -2,7 +2,7 @@ import React, { useState, useMemo, } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FleetConfig,PlayerRoster, PlayerRosterEntry, RosterEquipment } from '@deephorizon/shared';
 import { HorizontalFleetSelectorWheel } from './components/HorizontalFleetSelectorWheel';
-import { fetchPlayerEquipmentRoster, } from './AssemblyGantry/hooks/useEquipmentRoster';
+import { fetchPlayerEquipmentRoster, } from '../../hooks/useEquipmentRoster.ts';
 
 import { EquipmentRosterPanel } from './RefitYard/EquipmentRosterPanel.tsx';
 import { RefitShipInfoPanel } from './RefitYard/RefitShipInfoPanel.tsx';

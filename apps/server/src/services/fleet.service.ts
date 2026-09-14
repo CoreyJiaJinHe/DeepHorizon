@@ -329,9 +329,13 @@ export class PlayerFleetService {
      * We just trade the rosterEntryIds between the two chairs. No gaps are created, 
      * so no compaction or Flagship validation is needed (fleet sizes stay the same).
      */
+
+
+    //TODO: BUG: YOU CAN SWAP SHIPS AND ALLOW FOR DUPLICATES IN A GIVEN FLEET.
     private async swapShips(tx: any, movingShipId: number, movingAssignment: any, targetSlotOccupant: any) {
         console.log("Swapping ships", movingAssignment, targetSlotOccupant)
-
+        const isDuplicate = await this.hasFleetDuplicate(tx, targetSlotOccupant.fleetId, targetSlotOccupant.id, movingShipId);
+        
         const evictedShipId = targetSlotOccupant.rosterEntryId;
         // 1. Build list of valid fleetMember IDs to clear, safely skipping undefined movingAssignment
         const slotIdsToClear = [targetSlotOccupant.id, movingAssignment?.id].filter(
@@ -342,6 +346,16 @@ export class PlayerFleetService {
         await tx.update(fleetMembers)
             .set({ rosterEntryId: null })
             .where(inArray(fleetMembers.id, slotIdsToClear));
+        
+        //2. Option B: Duplicate detected. Target keeps its ship; offender's slot stays null (benched)
+        if (isDuplicate) {
+            await tx.update(fleetMembers)
+                .set({ rosterEntryId: evictedShipId })
+                .where(eq(fleetMembers.id, targetSlotOccupant.id));
+
+            return { type: "FALLBACK_EJECT", success: false, reason: "DUPLICATE_SHIP_CODE" };
+        }
+
         // 2. Place the moving ship into the target slot
         await tx.update(fleetMembers)
             .set({ rosterEntryId: movingShipId })
@@ -420,15 +434,16 @@ export class PlayerFleetService {
             .map((s: any) => s.rosterEntryId)
             .filter((id: any) => id !== null);
 
-        // Reassign chairs strictly from left to right. Extra chairs become null.
-        for (let i = 0; i < slots.length; i++) {
-            const expectedShipId = i < activeShipIds.length ? activeShipIds[i] : null;
+        // Step 1: Nullify all slots in this fleet to release all unique constraints safely
+        await tx.update(fleetMembers)
+            .set({ rosterEntryId: null })
+            .where(eq(fleetMembers.fleetId, fleetId));
 
-            if (slots[i].rosterEntryId !== expectedShipId) {
-                await tx.update(fleetMembers)
-                    .set({ rosterEntryId: expectedShipId })
-                    .where(eq(fleetMembers.id, slots[i].id));
-            }
+        // Step 2: Re-assign the compacted active IDs strictly from left to right
+        for (let i = 0; i < activeShipIds.length; i++) {
+            await tx.update(fleetMembers)
+                .set({ rosterEntryId: activeShipIds[i] })
+                .where(eq(fleetMembers.id, slots[i].id));
         }
     }
 
@@ -452,5 +467,27 @@ export class PlayerFleetService {
                 throw new Error("Cannot remove the last ship out of Fleet 1. Fleet 1 must retain at least one flagship.");
             }
         }
+    }
+
+    private async hasFleetDuplicate(
+        tx: any, 
+        targetFleetId: number, 
+        targetSlotId: number, 
+        movingShipId: number
+    ): Promise<boolean> {
+        const targetFleetMembers = await tx.query.fleetMembers.findMany({
+            where: eq(fleetMembers.fleetId, targetFleetId),
+            with: { rosterEntry: true }
+        });
+
+        const movingShip = await tx.query.rosterEntries.findFirst({
+            where: eq(rosterEntries.id, movingShipId)
+        });
+
+        if (!movingShip?.originalShipCode) return false;
+
+        return targetFleetMembers.some(
+            (m: any) => m.id !== targetSlotId && m.rosterEntry?.originalShipCode === movingShip.originalShipCode
+        );
     }
 }

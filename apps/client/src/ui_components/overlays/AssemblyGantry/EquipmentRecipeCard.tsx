@@ -28,7 +28,8 @@ export const EquipmentRecipeCard = ({
     const isDiscovered = recipe.isDiscovered;
 
     const formatCost = (val?: number) => {
-        if (!isDiscovered || val === undefined || val === null) return "???";
+        if (!isDiscovered ) return "???";
+        if (val === undefined || val === null) return 0;
         return val;
     };
 
