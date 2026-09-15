@@ -20,7 +20,7 @@ export async function playerRoutes(fastify: FastifyInstance) {
                     message: gameSession.isNewPlayer
                         ? "New game profile established successfully!"
                         : "Welcome back. Game session synchronized.",
-                    data: [gameSession.playerData, gameSession.resourceData]
+                    data: [gameSession.playerData, ] //gameSession.resourceData
                 });
             } catch (error: any) {
                 fastify.log.error(error, `Failed to launch game engine session for user ${userId}`);
@@ -46,6 +46,4 @@ export async function playerRoutes(fastify: FastifyInstance) {
             }
         }
     );
-
-
 }

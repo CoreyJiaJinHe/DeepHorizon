@@ -13,7 +13,7 @@ import {
     rosterEntries
 } from '../db/schema';
 import { db } from '../db/client';
-import { ensureUser, syncColumnsOnConflict, seedUsers } from "../db/init-seed/seed-index";
+import { syncColumnsOnConflict } from "../db/init-seed/utils";
 
 import { type InferSelectModel } from 'drizzle-orm';
 export type User = InferSelectModel<typeof users>;
@@ -61,12 +61,12 @@ export class PlayerService {
 
             // Fetch and return the newly generated base state
             await this.startGameSession(userId);
-            const resources = await ResourceService.getPlayerResources(userId)
+            //const resources = await ResourceService.getPlayerResources(userId)
 
             return {
                 isNewPlayer: true,
                 playerData: newPlayer,
-                resourceData: resources,
+                //resourceData: resources,
             };
         }
 
@@ -116,11 +116,11 @@ export class PlayerService {
             rosterSize
         };
 
-        const resources = await ResourceService.getPlayerResources(userId)
+        //const resources = await ResourceService.getPlayerResources(userId)
         return {
             isNewPlayer: false,
             playerData: playerDataWithFleet,
-            resourceData: resources,
+            //resourceData: resources,
             
         };
     }

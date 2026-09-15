@@ -42,5 +42,15 @@ export const allResourceTypes = [
   ...OTHER_RESOURCES
 ] as const;
 
+export const MASTER_RESOURCE =[
+  ...CORE_RESOURCES,
+  ...SECONDARY_CORE_RESOURCES,
+]
 
 export type AllResourceTypes = typeof allResourceTypes[number];
+
+export type MasterResourceTypes = typeof MASTER_RESOURCE[number]
+
+export const INVENTORY_RESOURCES = [
+  ...SECONDARY_CORE_RESOURCES,
+  ...OTHER_RESOURCES]

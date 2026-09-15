@@ -34,7 +34,7 @@ export async function resourceRoutes(fastify: FastifyInstance) {
             try{
                 const userId = request.user.id;
                 const currentResources = await db.transaction(async (tx) => {
-                    return await ResourceService.syncActiveResources(userId, tx);
+                    return await ResourceService.getPlayerResources(userId, tx);
                 });
                 
                 return reply.status(200).send({

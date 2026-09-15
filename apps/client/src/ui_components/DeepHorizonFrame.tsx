@@ -11,7 +11,6 @@ import bauxiteIcon from '@assets/icons/bauxite.png';
 import { InventoryShelf } from './overlays/InventoryOverlay';
 import { AssemblyGantry } from './overlays/AssemblyGantry';
 import { useGameInventoryData } from '../context/InventoryDataContext';
-import { type CoreResources, type SecondaryCoreResources } from '@deephorizon/shared'
 import { FleetOrganizer } from './overlays/FleetOrganizer/FleetOrganizer';
 
 import {RefitYard} from './overlays/RefitYard'
@@ -128,9 +127,7 @@ function uiReducer(state: UIState, action: UIAction): UIState {
     }
 }
 
-interface PlayerData extends
-    Partial<Record<CoreResources, number>>,
-    Partial<Record<SecondaryCoreResources, number>> {
+interface PlayerData{
     level: number;
     fleetSize?: number;
     rosterSize?: number;
@@ -155,9 +152,15 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     onClose,
     onLogout,
 }) => {
+    const { 
+        resources, 
+        fetchResources, 
+        syncResources, 
+        fetchInventory 
+    } = useGameInventoryData();
+
     // Theme state configuration (Defaults to dark, unexposed to UI for now)
     const [currentTheme, setCurrentTheme] = useState<StageTheme>('dark');
-
     const handleCycleTheme = () => {
         const currentIndex = STAGE_THEMES.indexOf(currentTheme);
         const nextIndex = (currentIndex + 1) % STAGE_THEMES.length;
@@ -179,45 +182,23 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     // --- Core Action Coordinator ---
     const handleNavigation = async (targetView: ViewType) => {
         dispatch({ type: 'SET_VIEW', payload: targetView });
+    // Lazy resource catch-up checker when returning Home
+            if (targetView === 'home') {
+                const now = Date.now();
+                const sixtySeconds = 60 * 1000;
 
-        // Lazy resource catch-up checker when returning Home
-        if (targetView === 'home') {
-            const now = Date.now();
-            const sixtySeconds = 60 * 1000;
-
-            if (now - lastCheckTimeRef.current >= sixtySeconds) {
-                console.log("[Resource Sync] 1 minute elapsed. Triggering catch-up passive generation...");
-                try {
-                    // Note: Ensure credentials pass correctly through for Fastify session validation
-                    const response = await fetch(`${apiUrl}/api/player/sync-resources`, {
-                        method: 'POST',
-                        credentials: 'include'
-                    });
-                    const data = await response.json();
-
-                    if (response.ok && data.success) {
-                        console.log("[Resource Sync] Live catch-up complete:", data.data);
-
-                        // Dynamically update state using data matching the backend's resource data payload
-                        setResources((prev) => ({
-                            ...prev,
-                            fuel: data.data.fuel ?? resources.fuel,
-                            ammo: data.data.ammo ?? resources.ammo,
-                            steel: data.data.steel ?? resources.steel,
-                            bauxite: data.data.bauxite ?? resources.bauxite,
-                            rareEarths: data.data.rareEarths ?? resources.rareEarths
-                        }));
-
-                        lastCheckTimeRef.current = Date.now();
-                    }
-                } catch (err) {
-                    console.error("Resource background sync failed:", err);
+                if (now - lastCheckTimeRef.current >= sixtySeconds) {
+                    console.log("[Resource Sync] 1 minute elapsed. Triggering catch-up passive generation...");
+                    await syncResources(apiUrl);
+                    lastCheckTimeRef.current = Date.now();
                 }
             }
-        }
     };
-
-    const { fetchInventory } = useGameInventoryData()
+    // Initial load on mount
+    useEffect(() => {
+        fetchResources(apiUrl);
+    }, [apiUrl, fetchResources]);
+    
     // Lazy load or refresh data through Context state dynamically on navigation
     useEffect(() => {
         if (state.currentView === 'item') {
@@ -236,25 +217,13 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
             dispatch({ type: 'TOGGLE_SORTIE_FAN' });
         }
     };
-    // --- Core State Tracking for Live Resources ---
-    const [resources, setResources] = useState({
-        fuel: initialPlayerData?.fuel ?? 0,
-        ammo: initialPlayerData?.ammo ?? 0,
-        steel: initialPlayerData?.steel ?? 0,
-        bauxite: initialPlayerData?.bauxite ?? 0,
-        rareEarths: initialPlayerData?.rare_earths ?? 0,
-
-        instant_construction: initialPlayerData?.instant_construction ?? 0,
-        instant_repair: initialPlayerData?.instant_repair ?? 0,
-        development_material: initialPlayerData?.development_material ?? 0,
-        improvement_material: initialPlayerData?.improvement_material ?? 0,
-    });
 
     const [profile, setProfile] = useState({
         level: initialPlayerData?.level ?? 1,
         fleetSize: initialPlayerData?.fleetSize ?? 1,
         rosterSize: initialPlayerData?.rosterSize ?? 0,
     });
+
     // Synchronize local resource state if initialPlayerData changes externally
     useEffect(() => {
         if (initialPlayerData) {
@@ -263,14 +232,6 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                 fleetSize: initialPlayerData.fleetSize ?? 1,
                 rosterSize: initialPlayerData?.rosterSize ?? 0,
             });
-            setResources((prev) => ({
-                ...prev, // Keep existing construction/material values intact!
-                fuel: initialPlayerData.fuel ?? 0,
-                ammo: initialPlayerData.ammo ?? 0,
-                steel: initialPlayerData.steel ?? 0,
-                bauxite: initialPlayerData.bauxite ?? 0,
-                rareEarths: initialPlayerData?.rare_earths ?? 0,
-            }));
         }
     }, [initialPlayerData]);
 
@@ -466,3 +427,21 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
         </div>
     );
 };
+
+interface SortieOverlayProps{
+    
+}
+
+
+export const SortieOverlay: React.FC<SortieOverlayProps>=({})=>{
+
+
+    return(
+        <div>
+
+
+        </div>
+    )
+
+
+}

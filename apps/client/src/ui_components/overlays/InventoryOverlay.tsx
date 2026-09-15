@@ -1,6 +1,7 @@
 import styles from './InventoryOverlay.module.css';
 import React from 'react';
-import { useGameInventoryData, MASTER_INVENTORY_ITEMS } from '../../context/InventoryDataContext';
+import { useGameInventoryData} from '../../context/InventoryDataContext';
+import {INVENTORY_RESOURCES} from '@deephorizon/shared'
 
 interface InventoryShelfProps {
     onBack: () => void;
@@ -26,7 +27,7 @@ export const InventoryShelf: React.FC<InventoryShelfProps> = () => {
 
             <div className={styles.inventoryShelfContainer}>
                 <div className={styles.inventoryGridShelf}>
-                    {MASTER_INVENTORY_ITEMS.map((itemKey) => {
+                    {INVENTORY_RESOURCES.map((itemKey) => {
                         const amount = inventory[itemKey] ?? 0;
                         const readableName = itemKey.replace(/_/g, ' ').toUpperCase();
 
