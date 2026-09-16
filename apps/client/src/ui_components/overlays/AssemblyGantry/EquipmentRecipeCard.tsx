@@ -11,6 +11,7 @@ interface EquipmentRecipeCardProps {
     showRareEarths: boolean;
     onCraft: (recipe: EquipmentRecipeData) => void;
     isCrafting: boolean;
+    canAfford: boolean;
 }
 
 
@@ -19,6 +20,7 @@ export const EquipmentRecipeCard = ({
     showRareEarths,
     onCraft,
     isCrafting,
+    canAfford,
 }: EquipmentRecipeCardProps) => {
     if (!recipe) {
         return <div className={styles.equipmentRecipeCardBlank}>Blank Page</div>;
@@ -33,7 +35,7 @@ export const EquipmentRecipeCard = ({
         return val;
     };
 
-    const isButtonDisabled = !isDiscovered || isCrafting;
+    const isButtonDisabled = !isDiscovered || isCrafting || !canAfford;
 
     return (
         <div className={styles.equipmentRecipeCardContainer}>

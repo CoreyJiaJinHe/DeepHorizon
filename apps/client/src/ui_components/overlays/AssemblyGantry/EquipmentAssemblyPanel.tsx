@@ -10,7 +10,8 @@ import { ResourceInputPanel, type ResourceInputState } from '../components/Resou
 import { EquipmentRecipeCard } from './EquipmentRecipeCard.tsx'
 import { EquipmentConstructFinishModal } from './EquipmentConstructFinishModal.tsx'
 import styles from './EquipmentAssemblyPanel.module.css'
-
+import { useGameInventoryData } from '../../../context/InventoryDataContext.tsx';
+//TODO: Incorporate the InventoryDataContext here. Disable crafting buttons if resources are insufficient.
 export const EquipmentAssemblyPanel = ({
     apiUrl,
     isLoading,
@@ -18,6 +19,9 @@ export const EquipmentAssemblyPanel = ({
     error,
     setError,
     showRareEarths }: BaseApiPropsRareEarthsExtended) => {
+    const { resources, fetchResources } = useGameInventoryData();
+
+
     const [craftingRecipes, setCraftingRecipes] = useState<EquipmentRecipeData[]>([]);
     const [searchQuery, setSearchQuery] = useState<string>('');
     const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('all');
@@ -125,7 +129,7 @@ export const EquipmentAssemblyPanel = ({
 
         setIsCrafting(true);
         try {
-            console.log(`[STUB] Crafting item with template code: ${recipe.equipmentTemplateCode}`);
+            console.log(`[CRAFTING-EQUIPMENT] Crafting item with template code: ${recipe.equipmentTemplateCode}`);
             const response = await fetch(`${apiUrl}/api/player/craft-specific-equipment`,
                 {
                     method: 'POST',
@@ -142,6 +146,7 @@ export const EquipmentAssemblyPanel = ({
 
                 setCraftResults(normalizedResults);
                 setIsCraftResultPanelOpen(true);
+                fetchResources(); 
             } else {
                 setError(resBody.message || 'Failed to craft equipment.');
             }
@@ -177,6 +182,7 @@ export const EquipmentAssemblyPanel = ({
             if (response.ok && resBody.success && Array.isArray(resBody.data)) {
                 setCraftResults(resBody.data);
                 setIsCraftResultPanelOpen(true);
+                fetchResources(); 
             } else {
                 setError(resBody.message || 'Failed to process random craft request.');
                 setCraftResults(
@@ -213,6 +219,24 @@ export const EquipmentAssemblyPanel = ({
             setIsCrafting(false);
         }
     };
+    const canAffordRecipe = (recipe: EquipmentRecipeData | null, count: number = 1): boolean => {
+    if (!recipe?.recipe?.costs) return false;
+    const costs = recipe.recipe.costs;
+
+    const fuelCost = (costs.fuel ?? 0) * count;
+    const ammoCost = (costs.ammo ?? 0) * count;
+    const steelCost = (costs.steel ?? 0) * count;
+    const bauxiteCost = (costs.bauxite ?? 0) * count;
+    const rareEarthsCost = showRareEarths ? (costs.rareEarths ?? 0) * count : 0;
+
+    return (
+        (resources.fuel ?? 0) >= fuelCost &&
+        (resources.ammo ?? 0) >= ammoCost &&
+        (resources.steel ?? 0) >= steelCost &&
+        (resources.bauxite ?? 0) >= bauxiteCost &&
+        (resources.rare_earths ?? 0) >= rareEarthsCost
+    );
+};
 
     if (isLoading) {
         return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Recipe Book...</div>;
@@ -318,6 +342,7 @@ export const EquipmentAssemblyPanel = ({
                                 showRareEarths={showRareEarths}
                                 onCraft={handleCraftEquipment}
                                 isCrafting={isCrafting}
+                                canAfford={canAffordRecipe(leftRecipe)}
                             />
                             <div className={styles.equipmentAssemblyPanelPageNumberLeft}>
                                 {currentPage * 2 + 1}
@@ -331,6 +356,7 @@ export const EquipmentAssemblyPanel = ({
                                 showRareEarths={showRareEarths}
                                 onCraft={handleCraftEquipment}
                                 isCrafting={isCrafting}
+                                canAfford={canAffordRecipe(rightRecipe)}
                             />
                             <div className={styles.equipmentAssemblyPanelPageNumberRight}>
                                 {leftRecipe ? currentPage * 2 + 2 : ''}

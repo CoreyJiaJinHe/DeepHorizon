@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { type CoreResources } from "@deephorizon/shared"
 
 import styles from './ResourceInputPanel.module.css';
+import { useGameInventoryData } from '../../../context/InventoryDataContext';
 
 const RESOURCE_LABELS: Record<CoreResources, string> = {
     fuel: 'Fuel',
@@ -63,6 +64,8 @@ export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = (props) => 
         minRareEarthsLimit = 0,
         maxRareEarthsLimit = 1000,
     } = props;
+    
+    const { resources: playerResources } = useGameInventoryData();
 
     const [resources, setResources] = useState<ResourceInputState>({
         fuel: minResourceLimit,
@@ -76,6 +79,23 @@ export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = (props) => 
     const [fastBuild, setFastBuild] = useState(false);
     const [count, setCount] = useState<number>(props.mode === 'count' ? (props.minCount ?? 1) : 1);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    
+    // ─── RESOURCE VALIDATION CHECK ─────────────────────────────────────────────
+    // Calculate total required cost multiplier if using 'count' mode
+    const multiplier = props.mode === 'count' ? count : 1;
+
+    const hasInsufficientResources = Object.entries(resources).some(([key, val]) => {
+        const resourceKey = key as CoreResources;
+
+        // Skip rare_earths check if disabled
+        if (resourceKey === 'rare_earths' && !showRareEarths) return false;
+
+        const inputAmount = (val ?? 0) * multiplier;
+        const availableAmount = playerResources[resourceKey] ?? 0;
+
+        return inputAmount > availableAmount;
+    });
+
 
     // Get min/max based on whether it's rare earths or standard resources
     const getMin = (key: CoreResources) => (key === 'rare_earths' ? minRareEarthsLimit : minResourceLimit);
@@ -113,6 +133,8 @@ export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = (props) => 
     };
     // 2. Submit: Omit rare_earths if showRareEarths is false OR if value is 0
     const handleSubmit = async () => {
+        if (hasInsufficientResources) return;
+
         setIsSubmitting(true);
         try {
             // Strip rare_earths from payload if showRareEarths is disabled
@@ -229,9 +251,13 @@ export const ResourceInputPanel: React.FC<ResourceInputPanelProps> = (props) => 
                     type="button"
                     className={styles.resourceInputPanelSubmitBtn}
                     onClick={handleSubmit}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || hasInsufficientResources}
                 >
-                    {isSubmitting ? submittingLabel : submitLabel}
+                    {isSubmitting
+                        ? submittingLabel
+                        : hasInsufficientResources
+                        ? 'Insufficient Resources'
+                        : submitLabel}
                 </button>
             </div>
         </div>

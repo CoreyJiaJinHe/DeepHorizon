@@ -42,12 +42,14 @@ export function usePagination<T>({
     const handleWheelPagination = (e: WheelEvent) => {
         if (totalPages <= 1) return;
 
-        if (e.deltaY > 0 && currentPage < totalPages - 1) {
+        if (e.deltaY > 0) {
+            // Scrolling Down / Forward
             e.preventDefault();
-            setCurrentPage((prev) => prev + 1);
-        } else if (e.deltaY < 0 && currentPage > 0) {
+            setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1));
+        } else if (e.deltaY < 0) {
+            // Scrolling Up / Backward
             e.preventDefault();
-            setCurrentPage((prev) => prev - 1);
+            setCurrentPage((prev) => Math.max(0, prev - 1));
         }
     };
 

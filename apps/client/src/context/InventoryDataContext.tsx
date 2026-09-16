@@ -1,17 +1,22 @@
 import { type MasterResourceTypes } from '@deephorizon/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { createContext, useContext, useState, useCallback } from 'react';
 interface InventoryDataContextType {
     inventory: Record<string, number>;
     isInventoryLoading: boolean;
-    fetchInventory: (apiUrl: string) => Promise<void>;
+    fetchInventory: () => void;
     hasItem: (itemKey: string, minAmount?: number) => boolean;
 
-    
+
     resources: Record<MasterResourceTypes, number>;
     isResourcesLoading: boolean;
-    fetchResources: (apiUrl: string) => Promise<void>;
+    fetchResources: () => void;
     // Dedicated sync handler for fast background updates
-    syncResources: (apiUrl: string) => Promise<void>;
+    syncResources: () => void;
+
+    isRareEarthsUnlocked: boolean;
+    checkRareEarthsProgression: () => void;
+    isRareEarthsLoading: boolean
 }
 
 // Helper to generate initial 0 state
@@ -28,73 +33,74 @@ const DEFAULT_RESOURCES: Record<MasterResourceTypes, number> = {
 };
 const InventoryDataContext = createContext<InventoryDataContextType | undefined>(undefined);
 
-export const InventoryDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [inventory, setInventory] = useState<Record<string, number>>({});
-    const [isInventoryLoading, setIsInventoryLoading] = useState<boolean>(false);
-    const [resources, setResources] = useState<Record<MasterResourceTypes, number>>(DEFAULT_RESOURCES);
-    const [isResourcesLoading, setIsResourcesLoading] = useState<boolean>(false);
-    //const [secondaryResources,setSecondaryResources] = useState<Partial<Record<SecondaryCoreResources, number>>>();
+export const InventoryDataProvider: React.FC<{ children: React.ReactNode; apiUrl: string }> = ({ children, apiUrl }) => {
+    const queryClient = useQueryClient();
 
-    // Centralized async register hook
-    const fetchInventory = useCallback(async (apiUrl: string) => {
-        setIsInventoryLoading(true);
-        try {
-            const response = await fetch(`${apiUrl}/api/player/get-inventory`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            const json = await response.json();
-            if (response.ok && json.success) {
-                setInventory(json.data || {});
-            }
-        } catch (error) {
-            console.error("[InventoryData Engine] Inventory synchronization failed:", error);
-        } finally {
-            setIsInventoryLoading(false);
-        }
-    }, []);
+    // 1. Inventory Query
+    const {
+        data: inventory = {},
+        isLoading: isInventoryLoading,
+        refetch: fetchInventory
+    } = useQuery({
+        queryKey: ['inventory', apiUrl],
+        queryFn: async () => {
+            const res = await fetch(`${apiUrl}/api/player/get-inventory`, { method: 'POST', credentials: 'include' });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error("Inventory fetch failed");
+            return json.data || {};
+        },
+        enabled: Boolean(apiUrl),
+    });
 
-    const fetchResources = useCallback(async (apiUrl:string)=>{
-        setIsResourcesLoading(true)
-        try{
-            const response = await fetch (`${apiUrl}/api/player/get-resources`, {
-                method:'POST',
-                credentials: 'include'
-            })
-            const json = await response.json();
-            if (response.ok && json.success){
-                setResources(json.data|| {})
-            }
-        }
-        catch (error){
-            console.error("[InventoryData Engine] Resource synchronization failed:", error);
-        }
-        finally {
-            setIsResourcesLoading(false)
-        }
-    }, [])
+    // 2. Resources Query
+    const {
+        data: resources = DEFAULT_RESOURCES,
+        isLoading: isResourcesLoading,
+        refetch: fetchResources
+    } = useQuery({
+        queryKey: ['resources', apiUrl],
+        queryFn: async () => {
+            const res = await fetch(`${apiUrl}/api/player/get-resources`, { method: 'POST', credentials: 'include' });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error("Resources fetch failed");
+            return json.data || DEFAULT_RESOURCES;
+        },
+        enabled: Boolean(apiUrl),
+    });
 
-    // Light weight calculations + state merge handler
-    const syncResources = useCallback(async (apiUrl: string) => {
-        try {
-            const response = await fetch(`${apiUrl}/api/player/sync-resources`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            const json = await response.json();
-            if (response.ok && json.success && json.data) {
-                setResources((prev) => {
-                    if (!prev) return json.data;
-                    return {
-                        ...prev,
-                        ...json.data,
-                    };
-                });
+    // 3. Passive Sync Mutation
+    const { mutate: syncResources } = useMutation({
+        mutationFn: async () => {
+            const res = await fetch(`${apiUrl}/api/player/sync-resources`, { method: 'POST', credentials: 'include' });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error("Sync failed");
+            return json.data;
+        },
+        onSuccess: (newData) => {
+            if (newData) {
+                queryClient.setQueryData(['resources', apiUrl], (prev: Record<MasterResourceTypes, number> | undefined) => ({
+                    ...(prev || DEFAULT_RESOURCES),
+                    ...newData,
+                }));
             }
-        } catch (error) {
-            console.error("[InventoryData Engine] Passive resource sync failed:", error);
-        }
-    }, []);
+        },
+    });
+
+    // 4. Rare Earths Query
+    const {
+        data: isRareEarthsUnlocked = false,
+        isLoading: isRareEarthsLoading,
+        refetch: checkRareEarthsProgression
+    } = useQuery({
+        queryKey: ['rareEarthsProgression', apiUrl],
+        queryFn: async () => {
+            const res = await fetch(`${apiUrl}/api/player/check-rare-earth-progression`, { method: 'POST', credentials: 'include' });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error("Rare earths check failed");
+            return Boolean(json.rareEarthsFlag);
+        },
+        enabled: Boolean(apiUrl),
+    });
 
     // Instant utility checker for other game systems/overlays
     const hasItem = useCallback((itemKey: string, minAmount: number = 1): boolean => {
@@ -102,8 +108,10 @@ export const InventoryDataProvider: React.FC<{ children: React.ReactNode }> = ({
     }, [inventory]);
 
     return (
-        <InventoryDataContext.Provider value={{ inventory, isInventoryLoading, fetchInventory, hasItem, resources, isResourcesLoading, fetchResources, 
-                syncResources}}>
+        <InventoryDataContext.Provider value={{
+            inventory, isInventoryLoading, fetchInventory, hasItem, resources, isResourcesLoading, fetchResources,
+            syncResources, isRareEarthsUnlocked, checkRareEarthsProgression, isRareEarthsLoading
+        }}>
             {children}
         </InventoryDataContext.Provider>
     );

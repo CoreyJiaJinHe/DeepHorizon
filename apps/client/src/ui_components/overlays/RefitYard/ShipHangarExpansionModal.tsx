@@ -1,5 +1,7 @@
 
 import { getHangarExpansionRule, type PlayerRosterEntry } from '@deephorizon/shared'; // Adjust path as needed
+import { useMemo } from 'react';
+import { useGameInventoryData } from '../../../context/InventoryDataContext';
 
 interface ShipHangarExpansionModalProps {
     shipData: PlayerRosterEntry,
@@ -13,12 +15,36 @@ export const ShipHangarExpansionModal: React.FC<ShipHangarExpansionModalProps> =
     onClose,
     onSave
 }) => {
+    const { resources, inventory } = useGameInventoryData();
+
     const expansionRule = getHangarExpansionRule(
         shipData.shipType,
         shipData.maxAirplaneCount ?? 0);
+    const getAvailableAmount = (key: string): number => {
+        if (key in resources) {
+            return resources[key as keyof typeof resources] ?? 0;
+        }
+        // Check inventory items array/record if not present in core resources
+        if (Array.isArray(inventory)) {
+            const item = inventory.find((i) => i.itemCode === key || i.id === key);
+            return item?.quantity ?? 0;
+        }
+        return (inventory as Record<string, number>)?.[key] ?? 0;
+    };
+
+    const hasEnoughResources = useMemo(() => {
+    if (!expansionRule) return false;
+
+    return Object.entries(expansionRule.costs).every(([resource, amount]) => {
+        const currentAmount = getAvailableAmount(resource);
+        return currentAmount >= (amount ?? 0);
+    });
+}, [expansionRule, resources, inventory]);
+
 
     return (
-        <div style={{
+        <div className={'styles.ShipHangarExpansionModalOverlay'}
+        style={{
             position: 'fixed',
             inset: 0,
             zIndex: 2000,
@@ -28,7 +54,8 @@ export const ShipHangarExpansionModal: React.FC<ShipHangarExpansionModalProps> =
             backgroundColor: 'rgba(0, 0, 0, 0.6)',
             backdropFilter: 'blur(4px)',
         }}>
-            <div style={{
+            <div className={'styles.ShipHangarExpansionModalContainer'}
+            style={{
                 width: '400px',
                 backgroundColor: 'var(--bg-overlay, #1e293b)',
                 border: '1px solid rgba(255, 255, 255, 0.15)',
@@ -67,12 +94,21 @@ export const ShipHangarExpansionModal: React.FC<ShipHangarExpansionModalProps> =
                             <span style={{ fontSize: '0.8rem', opacity: 0.7, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                                 Required Resources
                             </span>
-                            {Object.entries(expansionRule.costs).map(([resource, amount], idx) => (
-                                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem' }}>
-                                    <span style={{ textTransform: 'capitalize' }}>{resource.replace(/_/g, ' ')}</span>
-                                    <span style={{ fontWeight: 'bold' }}>x{amount}</span>
-                                </div>
-                            ))}
+                            {Object.entries(expansionRule.costs).map(([resource, amount], idx) => {
+                                const currentAmount = getAvailableAmount(resource);
+                                const isDeficient = currentAmount < (amount ?? 0);
+
+                                return (
+                                    <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem' }}>
+                                        <span style={{ textTransform: 'capitalize', color: isDeficient ? '#ef4444' : 'inherit' }}>
+                                            {resource.replace(/_/g, ' ')}
+                                        </span>
+                                        <span style={{ fontWeight: 'bold', color: isDeficient ? '#ef4444' : 'inherit' }}>
+                                            {currentAmount} / {amount}
+                                        </span>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </>
                 )}
@@ -95,19 +131,24 @@ export const ShipHangarExpansionModal: React.FC<ShipHangarExpansionModalProps> =
                     {expansionRule && (
                         <button
                             onClick={onSave}
-                            disabled={isSubmitting}
+                            disabled={isSubmitting || !hasEnoughResources}
                             style={{
                                 padding: '6px 14px',
                                 borderRadius: '4px',
                                 border: 'none',
-                                backgroundColor: '#3b82f6',
+                                backgroundColor: hasEnoughResources ? '#3b82f6' : '#64748b',
                                 color: '#ffffff',
                                 fontWeight: 'bold',
-                                cursor: 'pointer',
-                                opacity: isSubmitting ? 0.6 : 1 
+                                cursor: hasEnoughResources && !isSubmitting ? 'pointer' : 'not-allowed',
+                                opacity: isSubmitting || !hasEnoughResources ? 0.6 : 1
                             }}
                         >
-                            {isSubmitting ? 'Expanding...' : 'Confirm Expansion'}
+                            {/* CHANGE THIS CONDITIONAL TEXT: */}
+                            {isSubmitting 
+                                ? 'Expanding...' 
+                                : !hasEnoughResources 
+                                ? 'Insufficient Resources' 
+                                : 'Confirm Expansion'}
                         </button>
                     )}
                 </div>

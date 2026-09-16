@@ -189,20 +189,20 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
 
                 if (now - lastCheckTimeRef.current >= sixtySeconds) {
                     console.log("[Resource Sync] 1 minute elapsed. Triggering catch-up passive generation...");
-                    await syncResources(apiUrl);
+                    await syncResources();
                     lastCheckTimeRef.current = Date.now();
                 }
             }
     };
     // Initial load on mount
     useEffect(() => {
-        fetchResources(apiUrl);
+        fetchResources();
     }, [apiUrl, fetchResources]);
     
     // Lazy load or refresh data through Context state dynamically on navigation
     useEffect(() => {
         if (state.currentView === 'item') {
-            fetchInventory(apiUrl);
+            fetchInventory();
         }
     }, [state.currentView, apiUrl, fetchInventory]);
 
@@ -428,6 +428,9 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     );
 };
 
+
+//TODO: Implement the UI, and the GameConfigs for each World. I am undecided again about the database stuff. 
+// I feel like it is unnecessary to have db tables for this.
 interface SortieOverlayProps{
     
 }

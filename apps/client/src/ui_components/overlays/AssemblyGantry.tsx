@@ -4,6 +4,7 @@ import { ShipAssemblyPanel } from "./AssemblyGantry/ShipAssemblyPanel"
 import { ShipDisassemblyPanel } from "./AssemblyGantry/ShipDisassemblyPanel"
 import { EquipmentDisassemblyPanel } from "./AssemblyGantry/EquipmentDisassemblyPanel"
 import { EquipmentAssemblyPanel } from "./AssemblyGantry/EquipmentAssemblyPanel"
+import { useGameInventoryData } from '../../context/InventoryDataContext';
 // --- Types & Interfaces ---
 type ActivePanel = 'NONE' | 'CONSTRUCT_SHIP' | 'DISASSEMBLE_SHIP' | 'CONSTRUCT_EQUIPMENT' | 'DISASSEMBLE_EQUIPMENT';
 
@@ -12,55 +13,65 @@ interface AssemblyGantryProps {
   onBack: () => void;
 }
 
-export interface ShipyardSlot {
-  shipyardIndex: number;
-  availability: 'available' | 'occupied';
-  shipTemplateCode: string | null;
-  startedAt: string | number | null; // Adjust type (string, number, Date) based on your API
-  endsAt: string | number | null;     // Adjust type based on your API
-  displayDurationSeconds: number;
-  isComplete: boolean;
-}
+// export interface ShipyardSlot {
+//   shipyardIndex: number;
+//   availability: 'available' | 'occupied';
+//   shipTemplateCode: string | null;
+//   startedAt: string | number | null; // Adjust type (string, number, Date) based on your API
+//   endsAt: string | number | null;     // Adjust type based on your API
+//   displayDurationSeconds: number;
+//   isComplete: boolean;
+// }
 
 export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
   const [activePanel, setActivePanel] = useState<ActivePanel>('NONE');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [rareEarthsFlag, setRareEarthsFlag] = useState<boolean>(false);
-
+  const {fetchInventory, fetchResources , isRareEarthsUnlocked, checkRareEarthsProgression } = useGameInventoryData();
   const togglePanel = (panel: ActivePanel) => {
     setActivePanel((prev) => (prev === panel ? 'NONE' : panel));
   };
 
   useEffect(() => {
-    const checkIfRareEarthsUnlocked = async () => {
-      setIsLoading(true)
-      setError(null);
-      try {
-        const response = await fetch(`${apiUrl}/api/player/check-rare-earth-progression`, {
-          method: 'POST',
-          credentials: 'include',
-        });
-        if (!response.ok) {
-          throw new Error(`Failed to fetch flag: ${response.statusText}`);
-        }
-        const data = await response.json();
-        if (data.success) {
-          setRareEarthsFlag(rareEarthsFlag)
-        } else {
-          throw new Error("Invalid API response format");
-        }
-      }
-      catch (err) {
-        console.error('Error checking rare earths flag:', err);
-        setError('Failed to check rare earths flag.');
-      }
-      finally {
-        setIsLoading(false)
-      }
-    }
-    checkIfRareEarthsUnlocked()
-  }, [apiUrl, setError, setIsLoading])
+    checkRareEarthsProgression();
+  }, [apiUrl, checkRareEarthsProgression]);
+
+  // Load fresh inventory and resource data once when entering Assembly Gantry
+  useEffect(() => {
+    fetchInventory();
+    fetchResources();
+  }, [apiUrl, fetchInventory, fetchResources]);
+
+
+  // useEffect(() => {
+  //   const checkIfRareEarthsUnlocked = async () => {
+  //     setIsLoading(true)
+  //     setError(null);
+  //     try {
+  //       const response = await fetch(`${apiUrl}/api/player/check-rare-earth-progression`, {
+  //         method: 'POST',
+  //         credentials: 'include',
+  //       });
+  //       if (!response.ok) {
+  //         throw new Error(`Failed to fetch flag: ${response.statusText}`);
+  //       }
+  //       const data = await response.json();
+  //       if (data.success) {
+  //         setRareEarthsFlag(rareEarthsFlag)
+  //       } else {
+  //         throw new Error("Invalid API response format");
+  //       }
+  //     }
+  //     catch (err) {
+  //       console.error('Error checking rare earths flag:', err);
+  //       setError('Failed to check rare earths flag.');
+  //     }
+  //     finally {
+  //       setIsLoading(false)
+  //     }
+  //   }
+  //   checkIfRareEarthsUnlocked()
+  // }, [apiUrl, setError, setIsLoading])
 
   return (
     <div className={styles.gantryContainer}>
@@ -136,15 +147,15 @@ export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
         >
           <div className={styles.gantryPanelScrollBody}>
             {error && (
-                <div className={styles.AssemblyGantryErrorBanner}>
-                    <span>{error}</span>
-                    <button
-                        onClick={() => setError(null)}
-                        className={styles.AssemblyGantryErrorCloseBtn}
-                    >
-                        ✕
-                    </button>
-                </div>
+              <div className={styles.AssemblyGantryErrorBanner}>
+                <span>{error}</span>
+                <button
+                  onClick={() => setError(null)}
+                  className={styles.AssemblyGantryErrorCloseBtn}
+                >
+                  ✕
+                </button>
+              </div>
             )}
             {activePanel === 'CONSTRUCT_SHIP' && (
               <ShipAssemblyPanel
@@ -153,7 +164,7 @@ export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
                 setIsLoading={setIsLoading}
                 error={error}
                 setError={setError}
-                showRareEarths={rareEarthsFlag}
+                showRareEarths={isRareEarthsUnlocked}
               />
             )}
             {activePanel === 'DISASSEMBLE_SHIP' && <ShipDisassemblyPanel
@@ -169,7 +180,7 @@ export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
               setIsLoading={setIsLoading}
               error={error}
               setError={setError}
-              showRareEarths={rareEarthsFlag}
+              showRareEarths={isRareEarthsUnlocked}
             />}
             {activePanel === 'DISASSEMBLE_EQUIPMENT' && <EquipmentDisassemblyPanel
               apiUrl={apiUrl}
@@ -184,11 +195,3 @@ export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
     </div>
   );
 };
-
-
-// const EquipmentAssembly: React.FC = () => (
-//   <div className={styles.interfaceStubBox}>
-//     <p className={styles.interfaceStubTitle}>Module Assembler</p>
-//     <p className={styles.interfaceStubDetails}>Stub: Select blueprints for weapons, shields, and warp drives.</p>
-//   </div>
-// );

@@ -6,6 +6,7 @@ import { PadlockIcon } from '../components/PadlockIcon'
 import { SlotTimer } from '../components/SlotTimer'
 import { type BaseApiPropsRareEarthsExtended } from './types'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useGameInventoryData} from '../../../context/InventoryDataContext';
 
 export interface ShipyardSlot {
     shipyardIndex: number;
@@ -30,6 +31,9 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
 
     const [isPanelOpen, setIsPanelOpen] = useState(false);
     const [selectedSlotIndex, setSelectedSlotIndex] = useState<number | null>(null);
+
+    const {resources, fetchResources} = useGameInventoryData();
+    console.log(resources)
 
     // ─── 1. FETCH SHIPYARD SLOTS ─────────────────────────────────────────────
     const {
@@ -61,11 +65,7 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
     const unlockedSlotsCount = shipyardSlots.filter(
         (slot) => slot.availability !== 'locked'
     ).length;
-
-    // Sync loading & error status up to parent frame props
-    useEffect(() => {
-        setIsLoading(isFetching);
-    }, [isFetching, setIsLoading]);
+    
 
     useEffect(() => {
         if (isError && queryError) {
@@ -97,6 +97,8 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
         onSuccess: () => {
             setIsLoading(false);
             queryClient.invalidateQueries({ queryKey: ['shipyardSlots'] });
+
+            fetchResources()
             // Close the panel after starting construction
             setIsPanelOpen(false);
             setSelectedSlotIndex(null);
@@ -130,6 +132,8 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
         onSuccess: () => {
             setIsLoading(false);
             queryClient.invalidateQueries({ queryKey: ['shipyardSlots'] });
+
+            fetchResources()
             // Reset slot selection and close overlay
             setSelectedSlotIndex(null);
         },
@@ -163,6 +167,8 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
             queryClient.invalidateQueries({ queryKey: ['shipyardSlots'] });
             // Invalidate roster queries across the app so other panels know a new ship exists.
             queryClient.invalidateQueries({ queryKey: ['playerRoster'] });
+
+            fetchResources()
         },
         onError: (err: Error) => {
             setIsLoading(false);
@@ -212,6 +218,15 @@ export const ShipAssemblyPanel: React.FC<BaseApiPropsRareEarthsExtended> = ({
         if (selectedSlotIndex === null) return;
         instantConstructMutation.mutate(selectedSlotIndex);
     };
+    const isMutationPending = 
+    beginConstructMutation.isPending || 
+    instantConstructMutation.isPending || 
+    claimConstructMutation.isPending;
+
+    // Sync loading & error status up to parent frame props
+    useEffect(() => {
+        setIsLoading(isFetching);
+    }, [isFetching, isMutationPending, setIsLoading]);
 
     return (
         <div className={styles.shipAssemblyWrapper}>
@@ -343,6 +358,9 @@ export const InstantConstructModal: React.FC<InstantConstructModalProps> = ({
     onConfirm,
     onClose,
 }) => {
+    const { resources } = useGameInventoryData();
+    
+    const hasEnoughMaterial = (resources.instant_construction ?? 0) >= 1;
     return (
         <div className={styles.shipAssemblyOverlayBackdrop} onClick={onClose}>
             <div className={styles.shipAssemblyOverlayCard} onClick={(e) => e.stopPropagation()}>
@@ -356,8 +374,18 @@ export const InstantConstructModal: React.FC<InstantConstructModalProps> = ({
                     Cost: <strong>1 Instant Construct Material</strong>
                 </div>
 
+                {!hasEnoughMaterial && (
+                    <p style={{ color: 'var(--color-error, #ef4444)', fontSize: '0.85rem', margin: '0.25rem 0 0 0', fontWeight: 600 }}>
+                        Insufficient materials to accelerate construction.
+                    </p>
+                )}
+
                 <div className={styles.shipAssemblyOverlayButtonGroup}>
-                    <button className={styles.shipAssemblyConfirmBtn} onClick={onConfirm}>
+                    <button 
+                        className={styles.shipAssemblyConfirmBtn} 
+                        onClick={onConfirm}
+                        disabled={!hasEnoughMaterial}
+                    >
                         Yes
                     </button>
                     <button className={styles.shipAssemblyCancelBtn} onClick={onClose}>

@@ -8,6 +8,7 @@ import { EquipmentRosterPanel } from './RefitYard/EquipmentRosterPanel.tsx';
 import { RefitShipInfoPanel } from './RefitYard/RefitShipInfoPanel.tsx';
 import { ShipHangarExpansionModal } from './RefitYard/ShipHangarExpansionModal.tsx';
 import { ShipPlaneAllocationModal } from './RefitYard/ShipPlaneAllocationModal.tsx';
+import { useGameInventoryData } from '../../context/InventoryDataContext.tsx';
 
 interface RefitYardProps {
     apiUrl: string;
@@ -25,7 +26,7 @@ export interface PlayerShipEquipmentRefitRequest {
 
 export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
     const queryClient = useQueryClient();
-
+    const { fetchResources, fetchInventory } = useGameInventoryData();
     // TanStack Query Implementation
     const {
         data: playerEquipmentRoster = [],
@@ -308,6 +309,10 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
             return response.json();
         },
         onSuccess: async () => {
+            // Re-fetch resources & inventory in your global context
+            fetchResources();
+            fetchInventory();
+            
             // Await query invalidation so refitMutation.isPending remains true until fresh data arrives
             await Promise.all([
                 queryClient.invalidateQueries({
@@ -640,3 +645,4 @@ export const formatShipType = (type?: string | null): string => {
         .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
         .join(' ');
 };
+

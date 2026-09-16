@@ -104,7 +104,7 @@ export class ResourceService {
         });
     }
     /**
-     * Heartbeat handler called by active game sessions.
+     * Heartbeat handler called by active game sessions. Returns the core five resources.
      */
     public static async syncActiveResources(userId: number, tx?: any) {
         const client = tx ?? db;
@@ -239,6 +239,10 @@ export class ResourceService {
             });
     }
 
+
+    /*
+    * Returns the core and secondary resources
+    */
     public static async getPlayerResources(userId: number, tx?: any) {
         const client = tx ?? db;
 
@@ -272,7 +276,9 @@ export class ResourceService {
 
         return resources;
     }
-
+    /*
+    * Returns all resources minus the core five.
+    */
     public static async getPlayerInventory(userId: number, tx?: any) {
         const client = tx ?? db;
 
