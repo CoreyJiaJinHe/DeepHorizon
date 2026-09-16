@@ -238,7 +238,7 @@ function App() {
             zIndex: 10
           }}>
             <QueryClientProvider client={queryClient}>
-            <InventoryDataProvider>
+            <InventoryDataProvider apiUrl={API_URL}>
               <DeepHorizonFrame
                 initialPlayerData={playerData}
                 apiUrl={API_URL}
