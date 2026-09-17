@@ -3,6 +3,7 @@ import React, { useState, useEffect, useReducer } from 'react';
 import { ShipClassCreatorPanel } from './ship-class/ShipClassCreatorPanel';
 import { EquipmentCreatorPanel } from './equipment/EquipmentCreatorPanel'
 import styles from './DeveloperFrame.module.css';
+import EnemyCreatorPanel from './EnemyCreatorPanel';
 
 // 1. Explicitly list our supported workspaces
 export type WorkspaceTab = 'ship-class' | 'expedition' | 'equipment' | 'enemies' | 'idle';
@@ -160,11 +161,7 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
 
           case 'enemies':
             return (
-              <div className={styles.developerFrameWorkspace}>
-                <h3>👾 Enemy Profile Form</h3>
-                {/* <EnemyManagementPanel apiUrl={apiUrl} /> */}
-                <p>Ready for Combat target parameter overrides.</p>
-              </div>
+              <EnemyCreatorPanel apiUrl={apiUrl}/>
             );
 
           case 'idle':
