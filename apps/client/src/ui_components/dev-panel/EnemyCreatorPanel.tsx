@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
-
+import React, { useState, useEffect, useReducer } from 'react';
 //TODO: Unify the CSS. We have fucking five different CSS styles right now.
 //TODO: Implement showCapStats. We don't actually have a button to trigger it.
-//TODO: 
+//DONE TODO: Adjust how enemy boss units are seeded. Right now, we appear to be seeding one playable version of each capturable boss.
+//It's fine if I make a separate json for non-capturable bosses. But if I don't, it'll be a problem.
+//
 
 
 
@@ -55,68 +56,40 @@ const styles = {
 
 // --- Types & Interfaces ---
 
-import { type ShipType, type ShipSpeed, type ShipRange } from '@deephorizon/shared'
+import { type ShipType, type ShipSpeed, type ShipRange, type JsonSlotAssignment, type JsonEnemyVariant, type UnifiedJsonEnemyClass } from '@deephorizon/shared'
 import type { SchemaConfig } from './types';
 
-export interface JsonSlotAssignment {
-    slotIndex: number;
-    equipmentCode: string;
-}
+// export interface JsonSlotAssignment {
+//     slotIndex: number;
+//     equipmentCode: string;
+// }
 
-export interface JsonVariant {
-    code: string;
-    name: string;
-    description: string;
-    baseExpWorth?: number;
-    hp?: number; firepower?: number; torpedo?: number; aa?: number;
-    armor?: number; evasion?: number; asw?: number; los?: number; luck?: number;
-    rarity?: number;
-    slotCount?: number;
-    speed?: ShipSpeed;
-    range?: ShipRange;
-    airplaneCount?: number;
-    defaultEquipmentSlots?: JsonSlotAssignment[];
-}
+// export interface JsonEnemyVariant {
+//     code: string;
+//     name: string;
+//     description: string;
+//     baseExpWorth?: number;
+//     hp?: number; firepower?: number; torpedo?: number; aa?: number;
+//     armor?: number; evasion?: number; asw?: number; los?: number; luck?: number;
+//     rarity?: number;
+//     slotCount?: number;
+//     speed?: ShipSpeed;
+//     range?: ShipRange;
+//     airplaneCount?: number;
+//     defaultEquipmentSlots?: JsonSlotAssignment[];
+// }
 
 // A unified form model that handles both standard and playable/boss enemies
-export interface EnemyFormModel {
-    isPlayableBoss: boolean; // Virtual field for UI toggle
+// export interface EnemyFormModel = UnifiedJsonEnemyClass;
 
-    shipClass: string;
-    shipType: ShipType | '';
-    nationality: string;
-    rarity: number;
-    slotCount: number;
-    speed: ShipSpeed | '';
-    range: ShipRange | '';
-    airplaneCount: number;
-    baseExpWorth: number;
-
-    // Base properties block
-    hp: number; firepower: number; torpedo: number; aa: number;
-    armor: number; evasion: number; asw: number; los: number; luck: number;
-
-    // Playable economic indicators
-    totalFuel?: number;
-    totalAmmo?: number;
-    weight?: number;
-
-    // Captured Player Version Balanced Stats
-    playableStats?: {
-        slotCount: number;
-        hp: number; firepower: number; torpedo: number; aa: number;
-        armor: number; evasion: number; asw: number; los: number; luck: number;
-    };
-
-    defaultEquipmentSlots: JsonSlotAssignment[];
-    variants: JsonVariant[];
-}
+//  export interface EnemyFormModel extends UnifiedJsonEnemyClass {
+//     isPlayableBoss: boolean; // Virtual field for UI toggle
+//}
 
 // --- Mock Data ---
 
-const mockExistingData: EnemyFormModel[] = [
+const mockExistingData: UnifiedJsonEnemyClass[] = [
     {
-        isPlayableBoss: true,
         shipClass: "Abyssal Boss Battleship",
         shipType: "battleship",
         nationality: "Abyssal",
@@ -154,9 +127,8 @@ const mockExistingData: EnemyFormModel[] = [
     }
 ];
 
-const emptyFormState: EnemyFormModel = {
-    isPlayableBoss: false,
-    shipClass: "", shipType: "", nationality: "Abyssal", rarity: 1, slotCount: 1, speed: "slow", range: "short", airplaneCount: 0, baseExpWorth: 100,
+const emptyFormState: UnifiedJsonEnemyClass = {
+    shipClass: "", shipType: "ironclad", nationality: "Abyssal", rarity: 1, slotCount: 1, speed: "slow", range: "short", airplaneCount: 0, baseExpWorth: 100,
     hp: 1, firepower: 1, torpedo: 1, aa: 1, armor: 1, evasion: 1, asw: 1, los: 1, luck: 1,
     defaultEquipmentSlots: [],
     variants: []
@@ -166,12 +138,159 @@ const emptyFormState: EnemyFormModel = {
 interface EnemyCreatorPanelProps {
     apiUrl: string;
 }
+// --- Form Reducer & State Types ---
+type StatScope = 'base' | 'rootPlayable' | 'variant' | 'variantPlayable';
+
+type FormAction =
+    | { type: 'SET_FORM'; payload: UnifiedJsonEnemyClass }
+    | { type: 'UPDATE_FIELD'; field: keyof UnifiedJsonEnemyClass; value: any }
+    | { type: 'TOGGLE_ROOT_PLAYABLE'; checked: boolean }
+    | { type: 'UPDATE_SLOT'; slotIndex: number; equipmentCode: string }
+    | { type: 'ADD_VARIANT' }
+    | { type: 'UPDATE_VARIANT_FIELD'; variantIndex: number; field: string; value: any }
+    | { type: 'TOGGLE_VARIANT_PLAYABLE'; variantIndex: number; checked: boolean }
+    | {
+        type: 'UPDATE_STATS';
+        scope: StatScope;
+        variantIndex?: number;
+        updates: Record<string, number>;
+    };
+
+function enemyFormReducer(state: UnifiedJsonEnemyClass, action: FormAction): UnifiedJsonEnemyClass {
+    switch (action.type) {
+        case 'SET_FORM':
+            return action.payload;
+
+        case 'UPDATE_FIELD':
+            const value = typeof action.value === 'number' ? Math.max(0, action.value) : action.value;
+            return { ...state, [action.field]: value};
+
+        case 'TOGGLE_ROOT_PLAYABLE':
+            return {
+                ...state,
+                totalFuel: action.checked ? state.totalFuel || 0 : undefined,
+                totalAmmo: action.checked ? state.totalAmmo || 0 : undefined,
+                weight: action.checked ? state.weight || 0 : undefined,
+                playableStats: action.checked ? (state.playableStats || {
+                    slotCount: state.slotCount, hp: state.hp, firepower: state.firepower,
+                    torpedo: state.torpedo, aa: state.aa, armor: state.armor,
+                    evasion: state.evasion, asw: state.asw, los: state.los, luck: state.luck
+                }) : undefined
+            };
+
+        case 'UPDATE_SLOT': {
+            const slots = [...state.defaultEquipmentSlots];
+            const idx = slots.findIndex(s => s.slotIndex === action.slotIndex);
+            if (!action.equipmentCode) {
+                if (idx >= 0) slots.splice(idx, 1);
+            } else if (idx >= 0) {
+                slots[idx] = { ...slots[idx], equipmentCode: action.equipmentCode };
+            } else {
+                slots.push({ slotIndex: action.slotIndex, equipmentCode: action.equipmentCode });
+            }
+            return { ...state, defaultEquipmentSlots: slots };
+        }
+
+        case 'ADD_VARIANT': {
+            const nextIdx = state.variants.length + 1;
+            const autoCode = state.shipClass
+                ? `E_${state.shipClass.toUpperCase().replace(/\s+/g, '_')}_0${nextIdx}`
+                : `E_NEW_VARIANT_0${nextIdx}`;
+
+            const newVariant: JsonEnemyVariant = {
+                code: autoCode,
+                name: `${state.shipClass || 'New Enemy'} Variant ${nextIdx}`,
+                description: "Auto-generated variant descriptor."
+            };
+            return { ...state, variants: [...state.variants, newVariant] };
+        }
+
+        case 'UPDATE_VARIANT_FIELD': {
+            const variants = [...state.variants];
+            variants[action.variantIndex] = {
+                ...variants[action.variantIndex],
+                [action.field]: action.value
+            };
+            return { ...state, variants };
+        }
+
+        case 'TOGGLE_VARIANT_PLAYABLE': {
+            const variants = [...state.variants];
+            const cur = variants[action.variantIndex];
+            const defaultStats = {
+                slotCount: cur.slotCount ?? state.slotCount,
+                hp: cur.hp ?? state.hp,
+                firepower: cur.firepower ?? state.firepower,
+                torpedo: cur.torpedo ?? state.torpedo,
+                aa: cur.aa ?? state.aa,
+                armor: cur.armor ?? state.armor,
+                evasion: cur.evasion ?? state.evasion,
+                asw: cur.asw ?? state.asw,
+                los: cur.los ?? state.los,
+                luck: cur.luck ?? state.luck
+            };
+
+            variants[action.variantIndex] = {
+                ...cur,
+                totalFuel: action.checked ? cur.totalFuel || 0 : undefined,
+                totalAmmo: action.checked ? cur.totalAmmo || 0 : undefined,
+                weight: action.checked ? cur.weight || 0 : undefined,
+                playableStats: action.checked ? (cur.playableStats || defaultStats) : undefined
+            };
+            return { ...state, variants };
+        }
+        case 'UPDATE_STATS': {
+            const { scope, variantIndex, updates } = action;
+            // Clamp every incoming stat value to 0 minimum
+            const sanitizedUpdates: Record<string, number> = {};
+            for (const [key, val] of Object.entries(updates)) {
+                sanitizedUpdates[key] = Math.max(0, val);
+            }
+
+            if (scope === 'base') {
+                return { ...state, ...updates };
+            }
+
+            if (scope === 'rootPlayable') {
+                if (!state.playableStats) return state;
+                return {
+                    ...state,
+                    playableStats: { ...state.playableStats, ...updates }
+                };
+            }
+
+            if (variantIndex === undefined) return state;
+            const variants = [...state.variants];
+            const targetVariant = variants[variantIndex];
+            if (!targetVariant) return state;
+
+            if (scope === 'variant') {
+                variants[variantIndex] = { ...targetVariant, ...updates };
+                return { ...state, variants };
+            }
+
+            if (scope === 'variantPlayable') {
+                if (!targetVariant.playableStats) return state;
+                variants[variantIndex] = {
+                    ...targetVariant,
+                    playableStats: { ...targetVariant.playableStats, ...updates }
+                };
+                return { ...state, variants };
+            }
+
+            return state;
+        }
+
+        default:
+            return state;
+    }
+}
 
 export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
-    const [existingEntities, setExistingEntities] = useState<EnemyFormModel[]>([]);
+    const [existingEntities, setExistingEntities] = useState<UnifiedJsonEnemyClass[]>([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [filterType, setFilterType] = useState<string>("all");
-    const [formData, setFormData] = useState<EnemyFormModel>(emptyFormState);
+    // const [formData, setFormData] = useState<UnifiedJsonEnemyClass>(emptyFormState);
     const [selectedEntityIndex, setSelectedEntityIndex] = useState<number | null>(null);
     const [schema, setSchema] = useState<SchemaConfig>({
         shipTypes: [], nationalities: [], speeds: [], ranges: [], equipBehaviorKeyTypes: [], equipmentTypes: [], equipmentTemplates: [], resourceTypes: []
@@ -179,6 +298,8 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
     // --- New States for Equipment Browser ---
     const [equipmentBrowserOpen, setEquipmentBrowserOpen] = useState(false);
     const [activeSlotIndex, setActiveSlotIndex] = useState<number | null>(null);
+    // Form Reducer Core
+    const [formData, dispatch] = useReducer(enemyFormReducer, emptyFormState);
 
     useEffect(() => {
         const fetchSchemaData = async () => {
@@ -199,19 +320,26 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
         setExistingEntities(mockExistingData);
     }, []);
 
+    const filteredEntities = existingEntities.filter(e => {
+        const matchesSearch = e.shipClass.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesType = filterType === "all" || e.shipType === filterType;
+        return matchesSearch && matchesType;
+    });
+
     const handleSelectEntity = (index: number) => {
         setSelectedEntityIndex(index);
-        setFormData(JSON.parse(JSON.stringify(filteredEntities[index])));
+        dispatch({ type: 'SET_FORM', payload: JSON.parse(JSON.stringify(filteredEntities[index])) });
     };
 
     const handleCreateNew = () => {
         setSelectedEntityIndex(null);
-        // Default to "ironclad" if 'all' is selected, otherwise default to the current active filter type
-        const defaultShipType = filterType === "all" ? "ironclad" : filterType;
-
-        setFormData({
-            ...emptyFormState,
-            shipType: defaultShipType as any // Explicit cast since ShipType could be strictly typed
+        dispatch({
+            type: 'SET_FORM',
+            payload: {
+                ...emptyFormState,
+                // Default to "ironclad" if 'all' is selected, otherwise default to the current active filter type
+                shipType: (filterType === "all" ? "ironclad" : filterType) as any // Explicit cast since ShipType could be strictly typed
+            }
         });
     };
 
@@ -220,89 +348,13 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
         alert(`Saved ${formData.shipClass} to console!`);
     };
 
-    const handleAddVariant = () => {
-        const nextIndex = formData.variants.length + 1;
-        const autoCode = formData.shipClass
-            ? `E_${formData.shipClass.toUpperCase().replace(/\s+/g, '_')}_0${nextIndex}`
-            : `E_NEW_VARIANT_0${nextIndex}`;
-
-        const newVariant: JsonVariant = {
-            code: autoCode,
-            name: `${formData.shipClass || 'New Enemy'} Variant ${nextIndex}`,
-            description: "Auto-generated variant descriptor."
-        };
-
-        setFormData(prev => ({
-            ...prev,
-            variants: [...prev.variants, newVariant]
-        }));
+    const rootBaseStats = {
+        hp: formData.hp, firepower: formData.firepower, torpedo: formData.torpedo,
+        aa: formData.aa, armor: formData.armor, evasion: formData.evasion,
+        asw: formData.asw, los: formData.los, luck: formData.luck
     };
 
-    const handleInputChange = (field: keyof EnemyFormModel, value: any) => {
-        setFormData(prev => ({ ...prev, [field]: value }));
-    };
-
-    const handleMatrixChange = (group: 'base' | 'playableStats', name: string, value: number) => {
-        setFormData(prev => {
-            if (group === 'base') return { ...prev, [name]: value };
-            return {
-                ...prev,
-                playableStats: prev.playableStats ? { ...prev.playableStats, [name]: value } : undefined
-            };
-        });
-    };
-
-    const handleVariantStatChange = (variantIndex: number, name: string, value: number) => {
-        setFormData(prev => {
-            const updatedVariants = [...prev.variants];
-            updatedVariants[variantIndex] = {
-                ...updatedVariants[variantIndex],
-                [name]: value
-            };
-            return { ...prev, variants: updatedVariants };
-        });
-    };
-
-    // --- Hardpoint Slot Handler ---
-    const handleSlotChange = (slotIndex: number, equipmentCode: string) => {
-        setFormData(prev => {
-            const newSlots = [...prev.defaultEquipmentSlots];
-            const existingIndex = newSlots.findIndex(s => s.slotIndex === slotIndex);
-
-            if (equipmentCode === '') {
-                // Remove the slot assignment if empty is selected
-                if (existingIndex >= 0) newSlots.splice(existingIndex, 1);
-            } else {
-                if (existingIndex >= 0) {
-                    newSlots[existingIndex] = { ...newSlots[existingIndex], equipmentCode };
-                } else {
-                    newSlots.push({ slotIndex, equipmentCode });
-                }
-            }
-            return { ...prev, defaultEquipmentSlots: newSlots };
-        });
-    };
-
-    const togglePlayable = (checked: boolean) => {
-        setFormData(prev => ({
-            ...prev,
-            isPlayableBoss: checked,
-            totalFuel: checked ? prev.totalFuel || 0 : undefined,
-            totalAmmo: checked ? prev.totalAmmo || 0 : undefined,
-            weight: checked ? prev.weight || 0 : undefined,
-            playableStats: checked ? (prev.playableStats || {
-                slotCount: prev.slotCount,
-                hp: prev.hp, firepower: prev.firepower, torpedo: prev.torpedo,
-                aa: prev.aa, armor: prev.armor, evasion: prev.evasion, asw: prev.asw, los: prev.los, luck: prev.luck
-            }) : undefined
-        }));
-    };
-
-    const filteredEntities = existingEntities.filter(e => {
-        const matchesSearch = e.shipClass.toLowerCase().includes(searchTerm.toLowerCase());
-        const matchesType = filterType === "all" || e.shipType === filterType;
-        return matchesSearch && matchesType;
-    });
+    // const isPlayable = Boolean(formData.playableStats);
     console.log(formData)
     return (
         <div style={styles.layout.container}>
@@ -346,7 +398,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                     <h3 style={styles.cards.title}>{entity.shipClass || "Unnamed Class"}</h3>
                                     <p style={styles.cards.subtitle}>{entity.shipType || "Unknown"} | {entity.nationality}</p>
                                 </div>
-                                {entity.isPlayableBoss && <span style={styles.cards.bossTag}>BOSS</span>}
+                                {Boolean(entity.playableStats) && <span style={styles.cards.bossTag}>BOSS</span>}
                             </div>
                             <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.5rem' }}>
                                 {entity.variants.length} Variant(s)
@@ -371,6 +423,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                         Save to Memory
                     </button>
                 </div>
+
                 <div style={styles.grids.col2}>
                     {/* Basic Info */}
                     <div>
@@ -378,11 +431,20 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                         <div style={styles.grids.col2Small}>
                             <div>
                                 <label style={styles.forms.label}>Ship Class Name</label>
-                                <input type="text" value={formData.shipClass} onChange={(e) => handleInputChange('shipClass', e.target.value)} style={styles.forms.input} />
+                                <input
+                                    type="text"
+                                    value={formData.shipClass}
+                                    onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'shipClass', value: e.target.value })}
+                                    style={styles.forms.input}
+                                />
                             </div>
                             <div>
                                 <label style={styles.forms.label}>Ship Type</label>
-                                <select value={formData.shipType} onChange={(e) => handleInputChange('shipType', e.target.value)} style={styles.forms.input}>
+                                <select
+                                    value={formData.shipType}
+                                    onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'shipType', value: e.target.value })}
+                                    style={styles.forms.input}
+                                >
                                     <option value="">Select Type...</option>
                                     {schema.shipTypes.map(t => <option key={t} value={t}>{t}</option>)}
                                 </select>
@@ -393,54 +455,45 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                             </div>
                             <div>
                                 <label style={styles.forms.label}>Base EXP Worth</label>
-                                <input type="number" value={formData.baseExpWorth} onChange={(e) => handleInputChange('baseExpWorth', parseInt(e.target.value) || 0)} style={styles.forms.input} />
+                                <input
+                                    type="number"
+                                    value={formData.baseExpWorth}
+                                    onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'baseExpWorth', value: parseInt(e.target.value) || 0 })}
+                                    style={styles.forms.input}
+                                />
                             </div>
                         </div>
-
                     </div>
                     {/* Base Combat Stats */}
                     <div>
-                        {(() => {
-                            // Build a clean record for TypeScript
-                            const baseStats = {
-                                hp: formData.hp, firepower: formData.firepower, torpedo: formData.torpedo,
-                                aa: formData.aa, armor: formData.armor, evasion: formData.evasion,
-                                asw: formData.asw, los: formData.los, luck: formData.luck
-                            };
-
-                            return (
-                                <EnemyStatMatrix
-                                    title="Base Hostile Stats"
-                                    stats={baseStats}
-                                    onChange={(name, value) => handleMatrixChange('base', name, value)}
-                                />
-                            );
-                        })()}
-                    </div>
-
-                </div>
-                {/* Specialized Enemy Operational Capabilities Section */}
-                    <div style={{}}>
-                        <h3 style={styles.forms.sectionTitle}>Operational Capabilities</h3>
-                        <EnemyOperationalCapabilitiesForm
-                            values={{
-                                rarity: formData.rarity,
-                                slotCount: formData.slotCount,
-                                airplaneCount: formData.airplaneCount,
-                                speed: formData.speed,
-                                range: formData.range,
-                                totalFuel: formData.totalFuel,
-                                totalAmmo: formData.totalAmmo,
-                                weight: formData.weight,
-                            }}
-                            schema={{
-                                speeds: schema.speeds,
-                                ranges: schema.ranges,
-                            }}
-                            isPlayable={formData.isPlayableBoss}
-                            onChange={(name, value) => handleInputChange(name as keyof EnemyFormModel, value)}
+                        <EnemyStatMatrix
+                            title="Base Hostile Stats"
+                            stats={rootBaseStats}
+                            onChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'base', updates: { [name]: value } })}
+                            onBatchChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'base', updates })}
                         />
                     </div>
+                </div>
+                {/* Specialized Enemy Operational Capabilities Section */}
+                <div>
+                    <h3 style={styles.forms.sectionTitle}>Operational Capabilities</h3>
+                    <EnemyOperationalCapabilitiesForm
+                        values={{
+                            rarity: formData.rarity,
+                            slotCount: formData.slotCount,
+                            airplaneCount: formData.airplaneCount,
+                            speed: formData.speed,
+                            range: formData.range,
+                            totalFuel: formData.totalFuel,
+                            totalAmmo: formData.totalAmmo,
+                            weight: formData.weight,
+                        }}
+                        schema={{ speeds: schema.speeds, ranges: schema.ranges }}
+                        isPlayable={Boolean(formData.playableStats)}
+                        onChange={(name, value) => dispatch({ type: 'UPDATE_FIELD', field: name as keyof UnifiedJsonEnemyClass, value })}
+                    />
+                </div>
+
                 {/* Hardpoint Fittings */}
                 <div style={{ marginTop: '2rem', padding: '1rem', backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '0.25rem' }}>
                     <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: '#d1d5db', borderBottom: '1px solid #374151', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
@@ -452,7 +505,6 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                             return (
                                 <div key={idx} style={{ display: 'grid', gridTemplateColumns: '120px 1fr', alignItems: 'center', gap: '1rem' }}>
                                     <span style={{ fontSize: '0.875rem', color: '#9ca3af', fontWeight: 'bold' }}>Slot {idx + 1}:</span>
-
                                     <select
                                         value={current?.equipmentCode || ''}
                                         onChange={(e) => {
@@ -460,14 +512,13 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                                 setActiveSlotIndex(idx);
                                                 setEquipmentBrowserOpen(true);
                                             } else {
-                                                handleSlotChange(idx, e.target.value);
+                                                dispatch({ type: 'UPDATE_SLOT', slotIndex: idx, equipmentCode: e.target.value });
                                             }
                                         }}
                                         style={{ padding: '0.5rem', backgroundColor: '#1f2937', border: '1px solid #4b5563', borderRadius: '0.25rem', color: '#fff', width: '100%' }}
                                     >
                                         <option value="">-- Unassigned Empty Slot --</option>
                                         <option value="__SEARCH__">🔍 Open Template Browser...</option>
-
                                         {/* Standard Inline Options */}
                                         {(schema.equipmentTemplates || []).map(template => (
                                             <option key={template.code} value={template.code}>
@@ -480,86 +531,45 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                         })}
                     </div>
                 </div>
-                {/* Checkbox for Playable*/}
-                <label style={{ ...styles.forms.checkboxContainer, marginTop: '2rem' }}>
-                    <input
-                        type="checkbox"
-                        checked={formData.isPlayableBoss}
-                        onChange={(e) => togglePlayable(e.target.checked)}
-                        style={{ width: '1.25rem', height: '1.25rem', accentColor: '#ef4444' }}
-                    />
-                    <span style={{ fontWeight: 'bold', color: '#fca5a5' }}>
-                        Is Boss / Generates Playable Template
-                    </span>
-                </label>
 
-                {/* Playable Stats Panel (Conditional) */}
-                {formData.isPlayableBoss && formData.playableStats && (
-                    <div style={styles.playablePanel.container}>
-                        <h3 style={styles.playablePanel.title}>Captured / Playable Variant Configuration</h3>
-
-                        <div style={{ ...styles.grids.col3, marginBottom: '1rem' }}>
-                            {/* ... Keep the Fuel, Ammo, and Weight inputs here ... */}
-                        </div>
-
-                        {(() => {
-                            const baseStats = {
-                                hp: formData.hp, firepower: formData.firepower, torpedo: formData.torpedo,
-                                aa: formData.aa, armor: formData.armor, evasion: formData.evasion,
-                                asw: formData.asw, los: formData.los, luck: formData.luck
-                            };
-
-                            const playableStatsRecord = {
-                                hp: formData.playableStats.hp, firepower: formData.playableStats.firepower,
-                                torpedo: formData.playableStats.torpedo, aa: formData.playableStats.aa,
-                                armor: formData.playableStats.armor, evasion: formData.playableStats.evasion,
-                                asw: formData.playableStats.asw, los: formData.playableStats.los,
-                                luck: formData.playableStats.luck
-                            };
-
-                            return (
-                                <EnemyStatMatrix
-                                    title="Playable Stats (vs Base Hostile)"
-                                    stats={playableStatsRecord}
-                                    baselineStats={baseStats} /* Color-codes based on hostile stats */
-                                    onChange={(name, value) => handleMatrixChange('playableStats', name, value)}
-                                />
-                            );
-                        })()}
-                    </div>
-                )}
+                {/* Root Playable Config */}
+                <PlayableConfigPanel
+                    playableStats={formData.playableStats}
+                    baselineStats={rootBaseStats}
+                    fuel={formData.totalFuel}
+                    ammo={formData.totalAmmo}
+                    weight={formData.weight}
+                    onToggle={(checked) => dispatch({ type: 'TOGGLE_ROOT_PLAYABLE', checked })}
+                    onStatChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'rootPlayable', updates: { [name]: value } })}
+                    onBatchStatChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'rootPlayable', updates })}
+                    onFieldChange={(field, value) => dispatch({ type: 'UPDATE_FIELD', field, value })}
+                />
 
                 {/* Variants Section */}
                 <div style={{ marginTop: '1rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #374151', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
                         <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: '#d1d5db', margin: 0 }}>Hostile Variants</h3>
-                        <button type="button" onClick={handleAddVariant} style={{ backgroundColor: '#374151', color: '#fff', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', border: 'none', cursor: 'pointer' }}>Add Variant</button>
+                        <button type="button" onClick={() => dispatch({ type: 'ADD_VARIANT' })} style={{ backgroundColor: '#374151', color: '#fff', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', border: 'none', cursor: 'pointer' }}>Add Variant</button>
                     </div>
+
                     {formData.variants.length === 0 ? (
                         <p style={{ fontSize: '0.875rem', color: '#6b7280' }}>No variants defined. Add one to generate instances.</p>
                     ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                             {formData.variants.map((v, i) => {
                                 // Baseline for variants is the root enemy stats
-                                const baseStats = {
-                                    hp: formData.hp, firepower: formData.firepower, torpedo: formData.torpedo,
-                                    aa: formData.aa, armor: formData.armor, evasion: formData.evasion,
-                                    asw: formData.asw, los: formData.los, luck: formData.luck
-                                };
 
-                                // Extract ONLY the numeric stats for the matrix to satisfy Record<string, number>
                                 const variantStats = {
-                                    hp: v.hp ?? 0,
-                                    firepower: v.firepower ?? 0,
-                                    torpedo: v.torpedo ?? 0,
-                                    aa: v.aa ?? 0,
-                                    armor: v.armor ?? 0,
-                                    evasion: v.evasion ?? 0,
-                                    asw: v.asw ?? 0,
-                                    los: v.los ?? 0,
-                                    luck: v.luck ?? 0
+                                    hp: v.hp ?? formData.hp,
+                                    firepower: v.firepower ?? formData.firepower,
+                                    torpedo: v.torpedo ?? formData.torpedo,
+                                    aa: v.aa ?? formData.aa,
+                                    armor: v.armor ?? formData.armor,
+                                    evasion: v.evasion ?? formData.evasion,
+                                    asw: v.asw ?? formData.asw,
+                                    los: v.los ?? formData.los,
+                                    luck: v.luck ?? formData.luck
                                 };
-
 
                                 return (
                                     <div key={i} style={{ padding: '1rem', backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '0.25rem' }}>
@@ -569,11 +579,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                                 <input
                                                     type="text"
                                                     value={v.code}
-                                                    onChange={(e) => {
-                                                        const updated = [...formData.variants];
-                                                        updated[i].code = e.target.value;
-                                                        setFormData({ ...formData, variants: updated });
-                                                    }}
+                                                    onChange={(e) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: i, field: 'code', value: e.target.value })}
                                                     style={{ width: '100%', padding: '0.5rem', backgroundColor: '#1f2937', border: '1px solid #4b5563', borderRadius: '0.25rem', fontSize: '0.875rem', color: '#fff', boxSizing: 'border-box' }}
                                                 />
                                             </div>
@@ -582,22 +588,32 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                                 <input
                                                     type="text"
                                                     value={v.name}
-                                                    onChange={(e) => {
-                                                        const updated = [...formData.variants];
-                                                        updated[i].name = e.target.value;
-                                                        setFormData({ ...formData, variants: updated });
-                                                    }}
+                                                    onChange={(e) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: i, field: 'name', value: e.target.value })}
                                                     style={{ width: '100%', padding: '0.5rem', backgroundColor: '#1f2937', border: '1px solid #4b5563', borderRadius: '0.25rem', fontSize: '0.875rem', color: '#fff', boxSizing: 'border-box' }}
                                                 />
                                             </div>
                                         </div>
 
                                         <EnemyStatMatrix
-                                            title={`Variant Stats Override`}
+                                            title="Variant Stats Override"
                                             stats={variantStats}
-                                            baselineStats={baseStats}
+                                            baselineStats={rootBaseStats}
                                             showCapStats={false}
-                                            onChange={(name, value) => handleVariantStatChange(i, name, value)}
+                                            onChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'variant', variantIndex: i, updates: { [name]: value } })}
+                                            onBatchChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'variant', variantIndex: i, updates })}
+                                        />
+
+                                        <PlayableConfigPanel
+                                            title={`Variant "${v.code}" Playable Configuration`}
+                                            playableStats={v.playableStats}
+                                            baselineStats={variantStats}
+                                            fuel={v.totalFuel}
+                                            ammo={v.totalAmmo}
+                                            weight={v.weight}
+                                            onToggle={(checked) => dispatch({ type: 'TOGGLE_VARIANT_PLAYABLE', variantIndex: i, checked })}
+                                            onStatChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'variantPlayable', variantIndex: i, updates: { [name]: value } })}
+                                            onBatchStatChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'variantPlayable', variantIndex: i, updates })}
+                                            onFieldChange={(field, value) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: i, field, value })}
                                         />
                                     </div>
                                 );
@@ -616,7 +632,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                 }}
                 onSelect={(code) => {
                     if (activeSlotIndex !== null) {
-                        handleSlotChange(activeSlotIndex, code);
+                        dispatch({ type: 'UPDATE_SLOT', slotIndex: activeSlotIndex, equipmentCode: code });
                     }
                     setEquipmentBrowserOpen(false);
                     setActiveSlotIndex(null);
@@ -637,6 +653,7 @@ interface EnemyStatMatrixProps {
     baselineStats?: Record<string, number>;
     showCapStats?: boolean;
     allowHpCapEdit?: boolean;
+    onBatchChange: (updates: Record<string, number>) => void;
 }
 
 interface IncrementalInputProps {
@@ -714,40 +731,45 @@ function IncrementalInput({ value, onChange, baselineValue }: IncrementalInputPr
 }
 
 // --- Main Component ---
-export function EnemyStatMatrix({ stats, onChange, title = "Enemy Stats Matrix", baselineStats, showCapStats = false, allowHpCapEdit = false }: EnemyStatMatrixProps) {
+export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy Stats Matrix", baselineStats, showCapStats = false, allowHpCapEdit = false }: EnemyStatMatrixProps) {
     const [showCustomTray, setShowCustomTray] = useState(false);
     const [customBase, setCustomBase] = useState(0);
     const [customCap, setCustomCap] = useState(0);
 
     const adjustAllStats = (baseDelta: number, capDelta: number = 0) => {
+        const updates: Record<string, number> = {};
+
         ['hp', ...SHIP_STAT_MATRIX.map(s => s.baseKey)].forEach(stat => {
             const currentValue = stats[stat] ?? 0;
             if (currentValue === 0) return;
-            onChange(stat, currentValue + baseDelta);
+            updates[stat] = currentValue + baseDelta;
         });
 
         if (showCapStats) {
             ['maxBonusCapHP', ...SHIP_STAT_MATRIX.map(s => s.capKey)].forEach(cap => {
                 const currentValue = stats[cap] ?? 0;
                 if (currentValue === 0) return;
-                onChange(cap, currentValue + capDelta);
+                updates[cap] = currentValue + capDelta;
             });
+        }
+        // ✅ Single callback carrying all changed stats at once
+        if (onBatchChange) {
+            onBatchChange(updates);
         }
     };
     const resetToBaseline = () => {
         if (!baselineStats) return;
-
+        const updates: Record<string, number> = {};
         ['hp', ...SHIP_STAT_MATRIX.map(s => s.baseKey)].forEach(stat => {
-            const fallbackValue = baselineStats[stat] ?? 0;
-            onChange(stat, fallbackValue);
+            updates[stat] = baselineStats[stat] ?? 0;
         });
 
         if (showCapStats) {
             ['maxBonusCapHP', ...SHIP_STAT_MATRIX.map(s => s.capKey)].forEach(cap => {
-                const fallbackValue = baselineStats[cap] ?? 0;
-                onChange(cap, fallbackValue);
+                updates[cap] = baselineStats[cap] ?? 0;
             });
         }
+        onBatchChange(updates);
     };
 
     // Computes colors for HP field directly based on baseline
@@ -780,7 +802,7 @@ export function EnemyStatMatrix({ stats, onChange, title = "Enemy Stats Matrix",
 
     return (
         <div style={{ width: '100%', minWidth: '700px', color: '#f3f4f6' }}>
-            <h4 style={{ margin: '25px 0 10px 0', color: '#3182ce', borderBottom: '1px solid #4b5563'}}>
+            <h4 style={{ margin: '25px 0 10px 0', color: '#3182ce', borderBottom: '1px solid #4b5563' }}>
                 {title}
             </h4>
 
@@ -1110,6 +1132,96 @@ export function EnemyOperationalCapabilitiesForm({ values, schema, onChange, isP
                         />
                     </label>
                 </>
+            )}
+        </div>
+    );
+}
+
+interface PlayableConfigPanelProps {
+    title?: string;
+    playableStats?: Record<string, number>;
+    baselineStats: Record<string, number>;
+    fuel?: number;
+    ammo?: number;
+    weight?: number;
+    onToggle: (checked: boolean) => void;
+    onStatChange: (name: string, value: number) => void;
+    onBatchStatChange: (updates: Record<string, number>) => void; // Mandatory
+    onFieldChange: (field: 'totalFuel' | 'totalAmmo' | 'weight', value: number) => void;
+}
+
+export function PlayableConfigPanel({
+    title = "Captured / Playable Variant Configuration",
+    playableStats,
+    baselineStats,
+    fuel,
+    ammo,
+    weight,
+    onToggle,
+    onStatChange,
+    onBatchStatChange,
+    onFieldChange,
+}: PlayableConfigPanelProps) {
+    const isPlayable = Boolean(playableStats);
+
+    return (
+        <div style={{ marginTop: '1.5rem' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginBottom: '1rem' }} title="This will generate playableStats array on the base class to be inherited by Variants">
+                <input
+                    type="checkbox"
+                    checked={isPlayable}
+                    onChange={(e) => onToggle(e.target.checked)}
+                    style={{ width: '1.25rem', height: '1.25rem', accentColor: '#ef4444' }}
+                />
+                <span style={{ fontWeight: 'bold', color: '#fca5a5' }} >
+                    Is Playable?
+                </span>
+            </label>
+
+            {isPlayable && playableStats && (
+                <div style={{ padding: '1rem', backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '0.25rem' }}>
+                    <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: '#fca5a5', marginTop: 0, marginBottom: '1rem' }}>
+                        {title}
+                    </h3>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginBottom: '1rem' }}>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>Total Fuel</label>
+                            <input
+                                type="number"
+                                value={fuel ?? 0}
+                                onChange={(e) => onFieldChange('totalFuel', parseInt(e.target.value) || 0)}
+                                style={{ width: '100%', padding: '0.5rem', backgroundColor: '#1f2937', border: '1px solid #4b5563', borderRadius: '0.25rem', color: '#fff', boxSizing: 'border-box' }}
+                            />
+                        </div>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>Total Ammo</label>
+                            <input
+                                type="number"
+                                value={ammo ?? 0}
+                                onChange={(e) => onFieldChange('totalAmmo', parseInt(e.target.value) || 0)}
+                                style={{ width: '100%', padding: '0.5rem', backgroundColor: '#1f2937', border: '1px solid #4b5563', borderRadius: '0.25rem', color: '#fff', boxSizing: 'border-box' }}
+                            />
+                        </div>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>Weight Class</label>
+                            <input
+                                type="number"
+                                value={weight ?? 0}
+                                onChange={(e) => onFieldChange('weight', parseInt(e.target.value) || 0)}
+                                style={{ width: '100%', padding: '0.5rem', backgroundColor: '#1f2937', border: '1px solid #4b5563', borderRadius: '0.25rem', color: '#fff', boxSizing: 'border-box' }}
+                            />
+                        </div>
+                    </div>
+
+                    <EnemyStatMatrix
+                        title="Playable Stats (vs Baseline)"
+                        stats={playableStats}
+                        baselineStats={baselineStats}
+                        onChange={onStatChange}
+                        onBatchChange={onBatchStatChange}
+                    />
+                </div>
             )}
         </div>
     );

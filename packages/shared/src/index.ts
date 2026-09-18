@@ -1,11 +1,7 @@
-
-
-
-
-
 export * from './frontend/frontend'
 export * from './constants'
 export * from './types/base'
+export * from './types/enemy'
 export * from './types/equipment'
 export * from './types/resources'
 export * from './types/roster'

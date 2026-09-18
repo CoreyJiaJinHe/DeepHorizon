@@ -33,7 +33,6 @@
       "los": 55,
       "luck": 1
     },
-    
     "defaultEquipmentSlots": [
       {
         "slotIndex": 0,
@@ -52,17 +51,18 @@
         "equipmentCode": "wpn_aby_410mm_twin"
       }
     ],
-    
     "variants": [
       {
         "code": "E_BOSS_BATTLESHIP_01",
         "name": "Abyssal Princess",
-        "description": "The wild, uncontrolled boss encounter."
+        "description": "The wild, uncontrolled boss encounter.",
+        "isPlayable": true
       },
       {
-        "code": "E_BOSS_BATTLESHIP_01",
+        "code": "E_BOSS_BATTLESHIP_02",
         "name": "Abyssal Princess (Desperate)",
         "description": "An empowered boss variation with cranked combat parameters.",
+        "isPlayable": false,
         "hp": 150,
         "firepower": 140,
         "armor": 160,
