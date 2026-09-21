@@ -56,35 +56,8 @@ const styles = {
 
 // --- Types & Interfaces ---
 
-import { type ShipType, type ShipSpeed, type ShipRange, type JsonSlotAssignment, type JsonEnemyVariant, type UnifiedJsonEnemyClass } from '@deephorizon/shared'
+import {type JsonEnemyVariant, type UnifiedJsonEnemyClass } from '@deephorizon/shared'
 import type { SchemaConfig } from './types';
-
-// export interface JsonSlotAssignment {
-//     slotIndex: number;
-//     equipmentCode: string;
-// }
-
-// export interface JsonEnemyVariant {
-//     code: string;
-//     name: string;
-//     description: string;
-//     baseExpWorth?: number;
-//     hp?: number; firepower?: number; torpedo?: number; aa?: number;
-//     armor?: number; evasion?: number; asw?: number; los?: number; luck?: number;
-//     rarity?: number;
-//     slotCount?: number;
-//     speed?: ShipSpeed;
-//     range?: ShipRange;
-//     airplaneCount?: number;
-//     defaultEquipmentSlots?: JsonSlotAssignment[];
-// }
-
-// A unified form model that handles both standard and playable/boss enemies
-// export interface EnemyFormModel = UnifiedJsonEnemyClass;
-
-//  export interface EnemyFormModel extends UnifiedJsonEnemyClass {
-//     isPlayableBoss: boolean; // Virtual field for UI toggle
-//}
 
 // --- Mock Data ---
 
@@ -127,11 +100,26 @@ const mockExistingData: UnifiedJsonEnemyClass[] = [
     }
 ];
 
+// Define a default variant template for initial state
+const defaultInitialVariant: JsonEnemyVariant = {
+    code: "E_NEW_VARIANT_01",
+    name: "New Enemy Variant 1",
+    description: "Auto-generated variant descriptor."
+};
+
 const emptyFormState: UnifiedJsonEnemyClass = {
-    shipClass: "", shipType: "ironclad", nationality: "Abyssal", rarity: 1, slotCount: 1, speed: "slow", range: "short", airplaneCount: 0, baseExpWorth: 100,
+    shipClass: "", 
+    shipType: "ironclad", 
+    nationality: "Abyssal", 
+    rarity: 1, 
+    slotCount: 1, 
+    speed: "slow", 
+    range: "short", 
+    airplaneCount: 0, 
+    baseExpWorth: 100,
     hp: 1, firepower: 1, torpedo: 1, aa: 1, armor: 1, evasion: 1, asw: 1, los: 1, luck: 1,
     defaultEquipmentSlots: [],
-    variants: []
+    variants: [defaultInitialVariant] // Always starts with 1 default variant
 };
 
 // --- Main Component ---
@@ -147,6 +135,7 @@ type FormAction =
     | { type: 'TOGGLE_ROOT_PLAYABLE'; checked: boolean }
     | { type: 'UPDATE_SLOT'; slotIndex: number; equipmentCode: string }
     | { type: 'ADD_VARIANT' }
+    | { type: 'REMOVE_VARIANT'; variantIndex: number } // <-- Add this
     | { type: 'UPDATE_VARIANT_FIELD'; variantIndex: number; field: string; value: any }
     | { type: 'TOGGLE_VARIANT_PLAYABLE'; variantIndex: number; checked: boolean }
     | {
@@ -163,7 +152,7 @@ function enemyFormReducer(state: UnifiedJsonEnemyClass, action: FormAction): Uni
 
         case 'UPDATE_FIELD':
             const value = typeof action.value === 'number' ? Math.max(0, action.value) : action.value;
-            return { ...state, [action.field]: value};
+            return { ...state, [action.field]: value };
 
         case 'TOGGLE_ROOT_PLAYABLE':
             return {
@@ -203,6 +192,13 @@ function enemyFormReducer(state: UnifiedJsonEnemyClass, action: FormAction): Uni
                 description: "Auto-generated variant descriptor."
             };
             return { ...state, variants: [...state.variants, newVariant] };
+        }
+        case 'REMOVE_VARIANT': {
+            // Prevent removing if only 1 variant exists
+            if (state.variants.length <= 1) return state;
+
+            const variants = state.variants.filter((_, idx) => idx !== action.variantIndex);
+            return { ...state, variants };
         }
 
         case 'UPDATE_VARIANT_FIELD': {
@@ -287,6 +283,8 @@ function enemyFormReducer(state: UnifiedJsonEnemyClass, action: FormAction): Uni
 }
 
 export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
+    const [statusMsg, setStatusMsg] = useState('');
+
     const [existingEntities, setExistingEntities] = useState<UnifiedJsonEnemyClass[]>([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [filterType, setFilterType] = useState<string>("all");
@@ -333,19 +331,73 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
 
     const handleCreateNew = () => {
         setSelectedEntityIndex(null);
+        // Default to "ironclad" if 'all' is selected, otherwise default to the current active filter type
+        const activeShipType = (filterType === "all" ? "ironclad" : filterType) as any; // Explicit cast since ShipType could be strictly typed
+
         dispatch({
             type: 'SET_FORM',
             payload: {
                 ...emptyFormState,
-                // Default to "ironclad" if 'all' is selected, otherwise default to the current active filter type
-                shipType: (filterType === "all" ? "ironclad" : filterType) as any // Explicit cast since ShipType could be strictly typed
+                shipType: activeShipType,
+                variants: [
+                    {
+                        code: "E_NEW_VARIANT_01",
+                        name: "New Enemy Variant 1",
+                        description: "Auto-generated variant descriptor."
+                    }
+                ]
             }
         });
     };
+    const validateForm = (): string | null => {
+        // 1. Root Level Required Fields
+        if (!formData.shipClass || !formData.shipClass.trim()) {
+            return "Ship Class Name is required.";
+        }
+        if (!formData.shipType) {
+            return "Ship Type is required.";
+        }
 
-    const handleSave = () => {
+        // 2. Variant Level Required Fields
+        if (formData.variants.length === 0) {
+            return "At least one Hostile Variant is required.";
+        }
+
+        for (let i = 0; i < formData.variants.length; i++) {
+            const variant = formData.variants[i];
+            if (!variant.code || !variant.code.trim()) {
+                return `Variant #${i + 1} is missing a Code.`;
+            }
+        }
+
+        return null; // All validation checks passed
+    };
+
+    const handleSave = async (e: React.FormEvent) => {
+        if (e) e.preventDefault();
+        // Run validation check
+        const errorMsg = validateForm();
+        if (errorMsg) {
+            setStatusMsg(`❌ ${errorMsg}`);
+            return;
+        }
+
         console.log("Saving entity payload:", formData);
-        alert(`Saved ${formData.shipClass} to console!`);
+        try {
+            const response = await fetch(`${apiUrl}/dev/api/write-enemy`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData)
+            });
+            console.log(response)
+            if (response.ok) {
+                setStatusMsg('✅ Configuration generated and written successfully.');
+            } else {
+                setStatusMsg('❌ Host pipeline rejected configuration data.');
+            }
+        } catch {
+            setStatusMsg('❌ Local connection failure.');
+        }
     };
 
     const rootBaseStats = {
@@ -413,8 +465,40 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                 </div>
             </div>
 
+
             {/* RIGHT COLUMN: Form Editor */}
-            <div style={styles.layout.editor}>
+            <form onSubmit={handleSave} style={styles.layout.editor}>
+                {/* Closable Status Banner Row */}
+                {statusMsg && (
+                    <div
+                        className={'styles.enemyClassCreatorPanelStatusHeader'}
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '0.5rem 0.75rem',
+                            marginBottom: '0.75rem',
+                            borderRadius: '4px'
+                        }}
+                    >
+                        <span className={'styles.enemyClassCreatorPanelStatus'}>{statusMsg}</span>
+                        <button
+                            onClick={() => setStatusMsg('')}
+                            style={{
+                                background: 'transparent',
+                                border: 'none',
+                                cursor: 'pointer',
+                                fontSize: '1rem',
+                                lineHeight: 1,
+                                padding: '0 0.25rem',
+                                color: 'inherit'
+                            }}
+                            aria-label="Close status message"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                )}
                 <div style={styles.layout.header}>
                     <h2 style={{ margin: 0, fontSize: '1.5rem' }}>
                         {formData.shipClass ? `Editing: ${formData.shipClass}` : "Create New Enemy Class"}
@@ -430,20 +514,22 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                         <h3 style={styles.forms.sectionTitle}>General Info</h3>
                         <div style={styles.grids.col2Small}>
                             <div>
-                                <label style={styles.forms.label}>Ship Class Name</label>
+                                <label style={styles.forms.label}>Ship Class Name<span style={{ color: '#ef4444' }}>*</span></label>
                                 <input
                                     type="text"
                                     value={formData.shipClass}
                                     onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'shipClass', value: e.target.value })}
                                     style={styles.forms.input}
+                                    required
                                 />
                             </div>
                             <div>
-                                <label style={styles.forms.label}>Ship Type</label>
+                                <label style={styles.forms.label}>Ship Type<span style={{ color: '#ef4444' }}>*</span></label>
                                 <select
                                     value={formData.shipType}
                                     onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'shipType', value: e.target.value })}
                                     style={styles.forms.input}
+                                    required
                                 >
                                     <option value="">Select Type...</option>
                                     {schema.shipTypes.map(t => <option key={t} value={t}>{t}</option>)}
@@ -572,56 +658,139 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                 };
 
                                 return (
-                                    <div key={i} style={{ padding: '1rem', backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '0.25rem' }}>
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem', marginBottom: '1rem' }}>
-                                            <div>
-                                                <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>Code</label>
-                                                <input
-                                                    type="text"
-                                                    value={v.code}
-                                                    onChange={(e) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: i, field: 'code', value: e.target.value })}
-                                                    style={{ width: '100%', padding: '0.5rem', backgroundColor: '#1f2937', border: '1px solid #4b5563', borderRadius: '0.25rem', fontSize: '0.875rem', color: '#fff', boxSizing: 'border-box' }}
-                                                />
-                                            </div>
-                                            <div>
-                                                <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>Name Override</label>
-                                                <input
-                                                    type="text"
-                                                    value={v.name}
-                                                    onChange={(e) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: i, field: 'name', value: e.target.value })}
-                                                    style={{ width: '100%', padding: '0.5rem', backgroundColor: '#1f2937', border: '1px solid #4b5563', borderRadius: '0.25rem', fontSize: '0.875rem', color: '#fff', boxSizing: 'border-box' }}
-                                                />
-                                            </div>
-                                        </div>
+                    <div 
+                        key={i} 
+                        style={{ 
+                            padding: '1rem', 
+                            backgroundColor: '#111827', 
+                            border: '1px solid #374151', 
+                            borderRadius: '0.375rem',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '1rem'
+                        }}
+                    >
+                        {/* Variant Item Card Header */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ fontSize: '0.875rem', fontWeight: 'bold', color: '#9ca3af' }}>
+                                Variant #{i + 1}
+                            </span>
+                            {/* Prevent deleting if only 1 variant exists */}
+                            {formData.variants.length > 1 && (
+                                <button
+                                    type="button"
+                                    onClick={() => dispatch({ type: 'REMOVE_VARIANT', variantIndex: i })}
+                                    style={{
+                                        background: 'transparent',
+                                        border: '1px solid #7f1d1d',
+                                        color: '#f87171',
+                                        padding: '0.25rem 0.5rem',
+                                        borderRadius: '0.25rem',
+                                        fontSize: '0.75rem',
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    Delete Variant
+                                </button>
+                            )}
+                        </div>
 
-                                        <EnemyStatMatrix
-                                            title="Variant Stats Override"
-                                            stats={variantStats}
-                                            baselineStats={rootBaseStats}
-                                            showCapStats={false}
-                                            onChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'variant', variantIndex: i, updates: { [name]: value } })}
-                                            onBatchChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'variant', variantIndex: i, updates })}
-                                        />
+                        {/* Variant Identifiers */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>
+                                    Variant Code <span style={{ color: '#ef4444' }}>*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    value={v.code}
+                                    onChange={(e) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: i, field: 'code', value: e.target.value })}
+                                    style={{
+                                        width: '100%',
+                                        padding: '0.5rem',
+                                        backgroundColor: '#1f2937',
+                                        border: `1px solid ${!v.code?.trim() ? '#ef4444' : '#4b5563'}`,
+                                        borderRadius: '0.25rem',
+                                        fontSize: '0.875rem',
+                                        color: '#fff',
+                                        boxSizing: 'border-box'
+                                    }}
+                                    required
+                                />
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>
+                                    Name Override
+                                </label>
+                                <input
+                                    type="text"
+                                    value={v.name || ''}
+                                    onChange={(e) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: i, field: 'name', value: e.target.value })}
+                                    style={{
+                                        width: '100%',
+                                        padding: '0.5rem',
+                                        backgroundColor: '#1f2937',
+                                        border: '1px solid #4b5563',
+                                        borderRadius: '0.25rem',
+                                        fontSize: '0.875rem',
+                                        color: '#fff',
+                                        boxSizing: 'border-box'
+                                    }}
+                                />
+                            </div>
+                        </div>
 
-                                        <PlayableConfigPanel
-                                            title={`Variant "${v.code}" Playable Configuration`}
-                                            playableStats={v.playableStats}
-                                            baselineStats={variantStats}
-                                            fuel={v.totalFuel}
-                                            ammo={v.totalAmmo}
-                                            weight={v.weight}
-                                            onToggle={(checked) => dispatch({ type: 'TOGGLE_VARIANT_PLAYABLE', variantIndex: i, checked })}
-                                            onStatChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'variantPlayable', variantIndex: i, updates: { [name]: value } })}
-                                            onBatchStatChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'variantPlayable', variantIndex: i, updates })}
-                                            onFieldChange={(field, value) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: i, field, value })}
-                                        />
-                                    </div>
-                                );
-                            })}
+                        {/* Description Field */}
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>
+                                Description
+                            </label>
+                            <input
+                                type="text"
+                                value={v.description || ''}
+                                onChange={(e) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: i, field: 'description', value: e.target.value })}
+                                style={{
+                                    width: '100%',
+                                    padding: '0.5rem',
+                                    backgroundColor: '#1f2937',
+                                    border: '1px solid #4b5563',
+                                    borderRadius: '0.25rem',
+                                    fontSize: '0.875rem',
+                                    color: '#fff',
+                                    boxSizing: 'border-box'
+                                }}
+                            />
+                        </div>
+
+                        {/* Variant Stat Matrices & Panels */}
+                        <EnemyStatMatrix
+                            title="Variant Stats Override"
+                            stats={variantStats}
+                            baselineStats={rootBaseStats}
+                            showCapStats={false}
+                            onChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'variant', variantIndex: i, updates: { [name]: value } })}
+                            onBatchChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'variant', variantIndex: i, updates })}
+                        />
+
+                        <PlayableConfigPanel
+                            title={`Variant "${v.code || i + 1}" Playable Configuration`}
+                            playableStats={v.playableStats}
+                            baselineStats={variantStats}
+                            fuel={v.totalFuel}
+                            ammo={v.totalAmmo}
+                            weight={v.weight}
+                            onToggle={(checked) => dispatch({ type: 'TOGGLE_VARIANT_PLAYABLE', variantIndex: i, checked })}
+                            onStatChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'variantPlayable', variantIndex: i, updates: { [name]: value } })}
+                            onBatchStatChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'variantPlayable', variantIndex: i, updates })}
+                            onFieldChange={(field, value) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: i, field, value })}
+                        />
+                    </div>
+                );
+            })}
                         </div>
                     )}
                 </div>
-            </div>
+            </form>
             {/* Modal Portal Mount */}
             <EquipmentTemplateBrowser
                 isOpen={equipmentBrowserOpen}
@@ -1100,7 +1269,8 @@ export function EnemyOperationalCapabilitiesForm({ values, schema, onChange, isP
             </label>
 
             {/* Conditionally rendered economic indicators for playable bosses */}
-            {isPlayable && (
+            {/* Not necessary as we have the total fuel/ammo/weight inside the PlayableConfigPanel component */}
+            {/* {isPlayable && (
                 <>
                     <label style={styles.label}>
                         <span>Total Fuel Capacity:</span>
@@ -1132,7 +1302,7 @@ export function EnemyOperationalCapabilitiesForm({ values, schema, onChange, isP
                         />
                     </label>
                 </>
-            )}
+            )} */}
         </div>
     );
 }
@@ -1204,7 +1374,7 @@ export function PlayableConfigPanel({
                             />
                         </div>
                         <div>
-                            <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>Weight Class</label>
+                            <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>Weight</label>
                             <input
                                 type="number"
                                 value={weight ?? 0}

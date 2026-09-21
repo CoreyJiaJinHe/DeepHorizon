@@ -15,14 +15,55 @@ import {
     playerProfiles,
     rosterEntries,
     playerDiscoveredEquipment,
-    playerEquipment
+    playerEquipment,
+    rosterEquipmentAssignments
 } from '../db/schema';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 
 import fs from 'fs/promises';
 import path from 'path';
-import {EquipmentFamilyData as UnifiedJsonEquipmentGroup, UnifiedShipJsonClass} from '@deephorizon/shared'
-import { max, and, eq, lt } from 'drizzle-orm';
+import { BaseStatKey, JsonEnemyVariant, JsonSlotAssignment, Nationality, SHIP_TYPE, ShipRange, ShipSpeed, ShipType, STAT_CAP_KEYS, UnifiedJsonEnemyClass, EquipmentFamilyData as UnifiedJsonEquipmentGroup, UnifiedShipJsonClass } from '@deephorizon/shared'
+import {BASE_STAT_KEYS, CAP_STAT_KEYS } from '@deephorizon/shared'
+import { max, and, eq, lt, sql } from 'drizzle-orm';
+import { syncColumnsOnConflict } from '../db/init-seed/utils';
+import { fileURLToPath } from 'url';
+import { calculateHighestPlayerShipID } from '../utils/calculateHighestPlayerShipId';
+
+// -----------------------------------------------------------------------------
+// Data Dictionaries for DRY Extraction
+// -----------------------------------------------------------------------------
+// We omit stats here since they are handled by the imported BASE_STAT_KEYS
+const METRICS = ["baseExpWorth", "totalFuel", "totalAmmo", "weight", "airplaneCount", "rarity", "slotCount"] as const;
+const ENUMS = ["speed", "range", "nationality"] as const;
+
+// -----------------------------------------------------------------------------
+// Utility Helpers
+// -----------------------------------------------------------------------------
+
+/** 
+ * Validates that structural identifiers exist. 
+ * Missing stats are ignored (defaulting to 0 in DB schemas).
+ */
+const validateRequired = (source: any, fields: readonly string[]): string | null => {
+    const missing = fields.find(f => source[f] === undefined || source[f] === null || source[f] === "");
+    return missing ? `Validation Failed: Missing required identifier '${missing}'.` : null;
+};
+
+/** 
+ * Plucks keys from a source object and runs them through a parser (Number/String).
+ * If the key is missing or empty, it is simply omitted.
+ */
+const extract = <T>(source: any, keys: readonly string[], parser: (val: any) => T) => {
+    if (!source || typeof source !== 'object') return {};
+    return keys.reduce((acc, key) => {
+        if (source[key] !== undefined && source[key] !== null && source[key] !== "") {
+            acc[key] = parser(source[key]);
+        }
+        return acc;
+    }, {} as Record<string, T>);
+};
+
+
 
 export async function getMetaData() {
     const shipTypes = (shipTypeEnum as any).enumValues || [];
@@ -231,7 +272,7 @@ export async function appendShipJsonSeed(
         luck: Number(formData.luck),
 
         // Caps
-        maxBonusCapHP:Number(formData.maxBonusCapHP),
+        maxBonusCapHP: Number(formData.maxBonusCapHP),
         capFirepower: Number(formData.capFirepower),
         capTorpedo: Number(formData.capTorpedo),
         capAA: Number(formData.capAA),
@@ -525,16 +566,229 @@ export async function appendEquipmentJsonSeed(
     }
 }
 
+export async function grabEnemyJsonSeed(rawInput: any): Promise<{ success: boolean; enemies?: any; error?: string }> {
+    console.log(`[Retrieval Trace] Raw Input received for enemy seed:`, rawInput);
+    //I am currently contemplating how to do this. Enemies seed json is split by ship type and by 'boss.'
+    //Therefore the input is required. But theoretically, we should load them all at once first. 
 
-    /**
- * DEV/ADMIN ONLY: Backfills and synchronizes the `nextShipId` counter 
- * for all users based on their actual highest roster entry.
- * 
- * Run this to permanently align your database profile counters and 
- * bypass the need for lazy-backfilling checks over time.
- */
+    // 1. Runtime Validation & Future Filtering Roadmap
+    const incomingString = typeof rawInput === 'object' && rawInput !== null ? rawInput.type : rawInput;
+    const allowedCategories = [...SHIP_TYPE, 'boss'];
+    const isAny = incomingString === 'any';
 
-export async function devBackfillAllPlayerShipCounters(tx: any): Promise < { updatedCount: number } > {
+    if (!isAny && !allowedCategories.includes(incomingString as any)) {
+        return {
+            success: false,
+            error: `[Validation Failure] Invalid Ship category: "${incomingString}". Allowed categories: ${allowedCategories.join(', ')}, any`
+        };
+    }
+
+    // 2. Environment Path Verification
+    const envPath = process.env.ENEMY_DATA_PATH;
+    if (!envPath) {
+        console.error('[Configuration Failure] ENEMY_DATA_PATH environment variable is missing.');
+        return {
+            success: false,
+            error: `[System Error] Severe backend misconfiguration: Enemy data directory path is not set.`
+        };
+    }
+
+    const folderPath = path.resolve(envPath);
+    // Resolve targeted category files: single category vs. all categories + bosses
+    const categoriesToLoad: string[] = isAny
+        ? Array.from(new Set([...allowedCategories, 'boss']))
+        : [incomingString];
+
+    const aggregatedEnemies: any[] = [];
+    // 3. File I/O & Content Verification Phase
+    for (const cat of categoriesToLoad) {
+        // Direct 1:1 mapping with no string manipulation
+        const specifiedFile = `enemy-${cat}.json`;
+        const filePath = path.join(folderPath, specifiedFile);
+
+        console.log(`[Retrieval] Attempting to retrieve enemy data from: ${filePath}`);
+
+        let fileContent: string;
+        try {
+            fileContent = await fs.readFile(filePath, 'utf8');
+        } catch (ioError: any) {
+            console.error(`[File System Error] IO operation crashed on path: ${filePath}`, ioError);
+            if (ioError.code === 'ENOENT') {
+                return {
+                    success: false,
+                    error: `[File Not Found] Expected configuration file missing at destination path: "${specifiedFile}".`
+                };
+            }
+            return {
+                success: false,
+                error: `[Read Failure] OS block error accessing entity asset definitions: ${ioError.message}`
+            };
+        }
+
+        try {
+            const parsedObj = JSON.parse(fileContent);
+            if (Array.isArray(parsedObj)) {
+                aggregatedEnemies.push(...parsedObj);
+            } else {
+                aggregatedEnemies.push(parsedObj);
+            }
+        } catch (parseError: any) {
+            console.error(`[Malformed JSON Corruption] Target file "${specifiedFile}" contains invalid formatting structure near offset positions:`, parseError);
+            return {
+                success: false,
+                error: `[Data Corruption] File loaded successfully, but failed formatting validation tests (${specifiedFile}): ${parseError.message}`
+            };
+        }
+    }
+
+    return {
+        success: true,
+        enemies: aggregatedEnemies
+    };
+}
+
+export async function appendEnemyJsonSeed(
+    formData: any
+): Promise<{ success: boolean; filePath?: string; error?: string }> {
+    const envPath = process.env.ENEMY_DATA_PATH;
+    if (!envPath) {
+        throw new Error("Missing target execution environment key: ENEMY_DATA_PATH");
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Strict Structural Validation (Stats are explicitly ignored)
+    // -------------------------------------------------------------------------
+    const classValidationErr = validateRequired(formData, ["shipClass", "shipType", ...BASE_STAT_KEYS]);
+    if (classValidationErr) return { success: false, error: classValidationErr };
+    
+    if (Number(formData.hp) <= 0) {
+        return { success: false, error: `Validation Failed: 'hp' must be greater than 0.` };
+    }
+
+
+    const rawVariants = formData.variants || [];
+    if (!Array.isArray(rawVariants) || rawVariants.length === 0) {
+        return { success: false, error: `Validation Failed: Enemy class must contain at least one variant entry.` };
+    }
+
+    for (const v of rawVariants) {
+        // Only block on keys that break database relations or UI rendering
+        const variantValidationErr = validateRequired(v, ["code", "name", "description"]);
+        if (variantValidationErr) return { success: false, error: variantValidationErr };
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Mappers
+    // -------------------------------------------------------------------------
+    const mapSlots = (slots: any, maxSlots: number): JsonSlotAssignment[] => {
+        if (!slots || !Array.isArray(slots) || slots.length === 0) return [];
+        return slots
+            .filter((slot: any) => Number(slot.slotIndex) < maxSlots)
+            .map((slot: any) => ({
+                slotIndex: Number(slot.slotIndex),
+                equipmentCode: String(slot.equipmentCode),
+            }));
+    };
+    const hasValue = (val: any): boolean => 
+        val !== undefined && val !== null && String(val).trim() !== "" && !Number.isNaN(Number(val));
+
+    const mapPlayableStats = (pStats: any, parentSource: any) => {
+        if (!pStats || typeof pStats !== "object") return undefined;
+
+        const result: Record<string, number> = {
+            ...extract(pStats, ["slotCount", ...BASE_STAT_KEYS], Number),
+        };
+
+        BASE_STAT_KEYS.forEach((baseKey) => {
+            const capKey = STAT_CAP_KEYS[baseKey as BaseStatKey];
+            const explicitCap = pStats[capKey];
+
+            if (hasValue(explicitCap)) {
+                result[capKey] = Number(explicitCap);
+            } else {
+                const baseVal = result[baseKey] ?? parentSource[baseKey];
+                if (hasValue(baseVal)) {
+                    result[capKey] = Number(baseVal);
+                }
+            }
+        });
+
+        return result as NonNullable<UnifiedJsonEnemyClass["playableStats"]>;
+    };
+
+
+    // -------------------------------------------------------------------------
+    // 3. Payload Assembly 
+    // -------------------------------------------------------------------------
+    const unifiedClassPayload: UnifiedJsonEnemyClass = {
+        shipClass: String(formData.shipClass),
+        shipType: formData.shipType as ShipType,
+        
+        ...extract(formData, ENUMS, String) as any,
+        ...extract(formData, [...METRICS, ...BASE_STAT_KEYS], Number) as any,
+
+        playableStats: mapPlayableStats(formData.playableStats, formData),
+        
+        // Provide a fallback of 0 for slotCount if undefined to prevent mapSlots from failing
+        defaultEquipmentSlots: mapSlots(formData.defaultEquipmentSlots, Number(formData.slotCount || 0)),
+
+        variants: rawVariants.map((v: any): JsonEnemyVariant => {
+            const variantSlotLimit = v.slotCount !== undefined ? Number(v.slotCount) : Number(formData.slotCount || 0);
+
+            return {
+                code: String(v.code),
+                name: String(v.name),
+                description: String(v.description),
+                
+                ...(v.isPlayable !== undefined && { isPlayable: Boolean(v.isPlayable) }),
+                
+                ...extract(v, ENUMS, String),
+                ...extract(v, [...BASE_STAT_KEYS, ...METRICS], Number),
+
+                playableStats: mapPlayableStats(v.playableStats, v),
+                defaultEquipmentSlots: v.defaultEquipmentSlots
+                    ? mapSlots(v.defaultEquipmentSlots, variantSlotLimit)
+                    : undefined,
+            };
+        }),
+    };
+
+    // -------------------------------------------------------------------------
+    // 4. File System Persistence
+    // -------------------------------------------------------------------------
+    const targetFolder = path.resolve(envPath);
+    const safeFileName = `enemy-generated.json`;//`enemy-${formData.shipType.toLowerCase()}.json`;
+    const targetFilePath = path.join(targetFolder, safeFileName);
+
+    let outputCollection: UnifiedJsonEnemyClass[] = [];
+    try {
+        const fileContent = await fs.readFile(targetFilePath, "utf8");
+        outputCollection = JSON.parse(fileContent);
+    } catch {
+        outputCollection = [];
+    }
+
+    const existingIndex = outputCollection.findIndex((item) => item.shipClass === unifiedClassPayload.shipClass);
+    if (existingIndex !== -1) {
+        outputCollection[existingIndex] = unifiedClassPayload;
+    } else {
+        outputCollection.push(unifiedClassPayload);
+    }
+
+    await fs.writeFile(targetFilePath, JSON.stringify(outputCollection, null, 4), "utf8");
+
+    return { success: true, filePath: targetFilePath };
+}
+
+/**
+* DEV/ADMIN ONLY: Backfills and synchronizes the `nextShipId` counter 
+* for all users based on their actual highest roster entry.
+* 
+* Run this to permanently align your database profile counters and 
+* bypass the need for lazy-backfilling checks over time.
+*/
+
+export async function devBackfillAllPlayerShipCounters(tx: any): Promise<{ updatedCount: number }> {
     // 1. Fetch the absolute highest playerShipId currently in use for every single user
     const actualRosterMaxes = await tx
         .select({
@@ -547,7 +801,7 @@ export async function devBackfillAllPlayerShipCounters(tx: any): Promise < { upd
     let updatedCount = 0;
 
     // 2. Update each user's profile to match their true next ship ID
-    for(const record of actualRosterMaxes) {
+    for (const record of actualRosterMaxes) {
         if (!record.userId || record.realMax === null) continue;
 
         // The next ship ID should be (current maximum + 1)
@@ -570,34 +824,278 @@ export async function devBackfillAllPlayerShipCounters(tx: any): Promise < { upd
         }
     }
 
-        return { updatedCount };
+    return { updatedCount };
 }
 
 
-    /**
-     * DEV/ADMIN ONLY: Scans the entire `playerEquipment` table and synchronizes 
-     * `playerDiscoveredEquipment` for all players in one optimized batch.
-     * 
-     * Run this when deploying this feature to instantly populate legacy profiles.
-     */
+/**
+ * DEV/ADMIN ONLY: Scans the entire `playerEquipment` table and synchronizes 
+ * `playerDiscoveredEquipment` for all players in one optimized batch.
+ *
+ * Run this when deploying this feature to instantly populate legacy profiles.
+ */
 export async function devBackfillAllDiscoveredEquipment(tx: any): Promise<{ insertedCount: number }> {
-        // 1. Grab all unique combinations of owned gear across all players
-        const uniqueOwnedGear = tx
-            .selectDistinct({
-                userId: playerEquipment.userId,
-                equipmentTemplateCode: playerEquipment.equipmentTemplateCode,
-            })
-            .from(playerEquipment)
-            .as('unique_owned_gear');
+    // 1. Grab all unique combinations of owned gear across all players
+    const uniqueOwnedGear = tx
+        .selectDistinct({
+            userId: playerEquipment.userId,
+            equipmentTemplateCode: playerEquipment.equipmentTemplateCode,
+        })
+        .from(playerEquipment)
+        .as('unique_owned_gear');
 
-        // 2. Insert them directly into the discovery tracking table
-        // Any existing records will be cleanly skipped via ON CONFLICT DO NOTHING
-        const result = await tx
-            .insert(playerDiscoveredEquipment)
-            .select(uniqueOwnedGear)
-            .onConflictDoNothing();
+    // 2. Insert them directly into the discovery tracking table
+    // Any existing records will be cleanly skipped via ON CONFLICT DO NOTHING
+    const result = await tx
+        .insert(playerDiscoveredEquipment)
+        .select(uniqueOwnedGear)
+        .onConflictDoNothing();
+
+    return {
+        insertedCount: result.rowCount ?? 0,
+    };
+}
+
+
+
+/**
+ * Developer Utility: Replaces all references to an old equipment template code
+ * with a new equipment template code, then deletes the old equipment template.
+ *
+ * @param oldCode The deprecated equipment template code to remove (e.g., "wpn_old_127mm")
+ * @param newCode The target equipment template code to replace it with (e.g., "wpn_new_127mm")
+ */
+export async function replaceAndMigrateEquipmentTemplate(
+    oldCode: string,
+    newCode: string
+) {
+    console.log(`Starting replacement: "${oldCode}" -> "${newCode}"...`);
+
+    return await db.transaction(async (tx) => {
+        // 1. Verify target new equipment template exists
+        const newTemplate = await tx.query.equipmentTemplates.findFirst({
+            where: eq(equipmentTemplates.code, newCode),
+        });
+
+        if (!newTemplate) {
+            throw new Error(`Target replacement equipment template code "${newCode}" does not exist.`);
+        }
+
+        // 2. Update shipTemplateEquipmentSlots references
+        const updatedSlots = await tx
+            .update(shipTemplateEquipmentSlots)
+            .set({ defaultEquipmentTemplateCode: newCode })
+            .where(eq(shipTemplateEquipmentSlots.defaultEquipmentTemplateCode, oldCode))
+            .returning({ shipTemplateCode: shipTemplateEquipmentSlots.shipTemplateCode });
+
+        console.log(`Updated ${updatedSlots.length} ship template slot references.`);
+
+        // -------------------------------------------------------------------------
+        // NOTE: If you have player equipment instances (e.g., playerEquipment.equipmentTemplateCode)
+        // or equipment recipes referencing this code, add their updates here:
+        //
+        await tx.update(playerEquipment)
+            .set({ equipmentTemplateCode: newCode })
+            .where(eq(playerEquipment.equipmentTemplateCode, oldCode));
+
+        // await tx.update(rosterEquipmentAssignments)
+        // .set({ equipmentTemplateCode: newCode })
+        // .where(eq(playerEquipment.equipmentTemplateCode, oldCode));
+        // -------------------------------------------------------------------------
+
+        // 3. Safe to delete the original deprecated template record
+        const deletedTemplate = await tx
+            .delete(equipmentTemplates)
+            .where(eq(equipmentTemplates.code, oldCode))
+            .returning({ code: equipmentTemplates.code });
+
+        if (deletedTemplate.length === 0) {
+            console.warn(`Warning: Deprecated template "${oldCode}" was not found in equipmentTemplates table (may have already been deleted).`);
+        } else {
+            console.log(`Successfully deleted deprecated equipment template: "${oldCode}".`);
+        }
 
         return {
-            insertedCount: result.rowCount ?? 0,
+            success: true,
+            updatedSlotsCount: updatedSlots.length,
+            deletedTemplateCode: oldCode,
         };
+    });
+}
+
+
+
+export interface GlobalMatch {
+    tableName: string;
+    columnName: string;
+    matchCount: number;
+    sampleRows: Record<string, any>[];
+}
+
+/**
+ * Dynamically queries Postgres metadata and searches EVERY text/character column 
+ * across ALL tables in the database for an exact string match.
+ *
+ * @param targetValue Exact string value to search for (e.g. "wpn_dd_127mm_twin_1928_base")
+ * @param schema Public or custom DB schema name (defaults to "public")
+ */
+export async function searchDatabaseForExactString(
+    targetValue: string,
+    schemaName: string = "public"
+): Promise<GlobalMatch[]> {
+    console.log(`🔍 Querying Postgres information_schema...`);
+    console.log(`Scanning schema "${schemaName}" for exact string: "${targetValue}"\n`);
+
+    // 1. Fetch all string-based columns across all user tables in the database
+    const columnsQuery = sql`
+        SELECT table_name, column_name 
+        FROM information_schema.columns 
+        WHERE table_schema = ${schemaName}
+          AND data_type IN ('text', 'character varying', 'character', 'user-defined')
+        ORDER BY table_name, column_name;
+    `;
+
+    // postgres.js returns an array directly, not { rows: [...] }
+    const textColumns = await db.execute<{ table_name: string; column_name: string }>(columnsQuery);
+
+    console.log(`Found ${textColumns.length} text/varchar columns across the database. Commencing dynamic scan...\n`);
+
+    const matches: GlobalMatch[] = [];
+
+    // 2. Iterate through every column found in information_schema and check for matches
+    for (const col of textColumns) {
+        const tableName = col.table_name;
+        const columnName = col.column_name;
+
+        try {
+            // Dynamic query: SELECT * FROM "schemaName"."tableName" WHERE "columnName" = 'targetValue'
+            const query = sql.raw(`
+                SELECT * FROM "${schemaName}"."${tableName}" 
+                WHERE "${columnName}" = '${targetValue.replace(/'/g, "''")}' 
+                LIMIT 5;
+            `);
+
+            const resultRows = await db.execute<Record<string, any>>(query);
+
+            if (resultRows.length > 0) {
+                // Get total match count for this column
+                const countQuery = sql.raw(`
+                    SELECT COUNT(*)::int as total FROM "${schemaName}"."${tableName}" 
+                    WHERE "${columnName}" = '${targetValue.replace(/'/g, "''")}';
+                `);
+                const countResult = await db.execute<{ total: number }>(countQuery);
+                const totalMatches = countResult[0]?.total || resultRows.length;
+
+                matches.push({
+                    tableName,
+                    columnName,
+                    matchCount: totalMatches,
+                    sampleRows: Array.from(resultRows)
+                });
+            }
+        } catch (err) {
+            // Skips views/enums or columns with strict cast restrictions if encountered
+            continue;
+        }
     }
+    return matches;
+}
+
+
+async function devSeedShipIntoRoster(shipTemplateCode: string, userId: number) {
+    const desiredShip = await db.query.shipTemplates.findFirst({ where: eq(shipTemplates.code, shipTemplateCode) });
+    if (!desiredShip) {
+        throw new Error("Ship Template does not exist.")
+    }
+
+    let nextPlayerShipID = await calculateHighestPlayerShipID(userId)
+
+    await db.insert(rosterEntries)
+        .values({
+            userId: userId,
+            playerShipId: nextPlayerShipID,
+            shipTemplateCode: desiredShip.code,
+            level: 1,
+            currentFirepower: desiredShip.firepower,
+            currentTorpedo: desiredShip.torpedo,
+            currentAa: desiredShip.aa,
+            currentArmor: desiredShip.armor,
+            currentEvasion: desiredShip.evasion,
+            currentAsw: desiredShip.asw,
+            currentLos: desiredShip.los,
+            currentLuck: desiredShip.luck,
+            maxHp: desiredShip.hp,
+            currentHp: desiredShip.hp,
+            currentFuel: desiredShip.totalFuel,
+            currentAmmo: desiredShip.totalAmmo,
+            currentAirplaneCount: desiredShip.airplaneCount,
+            maxAirplaneCount: desiredShip.airplaneCount,
+
+            isLocked: false,
+        })
+        .onConflictDoUpdate({
+            target: [
+                rosterEntries.userId,
+                rosterEntries.playerShipId
+            ],
+            set: syncColumnsOnConflict(rosterEntries, ['userId', 'createdAt'])
+        });
+    ;
+}
+
+const isDisabled = true
+// Direct CLI Execution:
+if (!isDisabled) {
+    if (process.argv[1] === fileURLToPath(import.meta.url)) {
+
+        devSeedShipIntoRoster("united_states_langley_1920_base", 26)
+
+
+        if (process.argv[2] === "replace") {
+            const OLD_CODE = "wpn_dd_127mm_twin_mk2";
+            const NEW_CODE = "wpn_dd_127mm/50_type3_twin";
+
+            replaceAndMigrateEquipmentTemplate(OLD_CODE, NEW_CODE)
+                .then((res) => {
+                    console.log("Migration finished successfully:", res);
+                    process.exit(0);
+                })
+                .catch((err) => {
+                    console.error("Migration failed:", err);
+                    process.exit(1);
+                });
+        }
+        else if (process.argv[2] === "scan") {
+            const targetValue = "wpn_dd_127mm/50_type3_twin";
+
+            searchDatabaseForExactString(targetValue)
+                .then((matches) => {
+                    console.log(`=======================================================`);
+                    console.log(`🎯 DATABASE SCAN COMPLETE FOR: "${targetValue}"`);
+                    console.log(`=======================================================\n`);
+
+                    if (matches.length === 0) {
+                        console.log("No occurrences found anywhere in the entire database.");
+                    } else {
+                        let grandTotal = 0;
+                        matches.forEach((m) => {
+                            grandTotal += m.matchCount;
+                            console.log(`📍 TABLE: "${m.tableName}" | COLUMN: "${m.columnName}"`);
+                            console.log(`   Matches Found: ${m.matchCount}`);
+                            console.log(`   Sample Record:`, JSON.stringify(m.sampleRows[0], null, 2));
+                            console.log(`-------------------------------------------------------`);
+                        });
+                        console.log(`\nTOTAL OCCURRENCES ACROSS DATABASE: ${grandTotal}`);
+                    }
+                    process.exit(0);
+                })
+                .catch((err) => {
+                    console.error("Database scan failed:", err);
+                    process.exit(1);
+                });
+        }
+        process.exit(0);
+    }
+
+}
+//pnpm exec tsx src/services/developer.service.ts  to run in terminal. Recommended to be already in /apps/server.

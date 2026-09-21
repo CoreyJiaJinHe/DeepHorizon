@@ -1,101 +1,309 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import '@fastify/sensible';
-import { getMetaData, appendShipJsonSeed, grabShipJsonSeed, appendEquipmentJsonSeed, grabEquipmentJsonSeed } from '../services/developer.service'
+import { getMetaData, appendShipJsonSeed, grabShipJsonSeed, appendEquipmentJsonSeed, grabEquipmentJsonSeed, grabEnemyJsonSeed, appendEnemyJsonSeed } from '../services/developer.service'
+interface DevSeedQuery {
+  type?: string;
+}
+
+const seedQuerySchema = {
+  type: 'object',
+  properties: {
+    type: {
+      type: 'string',
+      default: 'any',
+      description: 'Category/type filter (e.g., destroyer, cargo, main_gun, or "any")'
+    }
+  }
+};
+
+const standardErrorResponses = {
+  400: {
+    description: 'Invalid category filter or input payload',
+    type: 'object',
+    properties: {
+      success: { type: 'boolean' },
+      error: { type: 'string' }
+    }
+  },
+  500: {
+    description: 'Server/Filesystem error during processing',
+    type: 'object',
+    properties: {
+      error: { type: 'string' },
+      details: { type: 'string' }
+    },
+    required: ['error']
+  }
+};
+
 
 export async function devRoutes(fastify: FastifyInstance) {
 
   // GET /dev/api/dev-metadata
-  fastify.get('/dev/api/dev-metadata', async (request, reply) => {
-    try {
-      const metadata = await getMetaData();
-      return reply.status(200).send(metadata);
-    } catch (error) {
-      fastify.log.error(error);
-      return reply.status(500).send({ error: 'Database schema generation routine failed.' });
-    }
-  });
-
-  fastify.get('/dev/api/get-ships', async (request, reply) => {
-    try {
-      console.log("Attempting to get ship data from json.")
-      // Extract 'type' from the URL query string (e.g., /dev/api/get-ships?type=cargo)
-      const { type } = request.query as { type?: string };
-      console.log(type)
-
-      const result = await grabShipJsonSeed(type);
-
-      if (!result.success) {
-        // 400 Bad Request if they passed an invalid ship type or the file is missing
-        return reply.status(400).send(result);
+  fastify.get(
+    '/dev/api/dev-metadata',
+    {
+      schema: {
+        tags: ['dev'],
+        summary: 'Get development metadata',
+        description: 'Retrieves metadata about the database key-values.',
+        response: {
+          200: {
+            description: 'Metadata successfully retrieved',
+            type: 'object',
+            additionalProperties: true,
+          },
+          500: standardErrorResponses[500]
+        }
       }
-
-      // 200 OK for successful data retrieval (201 is typically reserved for "Created")
-      return reply.status(200).send(result);
-
-    } catch (error: any) {
-      // 500 Internal Server Error for actual system/filesystem failures
-      return reply.status(500).send({
-        error: 'Failed to read unified configuration entity record from seed matrix data paths.',
-        details: error.message
-      });
-    }
-  });
-
-
-  // POST /dev/api/ships
-  fastify.post('/dev/api/ships', async (request, reply) => {
-    try {
-      // Pass the form body payload straight into the JSON writing engine
-      const result = await appendShipJsonSeed(request.body);
-      return reply.status(201).send(result);
-    } catch (error: any) {
-      fastify.log.error(error);
-      return reply.status(500).send({
-        error: 'Failed to write unified configuration entity record onto seed matrix data paths.',
-        details: error.message
-      });
-    }
-  });
-
-  fastify.get('/dev/api/get-equipment', async (request, reply) => {
-    try {
-      console.log("Attempting to get equipment from json.")
-      // Extract 'type' from the URL query string (e.g., /dev/api/get-equipment?type=cargo)
-      const { type } = request.query as { type?: string };
-      console.log(type)
-
-      const result = await grabEquipmentJsonSeed(type);
-
-      if (!result.success) {
-        // 400 Bad Request if they passed an invalid equipment or the file is missing
-        return reply.status(400).send(result);
+    },
+    async (request, reply) => {
+      try {
+        const metadata = await getMetaData();
+        return reply.status(200).send(metadata);
+      } catch (error: any) {
+        fastify.log.error(error);
+        return reply.status(500).send({
+          error: 'Database schema generation routine failed.',
+          details: error.message
+        });
       }
-
-      // 200 OK for successful data retrieval (201 is typically reserved for "Created")
-      return reply.status(200).send(result);
-
-    } catch (error: any) {
-      // 500 Internal Server Error for actual system/filesystem failures
-      return reply.status(500).send({
-        error: 'Failed to read unified configuration entity record from seed matrix data paths.',
-        details: error.message
-      });
     }
-  });
+  );
 
-  fastify.post('/dev/api/equipment', async (request, reply) => {
-    try {
-      // Pass the form body payload straight into the JSON writing engine
-      const result = await appendEquipmentJsonSeed(request.body);
-      return reply.status(201).send(result);
-    } catch (error: any) {
-      fastify.log.error(error);
-      return reply.status(500).send({
-        error: 'Failed to write unified configuration entity record onto seed matrix data paths.',
-        details: error.message
-      });
+  fastify.get<{ Querystring: DevSeedQuery }>(
+    '/dev/api/get-ships',
+    {
+      schema: {
+        tags: ['dev'],
+        summary: 'Get ship data',
+        description: 'Retrieves record data from the ship database by category.',
+        querystring: seedQuerySchema,
+        response: {
+          200: {
+            description: 'Ship data successfully retrieved',
+            type: 'object',
+            additionalProperties: true
+          },
+          ...standardErrorResponses
+        }
+      }
+    },
+    async (request, reply) => {
+      try {
+        const { type = 'any' } = request.query;
+        fastify.log.info(`[Get Ships Route] Requesting category: "${type}"`);
+
+        const result = await grabShipJsonSeed(type);
+
+        if (!result.success) {
+          // 400 Bad Request if they passed an invalid ship type or the file is missing
+          const isValidationError = result.error?.includes('[Validation Failure]');
+          const statusCode = isValidationError ? 400 : 500;
+          return reply.status(statusCode).send(result);
+        }
+
+        if (!result.success) {
+          return reply.status(400).send(result);
+        }
+
+        // 200 OK for successful data retrieval (201 is typically reserved for "Created")
+        return reply.status(200).send(result);
+
+      } catch (error: any) {
+        // 500 Internal Server Error for actual system/filesystem failures
+        return reply.status(500).send({
+          error: 'Failed to read unified configuration entity record from seed matrix data paths.',
+          details: error.message
+        });
+      }
     }
-  });
+  );
+
+
+  // POST /dev/api/write-ships
+  fastify.post(
+    '/dev/api/write-ships',
+    {
+      schema: {
+        tags: ['dev'],
+        summary: 'Append ship seed data',
+        description: 'Appends new ship records directly to the target seed matrix files.',
+        response: {
+          201: {
+            description: 'Ship seed data created/updated successfully',
+            type: 'object',
+            additionalProperties: true
+          },
+          ...standardErrorResponses
+        }
+      }
+    },
+    async (request, reply) => {
+      try {
+        // Pass the form body payload straight into the JSON writing engine
+        const result = await appendShipJsonSeed(request.body);
+        return reply.status(201).send(result);
+      } catch (error: any) {
+        fastify.log.error(error);
+        return reply.status(500).send({
+          error: 'Failed to write unified configuration entity record onto seed matrix data paths.',
+          details: error.message
+        });
+      }
+    });
+
+  // GET /dev/api/get-equipment
+  fastify.get<{ Querystring: DevSeedQuery }>(
+    '/dev/api/get-equipment',
+    {
+      schema: {
+        tags: ['dev'],
+        summary: 'Get equipment data',
+        description: 'Retrieves equipment entity data by equipment category.',
+        querystring: seedQuerySchema,
+        response: {
+          200: {
+            description: 'Equipment data successfully retrieved',
+            type: 'object',
+            additionalProperties: true
+          },
+          ...standardErrorResponses
+        }
+      }
+    },
+    async (request, reply) => {
+      try {
+        const { type = 'any' } = request.query;
+        fastify.log.info(`[Get Equipment Route] Requesting category: "${type}"`);
+
+        const result = await grabEquipmentJsonSeed(type);
+
+        if (!result.success) {
+          // 400 Bad Request if they passed an invalid equipment or the file is missing
+          const isValidationError = result.error?.includes('[Validation Failure]');
+          const statusCode = isValidationError ? 400 : 500;
+          return reply.status(statusCode).send(result);
+        }
+
+
+
+        // 200 OK for successful data retrieval (201 is typically reserved for "Created")
+        return reply.status(200).send(result);
+
+      } catch (error: any) {
+        // 500 Internal Server Error for actual system/filesystem failures
+        return reply.status(500).send({
+          error: 'Failed to read unified configuration entity record from seed matrix data paths.',
+          details: error.message
+        });
+      }
+    });
+
+  // POST /dev/api/write-equipment
+  fastify.post(
+    '/dev/api/write-equipment',
+    {
+      schema: {
+        tags: ['dev'],
+        summary: 'Append equipment seed data',
+        description: 'Appends new equipment records directly to target seed matrix files.',
+        response: {
+          201: {
+            description: 'Equipment seed data created/updated successfully',
+            type: 'object',
+            additionalProperties: true
+          },
+          ...standardErrorResponses
+        }
+      }
+    },
+    async (request, reply) => {
+      try {
+        const result = await appendEquipmentJsonSeed(request.body);
+        return reply.status(201).send(result);
+      } catch (error: any) {
+        fastify.log.error(error);
+        return reply.status(500).send({
+          error: 'Failed to write unified configuration entity record onto seed matrix data paths.',
+          details: error.message
+        });
+      }
+    });
+
+
+  fastify.get<{ Querystring: DevSeedQuery }>(
+    '/dev/api/get-enemies',
+    {
+      schema: {
+        tags: ['dev'],
+        summary: 'Get enemy data',
+        description: 'Retrieves record data from the enemy database by ship type or category.',
+        querystring: seedQuerySchema,
+        response: {
+          200: {
+            description: 'Data successfully retrieved',
+            type: 'object',
+            additionalProperties: true
+          },
+          ...standardErrorResponses
+        }
+      }
+    },
+    async (request, reply) => {
+      try {
+        const { type = 'any' } = request.query;
+        console.log(`[Get Enemies Route] Requesting category: "${type}"`);
+
+        const result = await grabEnemyJsonSeed(type);
+
+        if (!result.success) {
+          // Return 400 for user input validation errors, 500 for missing files/IO errors
+          const isValidationError = result.error?.includes('[Validation Failure]');
+          const statusCode = isValidationError ? 400 : 500;
+          return reply.status(statusCode).send(result);
+        }
+
+        return reply.status(200).send(result);
+      } catch (error: any) {
+        return reply.status(500).send({
+          error: 'Failed to read unified configuration entity record from seed matrix data paths.',
+          details: error.message
+        });
+      }
+    }
+  );
+  
+  // POST /dev/api/write-enemy
+  fastify.post(
+    '/dev/api/write-enemy',
+    {
+      schema: {
+        tags: ['dev'],
+        summary: 'Append enemy seed data',
+        description: 'Appends new enemy records directly to target seed matrix files.',
+        response: {
+          201: {
+            description: 'Enemy seed data created/updated successfully',
+            type: 'object',
+            additionalProperties: true
+          },
+          ...standardErrorResponses
+        }
+      }
+    },
+    async (request, reply) => {
+      try {
+        const result = await appendEnemyJsonSeed(request.body);
+        return reply.status(201).send(result);
+      } catch (error: any) {
+        fastify.log.error(error);
+        return reply.status(500).send({
+          error: 'Failed to write unified configuration entity record onto seed matrix data paths.',
+          details: error.message
+        });
+      }
+    });
 
 }

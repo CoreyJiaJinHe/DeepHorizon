@@ -39,48 +39,53 @@ export async function seedStandardEnemiesFromJSON(jsonContent: string) {
         for (const variant of group.variants) {
             const finalSlotCount = variant.slotCount ?? group.slotCount;
 
-            await db.insert(enemyTemplates).values({
-                code: variant.code,
-                name: variant.name,
-                description: variant.description,
-                rarity: variant.rarity ?? group.rarity,
-                shipType: group.shipType,
-                speed: variant.speed ?? group.speed,
-                range: variant.range ?? group.range,
-                slotCount: finalSlotCount,
-                baseExpWorth: variant.baseExpWorth ?? group.baseExpWorth,
-                airplaneCount: variant.airplaneCount ?? group.airplaneCount,
-                hp: variant.hp ?? group.hp,
-                firepower: variant.firepower ?? group.firepower,
-                torpedo: variant.torpedo ?? group.torpedo,
-                aa: variant.aa ?? group.aa,
-                armor: variant.armor ?? group.armor,
-                evasion: variant.evasion ?? group.evasion,
-                asw: variant.asw ?? group.asw,
-                los: variant.los ?? group.los,
-                luck: variant.luck ?? group.luck,
-                playableShipTemplateCode: null // Grunts are never playable
-            }).onConflictDoUpdate({
-                target: enemyTemplates.code,
-                set: syncColumnsOnConflict(enemyTemplates, ['code'])
-            });
-
-            // Equipment Slots Assignment
-            const slots = variant.defaultEquipmentSlots ?? group.defaultEquipmentSlots ?? [];
-            const slotsPayload = slots
-                .filter(s => s.slotIndex < finalSlotCount)
-                .map(s => ({
-                    enemyTemplateCode: variant.code,
-                    slotIndex: s.slotIndex,
-                    equipmentTemplateCode: s.equipmentCode
-                }));
-
-            if (slotsPayload.length > 0) {
-                await db.insert(enemyTemplateEquipmentSlots).values(slotsPayload).onConflictDoUpdate({
-                    target: [enemyTemplateEquipmentSlots.enemyTemplateCode, enemyTemplateEquipmentSlots.slotIndex],
-                    set: syncColumnsOnConflict(enemyTemplateEquipmentSlots, ['enemyTemplateCode', 'slotIndex'])
+            await db.transaction(async (tx) => {
+                // 1. Upsert the main enemy template
+                await tx.insert(enemyTemplates).values({
+                    code: variant.code,
+                    name: variant.name,
+                    description: variant.description,
+                    rarity: variant.rarity ?? group.rarity,
+                    shipType: group.shipType,
+                    speed: variant.speed ?? group.speed,
+                    range: variant.range ?? group.range,
+                    slotCount: finalSlotCount,
+                    baseExpWorth: variant.baseExpWorth ?? group.baseExpWorth,
+                    airplaneCount: variant.airplaneCount ?? group.airplaneCount,
+                    hp: variant.hp ?? group.hp,
+                    firepower: variant.firepower ?? group.firepower,
+                    torpedo: variant.torpedo ?? group.torpedo,
+                    aa: variant.aa ?? group.aa,
+                    armor: variant.armor ?? group.armor,
+                    evasion: variant.evasion ?? group.evasion,
+                    asw: variant.asw ?? group.asw,
+                    los: variant.los ?? group.los,
+                    luck: variant.luck ?? group.luck,
+                    playableShipTemplateCode: null
+                }).onConflictDoUpdate({
+                    target: enemyTemplates.code,
+                    set: syncColumnsOnConflict(enemyTemplates, ['code'])
                 });
-            }
+
+                // Equipment Slots Assignment
+                const slots = variant.defaultEquipmentSlots ?? group.defaultEquipmentSlots ?? [];
+                const slotsPayload = slots
+                    .filter(s => s.slotIndex < finalSlotCount)
+                    .map(s => ({
+                        enemyTemplateCode: variant.code,
+                        slotIndex: s.slotIndex,
+                        equipmentTemplateCode: s.equipmentCode
+                    }));
+
+                // 2. Clear out stale equipment slots inside the atomic transaction
+                await tx.delete(enemyTemplateEquipmentSlots)
+                    .where(eq(enemyTemplateEquipmentSlots.enemyTemplateCode, variant.code));
+
+                // 3. Re-insert the fresh payload
+                if (slotsPayload.length > 0) {
+                    await tx.insert(enemyTemplateEquipmentSlots).values(slotsPayload);
+                }
+            });
         }
     }
 }
@@ -115,7 +120,7 @@ export interface UnifiedJsonBossClass extends UnifiedJsonEnemyClass {
  *  3. `enemyTemplateEquipmentSlots` - Default equipment loadouts for hostile encounters.
  *  4. `shipTemplateEquipmentSlots` - Default equipment loadouts for captured playable units.
  */
-export async function seedEnemiesFromJSON(jsonContent: string) {
+export async function seedBossEnemiesFromJSON(jsonContent: string) {
     const enemyList = JSON.parse(jsonContent) as UnifiedJsonEnemyClass[];
     console.log("[Seed] Ingesting enemy encounter matrices and reward templates...");
 
@@ -168,7 +173,7 @@ export async function seedEnemiesFromJSON(jsonContent: string) {
                         weight: weight,
                         shipClass: "Converted Abyssal",
                         nationality: "Abyssal",
-                        
+
                         // Playable base combat stats
                         hp: playableStats.hp,
                         firepower: playableStats.firepower,
@@ -211,7 +216,7 @@ export async function seedEnemiesFromJSON(jsonContent: string) {
                     baseExpWorth: variant.baseExpWorth ?? group.baseExpWorth,
                     airplaneCount: variant.airplaneCount ?? group.airplaneCount,
                     playableShipTemplateCode: permanentPlayableCode, // Foreign key link to `shipTemplates` (or null)
-                    
+
                     // Combat stat fallbacks: Variant level -> Root group level
                     hp: variant.hp ?? group.hp,
                     firepower: variant.firepower ?? group.firepower,
@@ -244,11 +249,15 @@ export async function seedEnemiesFromJSON(jsonContent: string) {
                         }));
 
                     if (enemySlotsPayload.length > 0) {
+                        await tx.delete(enemyTemplateEquipmentSlots)
+                            .where(eq(enemyTemplateEquipmentSlots.enemyTemplateCode, variant.code));
+
                         await tx.insert(enemyTemplateEquipmentSlots).values(enemySlotsPayload).onConflictDoUpdate({
                             target: [enemyTemplateEquipmentSlots.enemyTemplateCode, enemyTemplateEquipmentSlots.slotIndex],
                             set: syncColumnsOnConflict(enemyTemplateEquipmentSlots, ['enemyTemplateCode', 'slotIndex'])
                         });
                     }
+
 
                     // B. Playable Equipment Loadout (Bounded by `playableStats.slotCount`)
                     if (isPlayable && playableStats && permanentPlayableCode) {
@@ -262,6 +271,9 @@ export async function seedEnemiesFromJSON(jsonContent: string) {
                             }));
 
                         if (playableSlotsPayload.length > 0) {
+                            await tx.delete(shipTemplateEquipmentSlots)
+                                .where(eq(shipTemplateEquipmentSlots.shipTemplateCode, permanentPlayableCode));
+
                             await tx.insert(shipTemplateEquipmentSlots).values(playableSlotsPayload).onConflictDoUpdate({
                                 target: [shipTemplateEquipmentSlots.shipTemplateCode, shipTemplateEquipmentSlots.slotIndex],
                                 set: syncColumnsOnConflict(shipTemplateEquipmentSlots, ['shipTemplateCode', 'slotIndex'])
@@ -418,7 +430,7 @@ export async function seedEnemiesDatabase() {
             .filter(entry => entry.isFile() && entry.name.endsWith('.json'))
             .map(entry => entry.name);
 
-        const bossFileName = 'enemy-capturable-boss.json';
+        const bossFileName = 'enemy-boss.json';
         const hasBossFile = enemyFiles.includes(bossFileName);
         const gruntFiles = enemyFiles.filter(file => file !== bossFileName);
 
@@ -433,7 +445,7 @@ export async function seedEnemiesDatabase() {
         if (hasBossFile) {
             console.log(`[Seed] Isolated Ingestion: Processing ${bossFileName}...`);
             const bossContent = await fs.readFile(path.join(enemiesFolder, bossFileName), 'utf8');
-            await seedEnemiesFromJSON(bossContent);
+            await seedBossEnemiesFromJSON(bossContent);
         } else {
             console.warn(`[Seed] Notice: ${bossFileName} not found in root enemies folder.`);
         }
