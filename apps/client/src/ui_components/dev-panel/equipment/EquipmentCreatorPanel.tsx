@@ -196,7 +196,7 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         console.log("Submitting V2 Payload:", finalPayload);
 
         try {
-            const response = await fetch(`${apiUrl}/dev/api/equipment`, {
+            const response = await fetch(`${apiUrl}/dev/api/write-equipment`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(finalPayload)

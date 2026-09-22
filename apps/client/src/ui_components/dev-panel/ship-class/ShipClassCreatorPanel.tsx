@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { BaseStatsMatrix } from './BaseStatsMatrix';
 import { HardpointLayoutManager } from './HardpointLayoutManager';
 import { OperationalCapabilitiesForm } from './OperationalCapabilitiesForm';
@@ -6,140 +6,273 @@ import { AllowedEquipmentManager } from './AllowedEquipmentManager';
 import { ProgressionTierManager } from './ProgressionTierManager';
 import { VariantManager } from './VariantManager';
 import { CustomEvolutionManager } from './CustomEvolutionManager';
-import  {type VariantProps, type SchemaConfig } from '../types';
-import { type JsonSlotAssignment, type ClassTierDefinition, type ShipType } from "@deephorizon/shared";
+import { type VariantProps, type SchemaConfig } from '../types';
+import { type JsonSlotAssignment, type ClassTierDefinition, type ShipType, type JsonEvolutionCost } from "@deephorizon/shared";
 
 import styles from './ShipClassCreatorPanel.module.css';
 interface ShipClassCreatorPanelProps {
   apiUrl: string;
 }
 function determineHPCap(shipType: ShipType): number {
-    switch (shipType) {
-        case 'ironclad':
-        case 'torpedo_boat':
-        case 'coastal':
-        case 'corvette':
-        case 'auxiliary':
-            return 2;
+  switch (shipType) {
+    case 'ironclad':
+    case 'torpedo_boat':
+    case 'coastal':
+    case 'corvette':
+    case 'auxiliary':
+      return 2;
 
-        case 'destroyer':
-        case 'destroyer_escort':
-        case 'frigate':
-        case 'submarine':
-        case 'nuclear_submarine':
-            return 3;
+    case 'destroyer':
+    case 'destroyer_escort':
+    case 'frigate':
+    case 'submarine':
+    case 'nuclear_submarine':
+      return 3;
 
-        case 'protected_cruiser':
-        case 'light_cruiser':
-        case 'heavy_cruiser':
-            return 5;
+    case 'protected_cruiser':
+    case 'light_cruiser':
+    case 'heavy_cruiser':
+      return 5;
 
-        case 'guided_missile_cruiser':
-        case 'guided_missile_destroyer':
-            return 5;
+    case 'guided_missile_cruiser':
+    case 'guided_missile_destroyer':
+      return 5;
 
-        case 'light_aircraft_carrier':
-            return 7;
+    case 'light_aircraft_carrier':
+      return 7;
 
-        case 'battlecruiser':
-        case 'aircraft_carrier':
-            return 8;
+    case 'battlecruiser':
+    case 'aircraft_carrier':
+      return 8;
 
-        case 'battleship':
-        case 'modern_aircraft_carrier':
-            return 10;
+    case 'battleship':
+    case 'modern_aircraft_carrier':
+      return 10;
 
-        default: {
-            // TypeScript exhaustive check to ensure all shipType values are handled
-            const _exhaustiveCheck: never = shipType;
-            return 1; // Default fallback
-        }
+    default: {
+      // TypeScript exhaustive check to ensure all shipType values are handled
+      const _exhaustiveCheck: never = shipType;
+      return 1; // Default fallback
     }
+  }
 }
+
+// Helper to capitalize words while preserving delimiters (e.g., "ironclad" -> "Ironclad", "aircraft_carrier" -> "Aircraft_Carrier")
+const formatNameText = (typeStr: string) => {
+  if (!typeStr) return '';
+  return typeStr
+    .split(/([_\s]+)/)
+    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
+    .join('');
+};
+
+export function normalizeEvolutionCosts(
+  costs: JsonEvolutionCost | Array<{ resourceType: string; amount?: number }> | unknown
+): JsonEvolutionCost {
+  if (!costs) return {};
+
+  if (Array.isArray(costs)) {
+    return costs.reduce<JsonEvolutionCost>((acc, item) => {
+      if (item && typeof item === 'object' && 'resourceType' in item && item.resourceType) {
+        const key = item.resourceType as keyof JsonEvolutionCost;
+        acc[key] = Number(item.amount || 0);
+      }
+      return acc;
+    }, {});
+  }
+
+  if (typeof costs === 'object') {
+    return costs as JsonEvolutionCost;
+  }
+
+  return {};
+}
+
+// Helper factory generating a clean, unpolluted draft state template
+const createDefaultShipData = (schema?: SchemaConfig, targetShipType?: string) => {
+  const defaultType = targetShipType || schema?.shipTypes?.[0] || '';
+  return {
+    shipClass: '',
+    shipType: defaultType,
+    nationality: schema?.nationalities?.[0] || '',
+    launchYear: 1927,
+    rarity: 2,
+    slotCount: 3,
+    speed: schema?.speeds?.[0] || '',
+    range: schema?.ranges?.[0] || '',
+    totalFuel: 15,
+    totalAmmo: 15,
+    weight: 8,
+    airplaneCount: 0,
+    isBaseForm: true,
+    hp: 15,
+    maxBonusCapHP: defaultType ? determineHPCap(defaultType as ShipType) : 3,
+    firepower: 12,
+    torpedo: 24,
+    aa: 10,
+    armor: 9,
+    evasion: 18,
+    asw: 20,
+    los: 7,
+    luck: 10,
+    capFirepower: 69,
+    capTorpedo: 89,
+    capAA: 59,
+    capArmor: 49,
+    capEvasion: 89,
+    capASW: 79,
+    capLOS: 49,
+    capLuck: 49,
+    globalCustomEvolutions: [],
+    allowedEquipmentTypes: [],
+    defaultEquipmentSlots: [] as JsonSlotAssignment[],
+    tiers: [] as ClassTierDefinition[],
+    variants: [] as VariantProps[],
+  };
+};
+
 
 export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
   const [statusMsg, setStatusMsg] = useState('');
   const [shipsList, setShipsList] = useState<any[]>([]);
 
   const [schema, setSchema] = useState<SchemaConfig>({
-          shipTypes:[],
-          nationalities: [],
-          speeds: [],
-          ranges: [],
-          equipBehaviorKeyTypes: [],
-          equipmentTypes: [],
-          equipmentTemplates: [],
-          resourceTypes: []
+    shipTypes: [],
+    nationalities: [],
+    speeds: [],
+    ranges: [],
+    equipBehaviorKeyTypes: [],
+    equipmentTypes: [],
+    equipmentTemplates: [],
+    resourceTypes: []
   });
 
-  const [shipData, setShipData] = useState<any>({
-    shipClass: '', shipType: '', nationality: '', launchYear: 1927, rarity: 2, slotCount: 3,
-    speed: '', range: '', totalFuel: 15, totalAmmo: 15, weight: 8, airplaneCount: 0,
-    isBaseForm: true,
-    hp: 15, maxBonusCapHP:3, firepower: 12, torpedo: 24, aa: 10, armor: 9, evasion: 18, asw: 20, los: 7, luck: 10,
-    capFirepower: 69, capTorpedo: 89, capAA: 59, capArmor: 49, capEvasion: 89, capASW: 79, capLOS: 49, capLuck: 49,
-    globalCustomEvolutions: [],
-    allowedEquipmentTypes: [],
-    defaultEquipmentSlots: [] as JsonSlotAssignment[],
-    tiers: [] as ClassTierDefinition[], // Type your nested arrays so they aren't 'never[]'
-    variants: [] as VariantProps[],
-  });
+  const [shipData, setShipData] = useState<any>(createDefaultShipData());
 
+  // useEffect(() => {
+  //   const fetchSchemaData = async () => {
+  //     try {
+  //       const res = await fetch(`${apiUrl}/dev/api/dev-metadata`);
+  //       if (res.ok) {
+  //         const data = await res.json();
+  //         setSchema(data);
+  //         const defaultType = data.shipTypes[0] || '';
+
+  //         setShipData((prev: any) => ({
+  //           ...prev,
+  //           shipType: data.shipTypes[0] || '',
+  //           nationality: data.nationalities[0] || '',
+  //           speed: data.speeds[0] || '',
+  //           range: data.ranges[0] || '',
+  //           // Populate maxBonusCapHP for the initial default ship type
+  //           maxBonusCapHP: defaultType ? determineHPCap(defaultType) : prev.maxBonusCapHP
+  //         }));
+  //       }
+  //     } catch (err) {
+  //       console.error("Critical failure compiling base developer schema registry hooks", err);
+  //     }
+  //   };
+  //   fetchSchemaData();
+  // }, [apiUrl]);
+
+  // Consolidated master retrieval function: Queries all categories at once using 'any'
+  const fetchAllShips = useCallback(async () => {
+    try {
+      const res = await fetch(`${apiUrl}/dev/api/get-ships?type=any`);
+      if (res.ok) {
+        const data = await res.json();
+        console.log(data)
+        if (data.success && Array.isArray(data.ships)) {
+          setShipsList(data.ships);
+          if (data.missingOrMalformedFiles?.length > 0) {
+            console.warn("[Registry Warning] Some category seed files were missing or skipped:", data.missingOrMalformedFiles);
+          }
+        } else if (Array.isArray(data)) {
+          setShipsList(data);
+        } else {
+          setShipsList([]);
+        }
+      } else {
+        setShipsList([]);
+      }
+    } catch (err) {
+      console.error("Failed downloading live ship configuration registry items", err);
+      setShipsList([]);
+    }
+  }, [apiUrl]);
+  // Effect 1: Initial load of metadata schema and entire seed database
   useEffect(() => {
-    const fetchSchemaData = async () => {
+    const fetchSchemaDataAndSeeds = async () => {
       try {
         const res = await fetch(`${apiUrl}/dev/api/dev-metadata`);
         if (res.ok) {
-          const data = await res.json();
+          const data: SchemaConfig = await res.json();
           setSchema(data);
-          const defaultType = data.shipTypes[0] || '';
 
-          setShipData((prev: any) => ({
-            ...prev,
-            shipType: data.shipTypes[0] || '',
-            nationality: data.nationalities[0] || '',
-            speed: data.speeds[0] || '',
-            range: data.ranges[0] || '',
-            // Populate maxBonusCapHP for the initial default ship type
-            maxBonusCapHP: defaultType ? determineHPCap(defaultType) : prev.maxBonusCapHP
-          }));
+          // Initialize baseline form with dynamic schema defaults
+          setShipData(createDefaultShipData(data));
         }
       } catch (err) {
         console.error("Critical failure compiling base developer schema registry hooks", err);
       }
-    };
-    fetchSchemaData();
-  }, [apiUrl]);
 
-  // Effect 2: Query Unified Configuration Cards on Target Type Mutations
-  useEffect(() => {
-    if (!shipData.shipType) return;
-
-    const fetchShipsByType = async () => {
-      try {
-        const res = await fetch(`${apiUrl}/dev/api/get-ships?type=${encodeURIComponent(shipData.shipType)}`);
-        if (res.ok) {
-          const data = await res.json();
-          // Assuming your grabShipJsonSeed response envelope houses the payload array inside data or success property structures
-          if (data.success && Array.isArray(data.ships)) {
-            setShipsList(data.ships);
-          } else if (Array.isArray(data)) {
-            setShipsList(data);
-          } else {
-            setShipsList([]);
-          }
-        } else {
-          setShipsList([]);
-        }
-      } catch (err) {
-        console.error("Failed downloading live ship configuration registry items", err);
-        setShipsList([]);
-      }
-      console.log(shipsList);
+      // Fetch all ship seeds in memory once
+      await fetchAllShips();
     };
 
-    fetchShipsByType();
-  }, [apiUrl, shipData.shipType]);
+    fetchSchemaDataAndSeeds();
+  }, [apiUrl, fetchAllShips]);
+
+  // Handler: Instantiates a pristine new class draft in memory
+  const handleCreateNewClass = () => {
+    // Preserve current shipType context or fallback to schema default
+    const activeType = shipData.shipType || schema?.shipTypes?.[0] || '';
+
+    // Count existing ships of this specific type
+    const typeCount = shipsList.filter((s: any) => s.shipType === activeType).length;
+    
+    const formattedType = formatNameText(activeType);
+    const freshDraft = {
+      ...createDefaultShipData(schema, activeType),
+      shipClass: formattedType ? `${formattedType} #${typeCount + 1}`  : `New Class ${shipsList.length + 1}`
+    };
+
+    // Prepend to shipsList memory array so the user can see and select it
+    setShipsList((prev) => [freshDraft, ...prev]);
+    setShipData(freshDraft);
+    setStatusMsg(`Initialized new draft class: "${freshDraft.shipClass}".`);
+  };
+
+
+  // // Effect 2: Query Unified Configuration Cards on Target Type Mutations
+  // useEffect(() => {
+  //   if (!shipData.shipType) return;
+
+  //   const fetchShipsByType = async () => {
+  //     try {
+  //       const res = await fetch(`${apiUrl}/dev/api/get-ships?type=${encodeURIComponent(shipData.shipType)}`);
+  //       if (res.ok) {
+  //         const data = await res.json();
+  //         // Assuming your grabShipJsonSeed response envelope houses the payload array inside data or success property structures
+  //         if (data.success && Array.isArray(data.ships)) {
+  //           setShipsList(data.ships);
+  //         } else if (Array.isArray(data)) {
+  //           setShipsList(data);
+  //         } else {
+  //           setShipsList([]);
+  //         }
+  //       } else {
+  //         setShipsList([]);
+  //       }
+  //     } catch (err) {
+  //       console.error("Failed downloading live ship configuration registry items", err);
+  //       setShipsList([]);
+  //     }
+  //     console.log(shipsList);
+  //   };
+
+  //   fetchShipsByType();
+  // }, [apiUrl, shipData.shipType]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
@@ -339,11 +472,12 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
 
     console.log(cleanPayload);
     try {
-      const response = await fetch(`${apiUrl}/dev/api/ships`, {
+      const response = await fetch(`${apiUrl}/dev/api/write-ships`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cleanPayload)
       });
+      console.log(response)
       if (response.ok) {
         setStatusMsg('✅ Configuration generated and written successfully.');
       } else {
@@ -374,7 +508,10 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
       allowedEquipmentTypes: ship.allowedEquipmentTypes || [],
       defaultEquipmentSlots: ship.defaultEquipmentSlots || [],
       globalCustomEvolutions: ship.globalCustomEvolutions || [],
-      tiers: ship.tiers || []
+      tiers: (ship.tiers || []).map((t: any) => ({
+        ...t,
+        evolutionCosts: normalizeEvolutionCosts(t.evolutionCosts)
+      }))
     });
 
     setStatusMsg(`Loaded ${ship.shipClass} into configuration form workspace.`);
@@ -423,8 +560,15 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
       <div className={styles.shipClassCreatorPanelHeader}>
         <h3 className={styles.shipClassCreatorPanelHeading}>⚙️ Ship Class Creator Panel</h3>
 
-        {/* Header Action Matrix Row with new dropdown layout integration */}
+        {/* Header Action Matrix Row */}
         <div className={styles.shipClassCreatorPanelHeaderActions}>
+          <button
+            type="button"
+            className={styles.shipClassCreatorPanelCreateBtn}
+            onClick={handleCreateNewClass}
+          >
+            ➕ Create New Class
+          </button>
           <label className={styles.shipClassCreatorPanelFilterLabel}>
             <span className={styles.shipClassCreatorPanelFilterText}>Filter Context:</span>
             <select
@@ -443,7 +587,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
         {/* Left Side Repository Structural Output Block */}
         <div className={styles.shipClassCreatorPanelLeftPanel}>
           <h4 className={styles.shipClassCreatorPanelLeftHeading}>
-            Existing Classes ({shipData.shipType || 'None'})
+            Existing Classes ({showAllShipTypes ? 'All Types' : shipData.shipType || 'None'})
           </h4>
           {/* Search Controls Row */}
           <div className={styles.equipmentCreatorControlsRow}>
@@ -451,17 +595,17 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
               type="text"
               className={styles.equipmentCreatorSearchInput}
               placeholder="Search by item name or code..."
-              value={searchVal} // Blazing fast raw typing state
+              value={searchVal}
               onChange={(e) => setSearchVal(e.target.value)}
             />
-            {/* <label className={styles.equipmentCreatorCheckboxLabel}>
+            <label className={styles.equipmentCreatorCheckboxLabel}>
               <input
                 type="checkbox"
                 checked={showAllShipTypes}
                 onChange={(e) => setShowAllShipTypes(e.target.checked)}
               />
               <span>Show All</span>
-            </label> */}
+            </label>
           </div>
 
           <div className={styles.shipClassCreatorPanelProfileList}>
@@ -471,11 +615,14 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
               </div>
             ) : (
               filteredShips.map((ship: any, index: number) => (
-                <div key={ship.shipClass || index}
+                <div
+                  key={ship.shipClass ? `${ship.shipClass}-${index}` : index}
                   className={styles.shipClassCreatorPanelProfileCard}
                   onClick={() => handleLoadShipToWorkspace(ship)}
                 >
-                  <div className={styles.shipClassCreatorPanelProfileTitle}>{ship.shipClass || 'Unnamed Class'}</div>
+                  <div className={styles.shipClassCreatorPanelProfileTitle}>
+                    {ship.shipClass || 'Unnamed Class'}
+                  </div>
                   <div className={styles.shipClassCreatorPanelProfileMeta}>
                     <span>🌍 Nationality: {ship.nationality || '??'}</span>
                     <span>Launch Year: {ship.launchYear || '??'}</span>
@@ -516,11 +663,11 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
                   <input type="text" name="shipClass" value={shipData.shipClass} onChange={handleInputChange} required className={styles.shipClassCreatorPanelInput} />
                 </label>
                 <label className={styles.shipClassCreatorPanelFieldLabel} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                  <input 
-                    type="checkbox" 
-                    name="isBaseForm" 
-                    checked={!!shipData.isBaseForm} 
-                    onChange={handleInputChange} 
+                  <input
+                    type="checkbox"
+                    name="isBaseForm"
+                    checked={!!shipData.isBaseForm}
+                    onChange={handleInputChange}
                   />
                   <span>Is Base Form Class?</span>
                 </label>
@@ -571,7 +718,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
                   onChange={(name, value) => {
                     handleInputChange({ target: { name, value, type: 'number' } } as any);
                   }
-                }
+                  }
                 />
 
                 {/* 4. Componentized Hardpoint Slots Matrix Layout Manager */}

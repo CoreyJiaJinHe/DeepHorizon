@@ -52,6 +52,7 @@
                 "launchYearFallback": 1862,
                 "requiredShipLevel": 30,
                 "evolutionCosts": [],
+                "comment": "these stat overrides are entirely unnecessary and should be actually a part of the above statblock.",
                 "statOverrides": {
                     "capFirepower": 17,
                     "firepower": 6,
@@ -67,8 +68,9 @@
             },
             {
                 "tierIndex": 2,
-                "suffix": " Refit",
+                "suffix": "Refit",
                 "launchYearFallback": 1864,
+                "requiredShipLevel": 40,
                 "evolutionCosts": [
                     {
                         "resourceType": "fuel",

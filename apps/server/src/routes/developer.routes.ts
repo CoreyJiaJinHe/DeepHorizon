@@ -142,6 +142,7 @@ export async function devRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       try {
+        fastify.log.info(`[Post Write Ships Route] Saving data`);
         // Pass the form body payload straight into the JSON writing engine
         const result = await appendShipJsonSeed(request.body);
         return reply.status(201).send(result);

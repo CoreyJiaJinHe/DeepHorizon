@@ -9,7 +9,6 @@ import { AllowedEquipmentManager } from './AllowedEquipmentManager';
 
 import { type SchemaConfig } from "../types"
 import { type ClassTierDefinition, type JsonEvolutionCost } from '@deephorizon/shared'
-
 interface ProgressionTierCardProps {
     tier: ClassTierDefinition;
     tIdx: number;
@@ -65,7 +64,8 @@ export function ProgressionTierCard({
     };
 
     // --- Transform JsonEvolutionCost record into an array format for UI rendering ---
-    const evolutionCostEntries = Object.entries(tier.evolutionCosts || {}) as [string, number][];
+    const evolutionCosts = (tier.evolutionCosts || {}) as Record<string, number>;
+    const evolutionCostEntries = Object.entries(evolutionCosts);
 
     const selectedResources = evolutionCostEntries.map(([res]) => res);
     const availableResources = schema.resourceTypes.filter((res: string) => !selectedResources.includes(res));
@@ -192,8 +192,8 @@ export function ProgressionTierCard({
                         onClick={() => {
                             const nextResource = availableResources[0];
                             if (!nextResource) return;
-                            const updatedCosts: JsonEvolutionCost = {
-                                ...(tier.evolutionCosts || {}),
+                            const updatedCosts = {
+                                ...evolutionCosts,
                                 [nextResource]: 0
                             };
                             onUpdateTier({ ...tier, evolutionCosts: updatedCosts });
@@ -247,10 +247,10 @@ export function ProgressionTierCard({
                         <select
                             value={resourceType}
                             onChange={(e) => {
-                                const newResourceType = e.target.value as keyof JsonEvolutionCost;
-                                const currentCosts = { ...(tier.evolutionCosts || {}) };
-                                const val = currentCosts[resourceType as keyof JsonEvolutionCost];
-                                delete currentCosts[resourceType as keyof JsonEvolutionCost];
+                                const newResourceType = e.target.value;
+                                const currentCosts = { ...evolutionCosts };
+                                const val = currentCosts[resourceType] ?? 0;
+                                delete currentCosts[resourceType];
                                 currentCosts[newResourceType] = val;
                                 onUpdateTier({ ...tier, evolutionCosts: currentCosts });
                             }}
@@ -264,8 +264,8 @@ export function ProgressionTierCard({
                             type="number"
                             value={amount}
                             onChange={(e) => {
-                                const currentCosts = { ...(tier.evolutionCosts || {}) };
-                                currentCosts[resourceType as keyof JsonEvolutionCost] = Number(e.target.value);
+                                const currentCosts = { ...evolutionCosts };
+                                currentCosts[resourceType] = Number(e.target.value);
                                 onUpdateTier({ ...tier, evolutionCosts: currentCosts });
                             }}
                             className={styles.progressionTierCardCostInput}
@@ -273,8 +273,8 @@ export function ProgressionTierCard({
                         <button
                             type="button"
                             onClick={() => {
-                                const currentCosts = { ...(tier.evolutionCosts || {}) };
-                                delete currentCosts[resourceType as keyof JsonEvolutionCost];
+                                const currentCosts = { ...evolutionCosts };
+                                delete currentCosts[resourceType];
                                 onUpdateTier({ ...tier, evolutionCosts: currentCosts });
                             }}
                             className={styles.progressionTierCardDeleteCostButton}

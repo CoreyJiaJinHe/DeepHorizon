@@ -39,6 +39,9 @@ const ENUMS = ["speed", "range", "nationality"] as const;
 // -----------------------------------------------------------------------------
 // Utility Helpers
 // -----------------------------------------------------------------------------
+/** Guard to verify a value exists and is not an empty string */
+const hasValue = (val: any): boolean =>
+    val !== undefined && val !== null && String(val).trim() !== "";
 
 /** 
  * Validates that structural identifiers exist. 
@@ -96,22 +99,26 @@ export async function getMetaData() {
     };
 }
 
-export async function grabShipJsonSeed(rawInput: any): Promise<{ success: boolean; ships?: string; error?: string }> {
+export async function grabShipJsonSeed(rawInput: any): Promise<{ 
+    success: boolean;
+    ships?: any;
+    error?: string;
+    missingOrMalformedFiles?: string[];
+}> {
     console.log(`[Retrieval Trace] Raw Input received:`, rawInput);
     // 1. Runtime Validation: Extract the string and check it against the enum values
     // If they passed an object like { type: 'cargo' }, extract it, otherwise assume it's a raw string
+    // 1. Runtime Validation & Category Resolution
     const incomingString = typeof rawInput === 'object' && rawInput !== null ? rawInput.type : rawInput;
+    const validShipTypes = shipTypeEnum.enumValues;
+    const isAny = incomingString === 'any';
 
-    const validShipTypes = shipTypeEnum.enumValues
-
-    if (!validShipTypes.includes(incomingString as any)) {
+    if (!isAny && !validShipTypes.includes(incomingString as any)) {
         return {
             success: false,
-            error: `[Validation Failure] Invalid ship type: "${incomingString}". Allowed types: ${validShipTypes.join(', ')}`
+            error: `[Validation Failure] Invalid ship type: "${incomingString}". Allowed types: ${validShipTypes.join(', ')}, any`
         };
     }
-    // TypeScript now safely treats this as a validated shipTypeEnum
-    const shipType = incomingString as typeof shipTypeEnum;
 
     // 2. Environment Path Verification. Resolve paths safely
     const envPath = process.env.SHIP_DATA_PATH;
@@ -124,52 +131,57 @@ export async function grabShipJsonSeed(rawInput: any): Promise<{ success: boolea
     }
 
     const folderPath = path.resolve(envPath);
-    const formattedShipType = (shipType as unknown as string).replaceAll('_', '-');
-    const specifiedFile = `ships-${formattedShipType}s.json`;
-    const filePath = path.join(folderPath, specifiedFile);
+    const typesToLoad: string[] = isAny ? validShipTypes : [incomingString];
 
-    console.log(`[Retrieval] Attempting to retrieve ship data from: ${filePath}`);
+    const aggregatedShips: any[] = [];
+    const missingOrMalformedFiles: string[] = [];
 
-    // 3. File I/O Phase with granular tracing
-    // Directly attempt to read the file.
-    // This is faster and more efficient than scanning the whole directory.
-    let fileContent: string;
-    try {
-        fileContent = await fs.readFile(filePath, 'utf8');
-    } catch (ioError: any) {
-        console.error(`[File System Error] IO operation crashed on path: ${filePath}`, ioError);
-        if (ioError.code === 'ENOENT') {
-            return {
-                success: false,
-                error: `[File Not Found] Expected configuration file missing at destination path: "${specifiedFile}".`
-            };
+    // 3. File I/O & Content Verification Loop
+    for (const typeStr of typesToLoad) {
+        const formattedShipType = typeStr.replaceAll('_', '-');
+        const specifiedFile = `ships-${formattedShipType}.json`;
+        const filePath = path.join(folderPath, specifiedFile);
+
+        console.log(`[Retrieval] Attempting to retrieve ship data from: ${filePath}`);
+
+        let fileContent: string;
+        try {
+            fileContent = await fs.readFile(filePath, 'utf8');
+        } catch (ioError: any) {
+            console.warn(`[File System Warning] Skipping missing or unreadable file "${specifiedFile}": ${ioError.message}`);
+            missingOrMalformedFiles.push(specifiedFile);
+            continue;
         }
-        return {
-            success: false,
-            error: `[Read Failure] OS block error accessing entity asset definitions: ${ioError.message}`
-        };
+
+        try {
+            const parsedObj = JSON.parse(fileContent);
+            if (Array.isArray(parsedObj)) {
+                aggregatedShips.push(...parsedObj);
+            } else {
+                aggregatedShips.push(parsedObj);
+            }
+        } catch (parseError: any) {
+            console.warn(`[Malformed JSON Warning] Skipping file with corrupt JSON structure "${specifiedFile}": ${parseError.message}`);
+            missingOrMalformedFiles.push(specifiedFile);
+            continue;
+        }
     }
 
-    // 4. Content Verification Isolation Block
-    try {
-        const parsedObj = JSON.parse(fileContent);
-        return {
-            success: true,
-            ships: parsedObj // Fastify will stream this natively as a beautiful, clean JSON array
-        };
-    } catch (parseError: any) {
-        console.error(`[Malformed JSON Corruption] Target file "${specifiedFile}" contains invalid formatting structure near offset positions:`, parseError);
-        return {
-            success: false,
-            error: `[Data Corruption] File loaded successfully, but failed formatting validation tests: ${parseError.message}`
-        };
-    }
+    return {
+        success: true,
+        ships: aggregatedShips,
+        missingOrMalformedFiles: missingOrMalformedFiles.length > 0 ? missingOrMalformedFiles : undefined
+    };
 }
 
-
+//TODO: Test this new function out. 
 export async function appendShipJsonSeed(
     formData: any
 ): Promise<{ success: boolean; filePath?: string; error?: string }> {
+    const REQUIRED_CORE_FIELDS = ["shipClass", "shipType", "nationality", "launchYear", "rarity", "slotCount"] as const;
+    //const METRICS = ["launchYear", "rarity", "slotCount", "totalFuel", "totalAmmo", "weight", "airplaneCount", "maxBonusCapHP"] as const;
+    console.log("Core Validation Checks")
+
     const envPath = process.env.SHIP_DATA_PATH;
     if (!envPath) {
         throw new Error("Missing target execution environment key: SHIP_DATA_PATH");
@@ -178,32 +190,28 @@ export async function appendShipJsonSeed(
     // -------------------------------------------------------------------------
     // 1. Core Structural Validation
     // -------------------------------------------------------------------------
-    const requiredFields = ["shipClass", "shipType", "nationality", "launchYear", "rarity", "slotCount"];
-    for (const field of requiredFields) {
-        if (formData[field] === undefined || formData[field] === null || formData[field] === "") {
-            return { success: false, error: `Validation Failed: Missing required core value '${field}'.` };
-        }
-    }
+    const coreValidationErr = validateRequired(formData, REQUIRED_CORE_FIELDS);
+    if (coreValidationErr) return { success: false, error: coreValidationErr };
 
     if (formData.hp === undefined || formData.hp === null || Number(formData.hp) <= 0) {
         return { success: false, error: `Validation Failed: 'hp' must be provided and must be greater than 0.` };
     }
 
     // Comprehensive Stat Cap Validation
-    const cappedStats = ["firepower", "torpedo", "aa", "armor", "evasion", "asw", "los", "luck"];
-    for (const stat of cappedStats) {
-        const baseValue = formData[stat];
-        const capKey = `cap${stat === "aa" || stat === "los" || stat === "asw" ? stat.toUpperCase() : stat.charAt(0).toUpperCase() + stat.slice(1)}`;
+    for (const baseKey of BASE_STAT_KEYS) {
+        if (baseKey === 'hp') continue;
+        const capKey = STAT_CAP_KEYS[baseKey as BaseStatKey];
+        const baseValue = formData[baseKey];
         const capValue = formData[capKey];
 
-        if (baseValue === undefined || baseValue === null || capValue === undefined || capValue === null) {
-            return { success: false, error: `Validation Failed: Missing base stat or cap value for '${stat}'.` };
+        if (!hasValue(baseValue) || !hasValue(capValue)) {
+            return { success: false, error: `Validation Failed: Missing base stat or cap value for '${baseKey}'.` };
         }
 
         if (Number(baseValue) > Number(capValue)) {
             return {
                 success: false,
-                error: `Validation Failed: Base stat '${stat}' (${baseValue}) exceeds its ceiling cap '${capKey}' (${capValue}).`,
+                error: `Validation Failed: Base stat '${baseKey}' (${baseValue}) exceeds its ceiling cap '${capKey}' (${capValue}).`,
             };
         }
     }
@@ -227,16 +235,56 @@ export async function appendShipJsonSeed(
     const tiersExist = rawTiers.some((t: any) => Number(t.tierIndex) === 1);
 
     const mapCosts = (costs: any) => {
-        if (!costs || !Array.isArray(costs) || costs.length === 0) return undefined;
-        return costs.map((cost: any) => ({
-            resourceType: cost.resourceType as ResourceTypeEnum,
-            amount: Number(cost.amount),
-        }));
+        if (!costs) return undefined;
+
+        if (Array.isArray(costs)) {
+            if (costs.length === 0) return undefined;
+            const res = costs
+                .filter((cost: any) => cost && hasValue(cost.resourceType) && hasValue(cost.amount))
+                .map((cost: any) => ({
+                    resourceType: cost.resourceType as ResourceTypeEnum,
+                    amount: Number(cost.amount),
+                }));
+            return res.length > 0 ? res : undefined;
+        }
+
+        if (typeof costs === "object") {
+            const entries = Object.entries(costs);
+            if (entries.length === 0) return undefined;
+
+            const res: Array<{ resourceType: ResourceTypeEnum; amount: number }> = [];
+
+            for (const [key, val] of entries) {
+                if (val && typeof val === "object" && "resourceType" in val && "amount" in val) {
+                    res.push({
+                        resourceType: (val as any).resourceType as ResourceTypeEnum,
+                        amount: Number((val as any).amount),
+                    });
+                } else if (val !== undefined && val !== null && !isNaN(Number(val))) {
+                    res.push({
+                        resourceType: key as ResourceTypeEnum,
+                        amount: Number(val),
+                    });
+                }
+            }
+
+            return res.length > 0 ? res : undefined;
+        }
+
+        return undefined;
     };
 
     const mapSlots = (slots: any, maxSlots: number) => {
-        if (!slots || !Array.isArray(slots) || slots.length === 0) return undefined;
-        return slots
+        if (!slots) return undefined;
+        const list = Array.isArray(slots)
+            ? slots
+            : typeof slots === "object"
+            ? Object.values(slots)
+            : [];
+
+        if (list.length === 0) return undefined;
+
+        return list
             .filter((slot: any) => Number(slot.slotIndex) < maxSlots)
             .map((slot: any) => ({
                 slotIndex: Number(slot.slotIndex),
@@ -257,30 +305,31 @@ export async function appendShipJsonSeed(
         totalAmmo: Number(formData.totalAmmo || 0),
         weight: Number(formData.weight || 0),
         airplaneCount: Number(formData.airplaneCount || 0),
-        isBaseForm: formData.isBaseForm !== undefined && formData.isBaseForm !== null ? Boolean(formData.isBaseForm) : undefined,
+        isBaseForm: hasValue(formData.isBaseForm) ? Boolean(formData.isBaseForm) : undefined,
 
         // Base Stats
         hp: Number(formData.hp),
+        ...extract(formData, [...METRICS, ...BASE_STAT_KEYS, ...CAP_STAT_KEYS], Number) as any,
         // capHP: Number(formData.capHP),
-        firepower: Number(formData.firepower),
-        torpedo: Number(formData.torpedo),
-        aa: Number(formData.aa),
-        armor: Number(formData.armor),
-        evasion: Number(formData.evasion),
-        asw: Number(formData.asw),
-        los: Number(formData.los),
-        luck: Number(formData.luck),
+        // firepower: Number(formData.firepower),
+        // torpedo: Number(formData.torpedo),
+        // aa: Number(formData.aa),
+        // armor: Number(formData.armor),
+        // evasion: Number(formData.evasion),
+        // asw: Number(formData.asw),
+        // los: Number(formData.los),
+        // luck: Number(formData.luck),
 
         // Caps
-        maxBonusCapHP: Number(formData.maxBonusCapHP),
-        capFirepower: Number(formData.capFirepower),
-        capTorpedo: Number(formData.capTorpedo),
-        capAA: Number(formData.capAA),
-        capArmor: Number(formData.capArmor),
-        capEvasion: Number(formData.capEvasion),
-        capASW: Number(formData.capASW),
-        capLOS: Number(formData.capLOS),
-        capLuck: Number(formData.capLuck),
+        // maxBonusCapHP: Number(formData.maxBonusCapHP),
+        // capFirepower: Number(formData.capFirepower),
+        // capTorpedo: Number(formData.capTorpedo),
+        // capAA: Number(formData.capAA),
+        // capArmor: Number(formData.capArmor),
+        // capEvasion: Number(formData.capEvasion),
+        // capASW: Number(formData.capASW),
+        // capLOS: Number(formData.capLOS),
+        // capLuck: Number(formData.capLuck),
 
         allowedEquipmentTypes: formData.allowedEquipmentTypes || [],
         defaultEquipmentSlots: mapSlots(formData.defaultEquipmentSlots, Number(formData.slotCount)) || [],
@@ -293,8 +342,8 @@ export async function appendShipJsonSeed(
                 toVariantName: evo.toVariantName || undefined,
                 toNationality: evo.toNationality || undefined,
                 toSuffix: evo.toSuffix || undefined,
-                toLaunchYear: evo.toLaunchYear ? Number(evo.toLaunchYear) : undefined,
-                requiredShipLevel: evo.requiredShipLevel ? Number(evo.requiredShipLevel) : undefined,
+                toLaunchYear: hasValue(evo.toLaunchYear) ? Number(evo.toLaunchYear) : undefined,
+                requiredShipLevel: hasValue(evo.requiredShipLevel) ? Number(evo.requiredShipLevel) : undefined,
                 evolutionCosts: mapCosts(evo.evolutionCosts),
                 statOverrides: evo.statOverrides && Object.keys(evo.statOverrides).length > 0 ? evo.statOverrides : {},
                 defaultEquipmentSlots: mapSlots(evo.defaultEquipmentSlots, Number(formData.slotCount)),
@@ -347,7 +396,7 @@ export async function appendShipJsonSeed(
             return {
                 name: String(name),
                 launchYear: Number(launchYear),
-                originalShipCode: originalShipCode ? String(originalShipCode) : undefined, // <--- 2. Add it here
+                originalShipCode: hasValue(originalShipCode) ? String(originalShipCode) : undefined,
                 suffix: suffix || undefined,
                 nationality: nationality || undefined,
                 tierLaunchYears: tierLaunchYears && Object.keys(tierLaunchYears).length > 0 ? tierLaunchYears : undefined,
@@ -367,7 +416,7 @@ export async function appendShipJsonSeed(
                         toNationality: evo.toNationality || undefined,
                         toSuffix: evo.toSuffix || undefined,
                         toLaunchYear: evo.toLaunchYear ? Number(evo.toLaunchYear) : undefined,
-                        requiredShipLevel: evo.requiredShipLevel !== undefined && evo.requiredShipLevel !== null ? Number(evo.requiredShipLevel) : 1,
+                        requiredShipLevel: hasValue(evo.requiredShipLevel) ? Number(evo.requiredShipLevel) : 1,
                         evolutionCosts: mapCosts(evo.evolutionCosts),
                         statOverrides: evo.statOverrides && Object.keys(evo.statOverrides).length > 0 ? evo.statOverrides : undefined,
                         defaultEquipmentSlots: mapSlots(evo.defaultEquipmentSlots, Number(formData.slotCount)),
@@ -385,7 +434,7 @@ export async function appendShipJsonSeed(
     const targetFolder = path.resolve(envPath);
     const safeFileName = `${formData.shipType.toLowerCase().replace(/[\s-]/g, "_")}_generation.json`;
     const targetFilePath = path.join(targetFolder, safeFileName);
-
+    console.log(targetFilePath)
     let outputCollection: UnifiedShipJsonClass[] = [];
 
     try {
@@ -566,7 +615,7 @@ export async function appendEquipmentJsonSeed(
     }
 }
 
-export async function grabEnemyJsonSeed(rawInput: any): Promise<{ success: boolean; enemies?: any; error?: string }> {
+export async function grabEnemyJsonSeed(rawInput: any): Promise<{ success: boolean; enemies?: any; error?: string ;missingOrMalformedFiles?: string[];}> {
     console.log(`[Retrieval Trace] Raw Input received for enemy seed:`, rawInput);
     //I am currently contemplating how to do this. Enemies seed json is split by ship type and by 'boss.'
     //Therefore the input is required. But theoretically, we should load them all at once first. 
@@ -600,6 +649,8 @@ export async function grabEnemyJsonSeed(rawInput: any): Promise<{ success: boole
         : [incomingString];
 
     const aggregatedEnemies: any[] = [];
+    const missingOrMalformedFiles: string[] = [];
+
     // 3. File I/O & Content Verification Phase
     for (const cat of categoriesToLoad) {
         // Direct 1:1 mapping with no string manipulation
@@ -612,17 +663,9 @@ export async function grabEnemyJsonSeed(rawInput: any): Promise<{ success: boole
         try {
             fileContent = await fs.readFile(filePath, 'utf8');
         } catch (ioError: any) {
-            console.error(`[File System Error] IO operation crashed on path: ${filePath}`, ioError);
-            if (ioError.code === 'ENOENT') {
-                return {
-                    success: false,
-                    error: `[File Not Found] Expected configuration file missing at destination path: "${specifiedFile}".`
-                };
-            }
-            return {
-                success: false,
-                error: `[Read Failure] OS block error accessing entity asset definitions: ${ioError.message}`
-            };
+            console.warn(`[File System Warning] Skipping missing or unreadable file "${specifiedFile}": ${ioError.message}`);
+            missingOrMalformedFiles.push(specifiedFile);
+            continue;
         }
 
         try {
@@ -633,17 +676,16 @@ export async function grabEnemyJsonSeed(rawInput: any): Promise<{ success: boole
                 aggregatedEnemies.push(parsedObj);
             }
         } catch (parseError: any) {
-            console.error(`[Malformed JSON Corruption] Target file "${specifiedFile}" contains invalid formatting structure near offset positions:`, parseError);
-            return {
-                success: false,
-                error: `[Data Corruption] File loaded successfully, but failed formatting validation tests (${specifiedFile}): ${parseError.message}`
-            };
+            console.warn(`[Malformed JSON Warning] Skipping file with corrupt JSON structure "${specifiedFile}": ${parseError.message}`);
+            missingOrMalformedFiles.push(specifiedFile);
+            continue;
         }
     }
 
     return {
         success: true,
-        enemies: aggregatedEnemies
+        enemies: aggregatedEnemies,
+        missingOrMalformedFiles: missingOrMalformedFiles.length > 0 ? missingOrMalformedFiles : undefined
     };
 }
 
