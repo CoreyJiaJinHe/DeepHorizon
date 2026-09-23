@@ -86,6 +86,7 @@ export interface PlayerRosterEntry extends ShipTemplateData {
     limitBreakCount: number;
     originalShipCode?: string
     currentExp: string;
+    requiredExp: string;
     totalExp: string;
     luckBonusFromDuplicates: number;
     currentFirepower: number;

@@ -15,6 +15,7 @@ import {
 import { eq, max, and, asc, sql, inArray, notInArray, isNull } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 import { PlayerRoster } from '@deephorizon/shared'
+import { getRequiredExpForLevel } from '../utils/expUtils';
 
 export class PlayerRosterService {
     public async getPlayerLightShipRoster(userId: number): Promise<any> {
@@ -76,6 +77,7 @@ export class PlayerRosterService {
             shipType: entry.shipTemplate?.shipType || 'destroyer',
             launchYear: entry.shipTemplate?.launchYear || 1900,
             isLocked: entry.isLocked,
+            requiredExp: getRequiredExpForLevel(entry.level),
 
             // hp: entry.currentHp,
             // fp: entry.currentFirepower,
@@ -235,6 +237,7 @@ export class PlayerRosterService {
                 ...rest,
                 // // API serialization safety
                 currentExp: currentExp.toString(),
+                requiredExp: getRequiredExpForLevel(rest.level).toString(),
                 totalExp: totalExp.toString(),
                 createdAt: createdAt.toISOString(),
                 updatedAt: updatedAt.toISOString(),
@@ -452,7 +455,7 @@ export class PlayerRosterService {
             }
         }
     });
-        console.dir(rawInventory, { depth: null });
+        //console.dir(rawInventory, { depth: null });
         // console.log("Next")
         // 4. Map and separate base stats from accumulated upgrade deltas
         return rawInventory.map((item) => {

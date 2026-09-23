@@ -35,49 +35,23 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
     // console.log(effectiveSpeed)
 
     return (
-        <div style={{
-            zIndex: '1001',
-            position: 'fixed',
-            top: '0',
-            right: '0',
-            width: '900px', // Widened to accommodate the two-column split comfortably
-            height: '100%',
-            display: 'flex',
-            background: 'var(--bg-overlay)',
-            margin: 0,
-            padding: '24px',
-            boxSizing: 'border-box',
-            gap: '24px',
-        }}>
+        <div className={styles.ShipInfoPanelOverlayExtended}>
             {/* ================= LEFT COLUMN: Metadata, Stats & Equipment ================= */}
-            <div style={{
-                flex: '1',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-                overflowY: 'auto',
-                paddingRight: '8px',
-            }}>
+            <div className={styles.ShipInfoPanelLeftColumn}>
                 {/* Header */}
-                <div className={styles.ShipInfoPanelHeader} style={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
-                    <div className={styles.ShipInfoPanelHeaderGrid} style={{
-                        display: 'grid',
-                        gridTemplateColumns: '1fr 1fr',
-                        gap: '8px',
-                        alignItems: 'center',
-                        width: '100%',
-                    }}>
-                        <label className={styles.ShipInfoPanelShipNameLabel} style={{ fontWeight: 'bold', fontSize: '1.2rem', gridColumn: 'span 2' }}>
+                <div className={styles.ShipInfoPanelHeader}>
+                    <div className={styles.ShipInfoPanelHeaderGrid}>
+                        <label className={styles.ShipInfoPanelShipNameLabel}>
                             {shipData.name}
                         </label>
-                        <label className={styles.ShipInfoPanelNationalityLabel} style={{ fontSize: '0.9rem', opacity: 0.8 }}>
+                        <label className={styles.ShipInfoPanelNationalityLabel}>
                             {shipData.nationality}
                         </label>
-                        <label className={styles.ShipInfoPanelLevelLabel} style={{ fontSize: '0.9rem', textAlign: 'right' }}>
+                        <label className={styles.ShipInfoPanelLevelLabel}>
                             Level {shipData.level}
                         </label>
-                        <div className={styles.ShipInfoPanelHealthBar} style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                            <div className={styles.ShipInfoPanelHealthBarLabel} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                        <div className={styles.ShipInfoPanelHealthBar}>
+                            <div className={styles.ShipInfoPanelHealthBarLabel}>
                                 <span>HP</span>
                                 <span>{shipData.currentHp}/{shipData.maxHp}</span>
                             </div>
@@ -88,19 +62,26 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                                 showText={false}
                             />
                         </div>
-                        <div className={styles.ShipInfoPanelLimitBreak} style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <label style={{ fontSize: '0.85rem' }}>Limit Break:</label>
+                        <div style={{ gridColumn: 'span 2' }}>
+                            <ExpBar
+                                level={shipData.level}
+                                currentExp={shipData.currentExp ?? 0}
+                                requiredExp={shipData.requiredExp} // Pass if supplied by DB, otherwise falls back to formula
+                                height={10}
+                            />
+                        </div>
+                        <div className={styles.ShipInfoPanelLimitBreak}>
+                            <label className={styles.ShipInfoPanelLimitBreakLabel}>Limit Break:</label>
                             <StarRating rating={5} />
                         </div>
                     </div>
                 </div>
+
                 {/* Equipment Slots */}
-                <div className={styles.ShipInfoPanelEquipmentSlotsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div className={styles.ShipInfoPanelEquipmentSlotsContainer}>
                     {Array.from({ length: 6 }).map((_, index) => {
                         const slot = shipData?.equipment?.find((s: any) => s.slotIndex === index);
                         const isUnlockedSlot = index < (shipData?.slotCount ?? 0);
-
-                        
                         // Determine if plane allocation controls should render for this slot
                         const hasAircraft = isAircraftEquipment(slot);
                         console.log(slot,"Has Aircraft", hasAircraft)
@@ -108,7 +89,6 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                             <EquipmentSlot
                                 key={index}
                                 equipmentData={slot ?? null}
-
                                 isSlotUsable={isUnlockedSlot}
                                 isClickable={false}
                                 showPlaneAllocation={hasAircraft}
@@ -120,18 +100,9 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                     })}
                 </div>
 
-                {/* Basic Stats & Resources (2-Column Grid Layout) */}
-                <div className={styles.ShipInfoPanelBasicStatsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div
-                        className={styles.ShipInfoPanelBasicStats}
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'max-content auto max-content auto',
-                            gap: '4px 16px',
-                            alignItems: 'center',
-                            width: '100%',
-                        }}
-                    >
+                {/* Basic Stats & Resources (2 Stat-Pair Column Layout) */}
+                <div className={styles.ShipInfoPanelBasicStatsContainerExtended}>
+                    <div className={styles.ShipInfoPanelBasicStatsExtended}>
                         {(() => {
                             const allStats = [
                                 ...SHIP_STAT_MATRIX.map(({ baseKey, abbreviation }) => {
@@ -165,11 +136,11 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
 
                             return allStats.map(({ key, label, value, icon: StatIcon }) => (
                                 <React.Fragment key={key}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginRight: 'auto' }}>
+                                    <div className={styles.StatItemLabelGroup}>
                                         {StatIcon && <StatIcon className={styles.StatIcon} size={20} />}
                                         <span className={styles.StatLabel}>{label}</span>
                                     </div>
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                                    <div className={styles.StatItemValueGroup}>
                                         <span>{value}</span>
                                     </div>
                                 </React.Fragment>
@@ -177,50 +148,86 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                         })()}
                     </div>
                 </div>
-
-
             </div>
 
             {/* ================= RIGHT COLUMN: Large Image & Class Banner ================= */}
-            <div style={{
-                flex: '1.2',
-                height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                position: 'relative',
-                borderRadius: '8px',
-                overflow: 'hidden',
-                backgroundColor: 'rgba(203, 213, 225, 0.2)',
-            }}>
+            <div className={styles.ShipInfoPanelRightColumn}>
                 {shipData.imageUrl && !imageError ? (
                     <img
                         src={shipData.imageUrl}
                         alt="Ship Artwork"
                         onError={() => setImageError(true)}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        className={styles.ShipInfoPanelArtworkImage}
                     />
                 ) : null}
 
-                {/* Ship Class Banner Stub (Overlapping bottom-left of the image) */}
-                <div style={{
-                    position: 'absolute',
-                    bottom: '16px',
-                    left: '16px',
-                    backgroundColor: 'rgba(0, 0, 0, 0.75)',
-                    color: '#ffffff',
-                    padding: '8px 16px',
-                    borderRadius: '4px',
-                    fontSize: '0.9rem',
-                    fontWeight: 'bold',
-                    letterSpacing: '0.5px',
-                    backdropFilter: 'blur(4px)',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                    boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)',
-                }}>
+                {/* Ship Class Banner Stub */}
+                <div className={styles.ShipInfoPanelShipTypeBanner}>
                     {shipData.shipType ?? 'Unknown Class'}
                 </div>
             </div>
         </div>
     );
 };
+
+interface ExpBarProps {
+    level: number | string;
+    currentExp: number | string | bigint;
+    requiredExp?: number | string | bigint;
+    maxLevel?: number;
+    height?: number;
+    showValues?: boolean; // Controls numeric display
+    className?: string;
+}
+
+function toNumber(val: number | string | bigint | undefined | null, fallback = 0): number {
+    if (val === undefined || val === null) return fallback;
+    const parsed = Number(val);
+    return Number.isNaN(parsed) ? fallback : parsed;
+}
+
+export function ExpBar({
+    level: rawLevel,
+    currentExp: rawCurrentExp,
+    requiredExp: rawRequiredExp,
+    maxLevel = 150,
+    height = 10,
+    showValues = true,
+    className,
+}: ExpBarProps) {
+    const level = toNumber(rawLevel, 1);
+    const currentExp = toNumber(rawCurrentExp, 0);
+    const isMaxLevel = level >= maxLevel;
+
+    const targetExp = rawRequiredExp !== undefined
+        ? toNumber(rawRequiredExp, 0)
+        : (isMaxLevel ? 0 : 100 + level * 20);
+
+    const progressPercent = isMaxLevel || targetExp === 0
+        ? 100
+        : Math.min(100, Math.max(0, (currentExp / targetExp) * 100));
+
+    return (
+        <div className={`${styles.ExpBarContainer} ${className || ''}`}>
+            <div className={styles.ExpBarLabelGroup}>
+                <span className={styles.ExpBarTitle}>EXP</span>
+                {showValues && (
+                    <span className={styles.ExpBarValueText}>
+                        {isMaxLevel ? (
+                            'MAX'
+                        ) : (
+                            `${currentExp.toLocaleString()} / ${targetExp.toLocaleString()}`
+                        )}
+                    </span>
+                )}
+            </div>
+
+            <div className={styles.ExpBarTrack} style={{ height: `${height}px` }}>
+                <div
+                    className={styles.ExpBarFill}
+                    style={{ width: `${progressPercent}%` }}
+                />
+            </div>
+        </div>
+    );
+}

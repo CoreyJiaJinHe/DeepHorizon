@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import styles from './ShipInfoPanel.module.css'
-import { isAircraftEquipment, type PlayerRosterEntry, RANGE_OPTIONS, SHIP_STAT_MATRIX, SPEED_OPTIONS} from '@deephorizon/shared'
+import { isAircraftEquipment, type PlayerRosterEntry, RANGE_OPTIONS, SHIP_STAT_MATRIX, SPEED_OPTIONS } from '@deephorizon/shared'
 import { StarRating } from './StarRatingComponent'
 import { HealthBar } from './HealthBarComponent'
 import React from 'react'
@@ -9,6 +9,7 @@ import { ResourceMeterBar } from './ResourceMeterBar'
 import fuelIcon from '@assets/icons/fuel.png';
 import ammoIcon from '@assets/icons/ammo.png';
 import { EquipmentSlot } from './EquipmentSlot'
+import { ExpBar } from './ShipInfoPanelExtended'
 
 interface ShipInfoPanelProps {
     shipData: PlayerRosterEntry | null,
@@ -112,51 +113,24 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
         setEffectiveRange(highestRange);
     }, [shipData]);
 
-    
+
     return (
-        <div style={{
-            zIndex: '1001',
-            position: 'fixed',
-            top: '0',
-            right: '0',
-            width: '400px',
-            height: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'var(--bg-overlay)',
-            margin: 0,
-            padding: '16px',
-            boxSizing: 'border-box',
-        }}>
-            <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                width: '100%',
-                height: '100%',
-                gap: '12px',
-                boxSizing: 'border-box',
-            }}>
+        <div className={styles.ShipInfoPanelOverlay}>
+            <div className={styles.ShipInfoPanelContent}>
                 {/* Header */}
-                <div className={styles.ShipInfoPanelHeader} style={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
-                    <div className={styles.ShipInfoPanelHeaderGrid} style={{
-                        display: 'grid',
-                        gridTemplateColumns: '1fr 1fr',
-                        gap: '8px',
-                        alignItems: 'center',
-                        width: '100%',
-                    }}>
-                        <label className={styles.ShipInfoPanelShipNameLabel} style={{ fontWeight: 'bold', fontSize: '1.1rem', gridColumn: 'span 2' }}>
+                <div className={styles.ShipInfoPanelHeader}>
+                    <div className={styles.ShipInfoPanelHeaderGrid}>
+                        <label className={styles.ShipInfoPanelShipNameLabel}>
                             {shipData.name}
                         </label>
-                        <label className={styles.ShipInfoPanelNationalityLabel} style={{ fontSize: '0.9rem', opacity: 0.8 }}>
+                        <label className={styles.ShipInfoPanelNationalityLabel}>
                             {shipData.nationality}
                         </label>
-                        <label className={styles.ShipInfoPanelLevelLabel} style={{ fontSize: '0.9rem', textAlign: 'right' }}>
+                        <label className={styles.ShipInfoPanelLevelLabel}>
                             Level {shipData.level}
                         </label>
-                        <div className={styles.ShipInfoPanelHealthBar} style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                            <div className={styles.ShipInfoPanelHealthBarLabel} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                        <div className={styles.ShipInfoPanelHealthBar}>
+                            <div className={styles.ShipInfoPanelHealthBarLabel}>
                                 <span>HP</span>
                                 <span>{shipData.currentHp}/{shipData.maxHp}</span>
                             </div>
@@ -167,39 +141,37 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                                 showText={false}
                             />
                         </div>
-                        <div className={styles.ShipInfoPanelLimitBreak} style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <label style={{ fontSize: '0.85rem' }}>Limit Break:</label>
+                        {/* EXP Bar (Visual only, no numbers) */}
+                        <div style={{ gridColumn: 'span 2' }}>
+                            <ExpBar
+                                level={shipData.level}
+                                currentExp={shipData.currentExp ?? 0}
+                                requiredExp={shipData.requiredExp}
+                                showValues={false}
+                                height={8}
+                            />
+                        </div>
+                        <div className={styles.ShipInfoPanelLimitBreak}>
+                            <label className={styles.ShipInfoPanelLimitBreakLabel}>Limit Break:</label>
                             <StarRating rating={5} />
                         </div>
                     </div>
                 </div>
 
                 {/* Image Container */}
-                <div className={styles.ShipInfoPanelImageContainer} style={{
-                    width: '100%',
-                    flex: 1,
-                    minHeight: '200px',
-                    maxHeight: '200px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: '6px',
-                    overflow: 'hidden',
-                    backgroundColor: 'rgba(203, 213, 225, 0.3)',
-                    position: 'relative',
-                }}>
+                <div className={styles.ShipInfoPanelImageContainer}>
                     {shipData.imageUrl && !imageError ? (
                         <img
                             src={shipData.imageUrl}
                             alt="Ship"
                             onError={() => setImageError(true)}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            className={styles.ShipInfoPanelArtworkImage}
                         />
                     ) : null}
                 </div>
 
                 {/* Equipment Slots */}
-                <div className={styles.ShipInfoPanelEquipmentSlotsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div className={styles.ShipInfoPanelEquipmentSlotsContainer}>
                     {Array.from({ length: 6 }).map((_, index) => {
                         const slot = shipData?.equipment?.find((s: any) => s.slotIndex === index);
                         const isUnlockedSlot = index < (shipData?.slotCount ?? 0);
@@ -212,7 +184,6 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                             <EquipmentSlot
                                 key={index}
                                 equipmentData={slot ?? null}
-
                                 isSlotUsable={isUnlockedSlot}
                                 isClickable={false}
                                 showPlaneAllocation={hasAircraft}
@@ -225,18 +196,8 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                 </div>
 
                 {/* Basic Stats & Resources */}
-                <div className={styles.ShipInfoPanelBasicStatsContainer} style={{ width: '100%', display: 'flex', flexDirection: 'row', gap: '8px', }}>
-                    <div
-                        className={styles.ShipInfoPanelBasicStats}
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'max-content auto',
-                            gap: '4px 16px',
-                            alignItems: 'center',
-                            width: '50%',
-                            justifyContent: 'space-between'
-                        }}
-                    >
+                <div className={styles.ShipInfoPanelBasicStatsContainer}>
+                    <div className={styles.ShipInfoPanelBasicStats}>
                         {SHIP_STAT_MATRIX.slice(1, 5).map(({ baseKey, abbreviation }) => {
                             const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}` as keyof PlayerRosterEntry;
                             const baseValue = shipData[currentStatKey] ?? 0;
@@ -245,20 +206,14 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                             return (
                                 <React.Fragment key={baseKey}>
                                     {/* Column 1: Label */}
-                                    <span className={styles.StatLabel} style={{ marginRight: 'auto' }}>{abbreviation}</span>
+                                    <span className={styles.StatLabel}>{abbreviation}</span>
 
                                     {/* Column 2: Aligned Base Value + Attached Bonus */}
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
-                                        <span
-                                            className={styles.StatValue}
-                                            style={{ width: '28px', textAlign: 'right' }}
-                                        >
+                                    <div className={styles.StatItemValueGroup}>
+                                        <span className={styles.StatValue}>
                                             {String(baseValue)}
                                         </span>
-                                        <span
-                                            className={styles.EquipBonus}
-                                            style={{ color: 'cyan', minWidth: '28px', paddingLeft: '4px' }}
-                                        >
+                                        <span className={styles.EquipBonus}>
                                             {equipBonus ? `+${equipBonus}` : ''}
                                         </span>
                                     </div>
@@ -266,11 +221,11 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                             );
                         })}
                     </div>
-                    <div className={styles.ShipInfoPanelCurrentResources} style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '50%' }}>
+                    <div className={styles.ShipInfoPanelCurrentResources}>
                         {/* Fuel Meter */}
                         <ResourceMeterBar
                             label="Fuel"
-                            icon={<img src={fuelIcon} alt="Fuel" style={{ width: '100%', height: '100%' }} />}
+                            icon={<img src={fuelIcon} alt="Fuel" className={styles.ResourceIconImage} />}
                             current={shipData.currentFuel}
                             showValues={false}
                             total={shipData.totalFuel}
@@ -279,26 +234,18 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                         {/* Ammo Meter */}
                         <ResourceMeterBar
                             label="Ammo"
-                            icon={<img src={ammoIcon} alt="Ammo" style={{ width: '100%', height: '100%' }} />}
+                            icon={<img src={ammoIcon} alt="Ammo" className={styles.ResourceIconImage} />}
                             current={shipData.currentAmmo}
                             showValues={false}
                             total={shipData.totalAmmo}
                         />
-
-
                     </div>
                 </div>
 
                 {/* Swap Button */}
-                <button className={styles.ShipInfoPanelSwapButton}
+                <button
+                    className={styles.ShipInfoPanelSwapButton}
                     onClick={() => modifyFleetCallback(shipData)}
-                    style={{
-                        width: '100%',
-                        padding: '10px 16px',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        marginTop: 'auto',
-                    }}
                 >
                     Swap
                 </button>

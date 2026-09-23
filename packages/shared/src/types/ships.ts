@@ -1,5 +1,7 @@
 import {RANGE_OPTIONS, ShipStatBlock, SPEED_OPTIONS} from './shared'
 
+export const MAX_SHIP_LEVEL = 150
+
 export type ShipRange = typeof RANGE_OPTIONS[number]
 export type ShipSpeed = typeof SPEED_OPTIONS[number];
 
@@ -40,6 +42,7 @@ export const SHIP_TYPE=[
     // --- General ---
     "auxiliary"
 ] as const
+
 export type ShipType= typeof SHIP_TYPE[number]
 
 export const SHIP_TYPE_MAP: Record<ShipType, string> = {

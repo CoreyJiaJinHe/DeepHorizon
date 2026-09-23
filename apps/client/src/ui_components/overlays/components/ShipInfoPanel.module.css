@@ -1,0 +1,318 @@
+/* ==========================================================================
+   Overlay Drawers & Layout Containers
+   ========================================================================== */
+
+/* Standard Panel Overlay */
+.ShipInfoPanelOverlay {
+    z-index: 1001;
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 400px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-overlay, rgba(0, 0, 0, 0.75));
+    margin: 0;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+/* Extended Two-Column Panel Overlay */
+.ShipInfoPanelOverlayExtended {
+    z-index: 1001;
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 900px;
+    height: 100%;
+    display: flex;
+    background: var(--bg-overlay, rgba(0, 0, 0, 0.75));
+    margin: 0;
+    padding: 24px;
+    box-sizing: border-box;
+    gap: 24px;
+}
+
+/* Standard Content Wrapper */
+.ShipInfoPanelContent {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    gap: 12px;
+    box-sizing: border-box;
+}
+
+/* Extended Panel Columns */
+.ShipInfoPanelLeftColumn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+    padding-right: 8px;
+}
+
+.ShipInfoPanelRightColumn {
+    flex: 1.2;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    background-color: rgba(203, 213, 225, 0.2);
+}
+
+/* ==========================================================================
+   Header & Metadata
+   ========================================================================== */
+
+.ShipInfoPanelHeader {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.ShipInfoPanelHeaderGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+}
+
+.ShipInfoPanelShipNameLabel {
+    font-weight: bold;
+    font-size: 1.1rem;
+    grid-column: span 2;
+}
+
+.ShipInfoPanelOverlayExtended .ShipInfoPanelShipNameLabel {
+    font-size: 1.2rem;
+}
+
+.ShipInfoPanelNationalityLabel {
+    font-size: 0.9rem;
+    opacity: 0.8;
+}
+
+.ShipInfoPanelLevelLabel {
+    font-size: 0.9rem;
+    text-align: right;
+}
+
+.ShipInfoPanelHealthBar {
+    grid-column: span 2;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ShipInfoPanelHealthBarLabel {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+}
+
+.ShipInfoPanelLimitBreak {
+    grid-column: span 2;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ShipInfoPanelLimitBreakLabel {
+    font-size: 0.85rem;
+}
+
+/* ==========================================================================
+   Artwork & Image Containers
+   ========================================================================== */
+
+.ShipInfoPanelImageContainer {
+    width: 100%;
+    flex: 1;
+    min-height: 200px;
+    max-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    overflow: hidden;
+    background-color: rgba(203, 213, 225, 0.3);
+    position: relative;
+}
+
+.ShipInfoPanelArtworkImage {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.ShipInfoPanelShipTypeBanner {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    background-color: rgba(0, 0, 0, 0.75);
+    color: #ffffff;
+    padding: 8px 16px;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* ==========================================================================
+   Equipment Slots
+   ========================================================================== */
+
+.ShipInfoPanelEquipmentSlotsContainer {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* ==========================================================================
+   Stats & Resource Metrics
+   ========================================================================== */
+
+.ShipInfoPanelBasicStatsContainer {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+}
+
+.ShipInfoPanelBasicStatsContainerExtended {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ShipInfoPanelBasicStats {
+    display: grid;
+    grid-template-columns: max-content auto;
+    gap: 4px 16px;
+    align-items: center;
+    width: 50%;
+    justify-content: space-between;
+}
+
+.ShipInfoPanelBasicStatsExtended {
+    display: grid;
+    grid-template-columns: max-content auto max-content auto;
+    gap: 4px 16px;
+    align-items: center;
+    width: 100%;
+}
+
+.StatItemLabelGroup {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-right: auto;
+}
+
+.StatItemValueGroup {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.StatIcon {
+    /* Target for stat icon styling if needed */
+}
+
+.StatLabel {
+    margin-right: auto;
+}
+
+.StatValue {
+    width: 28px;
+    text-align: right;
+}
+
+.EquipBonus {
+    color: #00ffff;
+    min-width: 28px;
+    padding-left: 4px;
+}
+
+.ShipInfoPanelCurrentResources {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 50%;
+}
+
+.ResourceIconImage {
+    width: 100%;
+    height: 100%;
+}
+
+/* ==========================================================================
+   Actions
+   ========================================================================== */
+
+.ShipInfoPanelSwapButton {
+    width: 100%;
+    padding: 10px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-top: auto;
+}
+
+
+/* ==========================================================================
+   EXP Progress Bar
+   ========================================================================== */
+
+.ExpBarContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+}
+
+.ExpBarLabelGroup {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.8rem;
+}
+
+.ExpBarTitle {
+    font-weight: bold;
+    color: var(--color-text);
+}
+
+.ExpBarValueText {
+    font-family: monospace;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
+.ExpBarTrack {
+    width: 100%;
+    background-color: var(--bg-resource);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+}
+
+.ExpBarFill {
+    height: 100%;
+    background-color: var(--accent-color);
+    border-radius: 2px;
+    transition: width 0.3s ease-in-out;
+}
