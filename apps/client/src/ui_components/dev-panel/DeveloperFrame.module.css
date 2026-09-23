@@ -1,23 +1,115 @@
 /* =========================================================
    ROOM B WALLPAPER CATALOG (Isolated Dev Tokens)
    ========================================================= */
-
 /* Option 1: Dev Light Wallpaper */
 .developerFrameRoot[data-dev-theme="light"] {
+  /* --- Layout & Structure --- */
+  --dev-root-bg: #f7fafc;
+  --dev-panel-bg: #ffffff;
+  --dev-border: #e2e8f0;
+  --dev-text-heading: #2d3748;
+
+  /* --- Form & Common Controls --- */
+  --input-bg: #ffffff;
+  --input-border: #cbd5e0;
+  --input-text: #1a202c;
+  --checkbox-bg: #edf2f7;
+
   --dev-bg: #ffffff;
   --dev-text: #1a202c;
   --dev-text-muted: #4a5568;
   --dev-nav-bg: #edf2f7;      
   --dev-tab-active: #3182ce;  
+
+  /* --- Cards --- */
+  --dev-card-bg: #edf2f7;
+  --dev-card-border: #cbd5e0;
+  --dev-card-selected-bg: #ebf8ff;
+  --dev-card-selected-border: #3182ce;
+  --dev-card-title: #2b6cb0;
+
+  /* --- Buttons --- */
+  --btn-primary-bg: #3182ce;
+  --btn-primary-text: #ffffff;
+  --btn-success-bg: #38a169;
+  --btn-success-text: #ffffff;
+  --btn-secondary-bg: #e2e8f0;
+  --btn-secondary-text: #2d3748;
+
+  /* --- Badges --- */
+  --boss-tag-bg: #fef2f2;
+  --boss-tag-text: #dc2626;
+
+  /* --- Playable / Enemy Special Panel --- */
+  --playable-panel-bg: #fef2f2;
+  --playable-panel-border: #fca5a5;
+  --playable-panel-title-text: #991b1b;
+  --playable-panel-label-text: #7f1d1d;
+
+  /* --- Stat Indicators --- */
+  --stat-up-bg: #16a34a;
+  --stat-up-border: #15803d;
+  --stat-up-text: #ffffff;
+
+  --stat-down-bg: #dc2626;
+  --stat-down-border: #991b1b;
+  --stat-down-text: #ffffff;
 }
 
 /* Option 2: Dev Dark Wallpaper */
 .developerFrameRoot[data-dev-theme="dark"] {
+  /* --- Layout & Structure --- */
+  --dev-root-bg: #111827;
+  --dev-panel-bg: #1f2937;
+  --dev-border: #374151;
+  --dev-text-heading: #d1d5db;
+
+  /* --- Form & Common Controls --- */
+  --input-bg: #111827;
+  --input-border: #4b5563;
+  --input-text: #ffffff;
+  --checkbox-bg: rgba(55, 65, 81, 0.5);
+
   --dev-bg: #1a202c;
   --dev-text: #cbd5e0;
   --dev-text-muted: #a0aec0;
   --dev-nav-bg: #111c24;      
   --dev-tab-active: #ecc94b;  
+
+  /* --- Cards --- */
+  --dev-card-bg: #374151;
+  --dev-card-border: #4b5563;
+  --dev-card-selected-bg: #1e3a8a;
+  --dev-card-selected-border: #3b82f6;
+  --dev-card-title: #93c5fd;
+
+  /* --- Buttons --- */
+  --btn-primary-bg: #2563eb;
+  --btn-primary-text: #ffffff;
+  --btn-success-bg: #16a34a;
+  --btn-success-text: #ffffff;
+  --btn-secondary-bg: #374151;
+  --btn-secondary-text: #ffffff;
+
+  /* --- Badges --- */
+  --boss-tag-bg: #7f1d1d;
+  --boss-tag-text: #fca5a5;
+
+  /* --- Playable / Enemy Special Panel --- */
+  --playable-panel-bg: rgba(69, 10, 10, 0.2);
+  --playable-panel-border: rgba(127, 29, 29, 0.5);
+  --playable-panel-title-text: #fca5a5;
+  --playable-panel-label-text: rgba(254, 202, 202, 0.7);
+
+  
+  /* --- Stat Indicators --- */
+  --stat-up-bg: #22c55e;
+  --stat-up-border: #15803d;
+  --stat-up-text: #ffffff;
+
+  --stat-down-bg: #ef4444;
+  --stat-down-border: #991b1b;
+  --stat-down-text: #ffffff;
 }
 
 /* =========================================================

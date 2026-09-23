@@ -5,38 +5,39 @@ import React, { useState, useEffect, useReducer } from 'react';
 //It's fine if I make a separate json for non-capturable bosses. But if I don't, it'll be a problem.
 //
 
+//background-color: var(--dev-bg, #161622);
 
 
 const styles = {
     layout: {
-        container: { display: 'flex', height: '100vh', backgroundColor: '#111827', color: '#f3f4f6', padding: '1rem', gap: '1rem', fontFamily: 'sans-serif', boxSizing: 'border-box' as const },
-        sidebar: { width: '33.333%', display: 'flex', flexDirection: 'column' as const, backgroundColor: '#1f2937', borderRadius: '0.5rem', padding: '1rem', border: '1px solid #374151', boxSizing: 'border-box' as const },
-        editor: { width: '66.666%', display: 'flex', flexDirection: 'column' as const, backgroundColor: '#1f2937', borderRadius: '0.5rem', padding: '1.5rem', border: '1px solid #374151', overflowY: 'auto' as const, boxSizing: 'border-box' as const },
-        header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid #374151', paddingBottom: '1rem' },
+        container: { display: 'flex', height: '100vh', backgroundColor: 'var(--dev-root-bg, #111827)', color: 'var(--dev-text, #f3f4f6)', padding: '1rem', gap: '1rem', fontFamily: 'sans-serif', boxSizing: 'border-box' as const },
+        sidebar: { width: '33.333%', display: 'flex', flexDirection: 'column' as const, backgroundColor: 'var(--dev-panel-bg, #1f2937)', borderRadius: '0.5rem', padding: '1rem', border: '1px solid var(--dev-border, #374151)', boxSizing: 'border-box' as const },
+        editor: { width: '66.666%', display: 'flex', flexDirection: 'column' as const, backgroundColor: 'var(--dev-panel-bg, #1f2937)', borderRadius: '0.5rem', padding: '1.5rem', border: '1px solid var(--dev-border, #374151)', overflowY: 'auto' as const, boxSizing: 'border-box' as const },
+        header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '1rem' },
         list: { display: 'flex', flexDirection: 'column' as const, overflowY: 'auto' as const, gap: '0.5rem', flexGrow: 1, paddingRight: '0.5rem' }
     },
     cards: {
-        base: { padding: '0.75rem', border: '1px solid #4b5563', borderRadius: '0.25rem', cursor: 'pointer', backgroundColor: '#374151' },
-        selected: { padding: '0.75rem', border: '1px solid #3b82f6', borderRadius: '0.25rem', cursor: 'pointer', backgroundColor: '#1e3a8a' },
+        base: { padding: '0.75rem', border: '1px solid var(--dev-card-border, #4b5563)', borderRadius: '0.25rem', cursor: 'pointer', backgroundColor: 'var(--dev-card-bg, #374151)' },
+        selected: { padding: '0.75rem', border: '1px solid var(--dev-card-selected-border, #3b82f6)', borderRadius: '0.25rem', cursor: 'pointer', backgroundColor: 'var(--dev-card-selected-bg, #1e3a8a)' },
         header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' },
-        title: { fontWeight: 'bold', fontSize: '1rem', color: '#93c5fd', margin: 0 },
-        subtitle: { fontSize: '0.75rem', color: '#9ca3af', textTransform: 'capitalize' as const, margin: '0.25rem 0 0 0' },
-        bossTag: { fontSize: '0.625rem', backgroundColor: '#7f1d1d', color: '#fca5a5', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontWeight: 'bold' }
+        title: { fontWeight: 'bold', fontSize: '1rem', color: 'var(--dev-card-title, #93c5fd)', margin: 0 },
+        subtitle: { fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', textTransform: 'capitalize' as const, margin: '0.25rem 0 0 0' },
+        bossTag: { fontSize: '0.625rem', backgroundColor: 'var(--boss-tag-bg, #7f1d1d)', color: 'var(--boss-tag-text, #fca5a5)', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontWeight: 'bold' }
     },
     forms: {
         inputGroup: { display: 'flex', flexDirection: 'column' as const, gap: '0.5rem', marginBottom: '1rem' },
         row: { display: 'flex', gap: '0.5rem' },
-        input: { width: '100%', padding: '0.5rem', backgroundColor: '#111827', border: '1px solid #4b5563', borderRadius: '0.25rem', fontSize: '0.875rem', color: '#fff', boxSizing: 'border-box' as const },
-        select: { flexGrow: 1, padding: '0.5rem', backgroundColor: '#111827', border: '1px solid #4b5563', borderRadius: '0.25rem', fontSize: '0.875rem', color: '#fff', boxSizing: 'border-box' as const },
-        label: { display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' },
-        smallLabel: { display: 'block', fontSize: '0.625rem', textTransform: 'uppercase' as const, color: '#9ca3af', marginBottom: '0.25rem' },
-        checkboxContainer: { display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', backgroundColor: 'rgba(55, 65, 81, 0.5)', border: '1px solid #4b5563', borderRadius: '0.375rem', marginBottom: '1.5rem', cursor: 'pointer' },
-        sectionTitle: { fontSize: '1.125rem', fontWeight: 'bold', color: '#d1d5db', borderBottom: '1px solid #374151', paddingBottom: '0.25rem', marginBottom: '1rem' }
+        input: { width: '100%', padding: '0.5rem', backgroundColor: 'var(--input-bg, #111827)', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.25rem', fontSize: '0.875rem', color: 'var(--input-text, #fff)', boxSizing: 'border-box' as const },
+        select: { flexGrow: 1, padding: '0.5rem', backgroundColor: 'var(--input-bg, #111827)', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.25rem', fontSize: '0.875rem', color: 'var(--input-text, #fff)', boxSizing: 'border-box' as const },
+        label: { display: 'block', fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' },
+        smallLabel: { display: 'block', fontSize: '0.625rem', textTransform: 'uppercase' as const, color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' },
+        checkboxContainer: { display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', backgroundColor: 'var(--checkbox-bg, rgba(55, 65, 81, 0.5))', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.375rem', marginBottom: '1.5rem', cursor: 'pointer' },
+        sectionTitle: { fontSize: '1.125rem', fontWeight: 'bold', color: 'var(--dev-text-heading, #d1d5db)', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '0.25rem', marginBottom: '1rem' }
     },
     buttons: {
-        primary: { backgroundColor: '#2563eb', color: '#fff', padding: '0.5rem 0.75rem', borderRadius: '0.25rem', fontSize: '0.875rem', fontWeight: 600, border: 'none', cursor: 'pointer' },
-        success: { backgroundColor: '#16a34a', color: '#fff', padding: '0.5rem 1.5rem', borderRadius: '0.25rem', fontWeight: 'bold', border: 'none', cursor: 'pointer' },
-        secondary: { backgroundColor: '#374151', color: '#fff', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', border: 'none', cursor: 'pointer' }
+        primary: { backgroundColor: 'var(--btn-primary-bg, #2563eb)', color: 'var(--btn-primary-text, #fff)', padding: '0.5rem 0.75rem', borderRadius: '0.25rem', fontSize: '0.875rem', fontWeight: 600, border: 'none', cursor: 'pointer' },
+        success: { backgroundColor: 'var(--btn-success-bg, #16a34a)', color: 'var(--btn-success-text, #fff)', padding: '0.5rem 1.5rem', borderRadius: '0.25rem', fontWeight: 'bold', border: 'none', cursor: 'pointer' },
+        secondary: { backgroundColor: 'var(--btn-secondary-bg, #374151)', color: 'var(--btn-secondary-text, #fff)', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', border: 'none', cursor: 'pointer' }
     },
     grids: {
         col2: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.5rem' },
@@ -46,11 +47,11 @@ const styles = {
         col5: { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.5rem' }
     },
     playablePanel: {
-        container: { padding: '1rem', border: '1px solid rgba(127, 29, 29, 0.5)', backgroundColor: 'rgba(69, 10, 10, 0.2)', borderRadius: '0.5rem' },
-        title: { fontSize: '1.125rem', fontWeight: 'bold', color: '#fca5a5', borderBottom: '1px solid rgba(127, 29, 29, 0.5)', paddingBottom: '0.5rem', marginBottom: '1rem' },
-        label: { display: 'block', fontSize: '0.75rem', color: 'rgba(254, 202, 202, 0.7)', marginBottom: '0.25rem' },
-        smallLabel: { display: 'block', fontSize: '0.625rem', textTransform: 'uppercase' as const, color: 'rgba(254, 202, 202, 0.7)', marginBottom: '0.25rem' },
-        input: { width: '100%', padding: '0.25rem', backgroundColor: '#111827', border: '1px solid rgba(127, 29, 29, 0.5)', borderRadius: '0.25rem', fontSize: '0.875rem', color: '#fff', textAlign: 'center' as const, boxSizing: 'border-box' as const }
+        container: { padding: '1rem', border: '1px solid var(--playable-panel-border, rgba(127, 29, 29, 0.5))', backgroundColor: 'var(--playable-panel-bg, rgba(69, 10, 10, 0.2))', borderRadius: '0.5rem' },
+        title: { fontSize: '1.125rem', fontWeight: 'bold', color: 'var(--playable-panel-title-text, #fca5a5)', borderBottom: '1px solid var(--playable-panel-border, rgba(127, 29, 29, 0.5))', paddingBottom: '0.5rem', marginBottom: '1rem' },
+        label: { display: 'block', fontSize: '0.75rem', color: 'var(--playable-panel-label-text, rgba(254, 202, 202, 0.7))', marginBottom: '0.25rem' },
+        smallLabel: { display: 'block', fontSize: '0.625rem', textTransform: 'uppercase' as const, color: 'var(--playable-panel-label-text, rgba(254, 202, 202, 0.7))', marginBottom: '0.25rem' },
+        input: { width: '100%', padding: '0.25rem', backgroundColor: 'var(--input-bg, #111827)', border: '1px solid var(--playable-panel-border, rgba(127, 29, 29, 0.5))', borderRadius: '0.25rem', fontSize: '0.875rem', color: 'var(--input-text, #fff)', textAlign: 'center' as const, boxSizing: 'border-box' as const }
     }
 };
 
@@ -452,19 +453,18 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                 </div>
                                 {Boolean(entity.playableStats) && <span style={styles.cards.bossTag}>BOSS</span>}
                             </div>
-                            <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.5rem' }}>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginTop: '0.5rem' }}>
                                 {entity.variants.length} Variant(s)
                             </div>
                         </div>
                     ))}
                     {filteredEntities.length === 0 && (
-                        <div style={{ textAlign: 'center', color: '#6b7280', marginTop: '1rem', fontSize: '0.875rem' }}>
+                        <div style={{ textAlign: 'center', color: 'var(--dev-text-muted, #6b7280)', marginTop: '1rem', fontSize: '0.875rem' }}>
                             No enemies found.
                         </div>
                     )}
                 </div>
             </div>
-
 
             {/* RIGHT COLUMN: Form Editor */}
             <form onSubmit={handleSave} style={styles.layout.editor}>
@@ -514,7 +514,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                         <h3 style={styles.forms.sectionTitle}>General Info</h3>
                         <div style={styles.grids.col2Small}>
                             <div>
-                                <label style={styles.forms.label}>Ship Class Name<span style={{ color: '#ef4444' }}>*</span></label>
+                                <label style={styles.forms.label}>Ship Class Name<span style={{ color: 'var(--boss-tag-text, #ef4444)' }}>*</span></label>
                                 <input
                                     type="text"
                                     value={formData.shipClass}
@@ -524,7 +524,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                 />
                             </div>
                             <div>
-                                <label style={styles.forms.label}>Ship Type<span style={{ color: '#ef4444' }}>*</span></label>
+                                <label style={styles.forms.label}>Ship Type<span style={{ color: 'var(--boss-tag-text, #ef4444)' }}>*</span></label>
                                 <select
                                     value={formData.shipType}
                                     onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'shipType', value: e.target.value })}
@@ -537,7 +537,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                             </div>
                             <div>
                                 <label style={styles.forms.label}>Nationality</label>
-                                <input type="text" value="Abyssal" readOnly style={{ ...styles.forms.input, color: '#9ca3af', cursor: 'not-allowed' }} />
+                                <input type="text" value="Abyssal" readOnly style={{ ...styles.forms.input, color: 'var(--dev-text-muted, #9ca3af)', cursor: 'not-allowed' }} />
                             </div>
                             <div>
                                 <label style={styles.forms.label}>Base EXP Worth</label>
@@ -581,8 +581,8 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                 </div>
 
                 {/* Hardpoint Fittings */}
-                <div style={{ marginTop: '2rem', padding: '1rem', backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '0.25rem' }}>
-                    <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: '#d1d5db', borderBottom: '1px solid #374151', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
+                <div style={{ marginTop: '2rem', padding: '1rem', backgroundColor: 'var(--input-bg, #111827)', border: '1px solid var(--dev-border, #374151)', borderRadius: '0.25rem' }}>
+                    <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: 'var(--dev-text-heading, #d1d5db)', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
                         Hardpoint Layout ({formData.slotCount} Slots)
                     </h3>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -590,7 +590,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                             const current = formData.defaultEquipmentSlots.find(s => s.slotIndex === idx);
                             return (
                                 <div key={idx} style={{ display: 'grid', gridTemplateColumns: '120px 1fr', alignItems: 'center', gap: '1rem' }}>
-                                    <span style={{ fontSize: '0.875rem', color: '#9ca3af', fontWeight: 'bold' }}>Slot {idx + 1}:</span>
+                                    <span style={{ fontSize: '0.875rem', color: 'var(--dev-text-muted, #9ca3af)', fontWeight: 'bold' }}>Slot {idx + 1}:</span>
                                     <select
                                         value={current?.equipmentCode || ''}
                                         onChange={(e) => {
@@ -601,7 +601,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                                 dispatch({ type: 'UPDATE_SLOT', slotIndex: idx, equipmentCode: e.target.value });
                                             }
                                         }}
-                                        style={{ padding: '0.5rem', backgroundColor: '#1f2937', border: '1px solid #4b5563', borderRadius: '0.25rem', color: '#fff', width: '100%' }}
+                                        style={{ padding: '0.5rem', backgroundColor: 'var(--dev-panel-bg, #1f2937)', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.25rem', color: 'var(--input-text, #fff)', width: '100%' }}
                                     >
                                         <option value="">-- Unassigned Empty Slot --</option>
                                         <option value="__SEARCH__">🔍 Open Template Browser...</option>
@@ -633,18 +633,17 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
 
                 {/* Variants Section */}
                 <div style={{ marginTop: '1rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #374151', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
-                        <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: '#d1d5db', margin: 0 }}>Hostile Variants</h3>
-                        <button type="button" onClick={() => dispatch({ type: 'ADD_VARIANT' })} style={{ backgroundColor: '#374151', color: '#fff', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', border: 'none', cursor: 'pointer' }}>Add Variant</button>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
+                        <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: 'var(--dev-text-heading, #d1d5db)', margin: 0 }}>Hostile Variants</h3>
+                        <button type="button" onClick={() => dispatch({ type: 'ADD_VARIANT' })} style={{ backgroundColor: 'var(--btn-secondary-bg, #374151)', color: 'var(--btn-secondary-text, #fff)', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', border: 'none', cursor: 'pointer' }}>Add Variant</button>
                     </div>
 
                     {formData.variants.length === 0 ? (
-                        <p style={{ fontSize: '0.875rem', color: '#6b7280' }}>No variants defined. Add one to generate instances.</p>
+                        <p style={{ fontSize: '0.875rem', color: 'var(--dev-text-muted, #6b7280)' }}>No variants defined. Add one to generate instances.</p>
                     ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                             {formData.variants.map((v, i) => {
                                 // Baseline for variants is the root enemy stats
-
                                 const variantStats = {
                                     hp: v.hp ?? formData.hp,
                                     firepower: v.firepower ?? formData.firepower,
@@ -662,8 +661,8 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                         key={i} 
                         style={{ 
                             padding: '1rem', 
-                            backgroundColor: '#111827', 
-                            border: '1px solid #374151', 
+                            backgroundColor: 'var(--input-bg, #111827)', 
+                            border: '1px solid var(--dev-border, #374151)', 
                             borderRadius: '0.375rem',
                             display: 'flex',
                             flexDirection: 'column',
@@ -672,7 +671,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                     >
                         {/* Variant Item Card Header */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: '0.875rem', fontWeight: 'bold', color: '#9ca3af' }}>
+                            <span style={{ fontSize: '0.875rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)' }}>
                                 Variant #{i + 1}
                             </span>
                             {/* Prevent deleting if only 1 variant exists */}
@@ -682,8 +681,8 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                     onClick={() => dispatch({ type: 'REMOVE_VARIANT', variantIndex: i })}
                                     style={{
                                         background: 'transparent',
-                                        border: '1px solid #7f1d1d',
-                                        color: '#f87171',
+                                        border: '1px solid var(--playable-panel-border, #7f1d1d)',
+                                        color: 'var(--boss-tag-text, #f87171)',
                                         padding: '0.25rem 0.5rem',
                                         borderRadius: '0.25rem',
                                         fontSize: '0.75rem',
@@ -698,8 +697,8 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                         {/* Variant Identifiers */}
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
                             <div>
-                                <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>
-                                    Variant Code <span style={{ color: '#ef4444' }}>*</span>
+                                <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' }}>
+                                    Variant Code <span style={{ color: 'var(--boss-tag-text, #ef4444)' }}>*</span>
                                 </label>
                                 <input
                                     type="text"
@@ -708,18 +707,18 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                     style={{
                                         width: '100%',
                                         padding: '0.5rem',
-                                        backgroundColor: '#1f2937',
-                                        border: `1px solid ${!v.code?.trim() ? '#ef4444' : '#4b5563'}`,
+                                        backgroundColor: 'var(--dev-panel-bg, #1f2937)',
+                                        border: `1px solid ${!v.code?.trim() ? 'var(--boss-tag-text, #ef4444)' : 'var(--input-border, #4b5563)'}`,
                                         borderRadius: '0.25rem',
                                         fontSize: '0.875rem',
-                                        color: '#fff',
+                                        color: 'var(--input-text, #fff)',
                                         boxSizing: 'border-box'
                                     }}
                                     required
                                 />
                             </div>
                             <div>
-                                <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>
+                                <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' }}>
                                     Name Override
                                 </label>
                                 <input
@@ -729,11 +728,11 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                     style={{
                                         width: '100%',
                                         padding: '0.5rem',
-                                        backgroundColor: '#1f2937',
-                                        border: '1px solid #4b5563',
+                                        backgroundColor: 'var(--dev-panel-bg, #1f2937)',
+                                        border: '1px solid var(--input-border, #4b5563)',
                                         borderRadius: '0.25rem',
                                         fontSize: '0.875rem',
-                                        color: '#fff',
+                                        color: 'var(--input-text, #fff)',
                                         boxSizing: 'border-box'
                                     }}
                                 />
@@ -742,7 +741,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
 
                         {/* Description Field */}
                         <div>
-                            <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>
+                            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' }}>
                                 Description
                             </label>
                             <input
@@ -752,11 +751,11 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                 style={{
                                     width: '100%',
                                     padding: '0.5rem',
-                                    backgroundColor: '#1f2937',
-                                    border: '1px solid #4b5563',
+                                    backgroundColor: 'var(--dev-panel-bg, #1f2937)',
+                                    border: '1px solid var(--input-border, #4b5563)',
                                     borderRadius: '0.25rem',
                                     fontSize: '0.875rem',
-                                    color: '#fff',
+                                    color: 'var(--input-text, #fff)',
                                     boxSizing: 'border-box'
                                 }}
                             />
@@ -838,18 +837,18 @@ function IncrementalInput({ value, onChange, baselineValue }: IncrementalInputPr
     const isUp = baselineValue !== undefined && value > baselineValue;
     const isDown = baselineValue !== undefined && value < baselineValue;
 
-    let inputBg = '#111827'; // var(--dev-bg)
-    let borderStyle = '1px solid #4b5563'; // var(--dev-text-muted)
-    let colorStyle = '#ffffff';
+    let inputBg = 'var(--input-bg, #111827)';
+    let borderStyle = '1px solid var(--input-border, #4b5563)';
+    let colorStyle = 'var(--input-text, #ffffff)';
 
     if (isUp) {
-        inputBg = '#22c55e';
-        borderStyle = '1px solid #15803d';
-        colorStyle = '#ffffff';
+        inputBg = 'var(--stat-up-bg, #22c55e)';
+        borderStyle = '1px solid var(--stat-up-border, #15803d)';
+        colorStyle = 'var(--stat-up-text, #ffffff)';
     } else if (isDown) {
-        inputBg = '#ef4444';
-        borderStyle = '1px solid #991b1b';
-        colorStyle = '#ffffff';
+        inputBg = 'var(--stat-down-bg, #ef4444)';
+        borderStyle = '1px solid var(--stat-down-border, #991b1b)';
+        colorStyle = 'var(--stat-down-text, #ffffff)';
     }
 
     return (
@@ -859,10 +858,21 @@ function IncrementalInput({ value, onChange, baselineValue }: IncrementalInputPr
                 type="button"
                 onClick={() => onChange(value - 1)}
                 style={{
-                    background: '#ef4444', borderColor: '#991b1b', color: '#fff', border: '1px solid #991b1b',
-                    width: '22px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    cursor: 'pointer', fontSize: '14px', fontWeight: 'bold', userSelect: 'none',
-                    borderRadius: '4px 0 0 4px', boxSizing: 'border-box'
+                    background: 'var(--stat-down-bg, #ef4444)',
+                    borderColor: 'var(--stat-down-border, #991b1b)',
+                    color: 'var(--btn-primary-text, #fff)',
+                    border: '1px solid var(--stat-down-border, #991b1b)',
+                    width: '22px',
+                    height: '24px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    fontWeight: 'bold',
+                    userSelect: 'none',
+                    borderRadius: '4px 0 0 4px',
+                    boxSizing: 'border-box'
                 }}
             >
                 −
@@ -874,10 +884,19 @@ function IncrementalInput({ value, onChange, baselineValue }: IncrementalInputPr
                 value={value}
                 onChange={(e) => onChange(Number(e.target.value))}
                 style={{
-                    width: '40px', background: inputBg, color: colorStyle,
-                    borderTop: borderStyle, borderBottom: borderStyle, borderLeft: 'none', borderRight: 'none',
-                    textAlign: 'center', height: '24px', boxSizing: 'border-box',
-                    MozAppearance: 'textfield', WebkitAppearance: 'none', margin: 0,
+                    width: '40px',
+                    background: inputBg,
+                    color: colorStyle,
+                    borderTop: borderStyle,
+                    borderBottom: borderStyle,
+                    borderLeft: 'none',
+                    borderRight: 'none',
+                    textAlign: 'center',
+                    height: '24px',
+                    boxSizing: 'border-box',
+                    MozAppearance: 'textfield',
+                    WebkitAppearance: 'none',
+                    margin: 0,
                     transition: 'background-color 0.2s ease, color 0.2s ease'
                 }}
             />
@@ -887,10 +906,21 @@ function IncrementalInput({ value, onChange, baselineValue }: IncrementalInputPr
                 type="button"
                 onClick={() => onChange(value + 1)}
                 style={{
-                    background: '#22c55e', borderColor: '#15803d', color: '#fff', border: '1px solid #15803d',
-                    width: '22px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    cursor: 'pointer', fontSize: '14px', fontWeight: 'bold', userSelect: 'none',
-                    borderRadius: '0 4px 4px 0', boxSizing: 'border-box'
+                    background: 'var(--btn-success-bg, #22c55e)',
+                    borderColor: 'var(--stat-up-border, #15803d)',
+                    color: 'var(--btn-success-text, #fff)',
+                    border: '1px solid var(--stat-up-border, #15803d)',
+                    width: '22px',
+                    height: '24px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    fontWeight: 'bold',
+                    userSelect: 'none',
+                    borderRadius: '0 4px 4px 0',
+                    boxSizing: 'border-box'
                 }}
             >
                 +
@@ -941,12 +971,20 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
         onBatchChange(updates);
     };
 
-    // Computes colors for HP field directly based on baseline
+    // Computes colors for HP field directly based on baseline using theme variables
     const getHpStyle = (isCap = false) => {
         const baseStyle = {
-            width: '40px', background: '#4b5563', color: '#111827',
-            borderTop: '1px solid #4b5563', borderBottom: '1px solid #4b5563', borderLeft: 'none', borderRight: 'none',
-            textAlign: 'center' as const, height: '24px', boxSizing: 'border-box' as const, MozAppearance: 'textfield' as const
+            width: '40px',
+            background: 'var(--input-bg, #111827)',
+            color: 'var(--input-text, #ffffff)',
+            borderTop: '1px solid var(--input-border, #4b5563)',
+            borderBottom: '1px solid var(--input-border, #4b5563)',
+            borderLeft: 'none',
+            borderRight: 'none',
+            textAlign: 'center' as const,
+            height: '24px',
+            boxSizing: 'border-box' as const,
+            MozAppearance: 'textfield' as const
         };
 
         const statKey = isCap ? 'maxBonusCapHP' : 'hp';
@@ -956,28 +994,46 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
         const baseVal = baselineStats[statKey] ?? 0;
 
         if (currentVal > baseVal) {
-            return { ...baseStyle, background: '#22c55e', borderTop: '1px solid #15803d', borderBottom: '1px solid #15803d', color: '#fff' };
+            return {
+                ...baseStyle,
+                background: 'var(--stat-up-bg, #22c55e)',
+                borderTop: '1px solid var(--stat-up-border, #15803d)',
+                borderBottom: '1px solid var(--stat-up-border, #15803d)',
+                color: 'var(--stat-up-text, #ffffff)'
+            };
         } else if (currentVal < baseVal) {
-            return { ...baseStyle, background: '#ef4444', borderTop: '1px solid #991b1b', borderBottom: '1px solid #991b1b', color: '#fff' };
+            return {
+                ...baseStyle,
+                background: 'var(--stat-down-bg, #ef4444)',
+                borderTop: '1px solid var(--stat-down-border, #991b1b)',
+                borderBottom: '1px solid var(--stat-down-border, #991b1b)',
+                color: 'var(--stat-down-text, #ffffff)'
+            };
         }
         return baseStyle;
     };
 
     const buttonStyle = {
-        background: '#1f2937', color: '#f3f4f6', border: '1px solid #4b5563',
-        padding: '4px 8px', fontSize: '11px', borderRadius: '3px',
-        cursor: 'pointer', fontWeight: 'bold', whiteSpace: 'nowrap' as const
+        background: 'var(--btn-secondary-bg, #374151)',
+        color: 'var(--btn-secondary-text, #ffffff)',
+        border: '1px solid var(--dev-border, #4b5563)',
+        padding: '4px 8px',
+        fontSize: '11px',
+        borderRadius: '3px',
+        cursor: 'pointer',
+        fontWeight: 'bold',
+        whiteSpace: 'nowrap' as const
     };
 
     return (
-        <div style={{ width: '100%', minWidth: '700px', color: '#f3f4f6' }}>
-            <h4 style={{ margin: '25px 0 10px 0', color: '#3182ce', borderBottom: '1px solid #4b5563' }}>
+        <div style={{ width: '100%', minWidth: '700px', color: 'var(--dev-text, #f3f4f6)' }}>
+            <h4 style={{ margin: '25px 0 10px 0', color: 'var(--dev-card-title, #3182ce)', borderBottom: '1px solid var(--dev-border, #4b5563)', paddingBottom: '0.25rem' }}>
                 {title}
             </h4>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 10px 10px 10px', gap: '15px', backgroundColor: '#1f2937' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px', gap: '15px', backgroundColor: 'var(--dev-panel-bg, #1f2937)', borderRadius: '4px', border: '1px solid var(--dev-border, #374151)' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '8px', padding: '10px' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '8px', padding: '0 10px', color: 'var(--dev-text, #f3f4f6)' }}>
                         HP Hull:
                         <input
                             type="number"
@@ -987,7 +1043,7 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
                         />
                     </label>
                     {allowHpCapEdit && (
-                        <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '8px', padding: '0 10px 10px 10px' }} title="Base HP Cap + Max Bonus Cap HP = True HP CAP">
+                        <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '8px', padding: '0 10px', color: 'var(--dev-text, #f3f4f6)' }} title="Base HP Cap + Max Bonus Cap HP = True HP CAP">
                             Max Bonus Cap HP:
                             <IncrementalInput
                                 value={stats.maxBonusCapHP ?? 0}
@@ -999,13 +1055,17 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', position: 'relative' }}>
-                    <span style={{ fontSize: '11px', color: '#9ca3af', whiteSpace: 'nowrap' }}>Batch Adjust{showCapStats ? ' (Base/Cap)' : ''}:</span>
+                    <span style={{ fontSize: '11px', color: 'var(--dev-text-muted, #9ca3af)', whiteSpace: 'nowrap' }}>Batch Adjust{showCapStats ? ' (Base/Cap)' : ''}:</span>
                     <button type="button" style={buttonStyle} onClick={() => adjustAllStats(2, 4)}>+2{showCapStats && '/+4'}</button>
                     <button type="button" style={buttonStyle} onClick={() => adjustAllStats(4, 8)}>+4{showCapStats && '/+8'}</button>
 
                     <button
                         type="button"
-                        style={{ ...buttonStyle, background: showCustomTray ? '#4b5563' : '#111827', borderColor: showCustomTray ? '#3b82f6' : '#4b5563' }}
+                        style={{
+                            ...buttonStyle,
+                            background: showCustomTray ? 'var(--dev-border, #4b5563)' : 'var(--btn-secondary-bg, #374151)',
+                            borderColor: showCustomTray ? 'var(--dev-tab-active, #3182ce)' : 'var(--dev-border, #4b5563)'
+                        }}
                         onClick={() => setShowCustomTray(!showCustomTray)}
                     >
                         {showCustomTray ? '✕ Close Custom' : '+X / +Y Custom'}
@@ -1013,7 +1073,12 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
 
                     <button
                         type="button"
-                        style={{ ...buttonStyle, background: '#991b1b', borderColor: '#ef4444', color: '#fff' }}
+                        style={{
+                            ...buttonStyle,
+                            background: 'var(--stat-down-bg, #dc2626)',
+                            borderColor: 'var(--stat-down-border, #991b1b)',
+                            color: 'var(--stat-down-text, #ffffff)'
+                        }}
                         onClick={resetToBaseline}
                         disabled={!baselineStats}
                         title={!baselineStats ? "No baseline dataset available" : "Reset all values to baseline stats"}
@@ -1023,32 +1088,32 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
 
                     {showCustomTray && (
                         <div style={{
-                            position: 'absolute', top: '110%', right: 0, background: '#1f2937',
-                            border: '1px solid #4b5563', padding: '8px', borderRadius: '4px',
+                            position: 'absolute', top: '110%', right: 0, background: 'var(--dev-panel-bg, #1f2937)',
+                            border: '1px solid var(--dev-border, #4b5563)', padding: '8px', borderRadius: '4px',
                             display: 'flex', alignItems: 'center', gap: '8px', zIndex: 10,
-                            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)'
+                            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)'
                         }}>
-                            <span style={{ fontSize: '11px', color: '#f3f4f6' }}>Base:</span>
+                            <span style={{ fontSize: '11px', color: 'var(--dev-text, #f3f4f6)' }}>Base:</span>
                             <input
                                 type="number"
                                 value={customBase}
                                 onChange={(e) => setCustomBase(Number(e.target.value))}
-                                style={{ width: '35px', background: '#111827', color: '#f3f4f6', border: '1px solid #4b5563', fontSize: '11px', padding: '2px', textAlign: 'center' }}
+                                style={{ width: '35px', background: 'var(--input-bg, #111827)', color: 'var(--input-text, #f3f4f6)', border: '1px solid var(--input-border, #4b5563)', fontSize: '11px', padding: '2px', textAlign: 'center' }}
                             />
                             {showCapStats && (
                                 <>
-                                    <span style={{ fontSize: '11px', color: '#f3f4f6' }}>Cap:</span>
+                                    <span style={{ fontSize: '11px', color: 'var(--dev-text, #f3f4f6)' }}>Cap:</span>
                                     <input
                                         type="number"
                                         value={customCap}
                                         onChange={(e) => setCustomCap(Number(e.target.value))}
-                                        style={{ width: '35px', background: '#111827', color: '#f3f4f6', border: '1px solid #4b5563', fontSize: '11px', padding: '2px', textAlign: 'center' }}
+                                        style={{ width: '35px', background: 'var(--input-bg, #111827)', color: 'var(--input-text, #f3f4f6)', border: '1px solid var(--input-border, #4b5563)', fontSize: '11px', padding: '2px', textAlign: 'center' }}
                                     />
                                 </>
                             )}
                             <button
                                 type="button"
-                                style={{ background: '#2c7a7b', color: '#fff', padding: '2px 6px', border: 'none', borderRadius: '3px', cursor: 'pointer', fontSize: '11px' }}
+                                style={{ background: 'var(--btn-success-bg, #38a169)', color: 'var(--btn-success-text, #fff)', padding: '2px 6px', border: 'none', borderRadius: '3px', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold' }}
                                 onClick={() => {
                                     adjustAllStats(customBase, customCap);
                                     setShowCustomTray(false);
@@ -1063,13 +1128,13 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
 
             <div style={{ width: '100%', marginTop: '10px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: showCapStats ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: '10px' }}>
-                    {SHIP_STAT_MATRIX.filter(stat => stat.baseKey !== 'hp') /* <--- Fix: Prevents HP from duplicating in the grid */
+                    {SHIP_STAT_MATRIX.filter(stat => stat.baseKey !== 'hp')
                         .map(({ baseKey, capKey, label }) => (
                             <div key={baseKey} style={{
-                                background: '#1f2937', border: '1px solid #4b5563', padding: '10px',
+                                background: 'var(--dev-panel-bg, #1f2937)', border: '1px solid var(--dev-border, #4b5563)', padding: '10px',
                                 borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between'
                             }}>
-                                <span style={{ fontSize: '14px', color: '#f3f4f6' }}>{label}:</span>
+                                <span style={{ fontSize: '14px', color: 'var(--dev-text, #f3f4f6)' }}>{label}:</span>
                                 <div style={{ overflowX: 'hidden', whiteSpace: 'nowrap' }}>
                                     <IncrementalInput
                                         value={stats[baseKey] ?? 0}
@@ -1078,7 +1143,7 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
                                     />
                                     {showCapStats && (
                                         <>
-                                            <span style={{ padding: '0 4px', color: '#9ca3af', fontSize: '12px' }}>/ Cap:</span>
+                                            <span style={{ padding: '0 4px', color: 'var(--dev-text-muted, #9ca3af)', fontSize: '12px' }}>/ Cap:</span>
                                             <IncrementalInput
                                                 value={stats[capKey] ?? 0}
                                                 onChange={(val) => onChange(capKey, val)}
@@ -1109,21 +1174,78 @@ export function EquipmentTemplateBrowser({ isOpen, onClose, onSelect, schema }: 
     if (!isOpen) return null;
 
     return (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.7)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>
-            <div style={{ background: '#1f2937', border: '1px solid #4b5563', borderRadius: '8px', width: '600px', maxWidth: '90vw', maxHeight: '85vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', borderBottom: '1px solid #374151', backgroundColor: '#111827' }}>
-                    <h4 style={{ margin: 0, color: '#f3f4f6', fontSize: '1.125rem' }}>🔍 Equipment Lookup Matrix</h4>
-                    <button type="button" onClick={onClose} style={{ background: 'transparent', border: 'none', color: '#9ca3af', cursor: 'pointer', fontSize: '1.25rem' }}>✕</button>
+        <div 
+            style={{ 
+                position: 'fixed', 
+                top: 0, 
+                left: 0, 
+                right: 0, 
+                bottom: 0, 
+                backgroundColor: 'rgba(0,0,0,0.7)', 
+                zIndex: 9999, 
+                display: 'flex', 
+                alignItems: 'center', 
+                justifyContent: 'center' 
+            }} 
+            onClick={onClose}
+        >
+            <div 
+                style={{ 
+                    background: 'var(--dev-panel-bg, #1f2937)', 
+                    border: '1px solid var(--dev-border, #4b5563)', 
+                    borderRadius: '8px', 
+                    width: '600px', 
+                    maxWidth: '90vw', 
+                    maxHeight: '85vh', 
+                    display: 'flex', 
+                    flexDirection: 'column', 
+                    overflow: 'hidden' 
+                }} 
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div 
+                    style={{ 
+                        display: 'flex', 
+                        justifyContent: 'space-between', 
+                        alignItems: 'center', 
+                        padding: '1rem', 
+                        borderBottom: '1px solid var(--dev-border, #374151)', 
+                        backgroundColor: 'var(--dev-root-bg, #111827)' 
+                    }}
+                >
+                    <h4 style={{ margin: 0, color: 'var(--dev-text-heading, #f3f4f6)', fontSize: '1.125rem' }}>
+                        🔍 Equipment Lookup Matrix
+                    </h4>
+                    <button 
+                        type="button" 
+                        onClick={onClose} 
+                        style={{ 
+                            background: 'transparent', 
+                            border: 'none', 
+                            color: 'var(--dev-text-muted, #9ca3af)', 
+                            cursor: 'pointer', 
+                            fontSize: '1.25rem' 
+                        }}
+                    >
+                        ✕
+                    </button>
                 </div>
 
-                <div style={{ padding: '1rem', borderBottom: '1px solid #374151' }}>
+                <div style={{ padding: '1rem', borderBottom: '1px solid var(--dev-border, #374151)' }}>
                     <input
                         type="text"
                         placeholder="Filter across names, codes, or types..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        style={{ width: '100%', padding: '0.75rem', backgroundColor: '#111827', border: '1px solid #4b5563', borderRadius: '0.25rem', color: '#fff', boxSizing: 'border-box' }}
+                        style={{ 
+                            width: '100%', 
+                            padding: '0.75rem', 
+                            backgroundColor: 'var(--input-bg, #111827)', 
+                            border: '1px solid var(--input-border, #4b5563)', 
+                            borderRadius: '0.25rem', 
+                            color: 'var(--input-text, #ffffff)', 
+                            boxSizing: 'border-box' 
+                        }}
                     />
                 </div>
 
@@ -1134,17 +1256,38 @@ export function EquipmentTemplateBrowser({ isOpen, onClose, onSelect, schema }: 
                             return matchString.includes(searchQuery.toLowerCase());
                         })
                         .map((item: any) => (
-                            <div key={item.code} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem', backgroundColor: '#374151', borderRadius: '0.25rem', border: '1px solid #4b5563' }}>
+                            <div 
+                                key={item.code} 
+                                style={{ 
+                                    display: 'flex', 
+                                    justifyContent: 'space-between', 
+                                    alignItems: 'center', 
+                                    padding: '0.75rem', 
+                                    backgroundColor: 'var(--dev-card-bg, #374151)', 
+                                    borderRadius: '0.25rem', 
+                                    border: '1px solid var(--dev-card-border, #4b5563)' 
+                                }}
+                            >
                                 <div>
-                                    <div style={{ fontWeight: 'bold', color: '#f3f4f6', marginBottom: '0.25rem' }}>{item?.name || 'Unnamed Template'}</div>
-                                    <div style={{ fontSize: '0.75rem', color: '#9ca3af' }}>
-                                        Code: <span style={{ color: '#60a5fa' }}>{item.code}</span> | Type: {item?.type || 'N/A'}
+                                    <div style={{ fontWeight: 'bold', color: 'var(--dev-text, #f3f4f6)', marginBottom: '0.25rem' }}>
+                                        {item?.name || 'Unnamed Template'}
+                                    </div>
+                                    <div style={{ fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)' }}>
+                                        Code: <span style={{ color: 'var(--dev-card-title, #93c5fd)' }}>{item.code}</span> | Type: {item?.type || 'N/A'}
                                     </div>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => onSelect(item.code)}
-                                    style={{ backgroundColor: '#2563eb', color: '#fff', border: 'none', padding: '0.5rem 1rem', borderRadius: '0.25rem', cursor: 'pointer', fontWeight: 'bold' }}
+                                    style={{ 
+                                        backgroundColor: 'var(--btn-primary-bg, #2563eb)', 
+                                        color: 'var(--btn-primary-text, #ffffff)', 
+                                        border: 'none', 
+                                        padding: '0.5rem 1rem', 
+                                        borderRadius: '0.25rem', 
+                                        cursor: 'pointer', 
+                                        fontWeight: 'bold' 
+                                    }}
                                 >
                                     Select
                                 </button>
@@ -1176,7 +1319,6 @@ interface EnemyOperationalCapabilitiesFormProps {
     onChange: (name: string, value: any) => void;
     isPlayable: boolean;
 }
-
 export function EnemyOperationalCapabilitiesForm({ values, schema, onChange, isPlayable }: EnemyOperationalCapabilitiesFormProps) {
     const styles = {
         root: {
@@ -1196,19 +1338,21 @@ export function EnemyOperationalCapabilitiesForm({ values, schema, onChange, isP
         input: {
             width: '100%',
             padding: '6px',
-            backgroundColor: 'var(--dev-nav-bg, #2d3748)',
-            color: 'var(--dev-text, #ffffff)',
-            border: '1px solid var(--dev-text-muted, #4a5568)',
+            backgroundColor: 'var(--input-bg, #111827)',
+            color: 'var(--input-text, #ffffff)',
+            border: '1px solid var(--input-border, #4b5563)',
             boxSizing: 'border-box' as const,
+            borderRadius: '4px',
         },
         select: {
             width: '100%',
             padding: '6px',
-            backgroundColor: 'var(--dev-nav-bg, #2d3748)',
-            color: 'var(--dev-text, #ffffff)',
-            border: '1px solid var(--dev-text-muted, #4a5568)',
+            backgroundColor: 'var(--input-bg, #111827)',
+            color: 'var(--input-text, #ffffff)',
+            border: '1px solid var(--input-border, #4b5563)',
             boxSizing: 'border-box' as const,
             height: '31px',
+            borderRadius: '4px',
         },
     };
 
@@ -1341,45 +1485,45 @@ export function PlayableConfigPanel({
                     type="checkbox"
                     checked={isPlayable}
                     onChange={(e) => onToggle(e.target.checked)}
-                    style={{ width: '1.25rem', height: '1.25rem', accentColor: '#ef4444' }}
+                    style={{ width: '1.25rem', height: '1.25rem', accentColor: 'var(--playable-panel-title-text, #ef4444)' }}
                 />
-                <span style={{ fontWeight: 'bold', color: '#fca5a5' }} >
+                <span style={{ fontWeight: 'bold', color: 'var(--playable-panel-title-text, #fca5a5)' }} >
                     Is Playable?
                 </span>
             </label>
 
             {isPlayable && playableStats && (
-                <div style={{ padding: '1rem', backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '0.25rem' }}>
-                    <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: '#fca5a5', marginTop: 0, marginBottom: '1rem' }}>
+                <div style={{ padding: '1rem', backgroundColor: 'var(--playable-panel-bg, #111827)', border: '1px solid var(--playable-panel-border, #374151)', borderRadius: '0.25rem' }}>
+                    <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: 'var(--playable-panel-title-text, #fca5a5)', marginTop: 0, marginBottom: '1rem' }}>
                         {title}
                     </h3>
 
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginBottom: '1rem' }}>
                         <div>
-                            <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>Total Fuel</label>
+                            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--playable-panel-label-text, #9ca3af)', marginBottom: '0.25rem' }}>Total Fuel</label>
                             <input
                                 type="number"
                                 value={fuel ?? 0}
                                 onChange={(e) => onFieldChange('totalFuel', parseInt(e.target.value) || 0)}
-                                style={{ width: '100%', padding: '0.5rem', backgroundColor: '#1f2937', border: '1px solid #4b5563', borderRadius: '0.25rem', color: '#fff', boxSizing: 'border-box' }}
+                                style={{ width: '100%', padding: '0.5rem', backgroundColor: 'var(--input-bg, #1f2937)', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.25rem', color: 'var(--input-text, #ffffff)', boxSizing: 'border-box' }}
                             />
                         </div>
                         <div>
-                            <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>Total Ammo</label>
+                            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--playable-panel-label-text, #9ca3af)', marginBottom: '0.25rem' }}>Total Ammo</label>
                             <input
                                 type="number"
                                 value={ammo ?? 0}
                                 onChange={(e) => onFieldChange('totalAmmo', parseInt(e.target.value) || 0)}
-                                style={{ width: '100%', padding: '0.5rem', backgroundColor: '#1f2937', border: '1px solid #4b5563', borderRadius: '0.25rem', color: '#fff', boxSizing: 'border-box' }}
+                                style={{ width: '100%', padding: '0.5rem', backgroundColor: 'var(--input-bg, #1f2937)', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.25rem', color: 'var(--input-text, #ffffff)', boxSizing: 'border-box' }}
                             />
                         </div>
                         <div>
-                            <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.25rem' }}>Weight</label>
+                            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--playable-panel-label-text, #9ca3af)', marginBottom: '0.25rem' }}>Weight</label>
                             <input
                                 type="number"
                                 value={weight ?? 0}
                                 onChange={(e) => onFieldChange('weight', parseInt(e.target.value) || 0)}
-                                style={{ width: '100%', padding: '0.5rem', backgroundColor: '#1f2937', border: '1px solid #4b5563', borderRadius: '0.25rem', color: '#fff', boxSizing: 'border-box' }}
+                                style={{ width: '100%', padding: '0.5rem', backgroundColor: 'var(--input-bg, #1f2937)', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.25rem', color: 'var(--input-text, #ffffff)', boxSizing: 'border-box' }}
                             />
                         </div>
                     </div>
