@@ -18,11 +18,19 @@ import { enemyEncounterPoolFleets, enemyEncounterPools } from "./enemyEncounter"
 import { dropPools } from "./ships-drop-pool"
 import { shipPoolAssignments, shipCraftingBiases } from "./ships-crafting"
 import { playerDiscoveredEquipment, playerEquipment, rosterEquipmentAssignments} from "./player-equipment";
+import { playerRepairDocks } from "./repair";
 
 // 1. Fleets Relations
 // 2. Fleet Members Relations
 
 export * from './fleets.relations'
+
+export const playerRepairDocksRelations = relations(playerRepairDocks, ({ one }) => ({
+    rosterEntry: one(rosterEntries, {
+        fields: [playerRepairDocks.userId, playerRepairDocks.playerShipId],
+        references: [rosterEntries.userId, rosterEntries.playerShipId],
+    }),
+}));
 
 // 3. Roster Entries Relations
 export const rosterEntriesRelations = relations(rosterEntries, ({ one, many }) => ({

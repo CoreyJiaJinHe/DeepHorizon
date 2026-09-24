@@ -23,8 +23,8 @@ import { users } from "./users";
 
 // Runtime repair dock entries.
 // Snapshots are immutable once a repair run starts.
-export const playerRepairRuns = pgTable(
-    "player_repair_runs",
+export const playerRepairDocks = pgTable(
+    "player_repair_docks",
     {
         id: serial("id").primaryKey(),
         userId: integer("user_id")
@@ -50,19 +50,17 @@ export const playerRepairRuns = pgTable(
             foreignColumns: [rosterEntries.userId, rosterEntries.playerShipId]
         }).onDelete("cascade"),
 
-        userIdx: index("player_repair_runs_user_idx").on(t.userId),
-        endsAtIdx: index("player_repair_runs_ends_at_idx").on(t.endsAt),
+        userIdx: index("player_repair_docks_user_idx").on(t.userId),
+        endsAtIdx: index("player_repair_docks_ends_at_idx").on(t.endsAt),
 
         // 1. A user can never have two ships in the exact same dock layout slot at once!
-        userDockUnique: uniqueIndex("player_repair_runs_user_dock_unique_idx").on(t.userId, t.dockIndex),
+        userDockUnique: uniqueIndex("player_repair_docks_user_dock_unique_idx").on(t.userId, t.dockIndex),
         // 2. Enforce absolute bounds across all 10 potential unlocked slots (0 to 9)
-        dockIndexBounds: check("player_repair_runs_dock_index_bounds_chk", sql`${t.dockIndex} between 0 and 9`),
-
-
-        hpLostPositive: check("player_repair_runs_hp_lost_positive_chk", sql`${t.hpLostSnapshot} > 0`),
-        shipWeightPositive: check("player_repair_runs_ship_weight_positive_chk", sql`${t.shipWeightSnapshot} > 0`),
-        shipLevelPositive: check("player_repair_runs_ship_level_positive_chk", sql`${t.shipLevelSnapshot} >= 1`),
-        durationPositive: check("player_repair_runs_duration_positive_chk", sql`${t.durationMinutesSnapshot} > 0`),
-        endsAfterStart: check("player_repair_runs_ends_after_start_chk", sql`${t.endsAt} > ${t.startedAt}`),
+        dockIndexBounds: check("player_repair_docks_dock_index_bounds_chk", sql`${t.dockIndex} between 0 and 9`),
+        hpLostPositive: check("player_repair_docks_hp_lost_positive_chk", sql`${t.hpLostSnapshot} > 0`),
+        shipWeightPositive: check("player_repair_docks_ship_weight_positive_chk", sql`${t.shipWeightSnapshot} > 0`),
+        shipLevelPositive: check("player_repair_docks_ship_level_positive_chk", sql`${t.shipLevelSnapshot} >= 1`),
+        durationPositive: check("player_repair_docks_duration_positive_chk", sql`${t.durationMinutesSnapshot} > 0`),
+        endsAfterStart: check("player_repair_docks_ends_after_start_chk", sql`${t.endsAt} > ${t.startedAt}`),
     })
 );

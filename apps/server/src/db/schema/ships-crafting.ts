@@ -33,12 +33,12 @@ export const shipyardSlot = pgTable(
     (t) => [
         // 1. A user can never have craft two ships in the exact same shipyard layout slot at once!
         primaryKey({ columns: [t.userId, t.shipyardIndex] }),
-        index("player_craft_runs_user_idx").on(t.userId),
-        index("player_craft_runs_ends_at_idx").on(t.endsAt),
+        index("shipyard_craft_user_idx").on(t.userId),
+        index("shipyard_craft_ends_at_idx").on(t.endsAt),
 
         // 2. Enforce absolute bounds across all 10 potential unlocked slots (0 to 9)
-        check("player_craft_runs_dock_index_bounds_chk", sql`${t.shipyardIndex} between 0 and 9`),
-        check("player_craft_runs_ends_after_start_chk", sql`${t.endsAt} > ${t.startedAt}`),
+        check("shipyard_craft_dock_index_bounds_chk", sql`${t.shipyardIndex} between 0 and 9`),
+        check("shipyard_craft_ends_after_start_chk", sql`${t.endsAt} > ${t.startedAt}`),
     ]
 )
 

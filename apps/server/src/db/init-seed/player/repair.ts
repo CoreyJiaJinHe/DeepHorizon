@@ -3,7 +3,7 @@
 
 import { ensureUser, syncColumnsOnConflict,getShipRoster, getShipTemplateByCodeName , seedUsers} from "../utils";
 import {
-    playerRepairRuns,
+    playerRepairDocks,
     equipmentTemplates,
     rosterEquipmentAssignments,
     rosterEntries
@@ -17,8 +17,8 @@ export async function seedPlayerRepairs() {
     const seededUser = await seedUsers()
     const seededRoster = await getShipRoster(1, seededUser.id)
     const fubukiTemplate = await getShipTemplateByCodeName(seededRoster.shipTemplateCode)
-    const existingRepairRun = await db.query.playerRepairRuns.findFirst({
-        where: eq(playerRepairRuns.userId, seededUser.id),
+    const existingRepairRun = await db.query.playerRepairDocks.findFirst({
+        where: eq(playerRepairDocks.userId, seededUser.id),
     });
 
     if (!existingRepairRun) {
@@ -28,7 +28,7 @@ export async function seedPlayerRepairs() {
         const completedAt = new Date(endsAt.getTime() + 60 * 1000);
         const claimedAt = new Date(completedAt.getTime() + 60 * 1000);
 
-        await db.insert(playerRepairRuns).values({
+        await db.insert(playerRepairDocks).values({
             userId: seededUser.id,
             playerShipId: seededRoster.playerShipId,
             dockIndex: 0,

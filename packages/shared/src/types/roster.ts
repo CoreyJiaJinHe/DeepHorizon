@@ -115,6 +115,12 @@ export interface PlayerRosterEntry extends ShipTemplateData {
 
     imageUrl?: string;
     assignedFleetNumber?: number;
+
+    
+    // Repair status metadata
+    isRepairing: boolean;
+    repairDockIndex: number | null;
+    repairEndsAt: string | null;
 }
 
 export type PlayerRoster = PlayerRosterEntry[];

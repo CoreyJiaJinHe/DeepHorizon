@@ -10,7 +10,8 @@ import {
     playerBaseFacilities,
     playerEquipment,
     rosterEquipmentAssignments,
-    shipEquipmentRestrictions
+    shipEquipmentRestrictions,
+    playerRepairDocks
 } from '../db/schema';
 import { eq, max, and, asc, sql, inArray, notInArray, isNull } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
@@ -101,24 +102,29 @@ export class PlayerRosterService {
         }));
     }
     public async getPlayerDetailedShipRoster(userId: number): Promise<PlayerRoster | null> {
-        // 1. Fetch global ship-type level restrictions (where template code is NULL)
-        const globalTypeRestrictions = await db.query.shipEquipmentRestrictions.findMany({
+        // 1. Fetch global restrictions, roster, AND active repair runs concurrently
+    const [globalTypeRestrictions, activeRepairRuns, playerRoster] = await Promise.all([
+        db.query.shipEquipmentRestrictions.findMany({
             where: isNull(shipEquipmentRestrictions.shipTemplateCode),
             columns: {
                 shipType: true,
                 allowedEquipmentType: true,
             },
-        });
-
-        // Group global restrictions by shipType for fast O(1) lookup
-        const globalTypeMap = new Map<string, string[]>();
-        for (const rule of globalTypeRestrictions) {
-            if (!rule.shipType) continue;
-            const existing = globalTypeMap.get(rule.shipType) ?? [];
-            existing.push(rule.allowedEquipmentType);
-            globalTypeMap.set(rule.shipType, existing);
-        }
-        const playerRoster = await db.query.rosterEntries.findMany({
+        }),
+        db.query.playerRepairDocks.findMany({
+            where: and(
+                eq(playerRepairDocks.userId, userId),
+                // Filter out past runs if they expire automatically. 
+                // If ships stay locked until manually claimed, remove the `gt` condition below.
+                // gt(playerRepairDocks.endsAt, now) 
+            ),
+            columns: {
+                playerShipId: true,
+                dockIndex: true,
+                endsAt: true,
+            },
+        }),
+        db.query.rosterEntries.findMany({
             where: eq(rosterEntries.userId, userId),
             orderBy: [asc(rosterEntries.playerShipId)],
             with: {
@@ -169,10 +175,10 @@ export class PlayerRosterService {
                             with: {
                                 template: {
                                     columns: {
-                                        code: true,            // <-- Fix: Required by EquipmentTemplateData
+                                        code: true,
                                         name: true,
-                                        type: true,            // <-- Fix: Required by EquipmentTemplateData
-                                        behaviorKey: true,     // <-- Fix: Required by EquipmentTemplateData
+                                        type: true,
+                                        behaviorKey: true,
                                         nationality: true,
                                         baseStats: true,
                                         statMilestones: true,
@@ -186,23 +192,39 @@ export class PlayerRosterService {
                     }
                 },
                 fleetMember: {
-                    columns: {}, // Don't leak fleet_members PK or internal columns
+                    columns: {},
                     with: {
                         fleet: {
                             columns: {
-                                fleetNumber: true, // Pull only fleetNumber
+                                fleetNumber: true,
                                 slotIndex: true
                             },
                         },
                     },
                 },
             }
-        });
+        })
+    ]);
 
         if (playerRoster.length === 0) {
             return null;
         }
-
+        // Map global restrictions by shipType
+        const globalTypeMap = new Map<string, string[]>();
+        for (const rule of globalTypeRestrictions) {
+            if (!rule.shipType) continue;
+            const existing = globalTypeMap.get(rule.shipType) ?? [];
+            existing.push(rule.allowedEquipmentType);
+            globalTypeMap.set(rule.shipType, existing);
+        }
+        // Map active repairs by playerShipId for O(1) lookup
+        const activeRepairMap = new Map<number, { dockIndex: number; endsAt: string }>();
+        for (const repair of activeRepairRuns) {
+            activeRepairMap.set(repair.playerShipId, {
+                dockIndex: repair.dockIndex,
+                endsAt: repair.endsAt.toISOString(),
+            });
+        }
 
         // console.log(playerRoster)
         //console.dir(playerRoster, { depth: null });
@@ -231,7 +253,9 @@ export class PlayerRosterService {
             const allowedEquipmentTypes = Array.from(
                 new Set([...baseClassTypes, ...variantTypes])
             );
-
+            
+            // Check if this ship is currently in repair
+            const repairInfo = activeRepairMap.get(rest.playerShipId);
             // Spread the safe remaining entry fields (id, userId, level, etc.)
             return {
                 ...rest,
@@ -241,6 +265,12 @@ export class PlayerRosterService {
                 totalExp: totalExp.toString(),
                 createdAt: createdAt.toISOString(),
                 updatedAt: updatedAt.toISOString(),
+
+                
+                // Repair status metadata
+                isRepairing: !!repairInfo,
+                repairDockIndex: repairInfo?.dockIndex ?? null,
+                repairEndsAt: repairInfo?.endsAt ?? null,
 
                 // Flattened Template Specs & Cap Stats
                 name: shipTemplate?.name ?? 'Unknown Ship',
