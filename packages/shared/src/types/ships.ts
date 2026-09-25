@@ -40,7 +40,18 @@ export const SHIP_TYPE=[
     "nuclear_submarine",
     
     // --- General ---
-    "auxiliary"
+    "auxiliary",
+    "decoy_ship",
+    // "minesweepers", 
+    "cargo_ship", //Increases expedition gain
+    "icebreaker", //Overall increase in ship performance in 'arctic' maps
+    "fleet_oiler", //Allows for mid-sortie resupply
+    "troop_transport", //For land-based operations
+    "repair_ship", //Passive repair over-time when in fleet
+    "submarine_tender", //Modifier for submarines in active fleet
+    "seaplane_tender", //Seaplanes.
+    "reefer", //Reefer ship, provision resupply
+    //"aircraft_transport"
 ] as const
 
 export type ShipType= typeof SHIP_TYPE[number]
@@ -73,74 +84,148 @@ export const SHIP_TYPE_MAP: Record<ShipType, string> = {
     "nuclear_submarine": "SSN",        // Fast Attack Submarine (Nuclear-powered)
     
     // --- General ---
-    "auxiliary": "AUX"                 // Auxiliary vessel (or "A")
+    "auxiliary": "AUX",                 // Auxiliary vessel (or "A")
+    "decoy_ship": "AUQ",
+
+    // "minesweepers":"AM", 
+    "cargo_ship": "TAK", //Increases expedition gain
+    "icebreaker": "AGB", //Overall increase in ship performance in 'arctic' maps
+    "fleet_oiler": "AO", //Allows for mid-sortie resupply
+    "troop_transport":"AP", //For land-based operations
+    "repair_ship":"AR", //Passive repair over-time when in fleet
+    "submarine_tender":"AS", //Modifier for submarines in active fleet
+    "seaplane_tender":"AV", //Seaplanes.
+    "reefer": "AF"
+    //"aircraft_transport":"AVT"
+
+
 } as const;
 export type ShipTypeAbbr = typeof SHIP_TYPE_MAP[ShipType]
 
 
 // Define your custom filter categories
-export type FilterCategory = 
+// export type FilterCategory = 
+//     | "ALL"
+//     | "CAPITAL"     // Battleships & Battlecruisers
+//     | "CARRIER"     // Aircraft Carriers
+//     | "CA"          // Heavy Cruiser
+//     | "CL"          // Light Cruiser
+//     | "CORVETTE_FF" // Corvettes & Frigates
+//     | "DD"          // Destroyers & Guided Missile Destroyers
+//     | "SUB"         // Submarines & Nuclear Submarines
+//     | "HISTORIC"     // Ironclad & Protected Cruiser (IC / PC)
+//     | "COASTAL_TB"  // Torpedo Boat & Coastal Defense
+//     | "MISSILE_BOAT"; // If you have missile boats in your ShipType enum
+
+export type FilterCategory =
     | "ALL"
-    | "CAPITAL"     // Battleships & Battlecruisers
-    | "CARRIER"     // Aircraft Carriers
-    | "CA"          // Heavy Cruiser
-    | "CL"          // Light Cruiser
-    | "CORVETTE_FF" // Corvettes & Frigates
-    | "DD"          // Destroyers & Guided Missile Destroyers
-    | "SUB"         // Submarines & Nuclear Submarines
-    | "HISTORIC"     // Ironclad & Protected Cruiser (IC / PC)
-    | "COASTAL_TB"  // Torpedo Boat & Coastal Defense
-    | "MISSILE_BOAT"; // If you have missile boats in your ShipType enum
+    | "BATTLESHIPS"
+    | "CARRIERS"
+    | "CRUISERS"
+    | "CORVETTES_FRIGATES"
+    | "DESTROYERS"
+    | "SUBMARINES"
+    | "IRONCLADS"
+    | "COASTAL_TORPEDO"
+    | "MISSILE_BOAT"
+    | "AUXILIARY";
+
 
 export interface FilterGroup {
     label: string;
     types: ShipType[];
 }
 
+// export const SHIP_FILTER_GROUPS: Record<Exclude<FilterCategory, "ALL">, FilterGroup> = {
+//     CAPITAL: {
+//         label: "BB/BC",
+//         types: ["battleship", "battlecruiser"]
+//     },
+//     CARRIER: {
+//         label: "CV",
+//         types: ["aircraft_carrier", "light_aircraft_carrier", "modern_aircraft_carrier"] 
+//     },
+//     CA: {
+//         label: "CA",
+//         types: ["heavy_cruiser"]
+//     },
+//     CL: {
+//         label: "CL",
+//         types: ["light_cruiser"]
+//     },
+    
+//     DD: {
+//         label: "DD/E",
+//         types: ["destroyer", "destroyer_escort"]
+//     },
+//     SUB: {
+//         label: "SS/N",
+//         types: ["submarine", "nuclear_submarine"]
+//     },
+//     COASTAL_TB: {
+//         label: "TB/PC",
+//         types: ["torpedo_boat", "coastal"]
+//     },
+//     HISTORIC: {
+//         label: "IC/PC",
+//         types: ["ironclad", "protected_cruiser"]
+//     },
+    
+//     CORVETTE_FF: {
+//         label: "C/FF",
+//         types: ["corvette", "frigate"]
+//     },
+//     MISSILE_BOAT: {
+//         label: "DDG/CG",
+//         types: ["guided_missile_destroyer", "guided_missile_cruiser"] // Adjust if you have a distinct missile boat type
+//     }
+// };
+
 export const SHIP_FILTER_GROUPS: Record<Exclude<FilterCategory, "ALL">, FilterGroup> = {
-    CAPITAL: {
+    MISSILE_BOAT: {
+        label: "DDG/CG",
+        types: ["guided_missile_destroyer", "guided_missile_cruiser"]
+    },
+    BATTLESHIPS: {
         label: "BB/BC",
         types: ["battleship", "battlecruiser"]
     },
-    CARRIER: {
+    CARRIERS: {
         label: "CV",
-        types: ["aircraft_carrier", "light_aircraft_carrier", "modern_aircraft_carrier"] 
+        types: ["aircraft_carrier", "light_aircraft_carrier", "modern_aircraft_carrier"]
     },
-    CA: {
-        label: "CA",
-        types: ["heavy_cruiser"]
-    },
-    CL: {
-        label: "CL",
-        types: ["light_cruiser"]
+    CRUISERS: {
+        label: "CA/CL/AC",
+        types: ["heavy_cruiser", "light_cruiser", "protected_cruiser"]
     },
     
-    DD: {
+    DESTROYERS: {
         label: "DD/E",
         types: ["destroyer", "destroyer_escort"]
     },
-    SUB: {
+    SUBMARINES: {
         label: "SS/N",
         types: ["submarine", "nuclear_submarine"]
     },
-    COASTAL_TB: {
-        label: "TB/PC",
-        types: ["torpedo_boat", "coastal"]
-    },
-    HISTORIC: {
-        label: "IC/PC",
-        types: ["ironclad", "protected_cruiser"]
-    },
-    
-    CORVETTE_FF: {
+    CORVETTES_FRIGATES: {
         label: "C/FF",
         types: ["corvette", "frigate"]
     },
-    MISSILE_BOAT: {
-        label: "DDG/CG",
-        types: ["guided_missile_destroyer", "guided_missile_cruiser"] // Adjust if you have a distinct missile boat type
-    }
+    COASTAL_TORPEDO: {
+        label: "TB/CD",
+        types: ["torpedo_boat", "coastal"]
+    },
+    IRONCLADS: {
+        label: "IC",
+        types: ["ironclad"]
+    },
+    AUXILIARY: {
+        label: "AUX",
+        types: ["auxiliary", "decoy_ship", "cargo_ship", "icebreaker", "fleet_oiler", "troop_transport", "repair_ship", "submarine_tender", "seaplane_tender", "reefer"]
+    },
+    
 };
+
 import {allResourceTypes} from './resources'
 
 

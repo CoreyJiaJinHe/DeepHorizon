@@ -14,7 +14,7 @@ import {
     equipmentTemplates
 } from '../db/schema';
 import { eq, max, and, sql, lt } from 'drizzle-orm';
-import { db } from '../db/client'; // Adjust path to your drizzle client
+import { db } from '../db/client';
 import { ShipType, AllResourceTypes } from '@deephorizon/shared'
 export type CraftingPool = typeof craftingPoolEnum.enumValues[number];
 
@@ -451,6 +451,13 @@ export class ShipCraftService {
             case 'coastal':
             case 'corvette':
             case 'auxiliary':
+            case 'decoy_ship':
+            case 'cargo_ship':
+            case 'icebreaker':
+            case 'fleet_oiler':
+            case 'troop_transport':
+            case 'repair_ship':
+            case 'reefer':
                 return 2;
 
             case 'destroyer':
@@ -458,7 +465,10 @@ export class ShipCraftService {
             case 'frigate':
             case 'submarine':
             case 'nuclear_submarine':
+            case 'submarine_tender':
                 return 3;
+            case 'seaplane_tender':
+                return 4;
 
             case 'protected_cruiser':
             case 'light_cruiser':

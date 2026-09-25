@@ -1,9 +1,22 @@
-/* =========================================================
-   0. GLOBAL SYSTEM THEME TOKEN MATRIX
-   ========================================================= */
+/* ==========================================================================
+   GLOBAL INVARIANTS (Shared across all themes)
+   ========================================================================== */
+:root {
+  --recipe-btn-text: #ffffff;
+  --equipment-panel-btn-primary-text: #ffffff;
+  --modal-btn-text: #ffffff;
+  --btn-primary-text: #ffffff;
+}
 
-/* DEFAULT baseline configuration (Light Mode) - Matches when no theme or light theme is set */
-:root, [data-theme="light"] {
+/* ==========================================================================
+   1. LIGHT MODE (Default Baseline)
+   ========================================================================== */
+:root,
+[data-theme="light"] {
+  
+  /* --- Form & Common Controls --- */
+  --input-bg: #ffffff;
+  /* --- Core Palette & Layout --- */
   --bg-main: #f8fafc;
   --bg-ambient: radial-gradient(circle at center, #ffffff 0%, #cbd5e1 100%);
   --bg-surface: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
@@ -12,88 +25,22 @@
   --bg-sidebar: rgba(241, 245, 249, 0.9);
   --bg-sidebar-btn: linear-gradient(90deg, #f8fafc 0%, #e2e8f0 100%);
   --bg-resource: rgba(226, 232, 240, 0.6);
-  
-  --color-text: #0f172a;
-  --color-text-muted: #475569;
-  --color-username: #1d4ed8;
-  
-  --border-color: #cbd5e1;
-  --accent-color: #3b82f6;
-
-  /* --- SEMANTIC STATE TOKENS --- */
-  --color-error: #dc2626;
-  --color-success: #2563eb;
-  --color-warning: #d97706;
-
-  /* --- FIXED: THEME PALETTE OVERLAY MATRIX ADDITIONS --- */
   --bg-overlay: #f8fafc;
   --bg-home-hub: radial-gradient(circle, #2563eb 0%, #1d4ed8 100%);
   --border-home-hub: #3b82f6;
   --shadow-home-hub: rgba(37, 99, 235, 0.4);
-}
 
-/* OVERRIDE PROFILE 01: Obsidian Canvas (Dark Mode) */
-[data-theme="dark"] {
-  --bg-main: #040714;
-  --bg-ambient: radial-gradient(circle at center, #111428 0%, #050711 100%);
-  --bg-surface: linear-gradient(180deg, rgba(12, 20, 39, 0.95) 0%, rgba(7, 11, 22, 0.9) 100%);
-  --bg-sub-bar: rgba(0, 0, 0, 0.2);
-  --bg-nav-btn: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-  --bg-sidebar: rgba(10, 15, 30, 0.85);
-  --bg-sidebar-btn: linear-gradient(90deg, #111827 0%, #1f2937 100%);
-  --bg-resource: rgba(15, 23, 42, 0.6);
-  
-  --color-text: #f0f4f8;
-  --color-text-muted: #94a3b8;
-  --color-username: #93c5fd;
-  
-  --border-color: #1a2e5c;
-  --accent-color: #38bdf8;
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
+  --color-username: #1d4ed8;
+  --border-color: #cbd5e1;
+  --accent-color: #3b82f6;
 
-  /* --- SEMANTIC STATE TOKENS --- */
-  --color-error: #ef4444;
-  --color-success: #38bdf8;
-  --color-warning: #f59e0b;
+  --color-error: #dc2626;
+  --color-success: #2563eb;
+  --color-warning: #d97706;
 
-  /* --- FIXED: THEME PALETTE OVERLAY MATRIX ADDITIONS --- */
-  --bg-overlay: #0c1427;
-  --bg-home-hub: radial-gradient(circle, #2563eb 0%, #1d4ed8 100%);
-  --border-home-hub: #60a5fa;
-  --shadow-home-hub: rgba(56, 189, 248, 0.4);
-}
-
-/* OVERRIDE PROFILE 02: Tactical Paper Terminal (Beige Mode) */
-[data-theme="beige"] {
-  --bg-main: #f5f5dc;
-  --bg-ambient: radial-gradient(circle at center, #fafaf2 0%, #e5e5c7 100%);
-  --bg-surface: linear-gradient(180deg, #ededcf 0%, #deddb6 100%);
-  --bg-sub-bar: rgba(0, 0, 0, 0.06);
-  --bg-nav-btn: linear-gradient(180deg, #fbfbf4 0%, #ededcf 100%);
-  --bg-sidebar: rgba(237, 237, 207, 0.9);
-  --bg-sidebar-btn: linear-gradient(90deg, #f5f5dc 0%, #deddb6 100%);
-  --bg-resource: rgba(222, 221, 182, 0.6);
-  
-  --color-text: #2b2b24;
-  --color-text-muted: #70705a;
-  --color-username: #7c2d12;
-  
-  --border-color: #b5b48f;
-  --accent-color: #c2410c;
-
-  /* --- SEMANTIC STATE TOKENS --- */
-  --color-error: #991b1b;
-  --color-success: #1d4ed8;
-  --color-warning: #b45309;
-
-  /* --- FIXED: THEME PALETTE OVERLAY MATRIX ADDITIONS --- */
-  --bg-overlay: #ededcf;
-  --bg-home-hub: radial-gradient(circle, #ea580c 0%, #c2410c 100%);
-  --border-home-hub: #f97316;
-  --shadow-home-hub: rgba(249, 115, 22, 0.4);
-}
-
-:root,
-[data-theme="light"] {
+  /* --- Recipe Module --- */
   --recipe-bg-subtle: #f5ebe6;
   --recipe-bg-image: #efebe9;
   --recipe-border-subtle: #e0d7d5;
@@ -109,10 +56,83 @@
   --recipe-text-stat: #5d4037;
   --recipe-btn-bg: #2e7d32;
   --recipe-btn-hover: #1b5e20;
-  --recipe-btn-text: #ffffff;
+
+  /* --- Equipment Panel --- */
+  --equipment-panel-sub-bg: rgba(0, 0, 0, 0.03);
+  --equipment-panel-error-bg: #fef2f2;
+  --equipment-panel-error-border: #fca5a5;
+  --equipment-panel-error-text: #991b1b;
+  --equipment-panel-input-bg: #ffffff;
+  --equipment-panel-input-border: #cbd5e1;
+  --equipment-panel-input-text: #0f172a;
+  --equipment-panel-book-border: #3e2723;
+  --equipment-panel-book-bg: #fffbf7;
+  --equipment-panel-book-shadow: rgba(0, 0, 0, 0.25);
+  --equipment-panel-book-spine-gradient: linear-gradient(to right, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.05));
+  --equipment-panel-btn-primary-bg: #3e2723;
+  --equipment-panel-btn-primary-hover: #2c1810;
+  --equipment-panel-btn-action-bg: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  --equipment-panel-btn-action-border: #cbd5e1;
+  --equipment-panel-btn-action-text: #0f172a;
+  --equipment-panel-btn-action-hover: #e2e8f0;
+  --equipment-panel-backdrop-bg: rgba(0, 0, 0, 0.5);
+
+  /* --- Modals & Dialogs --- */
+  --modal-backdrop-bg: rgba(0, 0, 0, 0.75);
+  --modal-dialog-bg: #ffffff;
+  --modal-dialog-text: #0f172a;
+  --modal-dialog-border: #cbd5e1;
+  --modal-dialog-shadow: rgba(0, 0, 0, 0.25);
+  --modal-dialog-divider: #e2e8f0;
+  --modal-text-muted: #64748b;
+  --modal-text-subtle: #94a3b8;
+  --modal-text-secondary: #334155;
+  --modal-outcome-success-border: #22c55e;
+  --modal-outcome-success-bg: rgba(34, 197, 94, 0.1);
+  --modal-outcome-success-text: #15803d;
+  --modal-outcome-warning-border: #f59e0b;
+  --modal-outcome-warning-bg: rgba(245, 158, 11, 0.1);
+  --modal-outcome-warning-text: #b45309;
+  --modal-outcome-error-border: #ef4444;
+  --modal-outcome-error-bg: rgba(239, 68, 68, 0.1);
+  --modal-outcome-error-text: #b91c1c;
+  --modal-btn-bg: #3b82f6;
+  --modal-btn-hover: #1d4ed8;
+
 }
 
+/* ==========================================================================
+   2. DARK MODE (Obsidian Canvas)
+   ========================================================================== */
 [data-theme="dark"] {
+  /* --- Form & Common Controls --- */
+  --input-bg: #111827;
+
+  /* --- Core Palette & Layout --- */
+  --bg-main: #040714;
+  --bg-ambient: radial-gradient(circle at center, #111428 0%, #050711 100%);
+  --bg-surface: linear-gradient(180deg, rgba(12, 20, 39, 0.95) 0%, rgba(7, 11, 22, 0.9) 100%);
+  --bg-sub-bar: rgba(0, 0, 0, 0.2);
+  --bg-nav-btn: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  --bg-sidebar: rgba(10, 15, 30, 0.85);
+  --bg-sidebar-btn: linear-gradient(90deg, #111827 0%, #1f2937 100%);
+  --bg-resource: rgba(15, 23, 42, 0.6);
+  --bg-overlay: #0c1427;
+  --bg-home-hub: radial-gradient(circle, #2563eb 0%, #1d4ed8 100%);
+  --border-home-hub: #60a5fa;
+  --shadow-home-hub: rgba(56, 189, 248, 0.4);
+
+  --color-text: #f0f4f8;
+  --color-text-muted: #94a3b8;
+  --color-username: #93c5fd;
+  --border-color: #1a2e5c;
+  --accent-color: #38bdf8;
+
+  --color-error: #ef4444;
+  --color-success: #38bdf8;
+  --color-warning: #f59e0b;
+
+  /* --- Recipe Module --- */
   --recipe-bg-subtle: #1e1b18;
   --recipe-bg-image: #181512;
   --recipe-border-subtle: #3a322d;
@@ -128,10 +148,84 @@
   --recipe-text-stat: #a1887f;
   --recipe-btn-bg: #388e3c;
   --recipe-btn-hover: #2e7d32;
-  --recipe-btn-text: #ffffff;
+
+  /* --- Equipment Panel --- */
+  --equipment-panel-sub-bg: rgba(15, 23, 42, 0.6);
+  --equipment-panel-error-bg: rgba(127, 29, 29, 0.25);
+  --equipment-panel-error-border: #991b1b;
+  --equipment-panel-error-text: #fca5a5;
+  --equipment-panel-input-bg: #0f172a;
+  --equipment-panel-input-border: #1a2e5c;
+  --equipment-panel-input-text: #f0f4f8;
+  --equipment-panel-book-border: #231815;
+  --equipment-panel-book-bg: #131110;
+  --equipment-panel-book-shadow: rgba(0, 0, 0, 0.6);
+  --equipment-panel-book-spine-gradient: linear-gradient(to right, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.2));
+  --equipment-panel-btn-primary-bg: #4a3e37;
+  --equipment-panel-btn-primary-hover: #5d4a42;
+  --equipment-panel-btn-action-bg: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  --equipment-panel-btn-action-border: #1a2e5c;
+  --equipment-panel-btn-action-text: #f0f4f8;
+  --equipment-panel-btn-action-hover: #334155;
+  --equipment-panel-backdrop-bg: rgba(0, 0, 0, 0.7);
+
+  /* --- Modals & Dialogs --- */
+  --modal-backdrop-bg: rgba(0, 0, 0, 0.8);
+  --modal-dialog-bg: #1e1e24;
+  --modal-dialog-text: #ffffff;
+  --modal-dialog-border: #33333e;
+  --modal-dialog-shadow: rgba(0, 0, 0, 0.5);
+  --modal-dialog-divider: #33333e;
+  --modal-text-muted: #cccccc;
+  --modal-text-subtle: #aaaaaa;
+  --modal-text-secondary: #dddddd;
+  --modal-outcome-success-border: #4caf50;
+  --modal-outcome-success-bg: rgba(76, 175, 80, 0.1);
+  --modal-outcome-success-text: #4caf50;
+  --modal-outcome-warning-border: #ff9800;
+  --modal-outcome-warning-bg: rgba(255, 152, 0, 0.1);
+  --modal-outcome-warning-text: #ff9800;
+  --modal-outcome-error-border: #f44336;
+  --modal-outcome-error-bg: rgba(244, 67, 54, 0.1);
+  --modal-outcome-error-text: #f44336;
+  --modal-btn-bg: #3b82f6;
+  --modal-btn-hover: #2563eb;
+
+  
 }
 
+/* ==========================================================================
+   3. BEIGE MODE (Tactical Paper Terminal)
+   ========================================================================== */
 [data-theme="beige"] {
+  /* --- Form & Common Controls --- */
+  --input-bg: #fbfbf4;
+
+  /* --- Core Palette & Layout --- */
+  --bg-main: #f5f5dc;
+  --bg-ambient: radial-gradient(circle at center, #fafaf2 0%, #e5e5c7 100%);
+  --bg-surface: linear-gradient(180deg, #ededcf 0%, #deddb6 100%);
+  --bg-sub-bar: rgba(0, 0, 0, 0.06);
+  --bg-nav-btn: linear-gradient(180deg, #fbfbf4 0%, #ededcf 100%);
+  --bg-sidebar: rgba(237, 237, 207, 0.9);
+  --bg-sidebar-btn: linear-gradient(90deg, #f5f5dc 0%, #deddb6 100%);
+  --bg-resource: rgba(222, 221, 182, 0.6);
+  --bg-overlay: #ededcf;
+  --bg-home-hub: radial-gradient(circle, #ea580c 0%, #c2410c 100%);
+  --border-home-hub: #f97316;
+  --shadow-home-hub: rgba(249, 115, 22, 0.4);
+
+  --color-text: #2b2b24;
+  --color-text-muted: #70705a;
+  --color-username: #7c2d12;
+  --border-color: #b5b48f;
+  --accent-color: #c2410c;
+
+  --color-error: #991b1b;
+  --color-success: #1d4ed8;
+  --color-warning: #b45309;
+
+  /* --- Recipe Module --- */
   --recipe-bg-subtle: #ebdcd5;
   --recipe-bg-image: #e3d3cb;
   --recipe-border-subtle: #cca89b;
@@ -147,197 +241,46 @@
   --recipe-text-stat: #482c22;
   --recipe-btn-bg: #2b6e2f;
   --recipe-btn-hover: #1e5222;
-  --recipe-btn-text: #ffffff;
-}
 
-:root, [data-theme="light"] {
-  /* --- PANEL CONTAINER & ERROR TOKENS --- */
-  --equipment-panel-sub-bg: rgba(0, 0, 0, 0.03);
-  --equipment-panel-error-bg: #fef2f2;
-  --equipment-panel-error-border: #fca5a5;
-  --equipment-panel-error-text: #991b1b;
-
-  /* --- INPUT & SELECT CONTROL TOKENS --- */
-  --equipment-panel-input-bg: #ffffff;
-  --equipment-panel-input-border: #cbd5e1;
-  --equipment-panel-input-text: #0f172a;
-
-  /* --- BOOK CONTAINER TOKENS --- */
-  --equipment-panel-book-border: #3e2723;
-  --equipment-panel-book-bg: #fffbf7;
-  --equipment-panel-book-shadow: rgba(0, 0, 0, 0.25);
-  --equipment-panel-book-spine-gradient: linear-gradient(to right, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.05));
-
-  /* --- BUTTON TOKENS --- */
-  --equipment-panel-btn-primary-bg: #3e2723;
-  --equipment-panel-btn-primary-hover: #2c1810;
-  --equipment-panel-btn-primary-text: #ffffff;
-
-  --equipment-panel-btn-action-bg: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
-  --equipment-panel-btn-action-border: #cbd5e1;
-  --equipment-panel-btn-action-text: #0f172a;
-  --equipment-panel-btn-action-hover: #e2e8f0;
-
-  /* --- MODAL BACKDROP --- */
-  --equipment-panel-backdrop-bg: rgba(0, 0, 0, 0.5);
-}
-
-[data-theme="dark"] {
-  /* --- PANEL CONTAINER & ERROR TOKENS --- */
-  --equipment-panel-sub-bg: rgba(15, 23, 42, 0.6);
-  --equipment-panel-error-bg: rgba(127, 29, 29, 0.25);
-  --equipment-panel-error-border: #991b1b;
-  --equipment-panel-error-text: #fca5a5;
-
-  /* --- INPUT & SELECT CONTROL TOKENS --- */
-  --equipment-panel-input-bg: #0f172a;
-  --equipment-panel-input-border: #1a2e5c;
-  --equipment-panel-input-text: #f0f4f8;
-
-  /* --- BOOK CONTAINER TOKENS --- */
-  --equipment-panel-book-border: #231815;
-  --equipment-panel-book-bg: #131110;
-  --equipment-panel-book-shadow: rgba(0, 0, 0, 0.6);
-  --equipment-panel-book-spine-gradient: linear-gradient(to right, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.2));
-
-  /* --- BUTTON TOKENS --- */
-  --equipment-panel-btn-primary-bg: #4a3e37;
-  --equipment-panel-btn-primary-hover: #5d4a42;
-  --equipment-panel-btn-primary-text: #ffffff;
-
-  --equipment-panel-btn-action-bg: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-  --equipment-panel-btn-action-border: #1a2e5c;
-  --equipment-panel-btn-action-text: #f0f4f8;
-  --equipment-panel-btn-action-hover: #334155;
-
-  /* --- MODAL BACKDROP --- */
-  --equipment-panel-backdrop-bg: rgba(0, 0, 0, 0.7);
-}
-
-[data-theme="beige"] {
-  /* --- PANEL CONTAINER & ERROR TOKENS --- */
+  /* --- Equipment Panel --- */
   --equipment-panel-sub-bg: rgba(222, 221, 182, 0.5);
   --equipment-panel-error-bg: #fef2f2;
   --equipment-panel-error-border: #fca5a5;
   --equipment-panel-error-text: #991b1b;
-
-  /* --- INPUT & SELECT CONTROL TOKENS --- */
   --equipment-panel-input-bg: #fbfbf4;
   --equipment-panel-input-border: #b5b48f;
   --equipment-panel-input-text: #2b2b24;
-
-  /* --- BOOK CONTAINER TOKENS --- */
   --equipment-panel-book-border: #301a12;
   --equipment-panel-book-bg: #f4eae4;
   --equipment-panel-book-shadow: rgba(0, 0, 0, 0.3);
   --equipment-panel-book-spine-gradient: linear-gradient(to right, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
-
-  /* --- BUTTON TOKENS --- */
   --equipment-panel-btn-primary-bg: #482c22;
   --equipment-panel-btn-primary-hover: #301a12;
-  --equipment-panel-btn-primary-text: #ffffff;
-
   --equipment-panel-btn-action-bg: linear-gradient(180deg, #fbfbf4 0%, #ededcf 100%);
   --equipment-panel-btn-action-border: #b5b48f;
   --equipment-panel-btn-action-text: #2b2b24;
   --equipment-panel-btn-action-hover: #deddb6;
-
-  /* --- MODAL BACKDROP --- */
   --equipment-panel-backdrop-bg: rgba(0, 0, 0, 0.55);
-}
 
-:root, [data-theme="light"] {
-  /* --- MODAL DIALOG TOKENS --- */
-  --modal-backdrop-bg: rgba(0, 0, 0, 0.75);
-  --modal-dialog-bg: #ffffff;
-  --modal-dialog-text: #0f172a;
-  --modal-dialog-border: #cbd5e1;
-  --modal-dialog-shadow: rgba(0, 0, 0, 0.25);
-  --modal-dialog-divider: #e2e8f0;
-  
-  --modal-text-muted: #64748b;
-  --modal-text-subtle: #94a3b8;
-  --modal-text-secondary: #334155;
-
-  /* --- OUTCOME CARD TOKENS --- */
-  --modal-outcome-success-border: #22c55e;
-  --modal-outcome-success-bg: rgba(34, 197, 94, 0.1);
-  --modal-outcome-success-text: #15803d;
-
-  --modal-outcome-warning-border: #f59e0b;
-  --modal-outcome-warning-bg: rgba(245, 158, 11, 0.1);
-  --modal-outcome-warning-text: #b45309;
-
-  --modal-outcome-error-border: #ef4444;
-  --modal-outcome-error-bg: rgba(239, 68, 68, 0.1);
-  --modal-outcome-error-text: #b91c1c;
-
-  /* --- MODAL BUTTON TOKENS --- */
-  --modal-btn-bg: #3b82f6;
-  --modal-btn-hover: #1d4ed8;
-  --modal-btn-text: #ffffff;
-}
-
-[data-theme="dark"] {
-  /* --- MODAL DIALOG TOKENS --- */
-  --modal-backdrop-bg: rgba(0, 0, 0, 0.8);
-  --modal-dialog-bg: #1e1e24;
-  --modal-dialog-text: #ffffff;
-  --modal-dialog-border: #33333e;
-  --modal-dialog-shadow: rgba(0, 0, 0, 0.5);
-  --modal-dialog-divider: #33333e;
-
-  --modal-text-muted: #cccccc;
-  --modal-text-subtle: #aaaaaa;
-  --modal-text-secondary: #dddddd;
-
-  /* --- OUTCOME CARD TOKENS --- */
-  --modal-outcome-success-border: #4caf50;
-  --modal-outcome-success-bg: rgba(76, 175, 80, 0.1);
-  --modal-outcome-success-text: #4caf50;
-
-  --modal-outcome-warning-border: #ff9800;
-  --modal-outcome-warning-bg: rgba(255, 152, 0, 0.1);
-  --modal-outcome-warning-text: #ff9800;
-
-  --modal-outcome-error-border: #f44336;
-  --modal-outcome-error-bg: rgba(244, 67, 54, 0.1);
-  --modal-outcome-error-text: #f44336;
-
-  /* --- MODAL BUTTON TOKENS --- */
-  --modal-btn-bg: #3b82f6;
-  --modal-btn-hover: #2563eb;
-  --modal-btn-text: #ffffff;
-}
-
-[data-theme="beige"] {
-  /* --- MODAL DIALOG TOKENS --- */
+  /* --- Modals & Dialogs --- */
   --modal-backdrop-bg: rgba(0, 0, 0, 0.65);
   --modal-dialog-bg: #ededcf;
   --modal-dialog-text: #2b2b24;
   --modal-dialog-border: #b5b48f;
   --modal-dialog-shadow: rgba(0, 0, 0, 0.3);
   --modal-dialog-divider: #cca89b;
-
   --modal-text-muted: #56382e;
   --modal-text-subtle: #846153;
   --modal-text-secondary: #3c241c;
-
-  /* --- OUTCOME CARD TOKENS --- */
   --modal-outcome-success-border: #16a34a;
   --modal-outcome-success-bg: rgba(22, 163, 74, 0.12);
   --modal-outcome-success-text: #15803d;
-
   --modal-outcome-warning-border: #d97706;
   --modal-outcome-warning-bg: rgba(217, 119, 6, 0.12);
   --modal-outcome-warning-text: #92400e;
-
   --modal-outcome-error-border: #dc2626;
   --modal-outcome-error-bg: rgba(220, 38, 38, 0.12);
   --modal-outcome-error-text: #991b1b;
-
-  /* --- MODAL BUTTON TOKENS --- */
   --modal-btn-bg: #c2410c;
   --modal-btn-hover: #9a3412;
-  --modal-btn-text: #ffffff;
 }

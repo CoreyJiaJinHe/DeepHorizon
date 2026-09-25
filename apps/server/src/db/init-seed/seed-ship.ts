@@ -17,18 +17,28 @@ import { db } from "../client";
 import { sql, inArray } from "drizzle-orm";
 import { promises as fs } from 'fs';
 import path from 'path';
-import { JsonEvolutionCost, type JsonSlotAssignment, UnifiedShipJsonClass, ClassTierDefinition, 
+import {
+    JsonEvolutionCost, type JsonSlotAssignment, UnifiedShipJsonClass, ClassTierDefinition,
     BASE_STAT_KEYS,
-    CAP_STAT_KEYS
+    CAP_STAT_KEYS,
+    ShipType,
+    MAX_SHIP_LEVEL
 } from '@deephorizon/shared'
 
-function determineHPCap(shipType: typeof shipTypeEnum.enumValues[number]): number {
+function determineHPCap(shipType: ShipType): number {
     switch (shipType) {
         case 'ironclad':
         case 'torpedo_boat':
         case 'coastal':
         case 'corvette':
         case 'auxiliary':
+        case 'decoy_ship':
+        case 'cargo_ship':
+        case 'icebreaker':
+        case 'fleet_oiler':
+        case 'troop_transport':
+        case 'repair_ship':
+        case 'reefer':
             return 2;
 
         case 'destroyer':
@@ -36,7 +46,10 @@ function determineHPCap(shipType: typeof shipTypeEnum.enumValues[number]): numbe
         case 'frigate':
         case 'submarine':
         case 'nuclear_submarine':
+        case 'submarine_tender':
             return 3;
+        case 'seaplane_tender':
+            return 4;
 
         case 'protected_cruiser':
         case 'light_cruiser':
@@ -45,7 +58,7 @@ function determineHPCap(shipType: typeof shipTypeEnum.enumValues[number]): numbe
 
         case 'guided_missile_cruiser':
         case 'guided_missile_destroyer':
-            return 5;
+            return 5
 
         case 'light_aircraft_carrier':
             return 7;
@@ -59,7 +72,7 @@ function determineHPCap(shipType: typeof shipTypeEnum.enumValues[number]): numbe
             return 10;
 
         default: {
-            // TypeScript exhaustive check to ensure all shipType values are handled
+            // TypeScript exhaustive check to ensure all SHIP_TYPE values are handled
             const _exhaustiveCheck: never = shipType;
             return 1; // Default fallback
         }
@@ -114,17 +127,17 @@ export function resolveEvolutionCosts(
 // Strict type checker to protect against bad user inputs
 function isValidStatValue(val: any): boolean {
     if (val === undefined || val === null) return false;
-    
+
     // Handles numeric stats (HP, firepower, speed index, etc.)
     if (typeof val === 'number') {
         return !isNaN(val) && isFinite(val) && val >= 0;
     }
-    
+
     // Handles string enums (speed, range, etc.)
     if (typeof val === 'string') {
         return val.trim().length > 0;
     }
-    
+
     return true;
 }
 
@@ -157,7 +170,7 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
 
         for (const variant of activeVariants) {
             const localCustomTierIndices = variant.customEvolutions?.map(e => e.tierIndex) || [];
-            
+
             const allTierIndices = Array.from(new Set([
                 ...activeTiers.map(t => t.tierIndex),
                 // ...globalCustomTierIndices,
@@ -165,7 +178,7 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
             ])).sort((a, b) => a - b);
 
 
-            
+
             const finalNation = variant.nationality ?? classNode.nationality;
             // --- NEW: Calculate the base Tier 1 code for this variant family ---
             const tier1Global = activeTiers.find(t => t.tierIndex === 1);
@@ -186,10 +199,10 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
                 const specificMutation = variant.customEvolutions?.find(e => e.tierIndex === currentTierIndex);
 
                 const dynamicChain = [
-                    specificMutation?.statOverrides, 
+                    specificMutation?.statOverrides,
                     // globalCustomMutation?.statOverrides, 
-                    globalTier?.statOverrides, 
-                    variant, 
+                    globalTier?.statOverrides,
+                    variant,
                     classNode
                 ];
 
@@ -197,10 +210,10 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
                 const computedName = finalSuffix.trim() ? `${variant.name} ${finalSuffix.trim()}` : variant.name;
                 const resolvedComment = specificMutation?.comment ?? (globalTier as any)?.comment ?? null;
 
-                let computedLaunchYear = currentTierIndex === 1 
-                    ? (variant.launchYear ?? classNode.launchYear) 
+                let computedLaunchYear = currentTierIndex === 1
+                    ? (variant.launchYear ?? classNode.launchYear)
                     : (globalTier?.launchYearFallback ?? variant.launchYear ?? classNode.launchYear);
-                
+
                 // computedLaunchYear = specificMutation?.toLaunchYear ?? globalCustomMutation?.toLaunchYear ?? variant.tierLaunchYears?.[String(currentTierIndex)] ?? computedLaunchYear;
                 computedLaunchYear = specificMutation?.toLaunchYear ?? variant.tierLaunchYears?.[currentTierIndex] ?? computedLaunchYear;
 
@@ -216,17 +229,17 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
                     classNode.airplaneCount ?? 0
                 );
 
-                const computedSlots = variant.defaultEquipmentSlots 
-                    ?? specificMutation?.defaultEquipmentSlots 
+                const computedSlots = variant.defaultEquipmentSlots
+                    ?? specificMutation?.defaultEquipmentSlots
                     // ?? globalCustomMutation?.defaultEquipmentSlots 
-                    ?? globalTier?.defaultEquipmentSlots 
-                    ?? classNode.defaultEquipmentSlots 
+                    ?? globalTier?.defaultEquipmentSlots
+                    ?? classNode.defaultEquipmentSlots
                     ?? [];
 
-                const isBaseForm = classNode.isBaseForm !== undefined 
-                    ? classNode.isBaseForm 
+                const isBaseForm = classNode.isBaseForm !== undefined
+                    ? classNode.isBaseForm
                     : (currentTierIndex === 1 && !specificMutation);
-                    // : (currentTierIndex === 1 && !specificMutation && !globalCustomMutation);
+                // : (currentTierIndex === 1 && !specificMutation && !globalCustomMutation);
 
                 const fallbackDescription = `The historical ${classNode.shipClass}-class ${classNode.shipType}, ${computedName}.`;
 
@@ -234,7 +247,7 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
                     modelRow: {
                         templateType: "friendly",
                         code: deriveDbCode(finalNation, variant.name, computedLaunchYear, finalSuffix),
-                        originalShipCode: originalShipCode, 
+                        originalShipCode: originalShipCode,
                         name: computedName,
                         launchYear: computedLaunchYear,
                         tier: currentTierIndex,
@@ -246,10 +259,10 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
                         ...resolvedStats,
                     },
                     equipmentSlots: computedSlots,
-                    allowedEquipmentTypes: specificMutation?.allowedEquipmentTypes 
-                        ?? globalTier?.allowedEquipmentTypes 
-                        ?? variant.allowedEquipmentTypes 
-                        ?? classNode.allowedEquipmentTypes 
+                    allowedEquipmentTypes: specificMutation?.allowedEquipmentTypes
+                        ?? globalTier?.allowedEquipmentTypes
+                        ?? variant.allowedEquipmentTypes
+                        ?? classNode.allowedEquipmentTypes
                         ?? []
                 });
             }
@@ -264,9 +277,9 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
 export async function seedShipGrowth() {
     const expRows: Array<{ level: number; requiredExpToNext: bigint; totalExpToReach: bigint }> = [];
     let cumulativeExp = 0n;
-    
-    for (let level = 1; level <= 150; level++) {
-        const required = level === 150 ? 0n : BigInt(100 + (level * 20));
+
+    for (let level = 1; level <= MAX_SHIP_LEVEL; level++) {
+        const required = level === MAX_SHIP_LEVEL ? 0n : BigInt(100 + (level * 20));
         expRows.push({ level, requiredExpToNext: required, totalExpToReach: cumulativeExp });
         cumulativeExp += required;
     }
@@ -274,8 +287,8 @@ export async function seedShipGrowth() {
     await db.insert(shipLevelExpThresholds)
         .values(expRows)
         .onConflictDoUpdate({
-            target: [shipLevelExpThresholds.level], 
-            set: syncColumnsOnConflict(shipLevelExpThresholds, ['level', 'createdAt']) 
+            target: [shipLevelExpThresholds.level],
+            set: syncColumnsOnConflict(shipLevelExpThresholds, ['level', 'createdAt'])
         });
 }
 
@@ -311,7 +324,7 @@ export async function seedShipFromJSON(fileContent: string) {
         });
 
     const shipMetaMap = new Map(insertedShips.map(s => [s.code, s]));
-    
+
     const pendingSlotsMap = new Map<string, { shipTemplateCode: string; slotIndex: number; defaultEquipmentTemplateCode: string | null }>();
     const pendingRestrictions: Array<{ shipTemplateCode: string; shipType: typeof shipTypeEnum.enumValues[number]; allowedEquipmentType: any }> = [];
 
@@ -501,7 +514,7 @@ export async function seedShipDatabase() {
             console.warn(`[Seed] No JSON files found in ${folderPath}`);
             return;
         }
-        
+
         // 3. Read and parse ALL files simultaneously in parallel
         const allShipsData = await Promise.all(
             jsonFiles.map(async (fileName) => {
@@ -543,11 +556,11 @@ export async function seedShipDatabase() {
 
         // console.log(allShipsData)
         // // 4. Combine the data into one single payload
-         const unifiedShipsData = allShipsData.flat(); 
+        const unifiedShipsData = allShipsData.flat();
         // console.log(unifiedShipsData)
         // return 
         // console.log(`[Seed] Successfully merged ${jsonFiles.length} files. Total ships to seed: ${unifiedShipsData.length}`);
-        
+
         // 5. Convert back to text payload string to maintain step execution bindings
         const stringifiedPayload = JSON.stringify(unifiedShipsData);
         await seedShipFromJSON(stringifiedPayload);

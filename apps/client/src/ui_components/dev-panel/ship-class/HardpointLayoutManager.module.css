@@ -37,6 +37,7 @@
 
 .hardpointLayoutManagerSelect {
   width: auto;
+  max-width: 200px;
   padding: 5px;
   background-color: var(--dev-nav-bg, #2d3748);
   color: var(--dev-text, #ffffff);

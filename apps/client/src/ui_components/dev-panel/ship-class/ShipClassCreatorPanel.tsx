@@ -20,6 +20,13 @@ function determineHPCap(shipType: ShipType): number {
     case 'coastal':
     case 'corvette':
     case 'auxiliary':
+    case 'decoy_ship':
+    case 'cargo_ship':
+    case 'icebreaker':
+    case 'fleet_oiler':
+    case 'troop_transport':
+    case 'repair_ship':
+    case 'reefer':
       return 2;
 
     case 'destroyer':
@@ -27,7 +34,10 @@ function determineHPCap(shipType: ShipType): number {
     case 'frigate':
     case 'submarine':
     case 'nuclear_submarine':
+    case 'submarine_tender':
       return 3;
+    case 'seaplane_tender':
+      return 4;
 
     case 'protected_cruiser':
     case 'light_cruiser':
@@ -36,7 +46,7 @@ function determineHPCap(shipType: ShipType): number {
 
     case 'guided_missile_cruiser':
     case 'guided_missile_destroyer':
-      return 5;
+      return 5
 
     case 'light_aircraft_carrier':
       return 7;
@@ -50,7 +60,7 @@ function determineHPCap(shipType: ShipType): number {
       return 10;
 
     default: {
-      // TypeScript exhaustive check to ensure all shipType values are handled
+      // TypeScript exhaustive check to ensure all SHIP_TYPE values are handled
       const _exhaustiveCheck: never = shipType;
       return 1; // Default fallback
     }
@@ -149,32 +159,6 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
 
   const [shipData, setShipData] = useState<any>(createDefaultShipData());
 
-  // useEffect(() => {
-  //   const fetchSchemaData = async () => {
-  //     try {
-  //       const res = await fetch(`${apiUrl}/dev/api/dev-metadata`);
-  //       if (res.ok) {
-  //         const data = await res.json();
-  //         setSchema(data);
-  //         const defaultType = data.shipTypes[0] || '';
-
-  //         setShipData((prev: any) => ({
-  //           ...prev,
-  //           shipType: data.shipTypes[0] || '',
-  //           nationality: data.nationalities[0] || '',
-  //           speed: data.speeds[0] || '',
-  //           range: data.ranges[0] || '',
-  //           // Populate maxBonusCapHP for the initial default ship type
-  //           maxBonusCapHP: defaultType ? determineHPCap(defaultType) : prev.maxBonusCapHP
-  //         }));
-  //       }
-  //     } catch (err) {
-  //       console.error("Critical failure compiling base developer schema registry hooks", err);
-  //     }
-  //   };
-  //   fetchSchemaData();
-  // }, [apiUrl]);
-
   // Consolidated master retrieval function: Queries all categories at once using 'any'
   const fetchAllShips = useCallback(async () => {
     try {
@@ -230,11 +214,11 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
 
     // Count existing ships of this specific type
     const typeCount = shipsList.filter((s: any) => s.shipType === activeType).length;
-    
+
     const formattedType = formatNameText(activeType);
     const freshDraft = {
       ...createDefaultShipData(schema, activeType),
-      shipClass: formattedType ? `${formattedType} #${typeCount + 1}`  : `New Class ${shipsList.length + 1}`
+      shipClass: formattedType ? `${formattedType} #${typeCount + 1}` : `New Class ${shipsList.length + 1}`
     };
 
     // Prepend to shipsList memory array so the user can see and select it
@@ -242,37 +226,6 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
     setShipData(freshDraft);
     setStatusMsg(`Initialized new draft class: "${freshDraft.shipClass}".`);
   };
-
-
-  // // Effect 2: Query Unified Configuration Cards on Target Type Mutations
-  // useEffect(() => {
-  //   if (!shipData.shipType) return;
-
-  //   const fetchShipsByType = async () => {
-  //     try {
-  //       const res = await fetch(`${apiUrl}/dev/api/get-ships?type=${encodeURIComponent(shipData.shipType)}`);
-  //       if (res.ok) {
-  //         const data = await res.json();
-  //         // Assuming your grabShipJsonSeed response envelope houses the payload array inside data or success property structures
-  //         if (data.success && Array.isArray(data.ships)) {
-  //           setShipsList(data.ships);
-  //         } else if (Array.isArray(data)) {
-  //           setShipsList(data);
-  //         } else {
-  //           setShipsList([]);
-  //         }
-  //       } else {
-  //         setShipsList([]);
-  //       }
-  //     } catch (err) {
-  //       console.error("Failed downloading live ship configuration registry items", err);
-  //       setShipsList([]);
-  //     }
-  //     console.log(shipsList);
-  //   };
-
-  //   fetchShipsByType();
-  // }, [apiUrl, shipData.shipType]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
