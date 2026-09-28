@@ -6,9 +6,10 @@ import {
     playerEquipment,
     playerAccountCaps,
     rosterEquipmentAssignments,
-    shipEquipmentRestrictions
+    shipEquipmentRestrictions,
+    shipTemplates
 } from '../db/schema';
-import { eq, max, and, sql, inArray, notInArray, asc, or } from 'drizzle-orm';
+import { eq, max, and, sql, inArray, notInArray, asc, or, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 import { getHangarExpansionRule, PlayerRoster } from '@deephorizon/shared'
 import { PlayerRosterService } from './player-roster.service';
@@ -105,6 +106,7 @@ export class PlayerShipRefitService {
                         slotCount: true,
                         launchYear: true,
                         templateType: true,
+                        originalShipCode: true,
                     },
                 },
                 equipmentAssignments: {
@@ -155,10 +157,13 @@ export class PlayerShipRefitService {
             playerShipId: ship.playerShipId,
             launchYear: ship.shipTemplate.launchYear,
             shipType: ship.shipTemplate.shipType,
+            currentShipCode: ship.shipTemplate.code,
+            originalShipCode: ship.shipTemplate.originalShipCode,
             faction: ship.shipTemplate?.templateType === "abyssal_unit" ? "abyssal" : "normal",
             limitBreakData: {
                 limitBreakCount: ship.limitBreakCount,
                 extraSlotsAdded: ship.extraSlotsAdded,
+                currentLevel: ship.level,
                 maxLevel: ship.maxLevel,
             },
             airplaneData: {
@@ -168,6 +173,33 @@ export class PlayerShipRefitService {
             equipmentSlots,
             allowedEquipmentTypes
         };
+    }
+    private async getBaselineShipStats(shipCode: string, tx?: any) {
+        const client = tx ?? db;
+
+        const [template] = await client
+            .select({
+                baseFirepower: shipTemplates.firepower,
+                baseTorpedo: shipTemplates.torpedo,
+                baseAa: shipTemplates.aa,
+                baseArmor: shipTemplates.armor,
+                baseHp: shipTemplates.hp,
+                baseEvasion: shipTemplates.evasion,
+                baseAirplaneCount: shipTemplates.airplaneCount,
+                baseAsw: shipTemplates.asw,
+                baseSpeed: shipTemplates.speed,
+                baseLos: shipTemplates.los,
+                baseRange: shipTemplates.range,
+                baseLuck: shipTemplates.luck,
+            })
+            .from(shipTemplates)
+            .where(eq(shipTemplates.code, shipCode));
+
+        if (!template) {
+            throw new Error(`Ship template for code "${shipCode}" not found.`);
+        }
+
+        return template;
     }
 
     /**
@@ -673,7 +705,7 @@ export class PlayerShipRefitService {
             }
 
             //Check to see if the costs can be paid
-            const {hasEnough, missing} = await this.playerResourceService.hasEnoughResources(expansionRulesandCosts.costs, userId, tx)
+            const { hasEnough, missing } = await this.playerResourceService.hasEnoughResources(expansionRulesandCosts.costs, userId, tx)
             if (!hasEnough) {
                 const missingStr = Object.entries(missing)
                     .map(([res, amt]) => `${res}: ${amt}`)
@@ -706,71 +738,196 @@ export class PlayerShipRefitService {
 
     public async processAircraftReallocation(userId: number, targetPlayerShipId: number, slotAllocations: Record<number, number>) {
         return await db.transaction(async (tx) => {
-        // 1. Grab ship from DB to verify ownership and check max slot capacity
-        const playerShipDetail = await this.retrieveShipDetails(userId, targetPlayerShipId, tx);
-        if (!playerShipDetail) {
-            throw new Error("Player does not have that ship.");
-        }
-
-        const entries = Object.entries(slotAllocations);
-        if (entries.length === 0) {
-            return;
-        }
-
-        const maxAllowedSlots = playerShipDetail.equipmentSlots.length
-
-        // 2. Validate all requested slot indexes against the ship's max capacity
-        for (const [slotIndexStr] of entries) {
-            const slotIndex = Number(slotIndexStr);
-            if (isNaN(slotIndex) || slotIndex < 0 || slotIndex >= maxAllowedSlots) {
-                throw new Error(`Slot index ${slotIndex} exceeds ship's usable capacity of ${maxAllowedSlots}.`);
+            // 1. Grab ship from DB to verify ownership and check max slot capacity
+            const playerShipDetail = await this.retrieveShipDetails(userId, targetPlayerShipId, tx);
+            if (!playerShipDetail) {
+                throw new Error("Player does not have that ship.");
             }
-        }
 
-        // 3. Process each allocation
-        for (const [slotIndexStr, planesAllocated] of entries) {
-            const slotIndex = Number(slotIndexStr);
+            const entries = Object.entries(slotAllocations);
+            if (entries.length === 0) {
+                return;
+            }
 
-            // Check if a row exists in PostgreSQL for this slotIndex
-            const existingRow = await tx.query.rosterEquipmentAssignments.findFirst({
-                where: and(
-                    eq(rosterEquipmentAssignments.userId, userId),
-                    eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId),
-                    eq(rosterEquipmentAssignments.slotIndex, slotIndex)
+            const maxAllowedSlots = playerShipDetail.equipmentSlots.length
+
+            // 2. Validate all requested slot indexes against the ship's max capacity
+            for (const [slotIndexStr] of entries) {
+                const slotIndex = Number(slotIndexStr);
+                if (isNaN(slotIndex) || slotIndex < 0 || slotIndex >= maxAllowedSlots) {
+                    throw new Error(`Slot index ${slotIndex} exceeds ship's usable capacity of ${maxAllowedSlots}.`);
+                }
+            }
+
+            // 3. Process each allocation
+            for (const [slotIndexStr, planesAllocated] of entries) {
+                const slotIndex = Number(slotIndexStr);
+
+                // Check if a row exists in PostgreSQL for this slotIndex
+                const existingRow = await tx.query.rosterEquipmentAssignments.findFirst({
+                    where: and(
+                        eq(rosterEquipmentAssignments.userId, userId),
+                        eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId),
+                        eq(rosterEquipmentAssignments.slotIndex, slotIndex)
+                    )
+                });
+
+                if (existingRow) {
+                    // Row exists: update planesAllocated regardless of value
+                    await tx.update(rosterEquipmentAssignments)
+                        .set({
+                            planesAllocated,
+                            updatedAt: new Date()
+                        })
+                        .where(
+                            and(
+                                eq(rosterEquipmentAssignments.userId, userId),
+                                eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId),
+                                eq(rosterEquipmentAssignments.slotIndex, slotIndex)
+                            )
+                        );
+                } else if (planesAllocated > 0) {
+                    // Row does NOT exist: only instantiate a new slot if allocation is > 0
+                    await tx.insert(rosterEquipmentAssignments)
+                        .values({
+                            userId,
+                            playerShipId: targetPlayerShipId,
+                            slotIndex,
+                            playerEquipmentId: null,
+                            planesAllocated,
+                            createdAt: new Date(),
+                            updatedAt: new Date()
+                        });
+                }
+                // If existingRow is false and planesAllocated <= 0, do nothing (skip instantiation)
+            }
+        });
+    }
+    
+    public async processLimitBreak(userId: number, targetPlayerShipId: number, fodderPlayerShipId: number) {
+        return await db.transaction(async (tx) => {
+            // 1. Grab ship from DB to verify ownership and check if level is maxed.
+            const targetPlayerShipDetail = await this.retrieveShipDetails(userId, targetPlayerShipId, tx);
+            if (!targetPlayerShipDetail) {
+                throw new Error("Player does not have target ship to limit break.");
+            }
+
+            const targetPlayerFodderShipDetail = await this.retrieveShipDetails(userId, fodderPlayerShipId, tx);
+            if (!targetPlayerFodderShipDetail) {
+                throw new Error("Player does not have fodder ship for limit break.");
+            }
+            // Check if fodder ship is a duplicate. Must be a duplicate.
+            if (targetPlayerShipDetail.originalShipCode != targetPlayerFodderShipDetail.originalShipCode) {
+                throw new Error("These ships are not a duplicate of each other.")
+            }
+            // currentLevel must be equal or greater than maxLevel.
+            if (targetPlayerShipDetail.limitBreakData.currentLevel < targetPlayerShipDetail.limitBreakData.maxLevel) {
+                throw new Error("The target ship is not at the required level to Limit Break")
+            }
+
+            const successfulConsumption = await this.consumeShip(tx, userId, fodderPlayerShipId)
+
+            if (!successfulConsumption) {
+                throw new Error("Failed to consume fodderShip.")
+            }
+
+            const baselineStats = await this.getBaselineShipStats(targetPlayerShipDetail.currentShipCode)
+
+            return await tx.update(rosterEntries)
+                .set({
+                    level: 1,
+                    maxLevel: targetPlayerShipDetail.limitBreakData.maxLevel + 10,
+                    limitBreakCount: targetPlayerShipDetail.limitBreakData.limitBreakCount + 1,
+                    currentExp: BigInt(0),
+                    totalExp: BigInt(0),
+                    updatedAt: new Date(),
+
+                    currentFirepower: baselineStats.baseFirepower,
+                    currentTorpedo: baselineStats.baseTorpedo,
+                    currentAa: baselineStats.baseAa,
+                    currentArmor: baselineStats.baseArmor,
+                    currentEvasion: baselineStats.baseEvasion,
+                    currentAsw: baselineStats.baseAsw,
+                    currentLos: baselineStats.baseLos
+                })
+                .where(
+                    and(
+                        eq(rosterEntries.userId, userId),
+                        eq(rosterEntries.playerShipId, targetPlayerShipId)
+                    )
                 )
-            });
+                .returning()
+        })
+    }
 
-            if (existingRow) {
-                // Row exists: update planesAllocated regardless of value
-                await tx.update(rosterEquipmentAssignments)
-                    .set({ 
-                        planesAllocated,
-                        updatedAt: new Date()
-                    })
+    public async consumeShip(
+        tx: any, userId: number, targetPlayerShipId: number, destroyEquipment: boolean = true) {
+        const client = (tx ?? db) as typeof db;
+
+        if (destroyEquipment) {
+            // 1a. Query all equipment IDs currently assigned to this ship
+            const mountedEquipment = await client
+                .select({ equipmentId: rosterEquipmentAssignments.playerEquipmentId })
+                .from(rosterEquipmentAssignments)
+                .where(
+                    and(
+                        eq(rosterEquipmentAssignments.userId, userId),
+                        eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId),
+                        isNotNull(rosterEquipmentAssignments.playerEquipmentId)
+                    )
+                );
+
+            const equipmentIds = mountedEquipment
+                .map((row) => row.equipmentId)
+                .filter((id): id is number => id !== null);
+
+            // 1b. Delete the assignment links first
+            await client
+                .delete(rosterEquipmentAssignments)
+                .where(
+                    and(
+                        eq(rosterEquipmentAssignments.userId, userId),
+                        eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId)
+                    )
+                );
+
+            // 1c. Permanently delete the actual equipment items from playerEquipment
+            if (equipmentIds.length > 0) {
+                await client
+                    .delete(playerEquipment)
                     .where(
                         and(
-                            eq(rosterEquipmentAssignments.userId, userId),
-                            eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId),
-                            eq(rosterEquipmentAssignments.slotIndex, slotIndex)
+                            eq(playerEquipment.userId, userId),
+                            inArray(playerEquipment.id, equipmentIds)
                         )
                     );
-            } else if (planesAllocated > 0) {
-                // Row does NOT exist: only instantiate a new slot if allocation is > 0
-                await tx.insert(rosterEquipmentAssignments)
-                    .values({
-                        userId,
-                        playerShipId: targetPlayerShipId,
-                        slotIndex,
-                        playerEquipmentId: null,
-                        planesAllocated,
-                        createdAt: new Date(),
-                        updatedAt: new Date()
-                    });
             }
-            // If existingRow is false and planesAllocated <= 0, do nothing (skip instantiation)
+        } else {
+            // 1. Simply delete assignment links (unequips items back to playerEquipment inventory)
+            await client
+                .delete(rosterEquipmentAssignments)
+                .where(
+                    and(
+                        eq(rosterEquipmentAssignments.userId, userId),
+                        eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId)
+                    )
+                );
         }
-    });
-}
+
+        // 2. Delete ship from roster and return deleted record
+        const [deletedShip] = await client
+            .delete(rosterEntries)
+            .where(
+                and(
+                    eq(rosterEntries.userId, userId),
+                    eq(rosterEntries.playerShipId, targetPlayerShipId)
+                )
+            )
+            .returning();
+
+        return deletedShip ?? null;
+    }
+
 
 
 

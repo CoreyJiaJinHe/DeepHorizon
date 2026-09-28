@@ -10,3 +10,4 @@ export * from './types/ships'
 export * from './types/gameplay'
 
 export * from './utils/useEffectiveStats'
+export * from './utils/determineHpCap'
