@@ -10,8 +10,8 @@ import {
     shipTemplates
 } from '../db/schema';
 import { eq, max, and, sql, inArray, notInArray, asc, or, isNotNull } from 'drizzle-orm';
-import { db } from '../db/client'; // Adjust path to your drizzle client
-import { getHangarExpansionRule, PlayerRoster } from '@deephorizon/shared'
+import { db } from '../db/client';
+import { calculateBulkModernization, ModernizationStats, getHangarExpansionRule, PlayerRoster, BaseStatKey } from '@deephorizon/shared'
 import { PlayerRosterService } from './player-roster.service';
 import { ResourceService } from './resource.service';
 
@@ -803,7 +803,9 @@ export class PlayerShipRefitService {
             }
         });
     }
-    
+
+    //Process Limit break
+    //Returns the changed rosterEntry
     public async processLimitBreak(userId: number, targetPlayerShipId: number, fodderPlayerShipId: number) {
         return await db.transaction(async (tx) => {
             // 1. Grab ship from DB to verify ownership and check if level is maxed.
@@ -860,19 +862,27 @@ export class PlayerShipRefitService {
         })
     }
 
-    public async consumeShip(
-        tx: any, userId: number, targetPlayerShipId: number, destroyEquipment: boolean = true) {
+    public async consumeShips(
+        tx: any,
+        userId: number,
+        targetPlayerShipIds: number[],
+        destroyEquipment: boolean = true
+    ) {
+        if (!targetPlayerShipIds || targetPlayerShipIds.length === 0) {
+            return [];
+        }
+
         const client = (tx ?? db) as typeof db;
 
         if (destroyEquipment) {
-            // 1a. Query all equipment IDs currently assigned to this ship
+            // 1a. Query all mounted equipment across ALL target ships
             const mountedEquipment = await client
                 .select({ equipmentId: rosterEquipmentAssignments.playerEquipmentId })
                 .from(rosterEquipmentAssignments)
                 .where(
                     and(
                         eq(rosterEquipmentAssignments.userId, userId),
-                        eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId),
+                        inArray(rosterEquipmentAssignments.playerShipId, targetPlayerShipIds),
                         isNotNull(rosterEquipmentAssignments.playerEquipmentId)
                     )
                 );
@@ -881,17 +891,17 @@ export class PlayerShipRefitService {
                 .map((row) => row.equipmentId)
                 .filter((id): id is number => id !== null);
 
-            // 1b. Delete the assignment links first
+            // 1b. Delete equipment assignment links for all target ships
             await client
                 .delete(rosterEquipmentAssignments)
                 .where(
                     and(
                         eq(rosterEquipmentAssignments.userId, userId),
-                        eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId)
+                        inArray(rosterEquipmentAssignments.playerShipId, targetPlayerShipIds)
                     )
                 );
 
-            // 1c. Permanently delete the actual equipment items from playerEquipment
+            // 1c. Permanently delete equipment items in batch
             if (equipmentIds.length > 0) {
                 await client
                     .delete(playerEquipment)
@@ -903,32 +913,193 @@ export class PlayerShipRefitService {
                     );
             }
         } else {
-            // 1. Simply delete assignment links (unequips items back to playerEquipment inventory)
+            // Simply unequip all items back to inventory
             await client
                 .delete(rosterEquipmentAssignments)
                 .where(
                     and(
                         eq(rosterEquipmentAssignments.userId, userId),
-                        eq(rosterEquipmentAssignments.playerShipId, targetPlayerShipId)
+                        inArray(rosterEquipmentAssignments.playerShipId, targetPlayerShipIds)
                     )
                 );
         }
 
-        // 2. Delete ship from roster and return deleted record
-        const [deletedShip] = await client
+        // 2. Delete all fodder ships from roster in one batch query
+        return await client
             .delete(rosterEntries)
             .where(
                 and(
                     eq(rosterEntries.userId, userId),
-                    eq(rosterEntries.playerShipId, targetPlayerShipId)
+                    inArray(rosterEntries.playerShipId, targetPlayerShipIds)
                 )
             )
             .returning();
-
-        return deletedShip ?? null;
+    }
+    // Single-item wrapper now delegates to the bulk helper
+    public async consumeShip(
+        tx: any,
+        userId: number,
+        targetPlayerShipId: number,
+        destroyEquipment: boolean = true
+    ) {
+        const deleted = await this.consumeShips(tx, userId, [targetPlayerShipId], destroyEquipment);
+        return deleted[0] ?? null;
     }
 
+    //Process Modernize Request
+    // Returns changed rosterEntry
+    public async modernizeShip(
+        userId: number,
+        targetPlayerShipId: number,
+        targetPlayerFodderShipIds: number[]
+    ) {
+        if (!targetPlayerFodderShipIds || targetPlayerFodderShipIds.length === 0) {
+            throw new Error("No fodder ships selected for modernization.");
+        }
 
+        // Guard: Prevent target ship from consuming itself
+        if (targetPlayerFodderShipIds.includes(targetPlayerShipId)) {
+            throw new Error("Target ship cannot be used as its own fodder.");
+        }
+
+
+        const executeModernization = async (transactionTx: any) => {
+            // 1. Check target ship ownership
+            const targetPlayerShipDetail = await this.retrieveShipDetails(userId, targetPlayerShipId, transactionTx);
+            if (!targetPlayerShipDetail) {
+                throw new Error("Player does not have target ship to modernize.");
+            }
+
+            // 2. Get modernization values (validates user ownership of fodder ships)
+            const statIncreases = await this.getModernizationValues(
+                transactionTx,
+                userId,
+                targetPlayerFodderShipIds
+            );
+
+            if (statIncreases.length === 0) {
+                throw new Error("Selected fodder ships provided no stats or could not be found.");
+            }
+
+            // 3. Consume fodder ships in batch
+            await this.consumeShips(transactionTx, userId, targetPlayerFodderShipIds, true);
+
+            // 4. Map stats to schema columns and construct atomic SQL updates (+amount)
+            const statColumnMapping: Partial<Record<BaseStatKey, any>> = {
+                firepower: rosterEntries.currentFirepower,
+                torpedo: rosterEntries.currentTorpedo,
+                aa: rosterEntries.currentAa,
+                armor: rosterEntries.currentArmor,
+                evasion: rosterEntries.currentEvasion,
+                asw: rosterEntries.currentAsw,
+                los: rosterEntries.currentLos,
+                luck: rosterEntries.currentLuck,
+            };
+
+
+            /*
+            * =========================================================================================
+            * WHY WE USE ATOMIC SQL INCREMENTS (`sql`${column} +${amount}`) INSTEAD OF JAVASCRIPT:
+            * =========================================================================================
+            *
+            * 1. CONCURRENCY & RACE CONDITION PREVENTION ("LOST UPDATES"):
+            *    Performing addition in JavaScript requires a Read-Modify-Write cycle:
+            *      a) Fetch current stat from DB into JS memory (e.g., currentFirepower = 10)
+            *      b) Add stat yield in JS (10 + 5 = 15)
+            *      c) Persist 15 back to the DB
+            *
+            *    If two requests hit the server simultaneously for the same target ship:
+            *      - Request A reads 10, calculates 10 + 5 = 15.
+            *      - Request B reads 10, calculates 10 + 3 = 13.
+            *      - Request A writes 15.
+            *      - Request B writes 13 (overwriting Request A).
+            *      - Result: Firepower is 13 instead of 18 (Request A's stat yield is permanently lost).
+            *
+            *    Executing the math directly in SQL (`current_firepower = current_firepower + $1`)
+            *    leverages row-level database locks. Postgres/MySQL forces operations to execute
+            *    sequentially on the live row value at write-time (10 -> 15 -> 18).
+            *
+            * 2. SECURITY & PARAMETERIZATION SAFETY:
+            *    Using Drizzle's tagged template literal `sql`...`` does NOT perform raw string 
+            *    concatenation and is completely safe from SQL Injection:
+            *      - ${column} references statically typed schema objects from `statColumnMapping`
+            *        (preventing dynamic column tampering or unauthorized field access).
+            *      - ${amount} is automatically isolated as a parameterized bind variable ($1, $2...) 
+            *        by the database driver, stripping any potential execution capabilities.
+            *
+            * 3. DATA INTEGRITY & ISOLATION:
+            *    Guarantees strict ACID compliance by evaluating stat totals against the exact state 
+            *    of the record when the transaction acquires its write-lock, preventing dirty reads.
+            * =========================================================================================
+            */
+            const updatePayload: Record<string, any> = {
+                updatedAt: new Date(),
+            };
+
+            for (const { stats, amount } of statIncreases) {
+                const column = statColumnMapping[stats];
+                if (column && amount > 0) {
+                    updatePayload[column.name] = sql`${column} + ${amount}`;
+                }
+            }
+
+            // 5. Update rosterEntry and return updated ship
+            const [updatedShip] = await transactionTx
+                .update(rosterEntries)
+                .set(updatePayload)
+                .where(
+                    and(
+                        eq(rosterEntries.userId, userId),
+                        eq(rosterEntries.playerShipId, targetPlayerShipId)
+                    )
+                )
+                .returning();
+
+            return updatedShip;
+        };
+
+        return await db.transaction(executeModernization);
+    }
+
+    public async getModernizationValues(
+        tx: any,
+        userId: number,
+        targetPlayerShipIds: number[]
+    ): Promise<ModernizationStats[]> {
+        // 1. Guard against empty ID array to avoid Drizzle inArray runtime errors
+        if (!targetPlayerShipIds || targetPlayerShipIds.length === 0) {
+            return [];
+        }
+
+        const client = (tx ?? db) as typeof db;
+
+        // 2. Query all valid fodder ships owned by the user in a single batch
+        const fodderShips = await client.query.rosterEntries.findMany({
+            where: (roster, { and, eq, inArray }) =>
+                and(
+                    eq(roster.userId, userId),
+                    inArray(roster.playerShipId, targetPlayerShipIds)
+                ),
+            with: {
+                shipTemplate: {
+                    columns: {
+                        shipType: true
+                    }
+                }
+            },
+        });
+
+        if (fodderShips.length === 0) {
+            return [];
+        }
+        // Map DB records to the pure helper input format
+        return calculateBulkModernization(
+            fodderShips.map((ship) => ({
+                shipType: ship.shipTemplate.shipType,
+                level: ship.level,
+            }))
+        );
+    }
 
 
 }

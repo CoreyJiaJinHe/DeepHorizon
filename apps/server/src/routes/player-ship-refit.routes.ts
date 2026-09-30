@@ -22,7 +22,7 @@ export interface PlayerShipRefitRequest {
 
 // Modernization
 interface PlayerShipModernizationBody extends BaseShipRefitRequest {
-    consumedShipIds: number[];
+    targetPlayerFodderShipIds: number[];
 }
 
 export interface PlayerShipModernizationRequest {
@@ -122,18 +122,19 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                             items: { type: 'integer' }
                         }
                     },
-                    required: ['targetPlayerShipId', 'consumedShipIds']
+                    required: ['targetPlayerShipId', 'targetPlayerFodderShipIds']
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { targetPlayerShipId, consumedShipIds } = request.body;
+            const { targetPlayerShipId, targetPlayerFodderShipIds } = request.body;
 
             try {
-                // Call modernization service logic here when ready
+                const result = await refitService.modernizeShip(userId, targetPlayerShipId, targetPlayerFodderShipIds)
                 return reply.send({
-                    success: true
+                    success: true,
+                    ship: result
                 });
             } catch (err: any) {
                 request.log.error(err);
@@ -167,9 +168,10 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
             const { targetPlayerShipId, consumedShipId } = request.body;
 
             try {
-                // Call limit break service logic here when ready
+                const result = await refitService.processLimitBreak(userId, targetPlayerShipId, consumedShipId)
                 return reply.send({
-                    success: true
+                    success: true,
+                    result: result
                 });
             } catch (err: any) {
                 request.log.error(err);

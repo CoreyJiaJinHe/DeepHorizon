@@ -34,8 +34,13 @@ export const TIME_TIERS: TimeTierConfig[] = createTiers<TimeTierConfig>(
     [
         {
             shipTypes: ['torpedo_boat', 'coastal'],
-            levelMult: 2,
+            levelMult: 5,
             hpMult: 5,
+        },
+        {
+            shipTypes: ['submarine'],
+            levelMult: 5,
+            hpMult: 6,
         },
         {
             shipTypes: [
@@ -59,40 +64,36 @@ export const TIME_TIERS: TimeTierConfig[] = createTiers<TimeTierConfig>(
             levelMult: 5,
             hpMult: 30,
         },
-        {
-            shipTypes: ['submarine'],
-            levelMult: 5,
-            hpMult: 60,
-        },
+        
         {
             shipTypes: ['frigate', 'destroyer', 'destroyer_escort', 'submarine_tender'],
-            levelMult: 5,
-            hpMult: 60,
+            levelMult: 7,
+            hpMult: 25,
         },
         {
             shipTypes: ['light_cruiser'],
-            levelMult: 5,
-            hpMult: 60,
+            levelMult: 8,
+            hpMult: 28,
         },
         {
             shipTypes: ['heavy_cruiser'],
-            levelMult: 5,
-            hpMult: 60,
+            levelMult: 10,
+            hpMult: 30,
         },
         {
             shipTypes: ['battlecruiser', 'light_aircraft_carrier'],
-            levelMult: 10,
+            levelMult: 12,
             hpMult: 30,
         },
         {
             shipTypes: ['battleship', 'aircraft_carrier'],
-            levelMult: 10,
-            hpMult: 30,
+            levelMult: 13,
+            hpMult: 40,
         },
         {
             shipTypes: ['guided_missile_destroyer', 'guided_missile_cruiser'],
-            levelMult: 30,
-            hpMult: 60,
+            levelMult: 15,
+            hpMult: 40,
         },
         {
             shipTypes: ['modern_aircraft_carrier', 'nuclear_submarine'],
@@ -160,15 +161,26 @@ export const COST_TIERS: CostTierConfig[] = createTiers<CostTierConfig>(
                 'battleship',
                 'aircraft_carrier',
                 'light_aircraft_carrier',
-                'guided_missile_destroyer',
             ],
             hpMult: 12,
             levelMult: 8,
         },
+        
         {
-            shipTypes: ['modern_aircraft_carrier', 'guided_missile_cruiser', 'nuclear_submarine'],
+            shipTypes: [
+                'guided_missile_cruiser',
+                'guided_missile_destroyer'
+            ],
             hpMult: 18,
             levelMult: 12,
+        },
+        {
+            shipTypes: [
+                'modern_aircraft_carrier',
+                'nuclear_submarine',
+            ],
+            hpMult: 20,
+            levelMult: 20,
         },
     ],
     'cost'
@@ -258,8 +270,16 @@ export function calculateRepairCosts(
     const hpMult = tier?.hpMult ?? 10;
     const levelMult = tier?.levelMult ?? 0;
 
+    
+    const advancedShipTypes =['modern_aircraft_carrier', 'guided_missile_cruiser', 'nuclear_submarine', 'guided_missile_destroyer'];
     const amount = Math.ceil(missingHP * hpMult + shipLevel * levelMult);
-    return [{ resourceType: 'steel', amount }];
+
+    const rareEarthAmount= Math.ceil((missingHP*hpMult+shipLevel*levelMult)/2);
+    if (advancedShipTypes.includes(shipType as ShipType)) {
+        return [{ resourceType: 'steel', amount }, {resourceType:'fuel', amount}, {resourceType:'rare_earths', amount:rareEarthAmount}];
+    }
+
+    return [{ resourceType: 'steel', amount }, {resourceType:'fuel', amount}];
 }
 
 // ---------------------------------------------------------------------------
@@ -320,8 +340,9 @@ export function printRepairCostTable(): void {
 
         scenarios.forEach(({ name, level, missingHP }) => {
             const costs = calculateRepairCosts(level, missingHP, repType);
-            const steel = costs.find((c) => c.resourceType === 'steel')?.amount ?? 0;
-            row[`${name} Steel`] = `${steel}`;
+            row[name] = costs.map((c) => `${c.amount} ${c.resourceType}`).join(', ') || '0';
+            // const steel = costs.find((c) => c.resourceType === 'steel')?.amount ?? 0;
+            // row[`${name} Steel`] = `${steel}`;
         });
 
         return row;
@@ -335,7 +356,7 @@ export function printRepairTables(): void {
     validateTierAssignments(COST_TIERS, 'COST_TIERS');
 
     printRepairTimeTable();
-    //printRepairCostTable();
+    printRepairCostTable();
 }
 
 // Safe execution check
@@ -348,3 +369,7 @@ const isMainScript = () => {
 if (isMainScript()) {
     printRepairTables();
 }
+
+//To run: npx tsx repairCalculations.ts
+//Run after: cd packages/shared/src/utils
+
