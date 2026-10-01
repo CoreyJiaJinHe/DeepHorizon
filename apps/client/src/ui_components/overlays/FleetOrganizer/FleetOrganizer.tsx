@@ -451,7 +451,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     if (targetSlotOccupant?.playerShipId) {
         disabledShipIds.push(targetSlotOccupant.playerShipId);
     }
-    
+
     // Helper to check if a ship violates the two-way swap rules
     const causesDuplicate = (candidateShip: { playerShipId: number; originalShipCode?: string }, candidateFleet?: any, candidateSlotIndex?: number) => {
         const candidateCode = candidateShip.originalShipCode;
@@ -983,14 +983,14 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
             >
                 {/* Left Stack: Capped at 50% max-width */}
                 <div className={styles.FleetOrganizerShipCardLeft}
-                style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    width: '50%',
-                    maxWidth: '50%',
-                    height: '100%',
-                    flexShrink: 0
-                }}>
+                    style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        width: '50%',
+                        maxWidth: '50%',
+                        height: '100%',
+                        flexShrink: 0
+                    }}>
                     {/* Header Row */}
                     <div
                         className={styles.FleetOrganizerShipCardHeaderRow}
@@ -1073,34 +1073,78 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                         style={{
                             width: '100%',
                             flex: 1,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
+                            position: 'relative',
                             borderRadius: '6px',
                             overflow: 'hidden',
-                            backgroundColor: 'rgba(203, 213, 225, 0.3)'
+                            backgroundColor: 'rgba(15, 23, 42, 0.6)',
+                            border: '1px solid rgba(255, 255, 255, 0.1)',
+                            boxSizing: 'border-box',
                         }}
                     >
-                        {shipData.imageUrl && !imageError ? (
-                            <img
-                                src={shipData.imageUrl}
-                                alt="Ship"
-                                onError={() => setImageError(true)}
-                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                            />
-                        ) : null}
+                        {shipData?.imageUrl && !imageError ? (
+                            <>
+                                <img
+                                    key={shipData.imageUrl}
+                                    src={shipData.imageUrl}
+                                    alt={shipData.name ?? 'Ship'}
+                                    onError={() => setImageError(true)}
+                                    style={{
+                                        position: 'absolute',
+                                        top: 0,
+                                        left: 0,
+                                        width: '100%',
+                                        height: '100%',
+                                        objectFit: 'cover',
+                                        objectPosition: 'top center',
+                                    }}
+                                />
+                                {/* Bottom Gradient Overlay */}
+                                <div
+                                    style={{
+                                        position: 'absolute',
+                                        bottom: 0,
+                                        left: 0,
+                                        right: 0,
+                                        height: '35%',
+                                        background: 'linear-gradient(to top, rgba(15, 23, 42, 0.85) 0%, transparent 100%)',
+                                        pointerEvents: 'none',
+                                    }}
+                                />
+                            </>
+                        ) : (
+                            /* Full-Bleed Fallback Placeholder (Replaces 'null') */
+                            <div
+                                style={{
+                                    position: 'absolute',
+                                    top: 0,
+                                    left: 0,
+                                    width: '100%',
+                                    height: '100%',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px)',
+                                    backgroundSize: '12px 12px',
+                                    color: '#64748b',
+                                }}
+                            >
+                                <span style={{ fontSize: '0.75rem', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                    No Art
+                                </span>
+                            </div>
+                        )}
                     </div>
                 </div>
 
                 {/* Right Stack: Action Buttons */}
                 <div className={styles.FleetOrganizerShipCardRight}
-                style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'flex-end',
-                    flex: 1,
-                    minWidth: '0'
-                }}>
+                    style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'flex-end',
+                        flex: 1,
+                        minWidth: '0'
+                    }}>
                     <div className={styles.FleetOrganizerShipCardSimpleStats} style={{
                         display: 'grid',
                         gridTemplateColumns: 'repeat(2, 1fr)',

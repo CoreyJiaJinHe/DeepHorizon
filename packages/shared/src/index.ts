@@ -11,3 +11,5 @@ export * from './types/gameplay'
 
 export * from './utils/useEffectiveStats'
 export * from './utils/determineHpCap'
+export * from './utils/modernizationCalculations'
+export * from './utils/repairCalculations'

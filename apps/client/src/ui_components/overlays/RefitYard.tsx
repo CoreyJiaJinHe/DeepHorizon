@@ -519,11 +519,15 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                                                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                                                     />
                                                 ) : (
+                                                    /* Fallback styled with the radial grid pattern */
                                                     <div style={{
                                                         display: 'flex',
                                                         alignItems: 'center',
                                                         justifyContent: 'center',
                                                         height: '100%',
+                                                        backgroundColor: 'rgba(15, 23, 42, 0.6)',
+                                                        backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px)',
+                                                        backgroundSize: '16px 16px',
                                                         color: 'var(--color-text)',
                                                         fontSize: '0.875rem',
                                                     }}>
