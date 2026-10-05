@@ -1,4 +1,4 @@
-import { isAircraftEquipment, SHIP_STAT_MATRIX, type BaseStatKey, type PlayerRosterEntry, } from '@deephorizon/shared'
+import { isAircraftEquipment, SHIP_STAT_MATRIX, type BaseStatKey, type PlayerRoster, type PlayerRosterEntry, } from '@deephorizon/shared'
 import { useEffectiveShipStats } from '../../../hooks/useEffectiveShipStats.tsx';
 import { HealthBar } from '../components/HealthBarComponent.tsx';
 import { getStatIcon } from '../components/IconMatrix.ts';
@@ -8,6 +8,8 @@ import { HTML5Backend } from 'react-dnd-html5-backend';
 import { DraggableEquipmentSlot } from '../components/DraggableEquipmentSlot.tsx';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ShipRosterTable } from '../components/ShipRosterTable.tsx';
+import { ModalBackdrop } from '../components/ModalBackdrop.tsx';
 
 interface RefitShipInfoPanelProps {
     shipData: PlayerRosterEntry | null,
@@ -18,8 +20,8 @@ interface RefitShipInfoPanelProps {
     onOpenPlaneAllocationModal?: () => void;
     onUnequipSlotCallback: (slotIndex: number) => void;
     onUnequipAllCallback: () => void;
-    onModernizeCallback?: ()=> void;
-    onLimitBreakCallback?: ()=> void;
+    onModernizeCallback?: () => void;
+    onLimitBreakCallback?: () => void;
 }
 
 export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
@@ -363,6 +365,7 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                     >
                         {/* Modernize Button - Always Selectable */}
                         <button
+                            onClick={(onModernizeCallback)}
                             style={{
                                 flex: 1,
                                 padding: '10px 16px',
@@ -376,7 +379,8 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                 boxShadow: '0 2px 6px rgba(0, 0, 0, 0.3)',
                                 transition: 'all 0.15s ease-in-out',
                                 textTransform: 'uppercase',
-                                letterSpacing: '0.5px'
+                                letterSpacing: '0.5px',
+
                             }}
                         >
                             Modernize
@@ -642,15 +646,20 @@ export const FodderShipCard: React.FC<FodderShipCardProps> = ({
         </div>
     );
 };
+
 export interface ModernizeShipInfoPanelProps {
+    shipRoster: PlayerRoster;
     shipData: PlayerRosterEntry | null;
-    onEmptySelectionSlotClick: (slotIndex: number) => void;
+    isSubmitting?: boolean;
+    closeModal: any;
     onSuccess?: () => void;
 }
 
 export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
+    shipRoster,
     shipData,
-    onEmptySelectionSlotClick,
+    isSubmitting: isExternalUpdating,
+    closeModal,
     onSuccess,
 }) => {
     console.log("This is ModernizeShipInfoPanel:", shipData);
@@ -662,6 +671,7 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
         shipData ? [shipData] : []
     );
     const [hoveredSlotIndex, setHoveredSlotIndex] = useState<number | null>(null);
+    const [isShipSelectionPanelOpen, setIsShipSelectionPanelOpen] = useState<boolean>(false);
     const [isLuckIncreaseMode, setIsLuckIncreaseMode] = useState(false);
 
     const { effectiveStats, effectiveSpeed, effectiveRange } = useEffectiveShipStats(shipData);
@@ -713,6 +723,7 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
     }, [shipData, effectiveStats, selectedFodder, isLuckIncreaseMode]);
 
     // Co-located API route call
+    //TODO: Actually make this right. This calls a fake route right now with an invalid payload structure
     const modernizeMutation = useMutation({
         mutationFn: async (unequipFirst: boolean) => {
             if (!shipData) return;
@@ -773,13 +784,76 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
         setSelectedFodder((prev) => prev.filter((_, idx) => idx !== indexToRemove));
     };
 
+    const handleAddFodder = (shipToAdd: PlayerRosterEntry) => {
+        setSelectedFodder((prev) => {
+            // Stop if maximum 5 slots are already filled
+            if (prev.length >= 5) return prev;
+
+            // Optional: Prevent adding the exact same ship instance twice
+            if (prev.some((ship) => ship.playerShipId === shipToAdd.playerShipId)) {
+                return prev;
+            }
+
+            return [...prev, shipToAdd];
+        });
+
+        setIsShipSelectionPanelOpen(false)
+    };
+    // Compute disabled ship IDs for the selection panel/roster table
+    const disabledShipIds = useMemo(() => {
+        if (!shipRoster) return [];
+
+        const selectedFodderIds = new Set<number>(
+            selectedFodder.map((ship) => ship.playerShipId)
+        );
+
+        return shipRoster
+            .filter((ship) => {
+                // Rule 1: The ship being modernized cannot feed into itself
+                const isTargetShip = shipData ? ship.playerShipId === shipData.playerShipId : false;
+                
+                // Rule 2: Locked ships
+                const isLocked = ship.isLocked;
+                
+                // Rule 3: Ships assigned to a fleet
+                const isAssigned = ship.assignedFleetNumber !== undefined && ship.assignedFleetNumber !== null;
+                
+                // Rule 4: Ships already added to fodder slots
+                const isAlreadySelected = selectedFodderIds.has(ship.playerShipId);
+                // Rule 5: Luck Mode restriction - disable non-duplicate ships
+                const isNonDuplicateInLuckMode = isLuckIncreaseMode && shipData
+                    ? ship.originalShipCode !== shipData.originalShipCode
+                    : false;
+                return isTargetShip || isLocked || isAssigned || isAlreadySelected || isNonDuplicateInLuckMode;
+            })
+            .map((ship) => ship.playerShipId);
+    }, [shipRoster, shipData, selectedFodder, isLuckIncreaseMode]);
+
+    const handleLuckModeToggle = (enableLuckMode: boolean) => {
+    setIsLuckIncreaseMode(enableLuckMode);
+
+    // When enabling Luck Mode, automatically strip out non-duplicate ships from selectedFodder
+    if (enableLuckMode && shipData) {
+        setSelectedFodder((prev) =>
+            prev.filter((ship) => ship.originalShipCode === shipData.originalShipCode)
+        );
+    }
+};
+
     const areAllDuplicates = selectedFodder.length > 0 && selectedFodder.every(
         (fodder) => fodder.originalShipCode === shipData.originalShipCode || fodder.name === shipData.name
     );
 
-    const isUpdating = modernizeMutation.isPending;
+    const isUpdating = modernizeMutation.isPending || Boolean(isExternalUpdating);
 
     return (
+        <ModalBackdrop
+                    onClose={closeModal}
+                    // Central source of truth: dismissal is blocked while submitting form.
+                    dismissible={!isUpdating}
+                    // Standardizing backdrop appearance via base refit context style tokens.
+                    style={{ zIndex: 1000 }} // Refit context z-index token override.
+        >
         <div
             style={{
                 zIndex: '1001',
@@ -797,6 +871,9 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                 gap: '24px',
                 borderLeft: '1px solid #334155',
                 boxShadow: '-8px 0 24px rgba(0, 0, 0, 0.5)',
+                opacity: isUpdating ? 0.6 : 1,
+                pointerEvents: isUpdating ? 'none' : 'auto',
+                transition: 'opacity 0.2s ease',
             }}
         >
             {/* ========================================================================= */}
@@ -815,7 +892,6 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                     boxSizing: 'border-box',
                 }}
             >
-                {/* Sub-column 1: Full-Height Image Container with Bottom Overlay */}
                 {/* Sub-column 1: Full-Height Image Container with Bottom Overlay */}
                 <div
                     style={{
@@ -1152,14 +1228,15 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                     </span>
                     {selectedFodder.length > 0 && (
                         <button
-                            onClick={() => setSelectedFodder([])}
+                            onClick={() => !isUpdating && setSelectedFodder([])}
                             style={{
                                 background: 'transparent',
                                 border: 'none',
-                                color: '#ef4444',
+                                color: isUpdating ? '#64748b' : '#ef4444',
                                 fontSize: '0.8rem',
-                                cursor: 'pointer',
+                                cursor: isUpdating ? 'not-allowed' : 'pointer',
                                 textDecoration: 'underline',
+                                opacity: isUpdating ? 0.5 : 1,
                             }}
                         >
                             Clear All
@@ -1193,45 +1270,68 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                                 }}
                             >
                                 {fodderShip ? (
-                                    <>
-                                        <FodderShipCard shipData={fodderShip} isSelected={false} />
+                                    <div
+                                        onClick={() => !isUpdating && handleRemoveFodder(index)}
+                                        style={{
+                                            position: 'relative',
+                                            width: '100%',
+                                            height: '100%',
+                                            cursor: isUpdating ? 'not-allowed' : 'pointer',
+                                        }}
+                                    >
+                                        <FodderShipCard
+                                            shipData={fodderShip}
+                                            isSelected={false}
+                                            onClick={() => !isUpdating && handleRemoveFodder(index)}
+                                        />
 
+
+                                        {/* Centered Hover Overlay with REMOVE Button */}
                                         {hoveredSlotIndex === index && (
-                                            <button
-                                                onClick={() => handleRemoveFodder(index)}
+                                            <div
                                                 style={{
                                                     position: 'absolute',
-                                                    top: '6px',
-                                                    right: '6px',
-                                                    width: '24px',
-                                                    height: '24px',
-                                                    borderRadius: '50%',
-                                                    backgroundColor: 'rgba(239, 68, 68, 0.9)',
-                                                    color: '#ffffff',
-                                                    border: 'none',
+                                                    top: 0,
+                                                    left: 0,
+                                                    width: '100%',
+                                                    height: '100%',
+                                                    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                                                    borderRadius: '8px',
                                                     display: 'flex',
                                                     alignItems: 'center',
                                                     justifyContent: 'center',
-                                                    cursor: 'pointer',
-                                                    fontSize: '0.85rem',
-                                                    fontWeight: 'bold',
-                                                    boxShadow: '0 2px 4px rgba(0,0,0,0.4)',
                                                     zIndex: 5,
+                                                    transition: 'all 0.15s ease',
                                                 }}
-                                                title="Remove Ship"
                                             >
-                                                ✕
-                                            </button>
+                                                <button
+                                                    style={{
+                                                        backgroundColor: '#ef4444',
+                                                        color: '#ffffff',
+                                                        border: 'none',
+                                                        borderRadius: '6px',
+                                                        padding: '6px 18px',
+                                                        fontSize: '0.8rem',
+                                                        fontWeight: '700',
+                                                        letterSpacing: '0.05em',
+                                                        textTransform: 'uppercase',
+                                                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.4)',
+                                                        pointerEvents: 'none', // Allows clicks to pass through to the parent container
+                                                    }}
+                                                >
+                                                    REMOVE
+                                                </button>
+                                            </div>
                                         )}
-                                    </>
+                                    </div>
                                 ) : (
                                     <div
-                                        onClick={() => onEmptySelectionSlotClick(index)}
+                                        onClick={() => !isUpdating && setIsShipSelectionPanelOpen(true)}
                                         style={{
                                             width: '100%',
                                             height: '100%',
                                             boxSizing: 'border-box',
-                                            border: '2px dashed rgba(255, 255, 255, 0.2)',
+                                            border: '1px dashed rgba(255, 255, 255, 0.2)',
                                             borderRadius: '8px',
                                             display: 'flex',
                                             alignItems: 'center',
@@ -1239,8 +1339,9 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                                             gap: '8px',
                                             backgroundColor: 'rgba(30, 41, 59, 0.3)',
                                             color: '#94a3b8',
-                                            cursor: 'pointer',
                                             transition: 'all 0.15s ease',
+                                            cursor: isUpdating ? 'not-allowed' : 'pointer',
+                                            opacity: isUpdating ? 0.6 : 1,
                                         }}
                                         onMouseEnter={(e) => {
                                             e.currentTarget.style.borderColor = 'rgba(96, 165, 250, 0.6)';
@@ -1283,13 +1384,13 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                             border: '1px solid rgba(255, 255, 255, 0.1)',
                         }}
                     >
-                        <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', width: '250px' }}>
                             <span style={{ fontSize: '0.85rem', fontWeight: '600', color: '#f1f5f9' }}>
                                 Luck Modernization Mode
                             </span>
                             <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
                                 {areAllDuplicates
-                                    ? 'Duplicate ships detected - Luck upgrade eligible'
+                                    ? 'Luck upgrade eligible'
                                     : 'Requires duplicate ship selections'}
                             </span>
                         </div>
@@ -1301,9 +1402,9 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                             <input
                                 type="checkbox"
                                 checked={isLuckIncreaseMode}
-                                disabled={!areAllDuplicates && selectedFodder.length > 0}
-                                onChange={(e) => setIsLuckIncreaseMode(e.target.checked)}
-                                style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+                                disabled={isUpdating}
+                                onChange={(e) => handleLuckModeToggle(e.target.checked)}
+                                style={{ cursor: isUpdating ? 'not-allowed' : 'pointer', width: '16px', height: '16px' }}
                             />
                         </label>
                     </div>
@@ -1365,6 +1466,66 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                     </div>
                 </div>
             </div>
+            <div
+                className="closable-overlay"
+                onClick={() => {
+                    if (!isUpdating) setIsShipSelectionPanelOpen(false);
+                }} // Optional: click backdrop to close
+                style={{
+                    position: 'fixed',
+                    inset: '0',
+                    width: '100%',
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 1000,
+                    margin: 0,
+                    padding: 0,
+                    boxSizing: 'border-box',
+                    // Smoothly fade backdrop in/out alongside the panel
+                    opacity: isShipSelectionPanelOpen ? 1 : 0,
+                    pointerEvents: isShipSelectionPanelOpen && !isUpdating ? 'auto' : 'none',
+                    transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+                }}
+            >
+                <div
+                    onClick={(e) => e.stopPropagation()} // Prevent backdrop click from closing when clicking inside panel
+                    style={{
+                        position: 'fixed',
+                        top: '0',
+                        bottom: '0',
+                        right: '0',
+                        width: 'max-content' /* Increased canvas size width */,
+                        boxSizing: 'border-box',
+
+                        background: 'var(--bg-overlay)',
+                        borderLeft: '1px solid var(--border-color)',
+                        boxShadow: '-10px 0 40px rgba(0, 0, 0, 0.35)',
+
+                        /* Slide out transition mechanics requiring the panel to stay mounted */
+                        transform: isShipSelectionPanelOpen ? 'translateX(0)' : 'translateX(100%)',
+                        transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+                        zIndex: '1000',
+                    }}
+                >
+                    <ShipRosterTable
+                        roster={shipRoster}
+                        onShipClick={(ship) => {
+                            if (!isUpdating) handleAddFodder(ship);
+                        }}
+                        ignoreLock={false}
+                        disabledShipIds={disabledShipIds}
+                    // roster: PlayerRoster;
+                    // onShipClick: (ship: PlayerRosterEntry) => void;
+                    // enableSelection?: boolean;
+                    // selectedShipIds?: number[];
+                    // ignoreLock?: boolean;
+                    // disabledShipIds?: number[];
+                    />
+                </div>
+            </div>
         </div>
+        </ModalBackdrop>
     );
 };

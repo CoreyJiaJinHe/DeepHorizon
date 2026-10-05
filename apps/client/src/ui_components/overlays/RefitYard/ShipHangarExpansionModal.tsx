@@ -2,17 +2,18 @@
 import { getHangarExpansionRule, type PlayerRosterEntry } from '@deephorizon/shared'; // Adjust path as needed
 import { useMemo } from 'react';
 import { useGameInventoryData } from '../../../context/InventoryDataContext';
+import { ModalBackdrop } from '../components/ModalBackdrop';
 
 interface ShipHangarExpansionModalProps {
     shipData: PlayerRosterEntry,
     isSubmitting?: boolean,
-    onClose: any,
+    closeModal: any,
     onSave: () => void;
 }
 export const ShipHangarExpansionModal: React.FC<ShipHangarExpansionModalProps> = ({
     shipData,
     isSubmitting,
-    onClose,
+    closeModal,
     onSave
 }) => {
     const { resources, inventory } = useGameInventoryData();
@@ -33,40 +34,35 @@ export const ShipHangarExpansionModal: React.FC<ShipHangarExpansionModalProps> =
     };
 
     const hasEnoughResources = useMemo(() => {
-    if (!expansionRule) return false;
+        if (!expansionRule) return false;
 
-    return Object.entries(expansionRule.costs).every(([resource, amount]) => {
-        const currentAmount = getAvailableAmount(resource);
-        return currentAmount >= (amount ?? 0);
-    });
-}, [expansionRule, resources, inventory]);
-
+        return Object.entries(expansionRule.costs).every(([resource, amount]) => {
+            const currentAmount = getAvailableAmount(resource);
+            return currentAmount >= (amount ?? 0);
+        });
+    }, [expansionRule, resources, inventory]);
 
     return (
-        <div className={'styles.ShipHangarExpansionModalOverlay'}
-        style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 2000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgba(0, 0, 0, 0.6)',
-            backdropFilter: 'blur(4px)',
-        }}>
+        <ModalBackdrop
+            onClose={closeModal}
+            // Central source of truth: dismissal is blocked while submitting form.
+            dismissible={!isSubmitting}
+            // Standardizing backdrop appearance via base refit context style tokens.
+            style={{ zIndex: 1000 }} // Refit context z-index token override.
+        >
             <div className={'styles.ShipHangarExpansionModalContainer'}
-            style={{
-                width: '400px',
-                backgroundColor: 'var(--bg-overlay, #1e293b)',
-                border: '1px solid rgba(255, 255, 255, 0.15)',
-                borderRadius: '8px',
-                padding: '20px',
-                color: 'var(--color-text, #f8fafc)',
-                boxShadow: '0 10px 25px rgba(0, 0, 0, 0.5)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-            }}>
+                style={{
+                    width: '400px',
+                    backgroundColor: 'var(--bg-overlay, #1e293b)',
+                    border: '1px solid rgba(255, 255, 255, 0.15)',
+                    borderRadius: '8px',
+                    padding: '20px',
+                    color: 'var(--color-text, #f8fafc)',
+                    boxShadow: '0 10px 25px rgba(0, 0, 0, 0.5)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '16px',
+                }}>
                 <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Hangar Expansion</h3>
 
                 {!expansionRule ? (
@@ -116,7 +112,7 @@ export const ShipHangarExpansionModal: React.FC<ShipHangarExpansionModalProps> =
                 {/* Actions */}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '8px' }}>
                     <button
-                        onClick={onClose}
+                        onClick={closeModal}
                         style={{
                             padding: '6px 14px',
                             borderRadius: '4px',
@@ -144,15 +140,15 @@ export const ShipHangarExpansionModal: React.FC<ShipHangarExpansionModalProps> =
                             }}
                         >
                             {/* CHANGE THIS CONDITIONAL TEXT: */}
-                            {isSubmitting 
-                                ? 'Expanding...' 
-                                : !hasEnoughResources 
-                                ? 'Insufficient Resources' 
-                                : 'Confirm Expansion'}
+                            {isSubmitting
+                                ? 'Expanding...'
+                                : !hasEnoughResources
+                                    ? 'Insufficient Resources'
+                                    : 'Confirm Expansion'}
                         </button>
                     )}
                 </div>
             </div>
-        </div>
+        </ModalBackdrop>
     );
 };

@@ -5,15 +5,18 @@ import { filterAndSortEquipmentRoster } from "../../../hooks/useEquipmentRoster"
 import { usePagination } from "../../../hooks/useTablePagination";
 import { PadlockIcon, PadlockUnlockedIcon } from "../components/PadlockIcon";
 import { type FilterTag, EquipmentFilterSelect } from "../EquipmentFilterSelect";
+import { ModalBackdrop } from "../components/ModalBackdrop";
 
 interface EquipmentRosterProps {
     playerEquipmentRoster: RosterEquipment[];
     allowedEquipmentTypes?: string[];
+    isSubmitting?: boolean,
+    closeModal: any,
     SwapFunctionCallback: (equipment: RosterEquipment) => void;
     handleEquipmentLockCallback: (equipmentId: number)=> void;
 }
 
-export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEquipmentRoster, allowedEquipmentTypes, SwapFunctionCallback, handleEquipmentLockCallback }) => {
+export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEquipmentRoster, allowedEquipmentTypes, isSubmitting, closeModal, SwapFunctionCallback, handleEquipmentLockCallback }) => {
 
     const [activeFilter, setActiveFilter] = useState<FilterTag>('compatible');
     const [seeEquippedItems, setSeeEquippedItems] = useState<boolean>(false)
@@ -47,7 +50,14 @@ export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEqu
 
     const COLUMN_WIDTHS = ['250px', '70px', '90px', '200px', '200px', '36px'];
     return (
-        <>
+        <ModalBackdrop
+                    onClose={closeModal}
+                    // Central source of truth: dismissal is blocked while submitting form.
+                    dismissible={!isSubmitting}
+                    // Standardizing backdrop appearance via base refit context style tokens.
+                    style={{ zIndex: 1000 }} // Refit context z-index token override.
+                >
+
             <div className={'EquipmentRosterPanelContainer'}
                 ref={containerRef}
                 onWheel={handleWheelPagination}
@@ -132,7 +142,7 @@ export const EquipmentRosterPanel: React.FC<EquipmentRosterProps> = ({ playerEqu
                     </table>
                 </div>
             </div>
-        </>
+        </ModalBackdrop>
     )
 }
 

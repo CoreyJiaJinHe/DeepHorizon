@@ -1,11 +1,11 @@
 import React, { useState, useMemo, } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { FleetConfig,PlayerRoster, PlayerRosterEntry, RosterEquipment } from '@deephorizon/shared';
+import type { FleetConfig, PlayerRoster, PlayerRosterEntry, RosterEquipment } from '@deephorizon/shared';
 import { HorizontalFleetSelectorWheel } from './components/HorizontalFleetSelectorWheel';
 import { fetchPlayerEquipmentRoster, } from '../../hooks/useEquipmentRoster.ts';
 
 import { EquipmentRosterPanel } from './RefitYard/EquipmentRosterPanel.tsx';
-import { RefitShipInfoPanel } from './RefitYard/RefitShipInfoPanel.tsx';
+import { ModernizeShipInfoPanel, RefitShipInfoPanel } from './RefitYard/RefitShipInfoPanel.tsx';
 import { ShipHangarExpansionModal } from './RefitYard/ShipHangarExpansionModal.tsx';
 import { ShipPlaneAllocationModal } from './RefitYard/ShipPlaneAllocationModal.tsx';
 import { useGameInventoryData } from '../../context/InventoryDataContext.tsx';
@@ -23,6 +23,7 @@ export interface PlayerShipEquipmentRefitRequest {
     targetSlotIndex?: number | null;
     isStripShip?: boolean;
 }
+type ActivePanel = 'equipment' | 'hangar' | 'planes' | 'modernize' | null;
 
 export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
     const queryClient = useQueryClient();
@@ -39,13 +40,19 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
     // --- Local UI State ---
     const [currentFleetIndex, setCurrentFleetIndex] = useState<number>(0);
     const [currentSlotIndex, setCurrentSlotIndex] = useState<number>(0);
-    const [activeOverlayEquipment, setActiveOverlayEquipment] = useState<boolean>(false);
-    const [isHangarModalOpen, setIsHangarModalOpen] = useState<boolean>(false);
-    const [isPlaneAllocationModalOpen, setIsPlaneAllocationModalOpen] = useState<boolean>(false)
+    // const [activeOverlayEquipment, setActiveOverlayEquipment] = useState<boolean>(false);
+
+    const [activePanel, setActivePanel] = useState<ActivePanel>(null);
+    const closeActivePanel = () => setActivePanel(null);
+
+    // const [isHangarModalOpen, setIsHangarModalOpen] = useState<boolean>(false);
+    // const [isPlaneAllocationModalOpen, setIsPlaneAllocationModalOpen] = useState<boolean>(false)
+    // const [isModernizationModalOpen, setIsModernizationModalOpen] = useState<boolean>(false)
 
     const infoPanelEquipmentSlotCallback = (slotIndex: number) => {
         setCurrentSlotIndex(slotIndex);
-        setActiveOverlayEquipment(true);
+        // setActiveOverlayEquipment(true);
+        setActivePanel('equipment');
     };
 
     // Fetch Fleets and Player Roster Data via TanStack Query
@@ -190,7 +197,6 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
             return response.json();
         },
         onSuccess: async () => {
-            setActiveOverlayEquipment(false);
 
             // Await query invalidation so refitMutation.isPending remains true until fresh data arrives
             await Promise.all([
@@ -201,6 +207,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                     queryKey: ['playerEquipmentRoster'],
                 }),
             ]);
+            closeActivePanel();
         },
         onError: (error) => {
             console.error('Failed to perform refit action:', error);
@@ -237,8 +244,8 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
         });
     };
 
-    
-    const handleUnequipAll=()=>{
+
+    const handleUnequipAll = () => {
         if (!activeOverlayShip) return;
         console.log("Attempting unequip all")
         refitMutation.mutate({
@@ -260,7 +267,8 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
     const handleSelectFleet = (fleetNum: number) => {
         const newFleetIndex = fleetNum - 1;
         setCurrentFleetIndex(newFleetIndex);
-        setActiveOverlayEquipment(false);
+        // setActiveOverlayEquipment(false);
+        setActivePanel(null);
 
         const targetFleet = fleets[newFleetIndex];
         const targetRawSlots = targetFleet?.slots || [];
@@ -281,14 +289,6 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
         }
 
         setActiveShipId(firstShipId);
-    };
-
-    // Click handler to dismiss panels step-by-step
-    const handleDismissRightPanels = (e: React.MouseEvent<HTMLDivElement>) => {
-        e.stopPropagation();
-        if (activeOverlayEquipment) {
-            setActiveOverlayEquipment(false);
-        }
     };
 
     const hangarExpansionMutation = useMutation({
@@ -312,20 +312,19 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
             // Re-fetch resources & inventory in your global context
             fetchResources();
             fetchInventory();
-            
+
             // Await query invalidation so refitMutation.isPending remains true until fresh data arrives
             await Promise.all([
                 queryClient.invalidateQueries({
                     queryKey: ['playerFleetsData'],
                 })
             ]);
-            setIsHangarModalOpen(false)
+            closeActivePanel();
         },
         onError: (error) => {
             console.error('Failed to expand ship hangar:', error);
         },
     });
-    const { isPending: isExpandingHangar } = hangarExpansionMutation;
 
     const handleHangarModification = () => {
         if (!activeOverlayShip || currentSlotIndex === null) return;
@@ -358,7 +357,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                     queryKey: ['playerFleetsData'],
                 })
             ]);
-            setIsPlaneAllocationModalOpen(false)
+            closeActivePanel();
         },
         onError: (error) => {
             console.error('Failed to reallocate aircraft on ship:', error);
@@ -418,17 +417,20 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
 
 
 
-    const isActionPending = false; //modifyShipMutation.isPending
-    //     modifyFleetMutation.isPending || clearFleetMutation.isPending || renameFleetMutation.isPending;
+    // --- Combined Pending States ---
+    const isAnyMutationPending =
+        refitMutation.isPending ||
+        hangarExpansionMutation.isPending ||
+        aircraftAllocationMutation.isPending ||
+        equipmentLockMutation.isPending;
 
-    const isRefitUpdating = refitMutation.isPending || isFleetsFetching || isExpandingHangar;
+    const isRefitUpdating = isAnyMutationPending || isFleetsFetching;
 
     if (isFleetsLoading) {
         return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Fleets...</div>;
     }
 
     return (
-        <>
             <div style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -438,8 +440,8 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                 minHeight: 0,
                 overflow: 'hidden',
                 boxSizing: 'border-box',
-                opacity: isActionPending ? 0.7 : 1,
-                pointerEvents: isActionPending ? 'none' : 'auto',
+                opacity: isAnyMutationPending ? 0.7 : 1,
+                pointerEvents: isAnyMutationPending ? 'none' : 'auto',
                 transition: 'opacity 0.2s ease',
             }}>
                 {/* Main content grid split */}
@@ -558,16 +560,18 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                     </div>
 
                     {/* Outside-Click Dismissal Backdrop */}
-                    {activeOverlayEquipment && (
+                    {/* //TODO: FIX THIS */}
+                    {activePanel !==null && (
                         <div className={'RefitYardDismissalBackdrop'}
-                            onClick={handleDismissRightPanels}
+                            onClick={closeActivePanel}
                             style={{
                                 position: 'absolute',
                                 inset: 0,
                                 zIndex: 5,
                             }}
                         />
-                    )}
+                    )
+                    }
 
                     {/* Right Column: Stacked Overlay Panels */}
                     <div style={{
@@ -592,13 +596,14 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                                 isUpdating={isRefitUpdating}
                                 onUnequipSlotCallback={handleUnequipSlot}
                                 onUnequipAllCallback={handleUnequipAll}
-                                onOpenPlaneAllocationModal={() => setIsPlaneAllocationModalOpen(true)}
-                                onOpenHangarExpansionModal={() => setIsHangarModalOpen(true)}
+                                onOpenPlaneAllocationModal={() => setActivePanel('planes')}
+                                onOpenHangarExpansionModal={() => setActivePanel('hangar')}
+                                onModernizeCallback={() => setActivePanel('modernize')}
                             />
                         </div>
 
                         {/* Top Layer: Equipment Roster (Only accessible when RefitShipInfoPanel is active) */}
-                        {activeOverlayShip != null && activeOverlayEquipment && (
+                        {activeOverlayShip != null && activePanel === 'equipment' && (
                             <div style={{
                                 position: 'absolute',
                                 inset: 0,
@@ -607,6 +612,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                             }}>
                                 <EquipmentRosterPanel
                                     playerEquipmentRoster={playerEquipmentRoster}
+                                    closeModal={closeActivePanel}
                                     allowedEquipmentTypes={activeOverlayShip.allowedEquipmentTypes}
                                     SwapFunctionCallback={handleEquipmentChange}
                                     handleEquipmentLockCallback={handleEquipmentLockCallback}
@@ -614,30 +620,35 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                             </div>
                         )}
                     </div>
-                    {activeOverlayShip != null && isHangarModalOpen && (
-                        <div>
-                            <ShipHangarExpansionModal
-                                shipData={activeOverlayShip}
-                                isSubmitting={isExpandingHangar}
-                                onClose={() => setIsHangarModalOpen(false)}
-                                onSave={handleHangarModification}
-                            />
-                        </div>
-                    )
-                    }
-                    {activeOverlayShip != null && isPlaneAllocationModalOpen && (
-                        <div>
-                            <ShipPlaneAllocationModal
-                                shipData={activeOverlayShip}
-                                onClose={() => setIsPlaneAllocationModalOpen(false)}
-                                onSave={handleAircraftAllocation}
-                            />
-                        </div>
-                    )
-                    }
+                    {/* Modal Layer */}
+                    {activeOverlayShip != null && activePanel === 'hangar' && (
+                        <ShipHangarExpansionModal
+                            shipData={activeOverlayShip}
+                            isSubmitting={hangarExpansionMutation.isPending}
+                            closeModal={closeActivePanel}
+                            onSave={handleHangarModification}
+                        />
+                    )}
+
+                    {activeOverlayShip != null && activePanel === 'planes' && (
+                        <ShipPlaneAllocationModal
+                            shipData={activeOverlayShip}
+                            isSubmitting={aircraftAllocationMutation.isPending}
+                            closeModal={closeActivePanel}
+                            onSave={handleAircraftAllocation}
+                        />
+                    )}
+
+                    {activeOverlayShip != null && activePanel === 'modernize' && (
+                        <ModernizeShipInfoPanel
+                            shipRoster={playerRoster}
+                            shipData={activeOverlayShip}
+                            closeModal={closeActivePanel}
+                            isSubmitting={isAnyMutationPending}
+                        />
+                    )}
                 </div>
             </div>
-        </>
     );
 };
 

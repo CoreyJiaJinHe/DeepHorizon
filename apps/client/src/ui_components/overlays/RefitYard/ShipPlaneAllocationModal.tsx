@@ -1,17 +1,18 @@
 import  { type PlayerRosterEntry, isAircraftEquipment } from "@deephorizon/shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ModalBackdrop } from "../components/ModalBackdrop";
 
 interface ShipPlaneAllocationModalProps {
     shipData: PlayerRosterEntry,
     isSubmitting?: boolean,
-    onClose: any,
+    closeModal: any,
     onSave: (updatedAllocations: Record<number, number>) => void;
 }
 
 export const ShipPlaneAllocationModal: React.FC<ShipPlaneAllocationModalProps> = ({
     shipData,
     isSubmitting,
-    onClose,
+    closeModal,
     onSave,
 }) => {
     // Single source of truth for total available aircraft capacity
@@ -133,16 +134,13 @@ export const ShipPlaneAllocationModal: React.FC<ShipPlaneAllocationModalProps> =
     };
 
     return (
-        <div style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 2000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgba(0, 0, 0, 0.65)',
-            backdropFilter: 'blur(4px)',
-        }}>
+        <ModalBackdrop
+            onClose={closeModal}
+            // Central source of truth: dismissal is blocked while submitting form.
+            dismissible={!isSubmitting}
+            // Standardizing backdrop appearance via base refit context style tokens.
+            style={{ zIndex: 1000 }} // Refit context z-index token override.
+        >
             <div style={{
                 width: '480px',
                 backgroundColor: 'var(--bg-overlay, #1e293b)',
@@ -279,7 +277,7 @@ export const ShipPlaneAllocationModal: React.FC<ShipPlaneAllocationModalProps> =
                 {/* Modal Footer Controls */}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '8px' }}>
                     <button
-                        onClick={onClose}
+                        onClick={closeModal}
                         style={{
                             padding: '6px 14px',
                             borderRadius: '4px',
@@ -309,6 +307,6 @@ export const ShipPlaneAllocationModal: React.FC<ShipPlaneAllocationModalProps> =
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalBackdrop>
     );
 };
