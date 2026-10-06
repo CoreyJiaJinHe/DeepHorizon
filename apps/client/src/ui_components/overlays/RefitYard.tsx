@@ -641,6 +641,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
 
                     {activeOverlayShip != null && activePanel === 'modernize' && (
                         <ModernizeShipInfoPanel
+                            apiUrl={apiUrl}
                             shipRoster={playerRoster}
                             shipData={activeOverlayShip}
                             closeModal={closeActivePanel}

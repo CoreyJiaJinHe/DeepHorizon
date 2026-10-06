@@ -23,6 +23,8 @@ export interface PlayerShipRefitRequest {
 // Modernization
 interface PlayerShipModernizationBody extends BaseShipRefitRequest {
     targetPlayerFodderShipIds: number[];
+    isLuckMode?: boolean;
+    unequipFirst?:boolean;
 }
 
 export interface PlayerShipModernizationRequest {
@@ -117,7 +119,7 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                     type: 'object',
                     properties: {
                         targetPlayerShipId: { type: 'number' },
-                        consumedShipIds: {
+                        targetPlayerFodderShipIds: {
                             type: 'array',
                             items: { type: 'integer' }
                         }
@@ -128,13 +130,17 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { targetPlayerShipId, targetPlayerFodderShipIds } = request.body;
-
+            const { targetPlayerShipId, targetPlayerFodderShipIds, isLuckMode =false, unequipFirst = false } = request.body;
             try {
                 const result = await refitService.modernizeShip(userId, targetPlayerShipId, targetPlayerFodderShipIds)
+                const safePayload = JSON.parse(
+                    JSON.stringify(result, (_, value) =>
+                        typeof value === "bigint" ? Number(value) : value
+                    )
+                );
                 return reply.send({
                     success: true,
-                    ship: result
+                    ship: safePayload
                 });
             } catch (err: any) {
                 request.log.error(err);

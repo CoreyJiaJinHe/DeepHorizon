@@ -502,7 +502,15 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
             }
         });
     });
-
+    const handleBackdropClose = () => {
+        if (isShipInfoPanelExtendedOpen) {
+            handleCloseShipInfoPanelExtended();
+        } else if (isShipInfoPanelOpen) {
+            handleCloseShipInfoPanel();
+        } else if (isShipSelectionPanelOpen) {
+            setIsShipSelectionPanelOpen(false);
+        }
+    };
     console.log("disabledShipIds", disabledShipIds)
     const isActionPending =
         modifyFleetMutation.isPending || clearFleetMutation.isPending || renameFleetMutation.isPending;
@@ -681,7 +689,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                     </div>
                 </div>
 
-                <div
+                {/* <div
                     className="closable-overlay"
                     onClick={() => {
                         setIsShipSelectionPanelOpen(false);
@@ -704,45 +712,56 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                         pointerEvents: isShipSelectionPanelOpen ? 'auto' : 'none',
                         transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
                     }}
+                > */}
+                <ModalBackdrop
+                    onClose={handleBackdropClose}
+                    style={{
+                        opacity: isShipSelectionPanelOpen || isShipInfoPanelOpen || isShipInfoPanelExtendedOpen ? 1 : 0,
+                        pointerEvents: isShipSelectionPanelOpen || isShipInfoPanelOpen || isShipInfoPanelExtendedOpen ? 'auto' : 'none',
+                    }}
                 >
+                    {/* Tier 1: Ship Selection Panel (Roster Table) */}
                     <div
-                        onClick={(e) => e.stopPropagation()} // Prevent backdrop click from closing when clicking inside panel
+                        onClick={(e) => e.stopPropagation()}
                         style={{
                             position: 'fixed',
                             top: '0',
                             bottom: '0',
                             right: '0',
-                            width: 'max-content' /* Increased canvas size width */,
+                            width: 'max-content',
                             boxSizing: 'border-box',
-
                             background: 'var(--bg-overlay)',
                             borderLeft: '1px solid var(--border-color)',
                             boxShadow: '-10px 0 40px rgba(0, 0, 0, 0.35)',
-
-                            /* Slide out transition mechanics requiring the panel to stay mounted */
                             transform: isShipSelectionPanelOpen ? 'translateX(0)' : 'translateX(100%)',
                             transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                            zIndex: '1000',
+                            zIndex: 1000,
+                            pointerEvents: isShipSelectionPanelOpen ? 'auto' : 'none',
                         }}
                     >
                         <ShipRosterTable
                             roster={playerRoster}
-                            enableSelection={false} // Hides checkboxes and select column header
-                            ignoreLock={true} // Allows clicking locked ships to inspect them
-                            disabledShipIds={disabledShipIds} // <--- Prevent clicking the last Fleet 1 flagship
+                            enableSelection={false}
+                            ignoreLock={true}
+                            disabledShipIds={disabledShipIds}
                             onShipClick={(ship) => handleOpenInfoShipPanel(ship)}
                         />
                     </div>
 
+                    {/* Tier 2: Ship Info Panel Overlay */}
                     <div
                         onClick={(e) => {
-                            e.stopPropagation(); // Stops event from reaching Backdrop 1
-                            handleCloseShipInfoPanel(); // Closes ONLY ShipInfoPanel
+                            // Close ONLY when clicking the backdrop area of Tier 2
+                            if (e.target === e.currentTarget) {
+                                e.stopPropagation();
+                                handleCloseShipInfoPanel();
+                            }
                         }}
                         style={{
                             position: 'fixed',
-                            inset: '0',
+                            inset: 0,
                             zIndex: 1001,
+                            pointerEvents: isShipInfoPanelOpen ? 'auto' : 'none',
                             transform: isShipInfoPanelOpen ? 'translateX(0)' : 'translateX(100%)',
                             transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
                         }}
@@ -754,24 +773,30 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                             />
                         )}
                     </div>
-                </div>
 
-                <div
-                    onClick={(e) => {
-                        e.stopPropagation(); // Stops event from reaching Backdrop 1
-                        handleCloseShipInfoPanelExtended(); // Closes ONLY ShipInfoPanel
-                    }}
-                    style={{
-                        position: 'fixed',
-                        inset: '0',
-                        zIndex: 1002,
-                        pointerEvents: isShipInfoPanelExtendedOpen ? 'auto' : 'none',
-                        transform: isShipInfoPanelExtendedOpen ? 'translateX(0)' : 'translateX(100%)',
-                        transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                    }}
-                >
-                    {activeOverlayShip != null && <ShipInfoPanelExtended shipData={activeOverlayShip} />}
-                </div>
+                    {/* Tier 3: Extended Ship Info Panel Overlay */}
+                    <div
+                        onClick={(e) => {
+                            // Close ONLY when clicking the backdrop area of Tier 3
+                            if (e.target === e.currentTarget) {
+                                e.stopPropagation();
+                                handleCloseShipInfoPanelExtended();
+                            }
+                        }}
+                        style={{
+                            position: 'fixed',
+                            inset: 0,
+                            zIndex: 1002,
+                            pointerEvents: isShipInfoPanelExtendedOpen ? 'auto' : 'none',
+                            transform: isShipInfoPanelExtendedOpen ? 'translateX(0)' : 'translateX(100%)',
+                            transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+                        }}
+                    >
+                        {activeOverlayShip != null && (
+                            <ShipInfoPanelExtended shipData={activeOverlayShip} />
+                        )}
+                    </div>
+                </ModalBackdrop>
             </DndProvider>
         </>
     );
@@ -912,6 +937,7 @@ import TorpedoIcon from '../components/TorpedoIcon';
 import { useEffectiveShipStats } from '../../../hooks/useEffectiveShipStats';
 import { AntiAirIcon } from '../components/AntiAirIcon';
 import { HTML5Backend } from 'react-dnd-html5-backend';
+import { ModalBackdrop } from '../components/ModalBackdrop';
 
 export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
     shipData,

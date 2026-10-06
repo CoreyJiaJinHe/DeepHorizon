@@ -72,7 +72,8 @@ export const ModalBackdrop: React.FC<ModalBackdropProps> = ({
                 form elements, or sliders do not bubble up and trigger handleDismissClick. 
                 Using stopPropagation is safe here because this div is purely for content 
                 isolation within the backdrop container. */}
-            <div onClick={(e) => e.stopPropagation()} style={{ cursor: 'default' }}>
+            {/* <div onClick={(e) => e.stopPropagation()} style={{ cursor: 'default' }}> */}
+            <div>
                 {children}
             </div>
         </div>

@@ -11,7 +11,7 @@ import {
 } from '../db/schema';
 import { eq, max, and, sql, inArray, notInArray, asc, or, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client';
-import { calculateBulkModernization, ModernizationStats, getHangarExpansionRule, PlayerRoster, BaseStatKey } from '@deephorizon/shared'
+import { calculateBulkModernization, ModernizationStats, getHangarExpansionRule, PlayerRoster, BaseStatKey, STAT_CAP_KEYS } from '@deephorizon/shared'
 import { PlayerRosterService } from './player-roster.service';
 import { ResourceService } from './resource.service';
 
@@ -961,7 +961,7 @@ export class PlayerShipRefitService {
         if (targetPlayerFodderShipIds.includes(targetPlayerShipId)) {
             throw new Error("Target ship cannot be used as its own fodder.");
         }
-
+        console.log("targetId",targetPlayerShipId)
 
         const executeModernization = async (transactionTx: any) => {
             // 1. Check target ship ownership
@@ -969,33 +969,29 @@ export class PlayerShipRefitService {
             if (!targetPlayerShipDetail) {
                 throw new Error("Player does not have target ship to modernize.");
             }
+            // Query shipTemplate separately using shipTemplateCode
+            const [shipTemplate] = await transactionTx
+                .select()
+                .from(shipTemplates)
+                .where(eq(shipTemplates.code, targetPlayerShipDetail.currentShipCode));
 
+            if (!shipTemplate) {
+                throw new Error(`Ship template '${targetPlayerShipDetail.currentShipCode}' not found.`);
+            }
+            
             // 2. Get modernization values (validates user ownership of fodder ships)
             const statIncreases = await this.getModernizationValues(
                 transactionTx,
                 userId,
                 targetPlayerFodderShipIds
             );
-
+            console.log("statIncreases", statIncreases)
             if (statIncreases.length === 0) {
                 throw new Error("Selected fodder ships provided no stats or could not be found.");
             }
 
             // 3. Consume fodder ships in batch
-            await this.consumeShips(transactionTx, userId, targetPlayerFodderShipIds, true);
-
-            // 4. Map stats to schema columns and construct atomic SQL updates (+amount)
-            const statColumnMapping: Partial<Record<BaseStatKey, any>> = {
-                firepower: rosterEntries.currentFirepower,
-                torpedo: rosterEntries.currentTorpedo,
-                aa: rosterEntries.currentAa,
-                armor: rosterEntries.currentArmor,
-                evasion: rosterEntries.currentEvasion,
-                asw: rosterEntries.currentAsw,
-                los: rosterEntries.currentLos,
-                luck: rosterEntries.currentLuck,
-            };
-
+            //await this.consumeShips(transactionTx, userId, targetPlayerFodderShipIds, true);
 
             /*
             * =========================================================================================
@@ -1032,17 +1028,31 @@ export class PlayerShipRefitService {
             *    of the record when the transaction acquires its write-lock, preventing dirty reads.
             * =========================================================================================
             */
+            // 4. Construct update payload dynamically using BASE_STAT_KEYS
             const updatePayload: Record<string, any> = {
                 updatedAt: new Date(),
             };
 
             for (const { stats, amount } of statIncreases) {
-                const column = statColumnMapping[stats];
-                if (column && amount > 0) {
-                    updatePayload[column.name] = sql`${column} + ${amount}`;
+                if (amount <= 0) continue;
+
+                const statKey = stats as BaseStatKey;
+                const capKey = STAT_CAP_KEYS[statKey];
+
+                // Resolve rosterEntries property ('hp' maps to 'bonusCapHP', rest map to 'current<Stat>')
+                const rosterProperty = (
+                    statKey === 'hp'
+                        ? 'bonusCapHP'
+                        : `current${statKey.charAt(0).toUpperCase()}${statKey.slice(1)}`
+                ) as keyof typeof rosterEntries.$inferSelect;
+
+                const column = rosterEntries[rosterProperty];
+                const maxCap = shipTemplate[capKey];
+
+                if (column && typeof maxCap === 'number') {
+                    updatePayload[rosterProperty] = sql`LEAST(${maxCap}, ${column} + ${amount})`;
                 }
             }
-
             // 5. Update rosterEntry and return updated ship
             const [updatedShip] = await transactionTx
                 .update(rosterEntries)
@@ -1054,7 +1064,7 @@ export class PlayerShipRefitService {
                     )
                 )
                 .returning();
-
+            console.log("updatedShip", updatedShip)
             return updatedShip;
         };
 

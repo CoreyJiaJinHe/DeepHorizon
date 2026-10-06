@@ -6,10 +6,12 @@ export interface ModernizationStats {
     stats: BaseStatKey;
     amount: number;
 }
-// A simple interface for ships already in memory
+
 export interface ModernizationInput {
     shipType: ShipType | string;
     level: number;
+    originalShipCode?: string;
+    isDuplicate?: boolean;
 }
 
 // BaseStatKey: "hp", "firepower", "torpedo", "aa", "armor", "evasion", "asw", "los", "luck",
@@ -258,6 +260,27 @@ export function calculateBulkModernization(
     }));
 }
 
+/**
+ * Calculates total luck yield for duplicate ship modernization.
+ * Gives strictly +1 Luck for each fodder ship matching the target ship.
+ */
+export function calculateLuckBulkModernization(
+    ships: ModernizationInput[],
+    targetShipCode?: string
+): ModernizationStats {
+    const duplicateCount = ships.reduce((count, ship) => {
+        const isDuplicate =
+            ship.isDuplicate ??
+            (targetShipCode != null && ship.originalShipCode === targetShipCode);
+
+        return isDuplicate ? count + 1 : count;
+    }, 0);
+
+    return {
+        stats: 'luck',
+        amount: duplicateCount,
+    };
+}
 
 // ---------------------------------------------------------------------------
 // 5. INDEPENDENT TABLE PRINTER
