@@ -5,7 +5,8 @@ import { HorizontalFleetSelectorWheel } from './components/HorizontalFleetSelect
 import { fetchPlayerEquipmentRoster, } from '../../hooks/useEquipmentRoster.ts';
 
 import { EquipmentRosterPanel } from './RefitYard/EquipmentRosterPanel.tsx';
-import { ModernizeShipInfoPanel, RefitShipInfoPanel } from './RefitYard/RefitShipInfoPanel.tsx';
+import { RefitShipInfoPanel } from './RefitYard/RefitShipInfoPanel.tsx';
+import {ModernizeShipInfoPanel} from './RefitYard/ModernizeShipInfoPanel.tsx';
 import { ShipHangarExpansionModal } from './RefitYard/ShipHangarExpansionModal.tsx';
 import { ShipPlaneAllocationModal } from './RefitYard/ShipPlaneAllocationModal.tsx';
 import { useGameInventoryData } from '../../context/InventoryDataContext.tsx';
@@ -40,14 +41,9 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
     // --- Local UI State ---
     const [currentFleetIndex, setCurrentFleetIndex] = useState<number>(0);
     const [currentSlotIndex, setCurrentSlotIndex] = useState<number>(0);
-    // const [activeOverlayEquipment, setActiveOverlayEquipment] = useState<boolean>(false);
 
     const [activePanel, setActivePanel] = useState<ActivePanel>(null);
     const closeActivePanel = () => setActivePanel(null);
-
-    // const [isHangarModalOpen, setIsHangarModalOpen] = useState<boolean>(false);
-    // const [isPlaneAllocationModalOpen, setIsPlaneAllocationModalOpen] = useState<boolean>(false)
-    // const [isModernizationModalOpen, setIsModernizationModalOpen] = useState<boolean>(false)
 
     const infoPanelEquipmentSlotCallback = (slotIndex: number) => {
         setCurrentSlotIndex(slotIndex);
@@ -500,14 +496,15 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                                         style={{
                                             height: '120px',
                                             width: '100%',
+                                            marginBottom: '2px',
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'center',
-                                            borderRadius: '6px',
+                                            borderRadius: '12px',
                                             overflow: 'hidden',
                                             boxSizing: 'border-box',
                                             cursor: isOccupied ? 'pointer' : 'default',
-                                            border: isSelected ? '2px solid #3b82f6' : '2px solid black',
+                                            border: isSelected ? '2px solid #3b82f6' : '2px solid var(--color-text,black)',
                                             backgroundColor: isOccupied ? 'var(--bg-main)' : 'rgba(203, 213, 225, 0.08)',
                                             transition: 'all 0.15s ease-in-out',
                                         }}
@@ -527,8 +524,8 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                                                         alignItems: 'center',
                                                         justifyContent: 'center',
                                                         height: '100%',
-                                                        backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                                                        backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px)',
+                                                        backgroundColor: 'var(--bg-main, white)',
+                                                        backgroundImage: 'radial-gradient(var(--modal-dialog-text, rgba(255, 255, 255, 0.08)) 1px, transparent 1px)',
                                                         backgroundSize: '16px 16px',
                                                         color: 'var(--color-text)',
                                                         fontSize: '0.875rem',
@@ -560,7 +557,6 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                     </div>
 
                     {/* Outside-Click Dismissal Backdrop */}
-                    {/* //TODO: FIX THIS */}
                     {activePanel !==null && (
                         <div className={'RefitYardDismissalBackdrop'}
                             onClick={closeActivePanel}
@@ -652,13 +648,3 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
             </div>
     );
 };
-
-export const formatShipType = (type?: string | null): string => {
-    if (!type) return 'Unknown Class';
-
-    return type
-        .split('_')
-        .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-        .join(' ');
-};
-

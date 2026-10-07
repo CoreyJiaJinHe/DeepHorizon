@@ -688,31 +688,6 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                         })()}
                     </div>
                 </div>
-
-                {/* <div
-                    className="closable-overlay"
-                    onClick={() => {
-                        setIsShipSelectionPanelOpen(false);
-                        setIsShipInfoPanelOpen(false);
-                    }} // Optional: click backdrop to close
-                    style={{
-                        position: 'fixed',
-                        inset: '0',
-                        width: '100%',
-                        height: '100%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 1000,
-                        margin: 0,
-                        padding: 0,
-                        boxSizing: 'border-box',
-                        // Smoothly fade backdrop in/out alongside the panel
-                        opacity: isShipSelectionPanelOpen ? 1 : 0,
-                        pointerEvents: isShipSelectionPanelOpen ? 'auto' : 'none',
-                        transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                    }}
-                > */}
                 <ModalBackdrop
                     onClose={handleBackdropClose}
                     style={{
@@ -1102,8 +1077,8 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                             position: 'relative',
                             borderRadius: '6px',
                             overflow: 'hidden',
-                            backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                            border: '1px solid rgba(255, 255, 255, 0.1)',
+                            backgroundColor: 'var(--bg-main, white)',
+                            border: '1px solid var(--modal-backdrop-bg, black)',
                             boxSizing: 'border-box',
                         }}
                     >
@@ -1132,7 +1107,7 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                                         left: 0,
                                         right: 0,
                                         height: '35%',
-                                        background: 'linear-gradient(to top, rgba(15, 23, 42, 0.85) 0%, transparent 100%)',
+                                        background: 'linear-gradient(to top, var(--modal-dialog-text, rgba(15, 23, 42, 0.85) 0%, transparent 100%)',
                                         pointerEvents: 'none',
                                     }}
                                 />
@@ -1149,7 +1124,7 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px)',
+                                    backgroundImage: 'radial-gradient(var(--modal-dialog-text, rgba(255, 255, 255, 0.08)) 1px, transparent 1px)',
                                     backgroundSize: '12px 12px',
                                     color: '#64748b',
                                 }}
