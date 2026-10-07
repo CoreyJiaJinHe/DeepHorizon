@@ -643,7 +643,259 @@ export const FodderShipCard: React.FC<FodderShipCardProps> = ({
     );
 };
 
+// --- Color Constants ---
+const CAP_HIGHLIGHT_COLOR = '#f97316'; // Orange-red for baseline maxed/capped stat
+const CAP_BLOCKED_COLOR = '#ef4444';   // Pure red for blocked yield (+0)
+const IMPROVED_COLOR = '#4ade80';      // Green for stat gain
 
+export interface StatGridRow {
+    key: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string; size?: number }> | null;
+    // Baseline state
+    baseValue: number | string;
+    isAtMaxCap: boolean;
+    // Modernized Preview state
+    previewValue: number | string;
+    diff: string | null;
+    valueColor: string;
+    diffColor: string;
+}
+
+interface UseModernizeStatGridProps {
+    shipData: Record<string, any> | null;
+    effectiveStats: Record<string, any> | null;
+    effectiveSpeed?: number | string;
+    effectiveRange?: number | string;
+    previewStats: Record<string, any>;
+    selectedFodder: PlayerRosterEntry[];
+    isLuckIncreaseMode: boolean;
+}
+
+export const useModernizeStatGrid = ({
+    shipData,
+    effectiveStats,
+    effectiveSpeed,
+    effectiveRange,
+    previewStats,
+    selectedFodder,
+    isLuckIncreaseMode,
+}: UseModernizeStatGridProps): StatGridRow[] => {
+    return useMemo(() => {
+        if (!shipData || !effectiveStats) return [];
+
+        const targetRecord = shipData as Record<string, any>;
+
+        // 1. Compute potential yields map once
+        let potentialYields: Record<string, number> = {};
+        if (selectedFodder.length > 0) {
+            if (isLuckIncreaseMode) {
+                const luckYield = calculateLuckBulkModernization(
+                    selectedFodder.map((fodder) => ({
+                        shipType: fodder.shipType,
+                        level: fodder.level ?? 1,
+                        originalShipCode: fodder.originalShipCode,
+                        isDuplicate:
+                            fodder.originalShipCode === shipData.originalShipCode ||
+                            fodder.name === shipData.name,
+                    })),
+                    shipData.originalShipCode
+                );
+                potentialYields['luck'] = luckYield.amount;
+            } else {
+                const bulkYields = calculateBulkModernization(
+                    selectedFodder.map((fodder) => ({
+                        shipType: fodder.shipType,
+                        level: fodder.level ?? 1,
+                    }))
+                );
+                bulkYields.forEach(({ stats, amount }) => {
+                    potentialYields[stats] = amount;
+                });
+            }
+        }
+
+        // 2. Map standard modernizable stats
+        const standardRows: StatGridRow[] = SHIP_STAT_MATRIX.map(({ baseKey, abbreviation }) => {
+            const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}`;
+            const currVal = effectiveStats[currentStatKey] ?? 0;
+            const previewVal = previewStats[currentStatKey] ?? currVal;
+            const isImproved = previewVal > currVal;
+
+            // Stat Cap resolution
+            const statKey = baseKey as BaseStatKey;
+            const capKey = STAT_CAP_KEYS?.[statKey];
+            const baseField = statKey === 'hp' ? 'bonusCapHP' : currentStatKey;
+            const rawBaseVal = targetRecord[baseField] ?? 0;
+            const maxCapVal = capKey ? (targetRecord[capKey] ?? 999) : 999;
+            const isAtMaxCap = capKey ? rawBaseVal >= maxCapVal : false;
+
+            const potential = potentialYields[baseKey] ?? 0;
+            const isCappedBlocked = selectedFodder.length > 0 && potential > 0 && !isImproved;
+
+            let diff: string | null = null;
+            let valueColor = 'inherit';
+            let diffColor = IMPROVED_COLOR;
+
+            if (isImproved) {
+                diff = `+${previewVal - currVal}`;
+                valueColor = IMPROVED_COLOR;
+                diffColor = IMPROVED_COLOR;
+            } else if (isCappedBlocked) {
+                diff = '+0';
+                valueColor = CAP_BLOCKED_COLOR;
+                diffColor = CAP_BLOCKED_COLOR;
+            } else if (isAtMaxCap) {
+                valueColor = CAP_HIGHLIGHT_COLOR;
+            }
+
+            return {
+                key: baseKey,
+                label: abbreviation,
+                icon: getStatIcon(baseKey),
+                baseValue: currVal,
+                isAtMaxCap,
+                previewValue: previewVal,
+                diff,
+                valueColor,
+                diffColor,
+            };
+        });
+
+        // 3. Append static non-modernizable attributes
+        const staticRows: StatGridRow[] = [
+            {
+                key: 'airplaneCount',
+                label: 'Aircraft',
+                icon: getStatIcon('airplaneCount'),
+                baseValue: shipData?.maxAirplaneCount ?? 0,
+                isAtMaxCap: false,
+                previewValue: shipData?.maxAirplaneCount ?? 0,
+                diff: null,
+                valueColor: 'lightblue',
+                diffColor: 'inherit',
+            },
+            {
+                key: 'speed',
+                label: 'Speed',
+                icon: getStatIcon('speed'),
+                baseValue: effectiveSpeed ?? shipData?.speed ?? '-',
+                isAtMaxCap: false,
+                previewValue: effectiveSpeed ?? shipData?.speed ?? '-',
+                diff: null,
+                valueColor: 'inherit',
+                diffColor: 'inherit',
+            },
+            {
+                key: 'range',
+                label: 'Range',
+                icon: getStatIcon('range'),
+                baseValue: effectiveRange ?? shipData?.range ?? '-',
+                isAtMaxCap: false,
+                previewValue: effectiveRange ?? shipData?.range ?? '-',
+                diff: null,
+                valueColor: 'inherit',
+                diffColor: 'inherit',
+            },
+        ];
+
+        return [...standardRows, ...staticRows];
+    }, [shipData, effectiveStats, effectiveSpeed, effectiveRange, previewStats, selectedFodder, isLuckIncreaseMode]);
+};
+
+interface ModernizeStatGridDisplayProps {
+    rows: StatGridRow[];
+    mode: 'baseline' | 'preview';
+    hasFodderSelected?: boolean;
+}
+
+export const ModernizeStatGridDisplay: React.FC<ModernizeStatGridDisplayProps> = ({
+    rows,
+    mode,
+    hasFodderSelected = false,
+}) => {
+    const isBaseline = mode === 'baseline';
+
+    const boxStyle: React.CSSProperties = {
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr) auto',
+        gap: '8px 12px',
+        alignItems: 'center',
+        width: '100%',
+        boxSizing: 'border-box',
+        backgroundColor: isBaseline ? 'rgba(30, 41, 59, 0.5)' : 'rgba(15, 23, 42, 0.6)',
+        padding: '12px',
+        borderRadius: '8px',
+        border: !isBaseline && hasFodderSelected
+            ? '1px solid rgba(56, 189, 248, 0.35)'
+            : '1px solid rgba(255, 255, 255, 0.08)',
+    };
+
+    return (
+        <div style={boxStyle}>
+            {rows.map((row) => {
+                const StatIcon = row.icon;
+                const displayValue = isBaseline ? row.baseValue : row.previewValue;
+                const valueColor = isBaseline
+                    ? (row.isAtMaxCap ? CAP_HIGHLIGHT_COLOR : 'inherit')
+                    : row.valueColor;
+
+                return (
+                    <React.Fragment key={isBaseline ? row.key : `mod-${row.key}`}>
+                        {/* Label & Icon */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                            {StatIcon && <StatIcon size={16} />}
+                            <span
+                                style={{
+                                    fontSize: '0.8rem',
+                                    color: '#cbd5e1',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                {row.label}
+                            </span>
+                        </div>
+
+                        {/* Value & Diff Tag */}
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'flex-end',
+                                gap: '4px',
+                                paddingRight: '4px',
+                            }}
+                        >
+                            <span
+                                style={{
+                                    fontSize: '0.85rem',
+                                    fontWeight: '600',
+                                    color: valueColor,
+                                    fontVariantNumeric: 'tabular-nums',
+                                }}
+                            >
+                                {displayValue}
+                            </span>
+                            {!isBaseline && row.diff && (
+                                <span
+                                    style={{
+                                        fontSize: '0.7rem',
+                                        fontWeight: 'bold',
+                                        color: row.diffColor,
+                                    }}
+                                >
+                                    ({row.diff})
+                                </span>
+                            )}
+                        </div>
+                    </React.Fragment>
+                );
+            })}
+        </div>
+    );
+};
 
 export interface ModernizeShipInfoPanelProps {
     apiUrl: string;
@@ -653,8 +905,6 @@ export interface ModernizeShipInfoPanelProps {
     closeModal: any;
     onSuccess?: () => void;
 }
-const CAP_HIGHLIGHT_COLOR = '#f97316'; // Orange-red for maxed/capped stats
-const CAP_BLOCKED_COLOR = '#ef4444';   // Red for capped stat yield (+0)
 
 export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
     apiUrl,
@@ -753,6 +1003,17 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
 
         return updated;
     }, [shipData, effectiveStats, selectedFodder, isLuckIncreaseMode]);
+
+    // Consolidated grid row processing hook
+    const gridRows = useModernizeStatGrid({
+        shipData,
+        effectiveStats,
+        effectiveSpeed,
+        effectiveRange,
+        previewStats,
+        selectedFodder,
+        isLuckIncreaseMode,
+    });
 
     // Co-located API route call
     const modernizeMutation = useMutation({
@@ -1059,7 +1320,6 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                             </div>
                         </div>
                     </div>
-
                     {/* Sub-column 2: Current Stats & Modernization Preview Stack */}
                     <div
                         style={{
@@ -1072,258 +1332,45 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                         }}
                     >
                         {/* 1. Baseline Current Stats Box */}
-                        <div
-                            className="RefitShipInfoPanelBasicStats"
-                            style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr) auto',
-                                gap: '8px 12px',
-                                alignItems: 'center',
-                                width: '100%',
-                                boxSizing: 'border-box',
-                                backgroundColor: 'rgba(30, 41, 59, 0.5)',
-                                padding: '12px',
-                                borderRadius: '8px',
-                                border: '1px solid rgba(255, 255, 255, 0.08)',
-                            }}
-                        >
-                            {(() => {
-                                // Configurable color and glow for maxed/capped stat numbers
-                                const CAP_HIGHLIGHT_COLOR = '#f97316'; // Orange-red for maxed stat number
-
-                                const currentStats = [
-                                    ...SHIP_STAT_MATRIX.map(({ baseKey, abbreviation }) => {
-                                        const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}`;
-
-                                        // Cap detection on raw base stat
-                                        const statKey = baseKey as BaseStatKey;
-                                        const capKey = STAT_CAP_KEYS?.[statKey];
-                                        const baseField = statKey === 'hp' ? 'bonusCapHP' : currentStatKey;
-                                        const targetRecord = (shipData ?? {}) as Record<string, any>;
-                                        const rawBaseVal = targetRecord[baseField] ?? 0;
-                                        const maxCapVal = capKey ? (targetRecord[capKey] ?? 999) : 999;
-                                        const isAtMaxCap = capKey ? rawBaseVal >= maxCapVal : false;
-
-                                        return {
-                                            key: baseKey,
-                                            label: abbreviation,
-                                            value: effectiveStats[currentStatKey] ?? 0,
-                                            icon: getStatIcon(baseKey),
-                                            isAtMaxCap,
-                                        };
-                                    }),
-                                    {
-                                        key: 'airplaneCount',
-                                        label: 'Aircraft',
-                                        value: shipData?.maxAirplaneCount ?? 0,
-                                        icon: getStatIcon('airplaneCount'),
-                                        isAtMaxCap: false,
-                                    },
-                                    {
-                                        key: 'speed',
-                                        label: 'Speed',
-                                        value: effectiveSpeed ?? shipData?.speed,
-                                        icon: getStatIcon('speed'),
-                                        isAtMaxCap: false,
-                                    },
-                                    {
-                                        key: 'range',
-                                        label: 'Range',
-                                        value: effectiveRange ?? shipData?.range,
-                                        icon: getStatIcon('range'),
-                                        isAtMaxCap: false,
-                                    },
-                                ];
-
-                                return currentStats.map(({ key, label, value, icon: StatIcon, valueColor, isAtMaxCap }: any) => (
-                                    <React.Fragment key={key}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                                            {StatIcon && <StatIcon className={StatIcon} size={16} />}
-                                            <span style={{ fontSize: '0.8rem', color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                {label}
-                                            </span>
-                                        </div>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '4px' }}>
-                                            <span
-                                                style={{
-                                                    fontSize: '0.85rem',
-                                                    fontWeight: '600',
-                                                    color: isAtMaxCap ? CAP_HIGHLIGHT_COLOR : (valueColor ?? 'inherit'),
-                                                    fontVariantNumeric: 'tabular-nums'
-                                                }}
-                                            >
-                                                {value}
-                                            </span>
-                                        </div>
-                                    </React.Fragment>
-                                ));
-                            })()}
-                        </div>
+                        <ModernizeStatGridDisplay
+                            rows={gridRows}
+                            mode="baseline"
+                        />
 
                         {/* Transition Divider */}
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '2px 0' }}>
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '8px',
+                                padding: '2px 0',
+                            }}
+                        >
                             <div style={{ flex: 1, height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.1)' }} />
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#38bdf8', fontSize: '0.72rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    color: '#38bdf8',
+                                    fontSize: '0.72rem',
+                                    fontWeight: 'bold',
+                                    textTransform: 'uppercase',
+                                    letterSpacing: '0.05em',
+                                }}
+                            >
                                 <span>↓ Modernized Stats Preview</span>
                             </div>
                             <div style={{ flex: 1, height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.1)' }} />
                         </div>
 
                         {/* 2. Modernized Preview Stats Box */}
-                        <div
-                            className="RefitShipInfoPanelModernizedStats"
-                            style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr) auto',
-                                gap: '8px 12px',
-                                alignItems: 'center',
-                                width: '100%',
-                                boxSizing: 'border-box',
-                                backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                                padding: '12px',
-                                borderRadius: '8px',
-                                border: selectedFodder.length > 0 ? '1px solid rgba(56, 189, 248, 0.35)' : '1px solid rgba(255, 255, 255, 0.08)',
-                            }}
-                        >
-                            {(() => {
-                                const CAP_BLOCKED_COLOR = '#ef4444'; // Red color indicating stat capped / (+0)
-                                const CAP_HIGHLIGHT_COLOR = '#f97316'; // Orange-red for baseline maxed/capped stat
-                                // Calculate potential yield from selected fodder
-                                let potentialYields: Record<string, number> = {};
-                                if (selectedFodder.length > 0) {
-                                    if (isLuckIncreaseMode) {
-                                        const luckYield = calculateLuckBulkModernization(
-                                            selectedFodder.map((fodder) => ({
-                                                shipType: fodder.shipType,
-                                                level: fodder.level ?? 1,
-                                                originalShipCode: fodder.originalShipCode,
-                                                isDuplicate:
-                                                    fodder.originalShipCode === shipData?.originalShipCode ||
-                                                    fodder.name === shipData?.name,
-                                            })),
-                                            shipData?.originalShipCode
-                                        );
-                                        potentialYields['luck'] = luckYield.amount;
-                                    } else {
-                                        const bulkYields = calculateBulkModernization(
-                                            selectedFodder.map((fodder) => ({
-                                                shipType: fodder.shipType,
-                                                level: fodder.level ?? 1,
-                                            }))
-                                        );
-                                        bulkYields.forEach(({ stats, amount }) => {
-                                            potentialYields[stats] = amount;
-                                        });
-                                    }
-                                }
-
-                                const modernizedStatsList = [
-                                    // Standard modernizable stats (Firepower, Torpedo, Anti-Air, Armor, Luck, etc.)
-                                    ...SHIP_STAT_MATRIX.map(({ baseKey, abbreviation }) => {
-                                        const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}`;
-                                        const currVal = effectiveStats[currentStatKey] ?? 0;
-                                        const previewVal = previewStats[currentStatKey] ?? currVal;
-                                        const isImproved = previewVal > currVal;
-
-                                        // Cap detection
-                                        const statKey = baseKey as BaseStatKey;
-                                        const capKey = STAT_CAP_KEYS?.[statKey];
-                                        const baseField = statKey === 'hp' ? 'bonusCapHP' : currentStatKey;
-                                        const targetRecord = (shipData ?? {}) as Record<string, any>;
-                                        const rawBaseVal = targetRecord[baseField] ?? 0;
-                                        const maxCapVal = capKey ? (targetRecord[capKey] ?? 999) : 999;
-                                        const isAtMaxCap = capKey ? rawBaseVal >= maxCapVal : false;
-
-                                        const potential = potentialYields[baseKey] ?? 0;
-                                        const isCappedBlocked = selectedFodder.length > 0 && potential > 0 && !isImproved;
-
-                                        let diff = null;
-                                        let valueColor = 'inherit';
-                                        let diffColor = '#4ade80';
-
-                                        if (isImproved) {
-                                            diff = `+${previewVal - currVal}`;
-                                            valueColor = '#4ade80';
-                                            diffColor = '#4ade80';
-                                        } else if (isCappedBlocked) {
-                                            // Triggered by fodder selection -> Pure Red (+0)
-                                            diff = '+0';
-                                            valueColor = CAP_BLOCKED_COLOR;
-                                            diffColor = CAP_BLOCKED_COLOR;
-                                        } else if (isAtMaxCap) {
-                                            // Already at cap baseline -> Orange-Red
-                                            valueColor = CAP_HIGHLIGHT_COLOR;
-                                        }
-
-                                        return {
-                                            key: `mod-${baseKey}`,
-                                            label: abbreviation,
-                                            value: previewVal,
-                                            diff,
-                                            icon: getStatIcon(baseKey),
-                                            valueColor,
-                                            diffColor,
-                                        };
-                                    }),
-                                    // Static attributes that CANNOT be modernized
-                                    {
-                                        key: 'mod-airplaneCount',
-                                        label: 'Aircraft',
-                                        value: shipData?.maxAirplaneCount ?? 0,
-                                        diff: null,
-                                        icon: getStatIcon('airplaneCount'),
-                                        valueColor: 'var(--color-airplane-highlight, lightblue)',
-                                        diffColor: 'inherit',
-                                    },
-                                    {
-                                        key: 'mod-speed',
-                                        label: 'Speed',
-                                        value: effectiveSpeed ?? shipData?.speed,
-                                        diff: null,
-                                        icon: getStatIcon('speed'),
-                                        valueColor: 'inherit',
-                                        diffColor: 'inherit',
-                                    },
-                                    {
-                                        key: 'mod-range',
-                                        label: 'Range',
-                                        value: effectiveRange ?? shipData?.range,
-                                        diff: null,
-                                        icon: getStatIcon('range'),
-                                        valueColor: 'inherit',
-                                        diffColor: 'inherit',
-                                    },
-                                ];
-
-                                return modernizedStatsList.map(({ key, label, value, diff, icon: StatIcon, valueColor, diffColor }: any) => (
-                                    <React.Fragment key={key}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                                            {StatIcon && <StatIcon className={StatIcon} size={16} />}
-                                            <span style={{ fontSize: '0.8rem', color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                {label}
-                                            </span>
-                                        </div>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px', paddingRight: '4px' }}>
-                                            <span
-                                                style={{
-                                                    fontSize: '0.85rem',
-                                                    fontWeight: '600',
-                                                    color: valueColor ?? 'inherit',
-                                                    fontVariantNumeric: 'tabular-nums',
-                                                }}
-                                            >
-                                                {value}
-                                            </span>
-                                            {diff && (
-                                                <span style={{ fontSize: '0.7rem', fontWeight: 'bold', color: diffColor ?? '#4ade80' }}>
-                                                    ({diff})
-                                                </span>
-                                            )}
-                                        </div>
-                                    </React.Fragment>
-                                ));
-                            })()}
-                        </div>
+                        <ModernizeStatGridDisplay
+                            rows={gridRows}
+                            mode="preview"
+                            hasFodderSelected={selectedFodder.length > 0}
+                        />
                     </div>
                 </div>
 
