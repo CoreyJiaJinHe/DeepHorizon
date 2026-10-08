@@ -3,6 +3,7 @@ export * from './constants'
 export * from './types/base'
 export * from './types/enemy'
 export * from './types/equipment'
+export * from "./types/player"
 export * from './types/resources'
 export * from './types/roster'
 export * from './types/shared'

@@ -25,6 +25,7 @@ import {
     MAX_SHIP_LEVEL,
     determineHPCap
 } from '@deephorizon/shared'
+import { getRequiredExpForShipLevel } from "../../utils/expUtils";
 
 export interface FlatShipExtraction {
     modelRow: typeof shipTemplates.$inferInsert;
@@ -226,7 +227,7 @@ export async function seedShipGrowth() {
     let cumulativeExp = 0n;
 
     for (let level = 1; level <= MAX_SHIP_LEVEL; level++) {
-        const required = level === MAX_SHIP_LEVEL ? 0n : BigInt(100 + (level * 20));
+        const required = BigInt(getRequiredExpForShipLevel(level));
         expRows.push({ level, requiredExpToNext: required, totalExpToReach: cumulativeExp });
         cumulativeExp += required;
     }

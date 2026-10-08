@@ -8,9 +8,11 @@ import {
   userSessions,
   playerProfiles,
   playerAccountCaps,
-  
+  playerLevelExpThresholds,
 } from "../schema";
 import { db } from "../client"
+import { MAX_PLAYER_LEVEL } from "@deephorizon/shared";
+import { getRequiredExpForAccountLevel } from "../../utils/expUtils";
 
 export async function seedUserSession() {
   const seededUser = await seedUsers()
@@ -53,6 +55,23 @@ export async function seedPlayerAccountCaps(){
   }).onConflictDoNothing();
 }
 
+export async function seedPlayerAccountGrowth() {
+    const expRows: Array<{ level: number; requiredExpToNext: bigint; totalExpToReach: bigint }> = [];
+    let cumulativeExp = 0n;
+
+    for (let level = 1; level <= MAX_PLAYER_LEVEL; level++) {
+        const required = BigInt(getRequiredExpForAccountLevel(level));
+        expRows.push({ level, requiredExpToNext: required, totalExpToReach: cumulativeExp });
+        cumulativeExp += required;
+    }
+
+    await db.insert(playerLevelExpThresholds)
+        .values(expRows)
+        .onConflictDoUpdate({
+            target: [playerLevelExpThresholds.level],
+            set: syncColumnsOnConflict(playerLevelExpThresholds, ['level', 'createdAt'])
+        });
+}
 
 
 

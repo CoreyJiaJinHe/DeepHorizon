@@ -9,7 +9,8 @@ import {
     text,
     timestamp,
     uniqueIndex,
-    unique
+    unique,
+    bigint
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { users } from "./users";
@@ -41,6 +42,7 @@ export const playerProfiles = pgTable(
         userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
         level: integer("level").notNull().default(1),
         experience: integer("experience").notNull().default(0),
+        totalExperience: integer("total_experience").notNull().default(0),
         nextShipId: integer("current_ship_id").notNull().default(0),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -167,3 +169,13 @@ export const playerAccountCaps = pgTable(
         shipEquipmentPresetCapacityPositive: check("player_account_caps_ship_equipment_preset_capacity_positive_chk", sql`${t.shipEquipmentPresetCapacity} > 0`),
     })
 );
+
+export const playerLevelExpThresholds=pgTable(
+    "player_level_exp_thresholds",
+    {
+        level: integer("level").primaryKey(),
+        requiredExpToNext: bigint("required_exp_to_next", { mode: "bigint" }).notNull().default(sql`0`),
+        totalExpToReach: bigint("total_exp_to_reach", { mode: "bigint" }).notNull().default(sql`0`),
+        createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    }
+)

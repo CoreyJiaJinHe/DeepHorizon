@@ -104,18 +104,6 @@ export type ShipTypeAbbr = typeof SHIP_TYPE_MAP[ShipType]
 
 
 // Define your custom filter categories
-// export type FilterCategory = 
-//     | "ALL"
-//     | "CAPITAL"     // Battleships & Battlecruisers
-//     | "CARRIER"     // Aircraft Carriers
-//     | "CA"          // Heavy Cruiser
-//     | "CL"          // Light Cruiser
-//     | "CORVETTE_FF" // Corvettes & Frigates
-//     | "DD"          // Destroyers & Guided Missile Destroyers
-//     | "SUB"         // Submarines & Nuclear Submarines
-//     | "HISTORIC"     // Ironclad & Protected Cruiser (IC / PC)
-//     | "COASTAL_TB"  // Torpedo Boat & Coastal Defense
-//     | "MISSILE_BOAT"; // If you have missile boats in your ShipType enum
 
 export type FilterCategory =
     | "ALL"
@@ -135,51 +123,6 @@ export interface FilterGroup {
     label: string;
     types: ShipType[];
 }
-
-// export const SHIP_FILTER_GROUPS: Record<Exclude<FilterCategory, "ALL">, FilterGroup> = {
-//     CAPITAL: {
-//         label: "BB/BC",
-//         types: ["battleship", "battlecruiser"]
-//     },
-//     CARRIER: {
-//         label: "CV",
-//         types: ["aircraft_carrier", "light_aircraft_carrier", "modern_aircraft_carrier"] 
-//     },
-//     CA: {
-//         label: "CA",
-//         types: ["heavy_cruiser"]
-//     },
-//     CL: {
-//         label: "CL",
-//         types: ["light_cruiser"]
-//     },
-    
-//     DD: {
-//         label: "DD/E",
-//         types: ["destroyer", "destroyer_escort"]
-//     },
-//     SUB: {
-//         label: "SS/N",
-//         types: ["submarine", "nuclear_submarine"]
-//     },
-//     COASTAL_TB: {
-//         label: "TB/PC",
-//         types: ["torpedo_boat", "coastal"]
-//     },
-//     HISTORIC: {
-//         label: "IC/PC",
-//         types: ["ironclad", "protected_cruiser"]
-//     },
-    
-//     CORVETTE_FF: {
-//         label: "C/FF",
-//         types: ["corvette", "frigate"]
-//     },
-//     MISSILE_BOAT: {
-//         label: "DDG/CG",
-//         types: ["guided_missile_destroyer", "guided_missile_cruiser"] // Adjust if you have a distinct missile boat type
-//     }
-// };
 
 export const SHIP_FILTER_GROUPS: Record<Exclude<FilterCategory, "ALL">, FilterGroup> = {
     MISSILE_BOAT: {
