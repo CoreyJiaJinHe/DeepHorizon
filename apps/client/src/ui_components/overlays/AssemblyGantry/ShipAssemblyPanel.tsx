@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import styles from './ShipAssemblyPanel.module.css';
-import { ResourceInputPanel, type ResourceInputState } from '../components/ResourceInputPanel';
-import { PlusIcon } from '../components/PlusIcon'
-import { PadlockIcon } from '../components/PadlockIcon'
-import { SlotTimer } from '../components/SlotTimer'
+import { ResourceInputPanel, type ResourceInputState } from '../../shared_components/ResourceInputPanel';
+import { PlusIcon } from '../../shared_components/PlusIcon'
+import { PadlockIcon } from '../../shared_components/PadlockIcon'
+import { SlotTimer } from '../../shared_components/SlotTimer'
 import { type BaseApiPropsRareEarthsExtended } from './types'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useGameInventoryData} from '../../../context/InventoryDataContext';

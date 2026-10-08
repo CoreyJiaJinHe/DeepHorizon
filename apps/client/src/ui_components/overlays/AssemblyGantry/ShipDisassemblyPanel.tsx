@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import styles from './ShipDisassemblyPanel.module.css';
 import { type PlayerRoster, type PlayerRosterEntry } from '@deephorizon/shared';
-import { Toggle } from '../components/ReusableToggleButton';
-import { ShipRosterTable } from '../components/ShipRosterTable.tsx';
+import { Toggle } from '../../shared_components/ReusableToggleButton.tsx';
+import { ShipRosterTable } from '../../shared_components/ShipRosterTable.tsx';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { BaseApiProps } from './types.ts';
 

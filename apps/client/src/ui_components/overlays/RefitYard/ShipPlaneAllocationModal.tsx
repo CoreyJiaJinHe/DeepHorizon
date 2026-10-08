@@ -1,6 +1,6 @@
 import  { type PlayerRosterEntry, isAircraftEquipment } from "@deephorizon/shared";
 import { useEffect, useState } from "react";
-import { ModalBackdrop } from "../components/ModalBackdrop";
+import { ModalBackdrop } from "../../shared_components/ModalBackdrop";
 
 interface ShipPlaneAllocationModalProps {
     shipData: PlayerRosterEntry,

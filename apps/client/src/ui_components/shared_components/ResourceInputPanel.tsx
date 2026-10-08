@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { type CoreResources } from "@deephorizon/shared"
 
 import styles from './ResourceInputPanel.module.css';
-import { useGameInventoryData } from '../../../context/InventoryDataContext';
+import { useGameInventoryData } from '../../context/InventoryDataContext';
 
 const RESOURCE_LABELS: Record<CoreResources, string> = {
     fuel: 'Fuel',

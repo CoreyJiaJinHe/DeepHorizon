@@ -2,7 +2,7 @@
 import { getHangarExpansionRule, type PlayerRosterEntry } from '@deephorizon/shared'; // Adjust path as needed
 import { useMemo } from 'react';
 import { useGameInventoryData } from '../../../context/InventoryDataContext';
-import { ModalBackdrop } from '../components/ModalBackdrop';
+import { ModalBackdrop } from '../../shared_components/ModalBackdrop';
 
 interface ShipHangarExpansionModalProps {
     shipData: PlayerRosterEntry,

@@ -8,7 +8,7 @@ import { isAircraftEquipment, SHIP_STAT_MATRIX, type PlayerRoster, type PlayerRo
 import { StarRating } from './StarRatingComponent'
 import { HealthBar } from './HealthBarComponent'
 import React from 'react'
-import { useEffectiveShipStats } from '../../../hooks/useEffectiveShipStats'
+import { useEffectiveShipStats } from '../../hooks/useEffectiveShipStats'
 import { getStatIcon, } from './IconMatrix'
 import { EquipmentSlot } from './EquipmentSlot'
 

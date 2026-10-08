@@ -2,10 +2,10 @@ import {calculateShipModernization, type  PlayerRosterEntry, calculateLuckBulkMo
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import React, { useMemo, useState } from "react";
 import { useEffectiveShipStats } from "../../../hooks/useEffectiveShipStats";
-import { getStatIcon } from "../components/IconMatrix";
-import { ModalBackdrop } from "../components/ModalBackdrop";
-import { ShipRosterTable } from "../components/ShipRosterTable";
-import { StarRating } from "../components/StarRatingComponent";
+import { getStatIcon } from "../../shared_components/IconMatrix";
+import { ModalBackdrop } from "../../shared_components/ModalBackdrop";
+import { ShipRosterTable } from "../../shared_components/ShipRosterTable";
+import { StarRating } from "../../shared_components/StarRatingComponent";
 import { formatShipType } from "../../../hooks/formatShipType";
 
 export interface ModernizationYieldItem {

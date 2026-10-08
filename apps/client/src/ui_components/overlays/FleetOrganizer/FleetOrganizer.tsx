@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { PlayerRoster, PlayerRosterEntry, } from '@deephorizon/shared';
-import { ShipRosterTable } from '../components/ShipRosterTable';
-import { ShipInfoPanel } from '../components/ShipInfoPanel';
-import { ShipInfoPanelExtended } from '../components/ShipInfoPanelExtended';
+import { ShipRosterTable } from '../../shared_components/ShipRosterTable';
+import { ShipInfoPanel } from '../../shared_components/ShipInfoPanel';
+import { ShipInfoPanelExtended } from '../../shared_components/ShipInfoPanelExtended';
 
 //          OKAY. BIG THING. FUTURE THING.
 //          TANSTACKQUERY. It needs to be elevated to DeepHorizonFrame.tsx.
@@ -903,16 +903,16 @@ interface FleetOrganizerShipCardProps {
 }
 
 import styles from './FleetOrganizerShipCard.module.css';
-import { HorizontalFleetSelectorWheel } from '../components/HorizontalFleetSelectorWheel';
-import { HealthBar } from '../components/HealthBarComponent';
-import { StarRating } from '../components/StarRatingComponent';
-import ArmorIcon from '../components/ArmorIcon';
-import FirepowerIcon from '../components/FirepowerIcon';
-import TorpedoIcon from '../components/TorpedoIcon';
+import { HorizontalFleetSelectorWheel } from '../../shared_components/HorizontalFleetSelectorWheel';
+import { HealthBar } from '../../shared_components/HealthBarComponent';
+import { StarRating } from '../../shared_components/StarRatingComponent';
+import ArmorIcon from '../../shared_components/ArmorIcon';
+import FirepowerIcon from '../../shared_components/FirepowerIcon';
+import TorpedoIcon from '../../shared_components/TorpedoIcon';
 import { useEffectiveShipStats } from '../../../hooks/useEffectiveShipStats';
-import { AntiAirIcon } from '../components/AntiAirIcon';
+import { AntiAirIcon } from '../../shared_components/AntiAirIcon';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { ModalBackdrop } from '../components/ModalBackdrop';
+import { ModalBackdrop } from '../../shared_components/ModalBackdrop';
 
 export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
     shipData,

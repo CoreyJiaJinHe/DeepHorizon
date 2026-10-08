@@ -1,7 +1,7 @@
 import React, { useState, useMemo, } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FleetConfig,PlayerRoster, PlayerRosterEntry, RosterEquipment } from '@deephorizon/shared';
-import { HorizontalFleetSelectorWheel } from './components/HorizontalFleetSelectorWheel';
+import { HorizontalFleetSelectorWheel } from '../shared_components/HorizontalFleetSelectorWheel.tsx';
 import { useGameInventoryData } from '../../context/InventoryDataContext.tsx';
 
 interface RepairBayProps {

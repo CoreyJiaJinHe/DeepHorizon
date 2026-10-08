@@ -5,7 +5,7 @@ import {
     type RosterEquipment,
     getRarityGrade
 } from '@deephorizon/shared';
-import { PadlockIcon } from '../components/PadlockIcon';
+import { PadlockIcon } from '../../shared_components/PadlockIcon.tsx';
 import { type BaseApiProps } from './types'
 import { usePagination } from '../../../hooks/useTablePagination.ts'
 import { fetchPlayerEquipmentRoster, filterAndSortEquipmentRoster } from '../../../hooks/useEquipmentRoster.ts';
@@ -39,6 +39,7 @@ export const EquipmentDisassemblyPanel = ({
         queryKey: ['playerEquipmentRoster'],
         queryFn: () => fetchPlayerEquipmentRoster(apiUrl),
     });
+    
     // Sync Query Loading & Error states back to parent controls
     useEffect(() => {
         setIsLoading(isQueryLoading);
