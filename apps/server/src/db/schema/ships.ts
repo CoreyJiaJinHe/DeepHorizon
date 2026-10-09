@@ -25,19 +25,6 @@ import {
     allResourceTypes as ResourceTypes
 } from "./enums";
 
-
-
-// export const shipStatKeyEnum = pgEnum("ship_stat_key", [
-//     "firepower",
-//     "torpedo",
-//     "aa",
-//     "armor",
-//     "evasion",
-//     "asw",
-//     "los",
-//     "luck",
-// ]);
-
 export const shipTemplates = pgTable(
     "ship_templates",
     {

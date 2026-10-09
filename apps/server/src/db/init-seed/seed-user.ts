@@ -72,9 +72,3 @@ export async function seedPlayerAccountGrowth() {
             set: syncColumnsOnConflict(playerLevelExpThresholds, ['level', 'createdAt'])
         });
 }
-
-
-
-
-
-

@@ -29,11 +29,19 @@ import {facilityTypeEnum, allResourceTypes as ResourceTypes} from './enums'
 //     "shipyard",
 // ]);
 
-// Only used when category = account_cap.
-export const accountCapTypeEnum = pgEnum("account_cap_type", [
-    "shipgirl",
-    "equipment",
-]);
+export const exerciseTypeEnum = pgEnum("exercise_types",[
+    "human_challenging",    //Within 10-20 levels of player account
+    "human_random",         //Any available player-fleet
+    "balanced",             //Balanced 10-20 levels within player account, with 2-3 human-ai fleets
+    "AI_only_balanced",     //Randomly generated AI fleets only within 10-20 levels.
+    "AI_only_random"        //Randomly generated AI fleets with levels random.
+])
+
+// // Only used when category = account_cap.
+// export const accountCapTypeEnum = pgEnum("account_cap_type", [
+//     "shipgirl",
+//     "equipment",
+// ]);
 
 export const playerProfiles = pgTable(
     "player_profiles",
@@ -44,6 +52,7 @@ export const playerProfiles = pgTable(
         experience: integer("experience").notNull().default(0),
         totalExperience: integer("total_experience").notNull().default(0),
         nextShipId: integer("current_ship_id").notNull().default(0),
+        exerciseSetting: exerciseTypeEnum("exercise_setting").default("balanced"),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },

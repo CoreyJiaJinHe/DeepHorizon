@@ -13,18 +13,9 @@ interface AssemblyGantryProps {
   onBack: () => void;
 }
 
-// export interface ShipyardSlot {
-//   shipyardIndex: number;
-//   availability: 'available' | 'occupied';
-//   shipTemplateCode: string | null;
-//   startedAt: string | number | null; // Adjust type (string, number, Date) based on your API
-//   endsAt: string | number | null;     // Adjust type based on your API
-//   displayDurationSeconds: number;
-//   isComplete: boolean;
-// }
 
 export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
-  const [activePanel, setActivePanel] = useState<ActivePanel>('NONE');
+  const [activePanel, setActivePanel] = useState<ActivePanel>('CONSTRUCT_SHIP');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const {fetchInventory, fetchResources , isRareEarthsUnlocked, checkRareEarthsProgression } = useGameInventoryData();
@@ -42,36 +33,6 @@ export const AssemblyGantry: React.FC<AssemblyGantryProps> = ({ apiUrl }) => {
     fetchResources();
   }, [apiUrl, fetchInventory, fetchResources]);
 
-
-  // useEffect(() => {
-  //   const checkIfRareEarthsUnlocked = async () => {
-  //     setIsLoading(true)
-  //     setError(null);
-  //     try {
-  //       const response = await fetch(`${apiUrl}/api/player/check-rare-earth-progression`, {
-  //         method: 'POST',
-  //         credentials: 'include',
-  //       });
-  //       if (!response.ok) {
-  //         throw new Error(`Failed to fetch flag: ${response.statusText}`);
-  //       }
-  //       const data = await response.json();
-  //       if (data.success) {
-  //         setRareEarthsFlag(rareEarthsFlag)
-  //       } else {
-  //         throw new Error("Invalid API response format");
-  //       }
-  //     }
-  //     catch (err) {
-  //       console.error('Error checking rare earths flag:', err);
-  //       setError('Failed to check rare earths flag.');
-  //     }
-  //     finally {
-  //       setIsLoading(false)
-  //     }
-  //   }
-  //   checkIfRareEarthsUnlocked()
-  // }, [apiUrl, setError, setIsLoading])
 
   return (
     <div className={styles.gantryContainer}>

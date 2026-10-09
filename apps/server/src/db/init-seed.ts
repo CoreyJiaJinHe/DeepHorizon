@@ -1,7 +1,5 @@
 import "dotenv/config";
 
-import {sql, type Table, getTableColumns} from "drizzle-orm";
-
 import * as Seed from "./init-seed/seed-index";
 
 
@@ -34,6 +32,7 @@ async function main() {
   await Seed.seedUserSession()
   await Seed.seedPlayerBase()
   await Seed.seedPlayerAccountCaps()
+  await Seed.seedPlayerAccountGrowth()
   // 6) Seed baseline resources.
   await Seed.seedPlayerResources()
 

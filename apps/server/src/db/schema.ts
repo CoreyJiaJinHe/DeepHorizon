@@ -3,6 +3,7 @@ export * from "./schema/enemies";
 export * from "./schema/enemyEncounter";
 export * from "./schema/enums";
 export * from "./schema/equipment";
+export * from "./schema/exercises";
 export * from "./schema/expedition";
 export * from "./schema/fleets";
 export * from "./schema/player-base";

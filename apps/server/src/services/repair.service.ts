@@ -1,5 +1,5 @@
 import { eq, and } from 'drizzle-orm';
-import { playerRepairRuns, rosterEntries, playerAccountCaps } from '../db/schema';
+import { playerRepairDocks, rosterEntries, playerAccountCaps } from '../db/schema';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 
 export async function startRepair(payload: any, userId:number){
@@ -19,8 +19,8 @@ export async function startRepair(payload: any, userId:number){
 export async function finishRepair(chosenRepairId: number) {
 
     const [repairRun] = await db.select()
-        .from(playerRepairRuns)
-        .where(eq(playerRepairRuns.id, chosenRepairId));
+        .from(playerRepairDocks)
+        .where(eq(playerRepairDocks.id, chosenRepairId));
 
     // Guard: Make sure they aren't trying to claim a ship that is still repairing
     if (new Date() < new Date(repairRun.endsAt)) {
@@ -37,8 +37,8 @@ export async function finishRepair(chosenRepairId: number) {
         ));
 
     // 2. Delete the row to clean up the database and free the dock slot instantly
-    await db.delete(playerRepairRuns)
-        .where(eq(playerRepairRuns.id, chosenRepairId));
+    await db.delete(playerRepairDocks)
+        .where(eq(playerRepairDocks.id, chosenRepairId));
 }
 
 export async function instantRepair(chosenRepairId:number){
