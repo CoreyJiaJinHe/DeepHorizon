@@ -15,7 +15,7 @@ import {
 import { sql } from "drizzle-orm";
 import { users } from "./users";
 
-import {facilityTypeEnum, allResourceTypes as ResourceTypes} from './enums'
+import {facilityTypeEnum, allResourceTypes as ResourceTypes, exerciseTypeEnum} from './enums'
 
 // export const facilityTypeEnum = pgEnum("facility_type", [
 //     "armoury",        // Controls equipment storage capacity
@@ -29,13 +29,6 @@ import {facilityTypeEnum, allResourceTypes as ResourceTypes} from './enums'
 //     "shipyard",
 // ]);
 
-export const exerciseTypeEnum = pgEnum("exercise_types",[
-    "human_challenging",    //Within 10-20 levels of player account
-    "human_random",         //Any available player-fleet
-    "balanced",             //Balanced 10-20 levels within player account, with 2-3 human-ai fleets
-    "AI_only_balanced",     //Randomly generated AI fleets only within 10-20 levels.
-    "AI_only_random"        //Randomly generated AI fleets with levels random.
-])
 
 // // Only used when category = account_cap.
 // export const accountCapTypeEnum = pgEnum("account_cap_type", [

@@ -37,6 +37,11 @@ export const allResourceTypes = pgEnum("all_resource_types", [
   ...OTHER_RESOURCES
 ]);
 
+
+import {EXERCISE_SETTING_KEYS} from '@deephorizon/shared'
+
+export const exerciseTypeEnum = pgEnum("exercise_types", EXERCISE_SETTING_KEYS)
+
 export type ResourceTypeEnum = (typeof allResourceTypes.enumValues)[number];
 
 import {EQUIPMENT_BEHAVIOR_KEY, EQUIPMENT_TAG, EQUIPMENT_STAT_KEYS} from '@deephorizon/shared'

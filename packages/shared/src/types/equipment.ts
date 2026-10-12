@@ -189,3 +189,9 @@ export interface EquipmentFamilyData {
 
 
 
+
+
+
+
+
+export const TECH_ERA_THRESHOLD_YEARS = 20;

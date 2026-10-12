@@ -11,7 +11,7 @@ import {
 } from '../db/schema';
 import { eq, max, and, sql, inArray, notInArray, asc, or, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client';
-import { calculateBulkModernization, ModernizationStats, getHangarExpansionRule, PlayerRoster, BaseStatKey, STAT_CAP_KEYS } from '@deephorizon/shared'
+import { calculateBulkModernization, ModernizationStats, getHangarExpansionRule, PlayerRoster, BaseStatKey, STAT_CAP_KEYS, TECH_ERA_THRESHOLD_YEARS } from '@deephorizon/shared'
 import { PlayerRosterService } from './player-roster.service';
 import { ResourceService } from './resource.service';
 
@@ -648,7 +648,6 @@ export class PlayerShipRefitService {
      * newer than the ship template's launchYear.
      */
     private validateTechEraThreshold(shipLaunchYear: number, equipmentServiceYear: number): void {
-        const TECH_ERA_THRESHOLD_YEARS = 20;
         if (equipmentServiceYear > (shipLaunchYear + TECH_ERA_THRESHOLD_YEARS)) {
             throw new Error(`Generation Gap Out of Bounds: This hull framework (${shipLaunchYear}) cannot support systems designed in ${equipmentServiceYear}.`);
         }
