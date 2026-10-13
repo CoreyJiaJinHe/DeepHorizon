@@ -2,14 +2,17 @@ import {
     classEvolutionRules,
     equipmentRecipes,
     equipmentTemplates,
+    fleetMembers,
+    fleets,
     playerDiscoveredEquipment,
     playerEquipment,
     playerExerciseBoard,
     playerProfiles,
     shipTemplates,
-    templateEvolutionRules
+    templateEvolutionRules,
+    users
 } from '../db/schema';
-import { eq, max, and, sql, lt, inArray, between } from 'drizzle-orm';
+import { eq, max, and, sql, lt, inArray, between, asc, isNull } from 'drizzle-orm';
 import { db } from '../db/client'; // Adjust path to your drizzle client
 
 import fs from 'fs/promises';
@@ -101,25 +104,29 @@ export interface NpcFleetCompositionTemplate {
 }
 
 export const NPC_FLEET_COMPOSITION_TEMPLATES = {
-    npc_standard_tier1: {
-        description: "Standard Escort Fleet",
-        shipTypes: ["light_cruiser", "destroyer", "destroyer", "destroyer"],
+    npc_ironclad_tier1: {
+        description: "Ironclad Fleet",
+        shipTypes: ["ironclad", "ironclad", "ironclad"]
     },
-    npc_carrier_group_tier1: {
-        description: "Carrier Strike Group",
-        shipTypes: ["aircraft_carrier", "battleship", "light_cruiser", "destroyer", "destroyer"],
-    },
-    npc_boss_tier1: {
-        description: "Heavy Battleship Line",
-        shipTypes: [
-            "battleship",
-            "battlecruiser",
-            "heavy_cruiser",
-            "light_cruiser",
-            "destroyer",
-            "destroyer",
-        ],
-    },
+    // npc_standard_tier1: {
+    //     description: "Standard Escort Fleet",
+    //     shipTypes: ["light_cruiser", "destroyer", "destroyer", "destroyer"],
+    // },
+    // npc_carrier_group_tier1: {
+    //     description: "Carrier Strike Group",
+    //     shipTypes: ["aircraft_carrier", "battleship", "light_cruiser", "destroyer", "destroyer"],
+    // },
+    // npc_boss_tier1: {
+    //     description: "Heavy Battleship Line",
+    //     shipTypes: [
+    //         "battleship",
+    //         "battlecruiser",
+    //         "heavy_cruiser",
+    //         "light_cruiser",
+    //         "destroyer",
+    //         "destroyer",
+    //     ],
+    // },
 } as const satisfies Record<string, NpcFleetCompositionTemplate>;
 
 
@@ -135,6 +142,12 @@ export interface NpcEquipmentLoadoutTemplate {
 }
 
 export const NPC_EQUIPMENT_LOADOUT_TEMPLATES = {
+    ironclad: {
+        ic_weak: {
+            description: "Weak Ironclad Surface Combat Loadout",
+            equipmentTags: ["main_gun_small", "main_gun_small"]
+        }
+    },
     destroyer: {
         dd_weak: {
             description: "Weak Destroyer Surface Combat Loadout",
@@ -189,6 +202,68 @@ export class ExercisePVPService {
     ) { }
 
 
+    private async loadNpcFleetTemplatesFromJson(
+    ): Promise<Record<string, NpcFleetCompositionTemplate>> {
+        const filePath = process.env.EXERCISE_FLEET_DATA_PATH
+        if (!filePath) {
+            throw new Error('[Configuration Failure] EXERCISE_FLEET_DATA_PATH environment variable is missing.');
+        }
+
+        const rawData = await fs.readFile(filePath, "utf-8");
+        const parsed = JSON.parse(rawData) as Record<string, NpcFleetCompositionTemplate>;
+
+        const validShipTypes = new Set<string>(SHIP_TYPE);
+
+        for (const [templateCode, template] of Object.entries(parsed)) {
+            if (!template || typeof template !== "object" || !Array.isArray(template.shipTypes)) {
+                throw new Error(`Invalid template structure at key "${templateCode}" in ${filePath}`);
+            }
+
+            for (const shipType of template.shipTypes) {
+                if (!validShipTypes.has(shipType)) {
+                    throw new Error(
+                        `Invalid shipType "${shipType}" in template "${templateCode}" inside ${filePath}`
+                    );
+                }
+            }
+        }
+
+        return parsed;
+    }
+
+    /**
+     * Loads NPC equipment loadout templates from a JSON file and validates
+     * that every equipmentTag entry strictly matches the defined EQUIPMENT_TAG array at runtime.
+     */
+    private async loadNpcEquipmentTemplatesFromJson(): Promise<Record<string, NpcEquipmentLoadoutTemplate>> {
+        const filePath = process.env.EXERCISE_FLEET_DATA_PATH
+        if (!filePath) {
+            throw new Error('[Configuration Failure] EXERCISE_FLEET_DATA_PATH environment variable is missing.');
+        }
+
+        const rawData = await fs.readFile(filePath, "utf-8");
+        const parsed = JSON.parse(rawData) as Record<string, NpcEquipmentLoadoutTemplate>;
+
+        const validEquipmentTags = new Set<string>(EQUIPMENT_TAG);
+
+        for (const [key, template] of Object.entries(parsed)) {
+            if (!Array.isArray(template.equipmentTags)) {
+                throw new Error(
+                    `Invalid template structure at key "${key}" in ${filePath}: missing "equipmentTags" array`
+                );
+            }
+
+            for (const tag of template.equipmentTags) {
+                if (!validEquipmentTags.has(tag)) {
+                    throw new Error(
+                        `Invalid equipmentTag "${tag}" in template "${key}" inside ${filePath}`
+                    );
+                }
+            }
+        }
+        return parsed;
+    }
+
     /**
      * Snaps any timestamp to the start of its 12-hour UTC window (00:00:00.000 or 12:00:00.000 UTC).
      */
@@ -226,7 +301,7 @@ export class ExercisePVPService {
             })
 
             const exerciseSetting = playerProfile?.exerciseSetting ?? "AI_only_balanced";
-            // "human_challenging",    //Within 10-20 levels of player account
+            // "human_challenging",    //Within 1-20 levels of player account
             // "human_random",         //Any available player-fleet
             // "balanced",             //Balanced 10-20 levels within player account, with 2-3 human-ai fleets
             // "AI_only_balanced",     //Randomly generated AI fleets only within 10-20 levels.
@@ -240,7 +315,7 @@ export class ExercisePVPService {
             const multiplier = Math.random() < 0.5 ? -1 : 1;
 
             // 3. Calculate the final level
-            const bracketedLevel = playerLevel + (offset * multiplier);
+            const bracketedLevel = Math.max(playerLevel + (offset * multiplier), 1);
             switch (exerciseSetting) {
                 case "human_challenging": {
                     // Try to find human opponents within the 10-20 level bracket
@@ -251,7 +326,7 @@ export class ExercisePVPService {
 
                     if (slotAssignments.length < TOTAL_SLOTS) {
                         const remainingIndices = Array.from(
-                            { length: TOTAL_SLOTS - slotAssignments.length }, 
+                            { length: TOTAL_SLOTS - slotAssignments.length },
                             (_, i) => slotAssignments.length + i
                         );
                         slotAssignments.push(
@@ -268,7 +343,7 @@ export class ExercisePVPService {
 
                     if (slotAssignments.length < TOTAL_SLOTS) {
                         const remainingIndices = Array.from(
-                            { length: TOTAL_SLOTS - slotAssignments.length }, 
+                            { length: TOTAL_SLOTS - slotAssignments.length },
                             (_, i) => slotAssignments.length + i
                         );
                         slotAssignments.push(
@@ -307,7 +382,7 @@ export class ExercisePVPService {
                             return this.generateNPCFleet(randomLevel, tx);
                         })
                     );
-                    
+
                     slotAssignments = rawFleets.map((fleet, index) => ({
                         slotIndex: index,
                         targetUserId: null,
@@ -322,7 +397,7 @@ export class ExercisePVPService {
                     const allIndices = Array.from({ length: TOTAL_SLOTS }, (_, i) => i);
                     slotAssignments = await this.generateNPCFleets(allIndices, playerLevel, tx);
                     break;
-                }
+            }
 
             return slotAssignments;
         });
@@ -362,12 +437,15 @@ export class ExercisePVPService {
                 },
             },
         });
+
         return availableTemplates;
     }
 
     public async retrieveEquipmentTemplates(equipmentTags: string[], serviceYear: number, tx?: any) {
         const client = tx ?? db;
+        //console.log("equipmentTags", equipmentTags)
 
+        const validServiceYear = Number.isNaN(serviceYear) ? 1900 : serviceYear; // Fallback safeguard
         const templates = await client
             .select()
             .from(equipmentTemplates)
@@ -376,8 +454,8 @@ export class ExercisePVPService {
                     inArray(equipmentTemplates.type, equipmentTags as any),
                     between(
                         equipmentTemplates.serviceYear,
-                        serviceYear - TECH_ERA_THRESHOLD_YEARS,
-                        serviceYear + TECH_ERA_THRESHOLD_YEARS
+                        validServiceYear - TECH_ERA_THRESHOLD_YEARS,
+                        validServiceYear + TECH_ERA_THRESHOLD_YEARS
                     )
                 )
             );
@@ -387,8 +465,11 @@ export class ExercisePVPService {
 
     public async generateEquipmentSet(shipTemplate: any, equipmentTemplates: any[]) {
         // 1. Retrieve available loadouts for this ship type
+        //TODO: I AM REALIZING THIS MAY BE DUPLICATED. 
+        // THE PROCESS IS AS FOLLOWS:
+        // SELECT SHIP_TEMPLATE, GRAB LOADOUT TEMPLATE, RETRIEVE EQUIPMENT_TEMPLATES BASED ON LOADOUT TEMPLATE TAGS, THEN CALL GENERATEEQUIPMENTSET WHICH DOES THE SAME THING
         const availableLoadouts = this.getEquipmentLoadoutsForShipType(shipTemplate.shipType);
-
+        console.log("AvailableLoadouts", availableLoadouts)
         if (availableLoadouts.length === 0) {
             return shipTemplate.equipmentSlots ?? [];
         }
@@ -463,7 +544,7 @@ export class ExercisePVPService {
         const rawFleets = await Promise.all(
             slotIndices.map(() => this.generateNPCFleet(targetLevel, tx))
         );
-
+        console.log(rawFleets)
         return rawFleets.map((fleet, index) => ({
             slotIndex: slotIndices[index],
             targetUserId: null,
@@ -475,8 +556,10 @@ export class ExercisePVPService {
 
     /**
      * 
-     * @param playerLevel
+     * @param targetLevel which is actually playerLevel
+     * @param tx which is the transaction
      * Handles the actual rolling. NPC Templates should pull from all existing Templates. 
+     * @returns {exerciseTemplateFleetCode, units[]}
      * We must be careful about Levels to ensure that Remodelled Ships are not chosen while being underleveled.
      * Example: Target Level is 15. Shikinami Kai Ni should not be chosen because Remodel threshold is at Level 50.
      */
@@ -487,28 +570,49 @@ export class ExercisePVPService {
         >;
         const randomCompCode = compositionKeys[Math.floor(Math.random() * compositionKeys.length)];
         const compositionTemplate = NPC_FLEET_COMPOSITION_TEMPLATES[randomCompCode];
-
+        console.log(compositionTemplate)
         const units: Array<{
             unitTemplateCode: string;
             unitLevel: number;
             equipmentCodes: string[];
         }> = [];
-
+        console.log(compositionTemplate.shipTypes)
+        const selectedOriginalShipCodes = new Set<string>();
         // 2. Iterate through each ship type defined in the fleet composition
         for (const shipType of compositionTemplate.shipTypes) {
             // Retrieve valid ship templates matching the hull type and target level
             const possibleShipTemplates = await this.retrieveShipTemplates(shipType, targetLevel, tx);
 
+            console.log(`[retrieveShipTemplates] shipType=${shipType}, level=${targetLevel} -> Found ${possibleShipTemplates.length} templates:`, possibleShipTemplates.map((t: { code: any; }) => t.code));
+
             if (possibleShipTemplates.length === 0) continue;
 
-            // Select a random matching ship template
-            const shipTemplate = possibleShipTemplates[Math.floor(Math.random() * possibleShipTemplates.length)];
+            // Filter out templates whose originalShipCode is already present in this fleet
+            const uniqueTemplates = possibleShipTemplates.filter(
+                (t: any) => !t.originalShipCode || !selectedOriginalShipCodes.has(t.originalShipCode)
+            );
+
+            // Fallback to the full pool if unique templates run out for this slot type
+            const candidatePool = uniqueTemplates.length > 0 ? uniqueTemplates : possibleShipTemplates;
+
+            // Select a random matching ship template from the filtered pool
+            const shipTemplate = candidatePool[Math.floor(Math.random() * candidatePool.length)];
+            //console.log("ShipTemplate", shipTemplate);
+
+            // Track this ship's original code so it won't be picked again in this fleet
+            if (shipTemplate.originalShipCode) {
+                selectedOriginalShipCodes.add(shipTemplate.originalShipCode);
+            }
 
             // 3. Retrieve equipment pool constrained by allowed tags and era threshold
             const allowedTags = this.getEquipmentLoadoutsForShipType(shipType).flatMap((l) => l.equipmentTags);
-            const uniqueTags = Array.from(new Set(allowedTags));
-            const equipmentPool = await this.retrieveEquipmentTemplates(uniqueTags, shipTemplate.serviceYear, tx);
+            //console.log("Allowed Tags", allowedTags);
 
+            const uniqueTags = Array.from(new Set(allowedTags));
+            //console.log("UniqueTags", uniqueTags);
+
+            const equipmentPool = await this.retrieveEquipmentTemplates(uniqueTags, shipTemplate.launchYear, tx);
+            //console.log("equipmentPool", equipmentPool);
             // 4. Generate the equipment set using the slot-matching and nationality preference logic
             const equippedSlots = await this.generateEquipmentSet(shipTemplate, equipmentPool);
 
@@ -535,10 +639,10 @@ export class ExercisePVPService {
      * applying level bracket constraints internally when specified.
      */
     public async selectHumanOpponentFleets(
-        currentUserId: number, 
-        playerLevel: number, 
-        levelConstraint: "challenging" | "random", 
-        limit: number, 
+        currentUserId: number,
+        playerLevel: number,
+        levelConstraint: "challenging" | "random",
+        limit: number,
         tx?: any
     ): Promise<Array<{ targetUserId: number; exerciseFleetTemplateCode: null; units: null }>> {
         const client = tx ?? db;
@@ -569,42 +673,13 @@ export class ExercisePVPService {
             units: null,
         }));
     }
-    
+
     public getFleetTemplate(code: NpcFleetTemplateCode) {
         const template = NPC_FLEET_COMPOSITION_TEMPLATES[code];
         return {
             exerciseFleetTemplateCode: code,
             ...template,
         };
-    }
-
-    private async loadNpcFleetTemplatesFromJson(
-    ): Promise<Record<string, NpcFleetCompositionTemplate>> {
-        const filePath = process.env.EXERCISE_FLEET_DATA_PATH
-        if (!filePath) {
-            throw new Error('[Configuration Failure] EXERCISE_FLEET_DATA_PATH environment variable is missing.');
-        }
-
-        const rawData = await fs.readFile(filePath, "utf-8");
-        const parsed = JSON.parse(rawData) as Record<string, NpcFleetCompositionTemplate>;
-
-        const validShipTypes = new Set<string>(SHIP_TYPE);
-
-        for (const [templateCode, template] of Object.entries(parsed)) {
-            if (!template || typeof template !== "object" || !Array.isArray(template.shipTypes)) {
-                throw new Error(`Invalid template structure at key "${templateCode}" in ${filePath}`);
-            }
-
-            for (const shipType of template.shipTypes) {
-                if (!validShipTypes.has(shipType)) {
-                    throw new Error(
-                        `Invalid shipType "${shipType}" in template "${templateCode}" inside ${filePath}`
-                    );
-                }
-            }
-        }
-
-        return parsed;
     }
 
     /**
@@ -617,7 +692,6 @@ export class ExercisePVPService {
                 Record<ShipType, Record<string, NpcEquipmentLoadoutTemplate>>
             >
         )[shipType];
-
         if (!loadoutsRecord) {
             return [];
         }
@@ -627,53 +701,146 @@ export class ExercisePVPService {
             ...(template as NpcEquipmentLoadoutTemplate),
         }));
     }
-
-    /**
-     * Loads NPC equipment loadout templates from a JSON file and validates
-     * that every equipmentTag entry strictly matches the defined EQUIPMENT_TAG array at runtime.
-     */
-    private async loadNpcEquipmentTemplatesFromJson(): Promise<Record<string, NpcEquipmentLoadoutTemplate>> {
-        const filePath = process.env.EXERCISE_FLEET_DATA_PATH
-        if (!filePath) {
-            throw new Error('[Configuration Failure] EXERCISE_FLEET_DATA_PATH environment variable is missing.');
-        }
-
-        const rawData = await fs.readFile(filePath, "utf-8");
-        const parsed = JSON.parse(rawData) as Record<string, NpcEquipmentLoadoutTemplate>;
-
-        const validEquipmentTags = new Set<string>(EQUIPMENT_TAG);
-
-        for (const [key, template] of Object.entries(parsed)) {
-            if (!Array.isArray(template.equipmentTags)) {
-                throw new Error(
-                    `Invalid template structure at key "${key}" in ${filePath}: missing "equipmentTags" array`
-                );
-            }
-
-            for (const tag of template.equipmentTags) {
-                if (!validEquipmentTags.has(tag)) {
-                    throw new Error(
-                        `Invalid equipmentTag "${tag}" in template "${key}" inside ${filePath}`
-                    );
-                }
-            }
-        }
-        return parsed;
-    }
-
-
     /**
      * Resolves a real player defender fleet at battle start:
      * 1. Fetch user level and username.
-     * 2. Query roster_entries assigned to `is_defense_fleet = true` (bypassing active repair dock locks).
-     * 3. Fallback: If `is_defense_fleet` is empty, delegate directly to resolveNpcEnemyFleetSnapshot using standard escort template.
+     * 2. Query fleet and fleet_members table to compose the fleet. Always grab from Slot 1.
+     * 3. Fallback: Should be unnecessary. A player who has a fleet record will always have at least one member in it due to application logic restriction
      * 4. Compute live stats and return immutable EnemyFleetSnapshot.
      */
     public async resolvePlayerEnemyFleetSnapshot(
         targetUserId: number,
-        fallbackLevel: number
+        playerLevel: number
     ): Promise<EnemyFleetSnapshot> {
         throw new Error("Not implemented");
+
+        // return await db.transaction(async (tx) => {
+        //     // 1. Fetch user profile for level and username/display metadata
+        //     const playerProfile = await tx.query.playerProfiles.findFirst({
+        //         where: eq(playerProfiles.userId, targetUserId),
+        //     });
+
+        //     // 2. Query fleet 1 and its members, including roster entries and equipped gear
+        //     const fleet1 = await tx.query.fleets.findFirst({
+        //         where: and(
+        //             eq(fleets.userId, targetUserId),
+        //             eq(fleets.fleetNumber, 1)
+        //         ),
+        //         with: {
+        //             members: {
+        //                 orderBy: [asc(fleetMembers.slotIndex)],
+        //                 with: {
+        //                     rosterEntry: {
+        //                         with: {
+        //                             shipTemplate: true,
+        //                             equipmentAssignments: {
+        //                                 with: {
+        //                                     equipmentTemplateCode: true,
+        //                                 },
+        //                             },
+        //                         },
+        //                     },
+        //                 },
+        //             },
+        //         },
+        //     });
+
+        //     // 3. Fallback validation (guarded per specifications)
+        //     if (!fleet1 || !fleet1.members || fleet1.members.length === 0) {
+        //         throw new Error(`[PVP Battle] Target user ${targetUserId} has no active Fleet 1 members configured.`);
+        //     }
+
+        //     // 4. Map roster entries and equipment into combat units format
+        //     const units = fleet1.members.map((member) => {
+        //         const roster = member.rosterEntry;
+
+        //         // Extract equipment template codes from the roster entry's equipped items
+        //         const equipmentCodes = roster.equipment
+        //             ? roster.equipment.map((eq: any) => eq.equipmentTemplateCode ?? eq.code).filter(Boolean)
+        //             : [];
+
+        //         return {
+        //             unitTemplateCode: roster.shipTemplateCode ,
+        //             unitLevel: roster.level,
+        //             equipmentCodes,
+        //         };
+        //     });
+
+        //     return {
+        //         isNpc: false,
+        //         targetUserId,
+        //         userName: playerProfile?.name ?? `Player #${targetUserId}`,
+        //         userLevel: playerProfile?.level ?? playerLevel,
+        //         units,
+        //     } as unknown as EnemyFleetSnapshot;
+        // });
+    }
+    /**
+     * Retrieves a lightweight preview snapshot of a player defender fleet:
+     * 1. Fetch username from the users table and level from playerProfiles.
+     * 2. Query Fleet 1 and its members (always Slot 1).
+     * 3. Map basic ship details and levels for the UI preview.
+     */
+    public async retrievePlayerEnemyFleetSnapshot(
+        targetUserId: number, //This is the ID of the player who has been chosen to fight player A (the user)
+        playerLevel: number
+    ) {
+        return await db.transaction(async (tx) => {
+            // 1. Fetch user account metadata (username) and profile level
+            const targetUser = await tx.query.users.findFirst({
+                where: eq(users.id, targetUserId),
+                columns: { username: true },
+                with: {
+                    playerProfile: {
+                        columns: { level: true },
+                    },
+                },
+            });
+
+            // 2. Query Fleet 1 and its ordered members, pulling the ship template code and level from rosterEntries
+            const fleet1 = await tx.query.fleets.findFirst({
+                where: and(
+                    eq(fleets.userId, targetUserId),
+                    eq(fleets.fleetNumber, 1)
+                ),
+                with: {
+                    members: {
+                        orderBy: [asc(fleetMembers.slotIndex)],
+                        with: {
+                            rosterEntry: {
+                                columns: {
+                                    shipTemplateCode: true,
+                                    level: true,
+                                },
+                            },
+                        },
+                    },
+                },
+            });
+
+            // 3. Fallback validation
+            if (!fleet1 || !fleet1.members || fleet1.members.length === 0) {
+                throw new Error(`[PVP Preview] Target user ${targetUserId} has no active Fleet 1 members configured.`);
+            }
+
+            // 4. Map minimal preview data for the UI
+            const units = fleet1.members.map((member) => {
+                const roster = member.rosterEntry;
+                return {
+                    slotIndex: member.slotIndex,
+                    unitTemplateCode: roster?.shipTemplateCode ?? null,
+                    unitLevel: roster?.level ?? 1,
+                };
+            });
+
+            return {
+                isNpc: false,
+                targetUserId,
+                userName: targetUser?.username ?? `Player #${targetUserId}`,
+                userLevel: targetUser?.playerProfile?.level ?? playerLevel,
+                units,
+            };
+        });
     }
 
     /**
@@ -690,7 +857,60 @@ export class ExercisePVPService {
         throw new Error("Not implemented");
     }
 
+    /**
+     * Retrieves a lightweight preview snapshot of an NPC defender fleet:
+     * 1. Fetch directly from table player_exercise_board
+     * * 2. Grab the right slotIndex where targetUserId is null (NPC slot)
+     * 3. Map basic ship details and levels for the UI preview.
+     */
+    public async retrieveNpcEnemyFleetSnapshot(
+        targetUserId: number, //This is the player requesting the data
+        slotIndex: number
+    ) {
+        return await db.transaction(async (tx) => {
+            // 1. Fetch directly from player_exercise_board for the user and slot index, ensuring it's an NPC slot
+            const boardSlot = await tx.query.playerExerciseBoard.findFirst({
+                where: and(
+                    eq(playerExerciseBoard.userId, targetUserId),
+                    eq(playerExerciseBoard.slotIndex, slotIndex),
+                    isNull(playerExerciseBoard.targetUserId)
+                ),
+            });
 
+            // 2. Fallback validation
+            if (!boardSlot) {
+                throw new Error(`[PVP Preview] No NPC exercise slot found at index ${slotIndex} for user ${targetUserId}.`);
+            }
+
+            // 3. Extract and parse the NpcFleetPayload structure from the jsonb column
+            const payload = boardSlot.npcFleetPayload as {
+                exerciseFleetTemplateCode: string;
+                units: Array<{
+                    unitTemplateCode: string;
+                    unitLevel: number;
+                    equipmentCodes: string[];
+                }>;
+            } | null;
+
+            const rawUnits = payload?.units ?? [];
+            const fleetCode = payload?.exerciseFleetTemplateCode ?? "AI Fleet";
+
+            // 4. Map basic ship details and levels for the UI preview
+            const units = rawUnits.map((unit, idx) => ({
+                slotIndex: idx + 1,
+                unitTemplateCode: unit.unitTemplateCode,
+                unitLevel: unit.unitLevel,
+            }));
+
+            return {
+                isNpc: true,
+                targetUserId: null,
+                userName: `Exercise Fleet (${fleetCode})`,
+                userLevel: units.length > 0 ? units[0].unitLevel : 1,
+                units,
+            };
+        });
+    }
 
     /**
          * GET /api/pvp/board
@@ -718,3 +938,44 @@ export class ExercisePVPService {
         throw new Error("Not implemented");
     }
 }
+
+async function main() {
+    console.log("Initializing ExercisePVPService live database test...");
+
+    // Pass your actual progression service dependency (or stub if lightweight)
+    const mockProgressionService = {} as any;
+    const pvpService = new ExercisePVPService(mockProgressionService);
+
+    try {
+        // 2. Fetch or pick a real test user from your database
+        const testUser = await db.query.users.findFirst();
+
+        if (!testUser) {
+            console.error("No users found in the database. Please seed at least one user to run this test.");
+            process.exit(1);
+        }
+
+        // Fetch their profile to get their level
+        const profile = await db.query.playerProfiles.findFirst({
+            where: eq(playerProfiles.userId, testUser.id),
+        });
+
+        const playerLevel = profile?.level ?? 15;
+        console.log(`Running generateCycleAssignments for User ID: ${testUser.id} at Level ${playerLevel}...`);
+
+        // 3. Call the actual orchestrator using your real database connection
+        const assignments = await pvpService.generateCycleAssignments(testUser.id, playerLevel);
+
+        console.log("\n--- Generated Cycle Assignments Result ---");
+        console.log(JSON.stringify(assignments, null, 2));
+
+        console.log("\nLive database test completed successfully!");
+    } catch (error) {
+        console.error("Live database test failed:", error);
+    } finally {
+        // Close database connection if your client requires it
+        process.exit(0);
+    }
+}
+
+main();
