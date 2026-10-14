@@ -11,11 +11,12 @@ import {
     playerDiscoveredEquipment,
     rosterEquipmentAssignments,
     playerProfiles,
-    equipmentTemplates
+    equipmentTemplates,
+    ResourceTypeEnum
 } from '../db/schema';
 import { eq, max, and, sql, lt } from 'drizzle-orm';
 import { db } from '../db/client';
-import { ShipType, AllResourceTypes } from '@deephorizon/shared'
+import { ShipType, AllResourceTypes, calculateRepairCosts, calculateRepairTime } from '@deephorizon/shared'
 import { ResourceService } from './resource.service';
 
 interface RepairInput {
@@ -28,24 +29,26 @@ export class ShipRepairService {
         private readonly playerResourceService: ResourceService
     ) { }
 
-    public async getRepairTime(playerShipId: number, shipLevel: number, shipType: string) {
-        let repairDurationSeconds = 0;
-
-
-        switch (shipType) {
-            case "test": {
-                return repairDurationSeconds = shipLevel * 10
-            }
-        }
-
+    public async getRepairTime(shipLevel: number, missingHP: number, tier: number, shipType: string) {
+        const repairDurationSeconds = calculateRepairTime(tier, shipLevel, missingHP, shipType)
+        return repairDurationSeconds
     }
 
-    public async initiateRepair(RepairInput: RepairInput, tx?: any) {
-        const client = tx ?? db;
+    public async getRepairCosts(shipLevel: number, missingHP: number, tier: number, shipType: string) {
+        const costs = calculateRepairCosts(shipLevel, missingHP, tier, shipType);
+        return costs;
+    }
+
+    public async instantFinishRepair(RepairInput: RepairInput, tx?: any){
+        throw new Error("Not implemented");
+    }
+
+    public async claimRepair(dockIndex: number[], userId:number){
+        
+    }
+
+    public async initiateRepair(RepairInput: RepairInput) {
         const { playerShipId, userId, dockIndex } = RepairInput
-        // const playerShipId = RepairInput.playerShipId
-        // const userId = RepairInput.userId
-        // const dockIndex = RepairInput.dockIndex
         //Confirm ownership.
         //Confirm ship is not fully healed.
         //Initiate heal.
@@ -80,26 +83,63 @@ export class ShipRepairService {
             if (existingRepair) {
                 throw new Error("This dock slot is currently in use!");
             }
+            const rosterEntry = await tx.query.rosterEntries.findFirst({
+                where: and(
+                    eq(rosterEntries.userId, userId),
+                    eq(rosterEntries.playerShipId, playerShipId)
+                ),
+                with: {
+                    shipTemplate: {
+                        columns: {
+                            tier: true,
+                            shipType: true,
+                            weight: true,
+                        }
+                    },
+                },
+            });
+            if (!rosterEntry){
+                throw Error (`Missing record entry for this ship. playerShipId:${playerShipId}, #UserID:${userId}. Does it exist? or does the current player not own this ship? `)
+            }
+            //The calculation for HP should be this. This is not final. 
+            //RosterEntry.maxHP * (1 + 0.1*rosterEntry.limitBreakCount) + rosterEntry.bonusCapHP (from duplicates)
+            // rosterEntry.bonusCapHP should not grow past shipTemplate.maxBonusCapHP
+            const missingHP = (rosterEntry.maxHp *(1 +(0.1*rosterEntry.limitBreakCount)))+ rosterEntry.bonusCapHP - rosterEntry.currentHp
 
+            const repairCosts = await this.getRepairCosts(rosterEntry.level, missingHP, rosterEntry.shipTemplate.tier, rosterEntry.shipTemplate.shipType)
+            const { hasEnough, missing } = await this.playerResourceService.hasEnoughResources(repairCosts, userId, tx);
+            if (!hasEnough) {
+                const missingStr = Object.entries(missing)
+                    .map(([res, amt]) => `${res}: ${amt}`)
+                    .join(", ");
+                throw new Error(`Insufficient resources for this repair attempt. Missing: ${missingStr}`);
+            }
+            
             const startedAt = new Date();
-            const endsAt = new Date(startedAt.getTime() + durationSeconds * 1000);
+            const repairDurationSeconds = await this.getRepairTime(rosterEntry.level, missingHP, rosterEntry.shipTemplate.tier, rosterEntry.shipTemplate.shipType)
+            const endsAt = new Date(startedAt.getTime() + repairDurationSeconds * 1000);
+
+            await this.playerResourceService.consumeMultipleResources(repairCosts, userId, tx)
 
             await tx.insert(playerRepairDocks)
                 .values({
                     userId: userId,
                     playerShipId: playerShipId,
                     dockIndex: dockIndex,
+                    
+                    hpLostSnapshot: missingHP,
+                    shipWeightSnapshot: rosterEntry.shipTemplate.weight ?? 0,
+                    shipLevelSnapshot: rosterEntry.level,
+                    durationMinutesSnapshot: repairDurationSeconds/60,
                     startedAt: startedAt,
-                    endsAt: endsAt
+                    endsAt: endsAt,
+                    createdAt: new Date (),
+                    updatedAt: new Date ()
                 })
-                .returning();
-
-
-
-        })
-
+            }
+        )
     }
-    
+
     //Retrieve repair docks along with status, and occupancy
     public async getRepairDocksforPlayer(userId: number) {
         // 1. Fetch player account capacities to calculate total allowed slots

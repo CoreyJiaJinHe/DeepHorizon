@@ -1,11 +1,6 @@
 import { AllResourceTypes } from '../types/resources';
 import { SHIP_TYPE, ShipType } from '../types/ships';
 
-export interface RepairCost {
-    resourceType: AllResourceTypes;
-    amount: number;
-}
-
 // ---------------------------------------------------------------------------
 // 1. TIME TIERS CONFIGURATION (Controls repair duration)
 // ---------------------------------------------------------------------------
@@ -262,24 +257,43 @@ export function calculateRepairTime(
 export function calculateRepairCosts(
     shipLevel: number,
     missingHP: number,
+    tierIndex: number,
     shipType: ShipType | string
-): RepairCost[] {
-    if (shipType === 'test') return [{ resourceType: 'steel', amount: shipLevel * 50 }];
+): Partial<Record<AllResourceTypes, number>> {
+    // Tier multiplier calculation
+    const tierMultiplier = 1 + (Math.max(1, tierIndex) - 1) * 0.1;
+    
+    if (shipType === 'test') {
+        return { steel: Math.ceil(shipLevel * 50 * tierMultiplier) };
+    }
 
     const tier = getCostTier(shipType);
     const hpMult = tier?.hpMult ?? 10;
     const levelMult = tier?.levelMult ?? 0;
 
-    
-    const advancedShipTypes =['modern_aircraft_carrier', 'guided_missile_cruiser', 'nuclear_submarine', 'guided_missile_destroyer'];
-    const amount = Math.ceil(missingHP * hpMult + shipLevel * levelMult);
+    const advancedShipTypes = [
+        'modern_aircraft_carrier', 
+        'guided_missile_cruiser', 
+        'nuclear_submarine', 
+        'guided_missile_destroyer'
+    ];
 
-    const rareEarthAmount= Math.ceil((missingHP*hpMult+shipLevel*levelMult)/2);
+    const rawCost = missingHP * hpMult + shipLevel * levelMult;
+    const amount = Math.ceil(rawCost * tierMultiplier);
+    const rareEarthAmount = Math.ceil((rawCost / 2) * tierMultiplier);
+
     if (advancedShipTypes.includes(shipType as ShipType)) {
-        return [{ resourceType: 'steel', amount }, {resourceType:'fuel', amount}, {resourceType:'rare_earths', amount:rareEarthAmount}];
+        return {
+            steel: amount,
+            fuel: amount,
+            rare_earths: rareEarthAmount,
+        };
     }
 
-    return [{ resourceType: 'steel', amount }, {resourceType:'fuel', amount}];
+    return {
+        steel: amount,
+        fuel: amount,
+    };
 }
 
 // ---------------------------------------------------------------------------
@@ -327,8 +341,12 @@ export function printRepairCostTable(): void {
     console.log('\n=== REPAIR COSTS ===');
 
     const scenarios = [
-        { name: 'L1 / 1HP', level: 1, missingHP: 1 },
-        { name: 'L100 / 50HP', level: 100, missingHP: 50 },
+        { name: 'L1/1HP/T1', level: 1, missingHP: 1, tier: 1 },
+        //{ name: 'L20/20HP/T2', level: 20, missingHP: 20, tier: 2 },
+        { name: 'L30/30HP/T3', level: 30, missingHP: 30, tier: 3 },
+        // { name: 'L50/30HP/T4', level: 50, missingHP: 30, tier: 4 },
+        // { name: 'L100/50HP/T4', level: 100, missingHP: 50, tier: 4},
+        { name: 'L100/150HP/T5', level: 100, missingHP: 50, tier: 5 },
     ];
 
     const tableData = COST_TIERS.map((tier) => {
@@ -338,9 +356,11 @@ export function printRepairCostTable(): void {
             //'Ship Types': tier.shipTypes.join(', '),
         };
 
-        scenarios.forEach(({ name, level, missingHP }) => {
-            const costs = calculateRepairCosts(level, missingHP, repType);
-            row[name] = costs.map((c) => `${c.amount} ${c.resourceType}`).join(', ') || '0';
+        scenarios.forEach(({ name, level, missingHP, tier }) => {
+            const costs = calculateRepairCosts(level, missingHP, tier, repType);
+            row[name] = Object.entries(costs)
+                .map(([resourceType, amount]) => `${amount} ${resourceType}`)
+                .join(', ') || '0';
             // const steel = costs.find((c) => c.resourceType === 'steel')?.amount ?? 0;
             // row[`${name} Steel`] = `${steel}`;
         });

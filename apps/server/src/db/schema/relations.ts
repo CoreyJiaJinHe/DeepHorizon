@@ -19,6 +19,23 @@ import { dropPools } from "./ships-drop-pool"
 import { shipPoolAssignments, shipCraftingBiases } from "./ships-crafting"
 import { playerDiscoveredEquipment, playerEquipment, rosterEquipmentAssignments} from "./player-equipment";
 import { playerRepairDocks } from "./repair";
+import { playerProfiles } from "../schema";
+
+
+
+export const usersRelations = relations(users, ({ one }) => ({
+    playerProfile: one(playerProfiles, {
+        fields: [users.id],
+        references: [playerProfiles.userId],
+    }),
+}));
+
+export const playerProfilesRelations = relations(playerProfiles, ({ one }) => ({
+    user: one(users, {
+        fields: [playerProfiles.userId],
+        references: [users.id],
+    }),
+}));
 
 // 1. Fleets Relations
 // 2. Fleet Members Relations

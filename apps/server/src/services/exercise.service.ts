@@ -69,14 +69,19 @@ export interface EnemyFleetSnapshot {
         equipmentCodes: string[];
     }>;
 }
+export interface ExerciseBoardUnit {
+    unitTemplateCode: string;
+    unitLevel: number;
+}
 
 export interface ExerciseBoardDisplaySlot {
-    slotIndex: number; // 0 to 4
+    slotIndex: number;
     isDefeated: boolean;
     opponentName: string;
     opponentLevel: number;
-    resultRank: string;
+    resultRank: string | null;
     isNpc: boolean;
+    units: ExerciseBoardUnit[];
 }
 
 export interface ExerciseBoardResponse {
@@ -290,17 +295,19 @@ export class ExercisePVPService {
      * 3. Assign NPC template with Y probability (or when candidate pool exhausts).
      * 4. Roll and attach unit template codes into `units.unitTemplateCode and equipmentCodes` at creation time to prevent menu exit reroll exploits.
      */
-    public async generateCycleAssignments(userId: number, playerLevel: number): Promise<ExerciseSlotAssignment[]> {
-        //throw new Error("Not implemented");
+    public async generateCycleAssignments(userId: number, playerLevel: number, tx?: any): Promise<ExerciseSlotAssignment[]> {
+        const client = tx ?? db;
 
-        return await db.transaction(async (tx) => {
-            const playerProfile = await tx.query.playerProfiles.findFirst({
+        return await client.transaction(async (trx: any) => {
+            const playerProfile = await trx.query.playerProfiles.findFirst({
                 where: eq(
                     playerProfiles.userId, userId
                 ),
             })
 
             const exerciseSetting = playerProfile?.exerciseSetting ?? "AI_only_balanced";
+
+            console.log("Exercise Setting", exerciseSetting)
             // "human_challenging",    //Within 1-20 levels of player account
             // "human_random",         //Any available player-fleet
             // "balanced",             //Balanced 10-20 levels within player account, with 2-3 human-ai fleets
@@ -317,9 +324,11 @@ export class ExercisePVPService {
             // 3. Calculate the final level
             const bracketedLevel = Math.max(playerLevel + (offset * multiplier), 1);
             switch (exerciseSetting) {
+
+                //TODO: Figure out what to do if there aren't enough HUMAN players. This is only an issue when we have less than 5 players.
                 case "human_challenging": {
                     // Try to find human opponents within the 10-20 level bracket
-                    const humanOpponents = await this.selectHumanOpponentFleets(userId, playerLevel, "challenging", TOTAL_SLOTS, tx);
+                    const humanOpponents = await this.selectHumanOpponentFleets(userId, playerLevel, "challenging", TOTAL_SLOTS, trx);
 
                     // Map human opponents to sequential slot indices, falling back to AI if human count is short
                     slotAssignments = humanOpponents.map((h, i) => ({ slotIndex: i, ...h }));
@@ -330,7 +339,7 @@ export class ExercisePVPService {
                             (_, i) => slotAssignments.length + i
                         );
                         slotAssignments.push(
-                            ...(await this.generateNPCFleets(remainingIndices, bracketedLevel, tx))
+                            ...(await this.generateNPCFleets(remainingIndices, bracketedLevel, trx))
                         );
                     }
                     break;
@@ -338,7 +347,7 @@ export class ExercisePVPService {
 
                 case "human_random": {
                     // // Find any active human fleets without level constraints
-                    const humanOpponents = await this.selectHumanOpponentFleets(userId, playerLevel, "random", TOTAL_SLOTS, tx);
+                    const humanOpponents = await this.selectHumanOpponentFleets(userId, playerLevel, "random", TOTAL_SLOTS, trx);
                     slotAssignments = humanOpponents.map((h, i) => ({ slotIndex: i, ...h }));
 
                     if (slotAssignments.length < TOTAL_SLOTS) {
@@ -347,7 +356,7 @@ export class ExercisePVPService {
                             (_, i) => slotAssignments.length + i
                         );
                         slotAssignments.push(
-                            ...(await this.generateNPCFleets(remainingIndices, playerLevel, tx))
+                            ...(await this.generateNPCFleets(remainingIndices, playerLevel, trx))
                         );
                     }
                     break;
@@ -358,11 +367,13 @@ export class ExercisePVPService {
                     const humanCount = 3;
                     const aiCount = TOTAL_SLOTS - humanCount;
 
-                    const humanOpponents = await this.selectHumanOpponentFleets(userId, playerLevel, "challenging", humanCount, tx);
+                    const humanOpponents = await this.selectHumanOpponentFleets(userId, playerLevel, "challenging", humanCount, trx);
                     const humanAssignments = humanOpponents.map((h, i) => ({ slotIndex: i, ...h }));
 
+                    console.log("HumanAssignments",humanAssignments)
+
                     const aiIndices = Array.from({ length: aiCount }, (_, i) => humanCount + i);
-                    const aiAssignments = await this.generateNPCFleets(aiIndices, bracketedLevel, tx);
+                    const aiAssignments = await this.generateNPCFleets(aiIndices, bracketedLevel, trx);
                     slotAssignments = [...humanAssignments, ...aiAssignments];
                     break;
                 }
@@ -370,7 +381,7 @@ export class ExercisePVPService {
                 case "AI_only_balanced": {
                     // Exclusively generate AI fleets within the challenging level bracket
                     const allIndices = Array.from({ length: TOTAL_SLOTS }, (_, i) => i);
-                    slotAssignments = await this.generateNPCFleets(allIndices, bracketedLevel, tx);
+                    slotAssignments = await this.generateNPCFleets(allIndices, bracketedLevel, trx);
                     break;
                 }
 
@@ -379,7 +390,7 @@ export class ExercisePVPService {
                     const rawFleets = await Promise.all(
                         Array.from({ length: TOTAL_SLOTS }, () => {
                             const randomLevel = Math.floor(Math.random() * 100) + 1;
-                            return this.generateNPCFleet(randomLevel, tx);
+                            return this.generateNPCFleet(randomLevel, trx);
                         })
                     );
 
@@ -395,8 +406,26 @@ export class ExercisePVPService {
                 default:
                     // Safe default fallback
                     const allIndices = Array.from({ length: TOTAL_SLOTS }, (_, i) => i);
-                    slotAssignments = await this.generateNPCFleets(allIndices, playerLevel, tx);
+                    slotAssignments = await this.generateNPCFleets(allIndices, playerLevel, trx);
                     break;
+            }
+            // --- PERSISTENCE STEP ---
+            // Clear existing board records for this user
+            await trx.delete(playerExerciseBoard).where(eq(playerExerciseBoard.userId, userId));
+
+            // Insert newly generated slots into player_exercise_board
+            for (const slot of slotAssignments) {
+                await trx.insert(playerExerciseBoard).values({
+                    userId,
+                    slotIndex: slot.slotIndex,
+                    targetUserId: slot.targetUserId,
+                    npcFleetPayload: slot.targetUserId === null ? {
+                        exerciseFleetTemplateCode: slot.exerciseFleetTemplateCode!,
+                        units: slot.units!,
+                    } : null,
+                    isDefeated: false,
+                    refreshedAt: new Date(),
+                });
             }
 
             return slotAssignments;
@@ -660,15 +689,15 @@ export class ExercisePVPService {
 
         // Query database for random eligible human opponents using PostgreSQL RANDOM()
         const selectedUsers = await client
-            .select({ id: playerProfiles.id })
+            .select({ userId: playerProfiles.userId })
             .from(playerProfiles)
             .where(and(...conditions))
             .orderBy(sql`RANDOM()`)
             .limit(limit);
 
         // Map to base slot assignment payloads (slotIndex will be bound by the orchestrator)
-        return selectedUsers.map((user: { id: any; }) => ({
-            targetUserId: user.id,
+        return selectedUsers.map((user: { userId: any; }) => ({
+            targetUserId: user.userId,
             exerciseFleetTemplateCode: null,
             units: null,
         }));
@@ -711,7 +740,7 @@ export class ExercisePVPService {
     public async resolvePlayerEnemyFleetSnapshot(
         targetUserId: number,
         playerLevel: number
-    ): Promise<EnemyFleetSnapshot> {
+    ): Promise<any> {
         throw new Error("Not implemented");
 
         // return await db.transaction(async (tx) => {
@@ -921,8 +950,129 @@ export class ExercisePVPService {
          *    - Reset `isDefeated = false` and set `refreshedAt = now`.
          * 3. Map slot records to user/NPC display names and return ExerciseBoardResponse with nextResetAt.
          */
-    public async getBoard(userId: number): Promise<ExerciseBoardResponse> {
-        throw new Error("Not implemented");
+    public async getBoard(userId: number): Promise<any> {
+
+        return await db.transaction(async (tx) => {
+            // 1. Verify player existence and get level
+            const player = await tx.query.playerProfiles.findFirst({
+                where: eq(playerProfiles.userId, userId),
+            });
+
+            if (!player) {
+                throw new Error(`Player #${userId} does not exist.`);
+            }
+
+            // 2. Fetch all board slots for this user (slots 0 through 4)
+            let boardSlots = await tx.query.playerExerciseBoard.findMany({
+                where: eq(playerExerciseBoard.userId, userId),
+                orderBy: [asc(playerExerciseBoard.slotIndex)],
+            });
+
+            // 3. Determine if refresh is required (if any slots are missing or the board is older than window start)
+            const lastRefresh = boardSlots.length > 0 ? boardSlots[0].refreshedAt : undefined;
+            const lastRefreshInstance = this.getCurrentPvpWindowStart();
+
+            //if (boardSlots.length === 0 || (lastRefresh && lastRefresh.getTime() < lastRefreshInstance.getTime())) {
+                // Trigger full cycle generation which populates player_exercise_board
+                await this.generateCycleAssignments(userId, player.level);
+                
+                // Re-fetch the newly generated board slots
+                boardSlots = await tx.query.playerExerciseBoard.findMany({
+                    where: eq(playerExerciseBoard.userId, userId),
+                    orderBy: [asc(playerExerciseBoard.slotIndex)],
+                });
+            //}
+
+            // 4. Transform each slot into the display structure
+            const slots: ExerciseBoardDisplaySlot[] = [];
+
+            for (const slot of boardSlots) {
+                let opponentName = "Unknown Opponent";
+                let opponentLevel = 1;
+                let isNpc = true;
+                let units: ExerciseBoardUnit[] = [];
+
+                if (slot.targetUserId !== null) {
+                    // --- REAL PLAYER OPPONENT ---
+                    isNpc = false;
+                    
+                    // Fetch target player info via relation
+                    const targetUser = await tx.query.users.findFirst({
+                        where: eq(users.id, slot.targetUserId),
+                        columns: { username: true },
+                        with: {
+                            playerProfile: {
+                                columns: { level: true },
+                            },
+                        },
+                    });
+
+                    opponentName = targetUser?.username ?? `Player #${slot.targetUserId}`;
+                    opponentLevel = targetUser?.playerProfile?.level ?? 1;
+
+                    // Fetch Fleet 1 members for preview units
+                    const fleet1 = await tx.query.fleets.findFirst({
+                        where: and(
+                            eq(fleets.userId, slot.targetUserId),
+                            eq(fleets.fleetNumber, 1)
+                        ),
+                        with: {
+                            members: {
+                                orderBy: [asc(fleetMembers.slotIndex)],
+                                with: {
+                                    rosterEntry: {
+                                        columns: {
+                                            shipTemplateCode: true,
+                                            level: true,
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    });
+
+                    if (fleet1 && fleet1.members) {
+                        units = fleet1.members
+                            .filter((member) => member.rosterEntry?.shipTemplateCode) // Drop empty/unassigned slots
+                            .map((member) => ({
+                                unitTemplateCode: member.rosterEntry!.shipTemplateCode,
+                                unitLevel: member.rosterEntry!.level,
+                            }));
+                    }
+                } else if (slot.npcFleetPayload) {
+                    // --- NPC OPPONENT ---
+                    isNpc = true;
+                    const payload = slot.npcFleetPayload;
+                    opponentName = `Exercise Fleet (${payload.exerciseFleetTemplateCode ?? "AI"})`;
+                    
+                    const rawUnits = payload.units ?? [];
+                    units = rawUnits.map((u) => ({
+                        unitTemplateCode: u.unitTemplateCode,
+                        unitLevel: u.unitLevel,
+                    }));
+
+                    opponentLevel = units.length > 0 ? units[0].unitLevel : 1;
+                }
+
+                slots.push({
+                    slotIndex: slot.slotIndex,
+                    isDefeated: slot.isDefeated,
+                    opponentName,
+                    opponentLevel,
+                    resultRank: (slot as any).resultRank ?? null, // Fallback if resultRank column exists or is tracked dynamically
+                    isNpc,
+                    units,
+                });
+            }
+
+            // 5. Compute next reset time (e.g., end of the current window or next window boundary)
+            const nextResetAt = this.getNextPvpWindowStart().toISOString();
+
+            return {
+                nextResetAt,
+                slots,
+            };
+        });
     }
 
     /**
@@ -964,8 +1114,8 @@ async function main() {
         console.log(`Running generateCycleAssignments for User ID: ${testUser.id} at Level ${playerLevel}...`);
 
         // 3. Call the actual orchestrator using your real database connection
-        const assignments = await pvpService.generateCycleAssignments(testUser.id, playerLevel);
-
+        //const assignments = await pvpService.generateCycleAssignments(testUser.id, playerLevel);
+        const assignments = await pvpService.getBoard(testUser.id)
         console.log("\n--- Generated Cycle Assignments Result ---");
         console.log(JSON.stringify(assignments, null, 2));
 
@@ -979,3 +1129,4 @@ async function main() {
 }
 
 main();
+//pnpm exec tsx src/services/exercise.service.ts

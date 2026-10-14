@@ -17,11 +17,11 @@ import {AllResourceTypes, SECONDARY_CORE_RESOURCES, CORE_RESOURCES, CoreResource
 // The four resource types you need to calculate
 type CoreResourceType = CoreResources //typeof coreResourceTypes.enumValues[number];
 // type SecondaryResourceType = typeof secondaryCoreResourceTypes.enumValues[number];
-type ResourceType = AllResourceTypes //typeof allResourceTypes.enumValues[number];
+//type ResourceType = AllResourceTypes //typeof allResourceTypes.enumValues[number];
 
 export type ResourcePayload =
-    | { type: ResourceType; quantity: number }
-    | Partial<Record<ResourceType, number>>;
+    | { type: AllResourceTypes; quantity: number }
+    | Partial<Record<AllResourceTypes, number>>;
 
 interface CapCalculationParams {
     playerLevel: number;
@@ -30,21 +30,21 @@ interface CapCalculationParams {
 
 interface ResourceCheckResult {
     hasEnough: boolean;
-    missing: Partial<Record<ResourceType, number>>;
+    missing: Partial<Record<AllResourceTypes, number>>;
 }
 
 export class ResourceService {
-    public async hasEnoughResources(requiredResources: Partial<Record<ResourceType, number>>, userId: number, tx?: any): Promise<ResourceCheckResult>{
+    public async hasEnoughResources(requiredResources: Partial<Record<AllResourceTypes, number>>, userId: number, tx?: any): Promise<ResourceCheckResult>{
         const client = tx ?? db;
         const playerResources = await ResourceService.getPlayerResources(userId, client);
 
-        const missing: Partial<Record<ResourceType, number>> = {};
+        const missing: Partial<Record<AllResourceTypes, number>> = {};
         let hasEnough = true;
 
         for (const [resource, cost] of Object.entries(requiredResources)) {
             if (cost == null || cost <= 0) continue;
 
-            const resKey = resource as ResourceType;
+            const resKey = resource as AllResourceTypes;
             const available = playerResources[resKey] ?? 0;
 
             if (available < cost) {
@@ -189,7 +189,7 @@ export class ResourceService {
         }, {} as Record<CoreResourceType, number>);
 
         // Array mapping standard resource types to their configuration-defined hourly passive generation throughput rates
-        const targetRegenArray: { type: ResourceType; rate: number }[] = [
+        const targetRegenArray: { type: AllResourceTypes; rate: number }[] = [
             { type: "fuel", rate: (baseResourceConfig.fuelRegenPerHour / 60) * minutesPassed },
             { type: "ammo", rate: (baseResourceConfig.ammoRegenPerHour / 60) * minutesPassed },
             { type: "steel", rate: (baseResourceConfig.steelRegenPerHour / 60) * minutesPassed },
@@ -316,14 +316,14 @@ export class ResourceService {
         const client = tx ?? db;
 
         // 1. Normalize payload into a consistent Array<{ type, quantity }>
-        const itemsToAward: { type: ResourceType; quantity: number }[] = [];
+        const itemsToAward: { type: AllResourceTypes; quantity: number }[] = [];
 
         if ('type' in payload && 'quantity' in payload) {
             if (payload.quantity > 0) itemsToAward.push(payload);
         } else {
             for (const [type, quantity] of Object.entries(payload)) {
                 if (quantity && quantity > 0) {
-                    itemsToAward.push({ type: type as ResourceType, quantity });
+                    itemsToAward.push({ type: type as AllResourceTypes, quantity });
                 }
             }
         }
@@ -379,7 +379,7 @@ export class ResourceService {
     }
 
     public async consumeMultipleResources(
-        costs: Partial<Record<ResourceType, number>>,
+        costs: Partial<Record<AllResourceTypes, number>>,
         userId: number,
         tx?: any
     ): Promise<boolean> {
@@ -388,7 +388,7 @@ export class ResourceService {
 
         for (const [resourceType, amount] of Object.entries(costs)) {
             if (!amount || amount <= 0) continue;
-            const success = await this.consumeResource(resourceType as ResourceType, amount, { id: userId }, client);
+            const success = await this.consumeResource(resourceType as AllResourceTypes, amount, { id: userId }, client);
             if (!success) {
                 // Throwing triggers a transaction rollback if wrapped in db.transaction
                 throw new Error(`Insufficient ${resourceType} balance.`);
@@ -398,7 +398,7 @@ export class ResourceService {
     }
 
     public async consumeResource(
-        resourceType: ResourceType,
+        resourceType: AllResourceTypes,
         quantity: number,
         user: { id: number },
         tx?: any
