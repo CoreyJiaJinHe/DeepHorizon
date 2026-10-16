@@ -220,6 +220,10 @@ export class PlayerRosterService {
         // Map active repairs by playerShipId for O(1) lookup
         const activeRepairMap = new Map<number, { dockIndex: number; endsAt: string }>();
         for (const repair of activeRepairRuns) {
+            if (!repair || repair.playerShipId == null || !repair.endsAt) {
+                continue;
+            }
+
             activeRepairMap.set(repair.playerShipId, {
                 dockIndex: repair.dockIndex,
                 endsAt: repair.endsAt.toISOString(),

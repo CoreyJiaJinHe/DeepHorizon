@@ -1,18 +1,7 @@
 import {
-    shipPoolAssignments,
     rosterEntries,
-    shipTemplates,
-    craftingPoolEnum,
     playerAccountCaps,
     playerRepairDocks,
-    shipTemplateEquipmentSlots,
-    playerBaseFacilities,
-    playerEquipment,
-    playerDiscoveredEquipment,
-    rosterEquipmentAssignments,
-    playerProfiles,
-    equipmentTemplates,
-    ResourceTypeEnum
 } from '../db/schema';
 import { eq, max, and, sql, lt, inArray } from 'drizzle-orm';
 import { db } from '../db/client';
@@ -23,7 +12,7 @@ interface RepairInput {
     playerShipId: number;
     userId: number;
     dockIndex: number;
-    instantRepair: boolean;
+    instantRepair?: boolean;
 }
 export class ShipRepairService {
     constructor(

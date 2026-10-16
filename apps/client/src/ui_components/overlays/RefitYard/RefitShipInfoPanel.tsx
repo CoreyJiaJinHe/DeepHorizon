@@ -430,17 +430,65 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                         position: 'relative',
                         borderRadius: '8px',
                         overflow: 'hidden',
-                        backgroundColor: 'rgba(203, 213, 225, 0.2)',
+                        backgroundColor: 'rgba(30, 41, 59, 0.4)',
+                        border: '1px solid rgba(255, 255, 255, 0.15)',
+                        //backgroundColor: 'rgba(203, 213, 225, 0.2)',
                     }}
                 >
-                    {shipData.imageUrl && !imageError ? (
-                        <img
-                            src={shipData.imageUrl}
-                            alt="Ship Artwork"
-                            onError={() => setImageError(true)}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                        />
-                    ) : null}
+                    {/* Artwork Image or Full-Bleed Fallback Placeholder */}
+                        {shipData?.imageUrl && !imageError ? (
+                            <>
+                                <img
+                                    key={shipData.imageUrl}
+                                    src={shipData.imageUrl}
+                                    alt={shipData.name ?? 'Ship Artwork'}
+                                    onError={() => setImageError(true)}
+                                    style={{
+                                        position: 'absolute',
+                                        top: 0,
+                                        left: 0,
+                                        width: '100%',
+                                        height: '100%',
+                                        objectFit: 'cover',
+                                        objectPosition: 'top center',
+                                    }}
+                                />
+                                {/* Bottom Gradient Overlay for Readability */}
+                                <div
+                                    style={{
+                                        position: 'absolute',
+                                        bottom: 0,
+                                        left: 0,
+                                        right: 0,
+                                        height: '40%',
+                                        background: 'linear-gradient(to top, rgba(15, 23, 42, 0.95) 0%, transparent 100%)',
+                                        pointerEvents: 'none',
+                                    }}
+                                />
+                            </>
+                        ) : (
+                            <div
+                                style={{
+                                    position: 'absolute',
+                                    top: 0,
+                                    left: 0,
+                                    width: '100%',
+                                    height: '100%',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+                                    backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px)',
+                                    backgroundSize: '16px 16px',
+                                    color: '#64748b',
+                                }}
+                            >
+                                <span style={{ fontSize: '0.85rem', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                    No Artwork Available
+                                </span>
+                            </div>
+                        )}
                     {/* Ship Class Banner (Overlapping bottom-left of the image) */}
                     <div
                         style={{

@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { shipTemplates } from "./ships"; 
 import { equipmentTemplates } from "./equipment";
 import {shipTypeEnum, shipSpeedEnum, shipRangeEnum, } from './enums'
+
 export const enemyTemplates = pgTable(
     "enemy_templates",
     {

@@ -40,9 +40,12 @@ export const rosterEntries= pgTable(
         currentAsw: integer("current_asw").notNull().default(0),
         currentLos: integer("current_los").notNull().default(0),
         currentLuck: integer("current_luck").notNull().default(0),
-        bonusCapHP: integer("bonus_cap_hp").notNull().default(0),
 
-        maxHp: integer("max_hp").notNull(),
+        //This is the maximum value increase that it can get through duplicate consumption.
+        bonusCapHP: integer("bonus_cap_hp").notNull().default(0),
+        //This is a base value from shipTemplates.
+        //True maxHP is: (rosterEntry.maxHp * (1 + (0.1 * rosterEntry.limitBreakCount))) + rosterEntry.bonusCapHP;
+        maxHp: integer("max_hp").notNull(), 
         currentHp: integer("current_hp").notNull(),
         currentFuel: integer("current_fuel").notNull().default(0),
         currentAmmo: integer("current_ammo").notNull().default(0),

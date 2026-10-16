@@ -1,15 +1,15 @@
 import React, { useState, useMemo, } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FleetConfig, PlayerRoster, PlayerRosterEntry, RosterEquipment } from '@deephorizon/shared';
-import { HorizontalFleetSelectorWheel } from '../shared_components/HorizontalFleetSelectorWheel.tsx';
-import { fetchPlayerEquipmentRoster, } from '../../hooks/useEquipmentRoster.ts';
+import { HorizontalFleetSelectorWheel } from '../../shared_components/HorizontalFleetSelectorWheel.tsx';
+import { fetchPlayerEquipmentRoster, } from '../../../hooks/useEquipmentRoster.ts';
 
-import { EquipmentRosterPanel } from './RefitYard/EquipmentRosterPanel.tsx';
-import { RefitShipInfoPanel } from './RefitYard/RefitShipInfoPanel.tsx';
-import {ModernizeShipInfoPanel} from './RefitYard/ModernizeShipInfoPanel.tsx';
-import { ShipHangarExpansionModal } from './RefitYard/ShipHangarExpansionModal.tsx';
-import { ShipPlaneAllocationModal } from './RefitYard/ShipPlaneAllocationModal.tsx';
-import { useGameInventoryData } from '../../context/InventoryDataContext.tsx';
+import { EquipmentRosterPanel } from './EquipmentRosterPanel.tsx';
+import { RefitShipInfoPanel } from './RefitShipInfoPanel.tsx';
+import {ModernizeShipInfoPanel} from './ModernizeShipInfoPanel.tsx';
+import { ShipHangarExpansionModal } from './ShipHangarExpansionModal.tsx';
+import { ShipPlaneAllocationModal } from './ShipPlaneAllocationModal.tsx';
+import { useGameInventoryData } from '../../../context/InventoryDataContext.tsx';
 
 interface RefitYardProps {
     apiUrl: string;
@@ -524,7 +524,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                                                         alignItems: 'center',
                                                         justifyContent: 'center',
                                                         height: '100%',
-                                                        backgroundColor: 'var(--bg-main, white)',
+                                                        backgroundColor: 'rgba(15, 23, 42, 0.6)',
                                                         backgroundImage: 'radial-gradient(var(--modal-dialog-text, rgba(255, 255, 255, 0.08)) 1px, transparent 1px)',
                                                         backgroundSize: '16px 16px',
                                                         color: 'var(--color-text)',
