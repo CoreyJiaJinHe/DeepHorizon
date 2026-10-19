@@ -1,11 +1,60 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { PlayerRosterEntry } from '@deephorizon/shared';
+import { calculateRepairCosts, type PlayerRoster, type PlayerRosterEntry } from '@deephorizon/shared';
 import { useGameInventoryData } from '../../../context/InventoryDataContext.tsx';
 import { PadlockIcon } from '../../shared_components/PadlockIcon.tsx';
-import {StarRating} from '../../shared_components/StarRatingComponent.tsx';
-import {HealthBar} from '../../shared_components/HealthBarComponent.tsx';
-import {SlotTimer} from '../../shared_components/SlotTimer.tsx'
+import { StarRating } from '../../shared_components/StarRatingComponent.tsx';
+import { HealthBar } from '../../shared_components/HealthBarComponent.tsx';
+import { SlotTimer } from '../../shared_components/SlotTimer.tsx'
+import { ShipRosterTable } from '../../shared_components/ShipRosterTable.tsx';
+
+import steelIcon from '@assets/icons/steel.png';
+import fuelIcon from '@assets/icons/fuel.png';
+//import rareEarthsIcon from '@assets/icons/rare_earths.png';
+
+const mockRepairSlots: RepairDockSlotData[] = [
+    {
+        dockIndex: 0,
+        availability: 'available',
+        playerShipId: null,
+        shipName: null,
+        shipType: null,
+        shipCode: null,
+        level: null,
+        startedAt: null,
+        endsAt: null,
+        isComplete: false,
+    },
+    {
+        dockIndex: 1,
+        availability: 'repairing',
+        playerShipId: 404,
+        shipName: 'HMS Illustrious',
+        shipType: 'aircraft_carrier',
+        shipCode: 'CV-05',
+        level: 115,
+        startedAt: new Date().toISOString(),
+        // 45 minutes in the future to test active timer display
+        endsAt: new Date(Date.now() + 45 * 60 * 1000).toISOString(),
+        isComplete: false,
+        imageUrl: '', // Triggers "No Art" fallback box
+        currentHp: 450,
+        maxHp: 1250,
+        limitBreakCount: 3,
+    },
+    {
+        dockIndex: 2,
+        availability: 'locked',
+        playerShipId: null,
+        shipName: null,
+        shipType: null,
+        shipCode: null,
+        level: null,
+        startedAt: null,
+        endsAt: null,
+        isComplete: false,
+    },
+];
 
 // Simple modal styling helpers
 const modalBackdropStyle: React.CSSProperties = {
@@ -59,12 +108,73 @@ interface RepairDockSlotData {
 
 export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
     const queryClient = useQueryClient();
-    const { fetchResources, fetchInventory } = useGameInventoryData();
+    const { resources, inventory, fetchResources, fetchInventory } = useGameInventoryData();
+
+    // Load fresh inventory and resource data once when entering Assembly Gantry
+    useEffect(() => {
+        fetchInventory();
+        fetchResources();
+    }, [apiUrl, fetchInventory, fetchResources]);
+
 
     // --- Local UI State ---
     const [selectedDockIndex, setSelectedDockIndex] = useState<number | null>(null);
+    const [selectedShipForRepair, setSelectedShipForRepair] = useState<PlayerRosterEntry | null>(null);
+    const [isInstantRepairToggled, setIsInstantRepairToggled] = useState<boolean>(false);
+    const [selectedShipImageError, setSelectedShipImageError] = useState<boolean>(false);
+
     const [isInstantFinishModalOpen, setIsInstantFinishModalOpen] = useState<boolean>(false);
     const [isRosterModalOpen, setIsRosterModalOpen] = useState<boolean>(false);
+    const [isRepairPreviewOpen, setIsRepairPreviewOpen] = useState<boolean>(false);
+    // --- Mutations ---
+    const repairShipMutation = useMutation({
+        mutationFn: async ({ playerShipId, dockIndex, instantRepair }: { playerShipId: number; dockIndex: number; instantRepair: boolean }) => {
+            const response = await fetch(`${apiUrl}/api/player/repair-ship`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ playerShipId, dockIndex, instantRepair }),
+            });
+
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data?.message || 'Failed to initiate repair');
+            }
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['playerRepairDocksData', apiUrl] });
+            queryClient.invalidateQueries({ queryKey: ['playerRosterDetailed', apiUrl] });
+            fetchResources();
+            setIsRepairPreviewOpen(false);
+            setSelectedShipForRepair(null);
+            setSelectedDockIndex(null);
+        },
+    });
+
+    const instantFinishMutation = useMutation({
+        mutationFn: async ({ dockIndex }: { dockIndex: number }) => {
+            const response = await fetch(`${apiUrl}/api/player/repair-instant-ship`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ dockIndex }),
+            });
+
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data?.message || 'Failed to instantly finish repair');
+            }
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['playerRepairDocksData', apiUrl] });
+            queryClient.invalidateQueries({ queryKey: ['playerRosterDetailed', apiUrl] });
+            fetchInventory();
+            setIsInstantFinishModalOpen(false);
+            setSelectedDockIndex(null);
+        },
+    });
 
     // Fetch Repair Docks Data (which now includes auto-claim reconciliation and slot layouts)
     const {
@@ -107,54 +217,16 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
             if (!response.ok) {
                 throw new Error(`Failed to fetch roster: ${response.statusText}`);
             }
-
             const data = await response.json();
-            return data?.success ? (data.data?.roster || data.roster || []) : [];
+            console.log("data", data)
+            const safeRoster: PlayerRoster =
+                Array.isArray(data.data) ? data.data :
+                    Array.isArray(data.roster) ? data.roster :
+                        Array.isArray(data.data?.roster) ? data.data.roster : [];
+
+            return safeRoster
         },
     });
-    const mockRepairSlots: RepairDockSlotData[] = [
-        {
-            dockIndex: 0,
-            availability: 'available',
-            playerShipId: null,
-            shipName: null,
-            shipType: null,
-            shipCode: null,
-            level: null,
-            startedAt: null,
-            endsAt: null,
-            isComplete: false,
-        },
-        {
-            dockIndex: 1,
-            availability: 'repairing',
-            playerShipId: 404,
-            shipName: 'HMS Illustrious',
-            shipType: 'aircraft_carrier',
-            shipCode: 'CV-05',
-            level: 115,
-            startedAt: new Date().toISOString(),
-            // 45 minutes in the future to test active timer display
-            endsAt: new Date(Date.now() + 45 * 60 * 1000).toISOString(),
-            isComplete: false,
-            imageUrl: '', // Triggers "No Art" fallback box
-            currentHp: 450,
-            maxHp: 1250,
-            limitBreakCount: 3,
-        },
-        {
-            dockIndex: 2,
-            availability: 'locked',
-            playerShipId: null,
-            shipName: null,
-            shipType: null,
-            shipCode: null,
-            level: null,
-            startedAt: null,
-            endsAt: null,
-            isComplete: false,
-        },
-    ];
 
     // 1. Create O(1) lookup map of the player roster by playerShipId
     const rosterMap = useMemo(() => {
@@ -168,10 +240,9 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
         return map;
     }, [rosterData]);
 
-
     //const slots = mockRepairSlots || [];
     // 2. Enrich repair slots with live roster entry data (HP, Max HP formula, limit break count)
-    const slots = mockRepairSlots 
+    const slots = mockRepairSlots
     useMemo(() => {
         const rawSlots = repairSlotsData || [];
         return rawSlots.map((slot) => {
@@ -209,9 +280,56 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
         }
     };
 
+
+
+    // Triggered when a ship is selected inside ShipRosterTable
+    const handleShipClick = (ship: PlayerRosterEntry) => {
+        setSelectedShipForRepair(ship);
+        setIsRepairPreviewOpen(true); // Open sliding right overlay preview
+    };
+
+    const closeAllPanels = () => {
+        setIsRosterModalOpen(false);
+        setIsRepairPreviewOpen(false);
+        setIsInstantFinishModalOpen(false);
+    };
     if (isSlotsLoading) {
         return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Repair Bays...</div>;
     }
+
+    const missingHp = selectedShipForRepair ? Math.max(0, selectedShipForRepair.maxHp - selectedShipForRepair.currentHp) : 0;
+    const repairCosts = selectedShipForRepair
+        ? calculateRepairCosts(selectedShipForRepair.level, missingHp, selectedShipForRepair.tier ?? 1, selectedShipForRepair.shipType)
+        : {};
+
+
+    // Validate if player has sufficient resources & tokens
+    const hasSufficientResources = useMemo(() => {
+        if (!selectedShipForRepair) return false;
+        if (missingHp <= 0) return false;
+        // Check standard resource costs against resources
+        for (const [resKey, requiredAmount] of Object.entries(repairCosts)) {
+            const available = (resources as Record<string, number>)?.[resKey] ?? 0;
+            if (available < (requiredAmount as number)) {
+                return false;
+            }
+        }
+
+        // If instant repair is toggled, ensure player has at least 1 instant_repair token
+        if (isInstantRepairToggled) {
+            const instantTokens = (resources as Record<string, number>)?.['instant_repair'] ?? 0;
+            if (instantTokens < 1) {
+                return false;
+            }
+        }
+
+        return true;
+    }, [resources, repairCosts, isInstantRepairToggled, selectedShipForRepair]);
+    // Validate instant repair token for the instant-finish modal
+    const hasInstantToken = useMemo(() => {
+        const instantTokens = (resources as Record<string, number>)?.['instant_repair'] ?? 0;
+        return instantTokens >= 1;
+    }, [resources]);
 
     return (
         <div style={{
@@ -230,7 +348,7 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
                     fontWeight: '700',
                     padding: '0.5rem 0',
                     flexShrink: '0',
-                    color: 'var(--color-text, #0f172a)',
+                    color: 'var(--color-text)',
                 }}
             >
                 Repair Bay
@@ -248,7 +366,6 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
                 boxSizing: 'border-box',
                 position: 'relative',
             }}>
-                {/* Directly Mapped Dock Slots (0-9) */}
                 {slots.map((slot) => (
                     <RepairBayShipCard
                         key={`repair-slot-${slot.dockIndex}`}
@@ -260,31 +377,309 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
 
             {/* STUB: Instant Finish Modal */}
             {isInstantFinishModalOpen && (
-                <div style={modalBackdropStyle} onClick={() => setIsInstantFinishModalOpen(false)}>
-                    <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
-                        <h3>Instant Finish Repair</h3>
-                        <p>Do you want to immediately finish this repair at the cost of one "instant_repair"?</p>
-                        <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-                            <button onClick={() => {
-                                // TODO: Hook up instantFinishRepair API call
-                                setIsInstantFinishModalOpen(false);
-                            }}>Confirm</button>
-                            <button onClick={() => setIsInstantFinishModalOpen(false)}>Cancel</button>
+                <div style={{
+                    position: 'absolute',
+                    inset: 0,
+                    backgroundColor: 'var(--modal-backdrop-bg)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 100,
+                }} onClick={() => setIsInstantFinishModalOpen(false)}>
+                    <div style={{
+                        backgroundColor: 'var(--modal-dialog-bg)',
+                        color: 'var(--modal-dialog-text)',
+                        border: '1px solid var(--modal-dialog-border)',
+                        borderRadius: '8px',
+                        padding: '24px',
+                        width: '400px',
+                        boxShadow: '0 4px 12px var(--modal-dialog-shadow)',
+                        boxSizing: 'border-box',
+                    }} onClick={(e) => e.stopPropagation()}>
+                        <h3 style={{ margin: '0 0 12px 0', fontSize: '1.1rem' }}>Instant Finish Repair</h3>
+                        <p style={{ color: 'var(--modal-text-muted)', margin: '0 0 16px 0', fontSize: '0.9rem' }}>Do you want to immediately finish this repair at the cost of one "instant_repair"?</p>
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                            <button
+                                disabled={!hasInstantToken || instantFinishMutation.isPending}
+                                style={{
+                                    backgroundColor: hasInstantToken ? 'var(--modal-btn-bg)' : 'var(--modal-text-subtle)',
+                                    color: 'var(--modal-btn-text)',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    padding: '8px 16px',
+                                    fontWeight: 'bold',
+                                    cursor: hasInstantToken ? 'pointer' : 'not-allowed',
+                                }}
+                                onClick={() => {
+                                    if (selectedDockIndex !== null && hasInstantToken) {
+                                        instantFinishMutation.mutate({ dockIndex: selectedDockIndex });
+                                    }
+                                }}
+                            >{instantFinishMutation.isPending ? 'Processing...' : 'Confirm'}</button>
+                            <button style={{
+                                backgroundColor: 'transparent',
+                                color: 'var(--modal-dialog-text)',
+                                border: '1px solid var(--modal-dialog-border)',
+                                borderRadius: '6px',
+                                padding: '8px 16px',
+                                cursor: 'pointer',
+                            }} onClick={() => setIsInstantFinishModalOpen(false)}>Cancel</button>
                         </div>
                     </div>
                 </div>
             )}
 
             {/* STUB: ShipRosterTable Modal */}
+            {/* Outside-Click Dismissal Backdrop for Sliding Panels */}
+            {(isRosterModalOpen || isRepairPreviewOpen) && (
+                <div
+                    className="RepairBayBackdrop"
+                    onClick={closeAllPanels}
+                    style={{
+                        position: 'absolute',
+                        inset: 0,
+                        backgroundColor: 'var(--equipment-panel-backdrop-bg)',
+                        zIndex: 5,
+                    }}
+                />
+            )}
+
+            {/* Right Sliding Drawer Panel: ShipRosterTable */}
             {isRosterModalOpen && (
-                <div style={modalBackdropStyle} onClick={() => setIsRosterModalOpen(false)}>
-                    <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
-                        <h3>Select Ship to Repair</h3>
-                        {/* ShipRosterTable stub component hook */}
-                        <div style={{ padding: '24px', border: '1px dashed #ccc', margin: '12px 0' }}>
-                            [ ShipRosterTable Stub Component ]
+                <div
+                    style={{
+                        position: 'absolute',
+                        top: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: 'var(--bg-overlay)',
+                        color: 'var(--color-text)',
+                        borderLeft: '1px solid var(--border-color)',
+                        zIndex: 10,
+                        boxShadow: '-4px 0 20px rgba(0,0,0,0.2)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        padding: '24px',
+                        boxSizing: 'border-box',
+                        overflowY: 'auto',
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                        <h3 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--color-text)' }}>Select Ship to Repair</h3>
+                    </div>
+
+                    <div style={{ flex: 1, overflowY: 'auto' }}>
+                        <ShipRosterTable
+                            roster={rosterData || []}
+                            onShipClick={handleShipClick}
+                        />
+                    </div>
+                </div>
+            )}
+
+            {/* Sliding Right Overlay: Repair Preview & Configuration */}
+            {isRepairPreviewOpen && selectedShipForRepair && (
+                <div style={{
+                    position: 'absolute',
+                    inset: 0,
+                    backgroundColor: 'var(--modal-backdrop-bg)',
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    zIndex: 110,
+                }} onClick={() => setIsRepairPreviewOpen(false)}>
+                    <div
+                        style={{
+                            position: 'absolute',
+                            top: 0,
+                            right: 0,
+                            bottom: 0,
+                            width: '420px',
+                            backgroundColor: 'var(--bg-overlay)',
+                            color: 'var(--color-text)',
+                            borderLeft: '1px solid var(--border-color)',
+                            padding: '24px',
+                            boxShadow: '-4px 0 16px rgba(0,0,0,0.3)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '20px',
+                            boxSizing: 'border-box',
+                            zIndex: 110,
+                            animation: 'slideInRight 0.2s ease-out',
+                            overflowY: 'auto',
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <h3 style={{ margin: 0, color: 'var(--color-text)' }}>Confirm Repair Order</h3>
+
+                        {/* Selected Ship Compact Summary */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-color)', padding: '12px', borderRadius: '8px', marginBottom: '16px' }}>
+                            {/* Name (Left) and Level (Right) above the image */}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                                <span style={{ fontWeight: 'bold', fontSize: '1rem', color: 'var(--color-text)' }}>{selectedShipForRepair.name}</span>
+                                <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Lv. {selectedShipForRepair.level}</span>
+                            </div>
+
+                            {/* Thumbnail Image Container */}
+                            <div
+                                style={{
+                                    width: '100%',
+                                    height: '95px',
+                                    position: 'relative',
+                                    borderRadius: '6px',
+                                    overflow: 'hidden',
+                                    backgroundColor: 'var(--input-bg)',
+                                    border: '1px solid var(--border-color)',
+                                    boxSizing: 'border-box',
+                                    flexShrink: 0,
+                                    alignSelf: 'center',
+                                }}
+                            >
+                                {selectedShipForRepair?.imageUrl && !selectedShipImageError ? (
+                                    <>
+                                        <img
+                                            key={selectedShipForRepair.imageUrl}
+                                            src={selectedShipForRepair.imageUrl}
+                                            alt={selectedShipForRepair.name ?? 'Ship'}
+                                            onError={() => setSelectedShipImageError(true)}
+                                            style={{
+                                                position: 'absolute',
+                                                top: 0,
+                                                left: 0,
+                                                width: '100%',
+                                                height: '100%',
+                                                objectFit: 'cover',
+                                                objectPosition: 'top center',
+                                            }}
+                                        />
+                                        {/* Bottom Gradient Overlay */}
+                                        <div
+                                            style={{
+                                                position: 'absolute',
+                                                bottom: 0,
+                                                left: 0,
+                                                right: 0,
+                                                height: '35%',
+                                                background: 'linear-gradient(to top, rgba(15, 23, 42, 0.85) 0%, transparent 100%)',
+                                                pointerEvents: 'none',
+                                            }}
+                                        />
+                                    </>
+                                ) : (
+                                    /* Full-Bleed Fallback Placeholder */
+                                    <div
+                                        style={{
+                                            position: 'absolute',
+                                            top: 0,
+                                            left: 0,
+                                            width: '100%',
+                                            height: '100%',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            backgroundColor: 'var(--input-bg)',
+                                            backgroundImage: 'radial-gradient(var(--border-color) 1px, transparent 1px)',
+                                            backgroundSize: '12px 12px',
+                                            color: 'var(--color-text-muted)',
+                                        }}
+                                    >
+                                        <span style={{ fontSize: '0.65rem', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                            No Art
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Star Rating Centered Beneath the Image */}
+                            <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+                                <StarRating rating={selectedShipForRepair.limitBreakCount} />
+                            </div>
+
+                            {/* HealthBar Spanning Full Width at Bottom */}
+                            <div style={{ width: '100%', marginTop: '4px' }}>
+                                <HealthBar currentHp={selectedShipForRepair.currentHp} maxHp={selectedShipForRepair.maxHp} />
+                            </div>
                         </div>
-                        <button onClick={() => setIsRosterModalOpen(false)}>Close</button>
+
+                        {/* Repair Costs & Duration Breakdown */}
+                        <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-color)', padding: '16px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            <h4 style={{ margin: '0 0 4px 0', fontSize: '0.95rem', color: 'var(--color-text-muted)' }}>Repair Requirements</h4>
+                            
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: 'var(--color-text)' }}>
+                                <span style={{ fontWeight: 'bold' }}>Duration:</span>
+                                <span>{/* Insert duration value here */}</span>
+                            </div>
+
+                            <div style={{ marginTop: '4px', fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--color-text)', textAlign: 'left', width: '100%' }}>Resource Costs:</div>
+                            {Object.entries(repairCosts).map(([resKey, amount]) => {
+                                const iconSrc = resKey === 'steel' 
+                                    ? steelIcon 
+                                    : resKey === 'fuel' 
+                                    ? fuelIcon 
+                                    // : resKey === 'rare_earths' 
+                                    // ? rareEarthsIcon 
+                                    : null;
+
+                                return (
+                                    <div key={resKey} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.9rem', color: 'var(--color-text)' }}>
+                                        <span style={{ display: 'flex', alignItems: 'center', gap: '6px', textTransform: 'capitalize' }}>
+                                            {iconSrc && (
+                                                <span style={{ display: 'inline-flex', alignItems: 'center', width: '16px', height: '16px' }}>
+                                                    <img src={iconSrc} alt={resKey} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                                                </span>
+                                            )}
+                                            {resKey.replace('_', ' ')}:
+                                        </span>
+                                        <span>{(amount as number).toLocaleString()}</span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Instant Repair Toggle Switch */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-color)', padding: '12px 16px', borderRadius: '8px' }}>
+                            <span style={{ color: 'var(--color-text)' }}>Instant Repair </span>
+                            <input
+                                type="checkbox"
+                                checked={isInstantRepairToggled}
+                                onChange={(e) => setIsInstantRepairToggled(e.target.checked)}
+                                style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                            />
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div style={{ display: 'flex', gap: '12px', marginTop: 'auto' }}>
+                            <button
+                                disabled={!hasSufficientResources || repairShipMutation.isPending}
+                                style={{ 
+                                    flex: 1, 
+                                    padding: '12px', 
+                                    backgroundColor: hasSufficientResources ? 'var(--accent-color)' : 'var(--color-text-muted)', 
+                                    color: 'var(--btn-primary-text)', 
+                                    border: 'none', 
+                                    borderRadius: '6px', 
+                                    fontWeight: 'bold', 
+                                    cursor: hasSufficientResources ? 'pointer' : 'not-allowed' 
+                                }}
+                                onClick={() => {
+                                    if (selectedDockIndex !== null && selectedShipForRepair && hasSufficientResources) {
+                                        repairShipMutation.mutate({
+                                            playerShipId: selectedShipForRepair.playerShipId,
+                                            dockIndex: selectedDockIndex,
+                                            instantRepair: isInstantRepairToggled,
+                                        });
+                                    }
+                                }}
+                            >
+                                {repairShipMutation.isPending ? 'Processing...' : 'Initiate Repair'}
+                            </button>
+                            <button
+                                style={{ padding: '12px 16px', backgroundColor: 'transparent', color: 'var(--color-text)', border: '1px solid var(--border-color)', borderRadius: '6px', cursor: 'pointer' }}
+                                onClick={() => setIsRepairPreviewOpen(false)}
+                            >
+                                Cancel
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
@@ -316,8 +711,8 @@ export const RepairBayShipCard: React.FC<RepairBayShipCardProps> = ({ slot, onCl
                 boxSizing: 'border-box',
                 cursor: isLocked ? 'not-allowed' : 'pointer',
                 border: '2px solid rgba(0,0,0,0.2)',
-                backgroundColor: isLocked 
-                    ? 'rgba(100, 100, 100, 0.1)' 
+                backgroundColor: isLocked
+                    ? 'rgba(100, 100, 100, 0.1)'
                     : 'var(--bg-main, #1e293b)',
                 opacity: isLocked ? 0.6 : 1,
                 transition: 'all 0.15s ease-in-out',
@@ -325,22 +720,22 @@ export const RepairBayShipCard: React.FC<RepairBayShipCardProps> = ({ slot, onCl
             title={isLocked ? "Slot locked. Fulfill requirements to unlock." : undefined}
         >
             {isLocked ? (
-                <div style={{ 
-                    width: '100%', 
-                    textAlign: 'center', 
-                    color: '#888', 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center', 
-                    gap: '8px', 
-                    fontSize: '1rem' 
+                <div style={{
+                    width: '100%',
+                    textAlign: 'center',
+                    color: '#888',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    fontSize: '1rem'
                 }}>
-                    <span style={{ 
-                        display: 'inline-flex', 
-                        alignItems: 'center', 
-                        verticalAlign: 'middle', 
-                        lineHeight: 1, 
-                        transform: 'translateY(-1px)' 
+                    <span style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        verticalAlign: 'middle',
+                        lineHeight: 1,
+                        transform: 'translateY(-1px)'
                     }}>
                         <PadlockIcon style={{ width: '18px', height: '18px', fill: 'currentColor' }} />
                     </span>
@@ -430,11 +825,11 @@ export const RepairBayShipCard: React.FC<RepairBayShipCardProps> = ({ slot, onCl
                                     border: '1px dashed rgba(255, 255, 255, 0.2)',
                                 }}
                             >
-                                <span style={{ 
-                                    color: 'var(--color-text, black)', 
-                                    fontStyle: 'italic', 
-                                    fontSize: '0.85rem', 
-                                    letterSpacing: '1px' 
+                                <span style={{
+                                    color: 'var(--color-text, black)',
+                                    fontStyle: 'italic',
+                                    fontSize: '0.85rem',
+                                    letterSpacing: '1px'
                                 }}>
                                     Empty
                                 </span>
@@ -446,13 +841,13 @@ export const RepairBayShipCard: React.FC<RepairBayShipCardProps> = ({ slot, onCl
                     <div style={{
                         display: 'flex',
                         flexDirection: 'column',
-                        flex: 1, 
-                        height:'150px',
+                        flex: 1,
+                        height: '150px',
                         width: '250px',
                         maxWidth: '400px',
                         margin: '0 auto',
                         padding: '12px 16px',
-                        
+
                         border: '1px solid var(--modal-backdrop-bg, black)',
                         borderRadius: '8px',
                         gap: '10px',
@@ -478,7 +873,7 @@ export const RepairBayShipCard: React.FC<RepairBayShipCardProps> = ({ slot, onCl
                     {/* Right: SlotTimer Component */}
                     <div style={{ minWidth: '140px', display: 'flex', justifyContent: 'flex-end' }}>
                         {isOccupied ? (
-                            <SlotTimer endsAt={slot.endsAt} />
+                            <SlotTimer fontSize={30} endsAt={slot.endsAt} />
                         ) : null}
                     </div>
                 </>

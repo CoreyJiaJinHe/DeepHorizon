@@ -260,6 +260,10 @@ export function calculateRepairCosts(
     tierIndex: number,
     shipType: ShipType | string
 ): Partial<Record<AllResourceTypes, number>> {
+    // If the ship has full health or no missing HP, there are no repair costs
+    if (missingHP <= 0) {
+        return {};
+    }
     // Tier multiplier calculation
     const tierMultiplier = 1 + (Math.max(1, tierIndex) - 1) * 0.1;
     

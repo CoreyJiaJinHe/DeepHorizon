@@ -710,10 +710,14 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                             boxShadow: '-10px 0 40px rgba(0, 0, 0, 0.35)',
                             transform: isShipSelectionPanelOpen ? 'translateX(0)' : 'translateX(100%)',
                             transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+                            padding: '24px',
                             zIndex: 1000,
                             pointerEvents: isShipSelectionPanelOpen ? 'auto' : 'none',
                         }}
                     >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                        <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Select Ship to Insert</h3>
+                    </div>
                         <ShipRosterTable
                             roster={playerRoster}
                             enableSelection={false}
@@ -1124,9 +1128,10 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
+                                    backgroundColor: 'rgba(15, 23, 42, 0.6)',
                                     backgroundImage: 'radial-gradient(var(--modal-dialog-text, rgba(255, 255, 255, 0.08)) 1px, transparent 1px)',
                                     backgroundSize: '12px 12px',
-                                    color: '#64748b',
+                                    color: 'var(--modal-dialog-text, #64748b)',
                                 }}
                             >
                                 <span style={{ fontSize: '0.75rem', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>

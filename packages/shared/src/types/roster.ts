@@ -56,6 +56,7 @@ export interface ShipTemplateData {
     nationality: Nationality;
     shipType: ShipType;
     launchYear: number;
+    tier?: number;
     speed: string;
     range: string;
     totalFuel: number;

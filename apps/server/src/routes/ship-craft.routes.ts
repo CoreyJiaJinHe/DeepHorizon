@@ -6,27 +6,32 @@ import { PlayerProgressionService } from "../utils/player-progression.utils";
 import { PlayerDiscoveryService } from "../utils/player-discovery.utils";
 import { ResourceService } from "../services/resource.service";
 
-interface CraftShipRequest {
-    Body: {
-        fuel: number;
-        ammo: number;
-        steel: number;
-        bauxite: number;
-        rareEarths: number;
-        shipyardIndex: number;
-    };
+// 1. The core shared targeting payload for any operation tied to a specific shipyard slot
+export interface BaseShipyardRequest {
+    shipyardIndex: number;
 }
 
-interface ClaimShipRequest {
-    Body: {
-        shipyardIndex: number;
-    };
+// 2. Resource investment payload for initiating a ship construction
+export interface CraftShipBody extends BaseShipyardRequest {
+    fuel: number;
+    ammo: number;
+    steel: number;
+    bauxite: number;
+    rareEarths: number;
 }
 
-interface InstantShipConstructRequest{
-    Body: {
-        shipyardIndex: number;
-    };
+export interface CraftShipRequest {
+    Body: CraftShipBody;
+}
+
+// 3. Claim a finished ship from a shipyard slot
+export interface ClaimShipRequest {
+    Body: BaseShipyardRequest;
+}
+
+// 4. Instantly finish an ongoing construction in a shipyard slot (e.g., using a high-speed construction token)
+export interface InstantShipConstructRequest {
+    Body: BaseShipyardRequest;
 }
 
 export async function shipCraftRoutes(fastify: FastifyInstance) {
