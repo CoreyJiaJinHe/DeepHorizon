@@ -11,7 +11,7 @@ import {
 } from '../db/schema';
 import { eq, max, and, sql, inArray, notInArray, asc, or, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client';
-import { calculateBulkModernization, ModernizationStats, getHangarExpansionRule, PlayerRoster, BaseStatKey, STAT_CAP_KEYS, TECH_ERA_THRESHOLD_YEARS } from '@deephorizon/shared'
+import { calculateBulkModernization, ModernizationStats, getHangarExpansionRule, PlayerRoster, BaseStatKey, STAT_CAP_KEYS, TECH_ERA_THRESHOLD_YEARS, STAT_CURRENT_KEY } from '@deephorizon/shared'
 import { PlayerRosterService } from './player-roster.service';
 import { ResourceService } from './resource.service';
 
@@ -1031,22 +1031,26 @@ export class PlayerShipRefitService {
             const updatePayload: Record<string, any> = {
                 updatedAt: new Date(),
             };
+            const lbFactor = 1 + (0.1 * (targetPlayerShipDetail.limitBreakData.limitBreakCount ?? 0));
 
             for (const { stats, amount } of statIncreases) {
                 if (amount <= 0) continue;
 
                 const statKey = stats as BaseStatKey;
                 const capKey = STAT_CAP_KEYS[statKey];
+                const currentKey = STAT_CURRENT_KEY[statKey];
 
                 // Resolve rosterEntries property ('hp' maps to 'bonusCapHP', rest map to 'current<Stat>')
                 const rosterProperty = (
                     statKey === 'hp'
                         ? 'bonusCapHP'
-                        : `current${statKey.charAt(0).toUpperCase()}${statKey.slice(1)}`
+                        : currentKey //`current${statKey.charAt(0).toUpperCase()}${statKey.slice(1)}`
                 ) as keyof typeof rosterEntries.$inferSelect;
 
                 const column = rosterEntries[rosterProperty];
-                const maxCap = shipTemplate[capKey];
+                const maxCap = capKey === 'maxBonusCapHP' 
+                    ? (shipTemplate[capKey] ?? 0) 
+                    : (shipTemplate[capKey] ?? 0) * lbFactor;
 
                 if (column && typeof maxCap === 'number') {
                     updatePayload[rosterProperty] = sql`LEAST(${maxCap}, ${column} + ${amount})`;

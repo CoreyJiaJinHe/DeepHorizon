@@ -288,8 +288,9 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                         >
                             {(() => {
                                 const allStats = [
-                                    ...SHIP_STAT_MATRIX.map(({ baseKey, abbreviation }) => {
-                                        const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}`;
+                                    ...SHIP_STAT_MATRIX.map(({ baseKey, currentKey, abbreviation }) => {
+                                        const currentStatKey = currentKey
+                                        //const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}`;
                                         return {
                                             key: baseKey,
                                             label: abbreviation,

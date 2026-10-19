@@ -1,4 +1,4 @@
-import { SPEED_OPTIONS, RANGE_OPTIONS, BASE_STAT_KEYS, type PlayerRosterEntry } from '../index';
+import { SPEED_OPTIONS, RANGE_OPTIONS, BASE_STAT_KEYS, type PlayerRosterEntry, STAT_CURRENT_KEY } from '../index';
 
 export interface CalculatedShipStats {
   effectiveStats: Record<string, number>;
@@ -99,7 +99,9 @@ export const calculateEffectiveShipStats = (
   const combinedStats: Record<string, number> = {};
 
   BASE_STAT_KEYS.forEach((baseKey) => {
-    const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}`;
+    const currentStatKey = STAT_CURRENT_KEY[baseKey];
+    //const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}`;
+    
     const shipBaseVal =
       (shipData[currentStatKey as keyof PlayerRosterEntry] as number) ?? 0;
     const bonusVal = equipmentBonuses[baseKey] ?? 0;

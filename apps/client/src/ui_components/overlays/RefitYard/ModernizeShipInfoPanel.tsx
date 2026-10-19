@@ -191,7 +191,7 @@ export interface StatGridRow {
 }
 
 interface UseModernizeStatGridProps {
-    shipData: Record<string, any> | null;
+    shipData: any;
     effectiveStats: Record<string, any> | null;
     effectiveSpeed?: number | string;
     effectiveRange?: number | string;
@@ -244,20 +244,23 @@ export const useModernizeStatGrid = ({
         }
 
         // 2. Map standard modernizable stats
-        const standardRows: StatGridRow[] = SHIP_STAT_MATRIX.map(({ baseKey, abbreviation }) => {
-            const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}`;
+        const standardRows: StatGridRow[] = SHIP_STAT_MATRIX.map(({ baseKey, currentKey, abbreviation }) => {
+            //const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}`;
+            const currentStatKey = currentKey as keyof PlayerRosterEntry
+            
             const currVal = effectiveStats[currentStatKey] ?? 0;
             const previewVal = previewStats[currentStatKey] ?? currVal;
             const isImproved = previewVal > currVal;
 
             // Stat Cap resolution
             const statKey = baseKey as BaseStatKey;
+
+            //TODO: DONE! LimitBreakCount is applied directly inside PlayerRoster.
             const capKey = STAT_CAP_KEYS?.[statKey];
             const baseField = statKey === 'hp' ? 'bonusCapHP' : currentStatKey;
             const rawBaseVal = targetRecord[baseField] ?? 0;
             const maxCapVal = capKey ? (targetRecord[capKey] ?? 999) : 999;
             const isAtMaxCap = capKey ? rawBaseVal >= maxCapVal : false;
-
             const potential = potentialYields[baseKey] ?? 0;
             const isCappedBlocked = selectedFodder.length > 0 && potential > 0 && !isImproved;
 
@@ -531,7 +534,7 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
 
         return updated;
     }, [shipData, effectiveStats, selectedFodder, isLuckIncreaseMode]);
-
+    console.log("ShipData in ModernizeShipInfoPanel", shipData)
     // Consolidated grid row processing hook
     const gridRows = useModernizeStatGrid({
         shipData,

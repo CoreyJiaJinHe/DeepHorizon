@@ -198,11 +198,11 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                 {/* Basic Stats & Resources */}
                 <div className={styles.ShipInfoPanelBasicStatsContainer}>
                     <div className={styles.ShipInfoPanelBasicStats}>
-                        {SHIP_STAT_MATRIX.slice(1, 5).map(({ baseKey, abbreviation }) => {
-                            const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}` as keyof PlayerRosterEntry;
+                        {SHIP_STAT_MATRIX.slice(1, 5).map(({ baseKey, currentKey, abbreviation }) => {
+                            const currentStatKey = currentKey as keyof PlayerRosterEntry
+                            //const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}` as keyof PlayerRosterEntry;
                             const baseValue = shipData[currentStatKey] ?? 0;
                             const equipBonus = equipmentStats[baseKey];
-
                             return (
                                 <React.Fragment key={baseKey}>
                                     {/* Column 1: Label */}

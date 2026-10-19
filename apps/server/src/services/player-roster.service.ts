@@ -241,6 +241,7 @@ export class PlayerRosterService {
             totalExp,
             createdAt,
             updatedAt,
+            limitBreakCount,
             ...rest
         }) => {
             const currentShipType = shipTemplate?.shipType ?? 'destroyer';
@@ -260,9 +261,12 @@ export class PlayerRosterService {
             
             // Check if this ship is currently in repair
             const repairInfo = activeRepairMap.get(rest.playerShipId);
+            // Limit break multiplier factor: (1 + 0.1 * limitBreakCount)
+            const lbFactor = 1 + (0.1 * (limitBreakCount ?? 0));
             // Spread the safe remaining entry fields (id, userId, level, etc.)
             return {
                 ...rest,
+                limitBreakCount,
                 // // API serialization safety
                 currentExp: currentExp.toString(),
                 requiredExp: getRequiredExpForShipLevel(rest.level).toString(),
@@ -289,14 +293,14 @@ export class PlayerRosterService {
                 rarity: shipTemplate?.rarity ?? 1,
                 slotCount: shipTemplate?.slotCount ?? 0,
                 maxBonusCapHP: shipTemplate?.maxBonusCapHP ?? 0,
-                capFirepower: shipTemplate?.capFirepower ?? 0,
-                capTorpedo: shipTemplate?.capTorpedo ?? 0,
-                capAA: shipTemplate?.capAA ?? 0,
-                capArmor: shipTemplate?.capArmor ?? 0,
-                capEvasion: shipTemplate?.capEvasion ?? 0,
-                capASW: shipTemplate?.capASW ?? 0,
-                capLOS: shipTemplate?.capLOS ?? 0,
-                capLuck: shipTemplate?.capLuck ?? 0,
+                capFirepower: Math.round((shipTemplate?.capFirepower ?? 0) * lbFactor),
+                capTorpedo: Math.round((shipTemplate?.capTorpedo ?? 0) * lbFactor),
+                capAA: Math.round((shipTemplate?.capAA ?? 0) * lbFactor),
+                capArmor: Math.round((shipTemplate?.capArmor ?? 0) * lbFactor),
+                capEvasion: Math.round((shipTemplate?.capEvasion ?? 0) * lbFactor),
+                capASW: Math.round((shipTemplate?.capASW ?? 0) * lbFactor),
+                capLOS: Math.round((shipTemplate?.capLOS ?? 0) * lbFactor),
+                capLuck: Math.round((shipTemplate?.capLuck ?? 0) * lbFactor),
 
                 allowedEquipmentTypes,
                 // Mapped Equipment Array

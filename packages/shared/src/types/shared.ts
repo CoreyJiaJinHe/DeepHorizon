@@ -154,9 +154,27 @@ export const STAT_ABBREVIATIONS: Record<DisplayStatKey, string> = {
   aircraftInterception: "PI",
 };
 
+export const STAT_CURRENT_KEYS=[
+  "currentHp",
+  "currentFirepower",
+  "currentTorpedo",
+  "currentAa",
+  "currentArmor",
+  "currentEvasion",
+  "currentAsw",
+  "currentLos",
+  "currentLuck",
+]
+export type CurrentStatKey = (typeof STAT_CURRENT_KEYS)[number];
+
+export const STAT_CURRENT_KEY = Object.fromEntries(
+  BASE_STAT_KEYS.map((key, i) => [key, STAT_CURRENT_KEYS[i]])
+) as Record<BaseStatKey, CurrentStatKey>;
+
 // 1. Pure Ship Matrix (Base stats + caps)
 export const SHIP_STAT_MATRIX = BASE_STAT_KEYS.map((baseKey) => ({
   baseKey,
+  currentKey: STAT_CURRENT_KEY[baseKey],
   capKey: STAT_CAP_KEYS[baseKey],
   label: STAT_LABELS[baseKey],
   abbreviation: STAT_ABBREVIATIONS[baseKey],
@@ -169,20 +187,20 @@ export const EQUIPMENT_STAT_MATRIX = EQUIPMENT_STAT_KEYS.map((statKey) => ({
   abbreviation: STAT_ABBREVIATIONS[statKey],
 }));
 
-export function getRosterCurrentStat(entry: PlayerRosterEntry, key: BaseStatKey): number {
-    const propMap: Record<BaseStatKey, keyof PlayerRosterEntry> = {
-        hp: 'currentHp',
-        firepower: 'currentFirepower',
-        torpedo: 'currentTorpedo',
-        aa: 'currentAa',
-        armor: 'currentArmor',
-        evasion: 'currentEvasion',
-        asw: 'currentAsw',
-        los: 'currentLos',
-        luck: 'currentLuck',
-    };
-    return (entry[propMap[key]] as number) ?? 0;
-}
+// export function getRosterCurrentStat(entry: PlayerRosterEntry, key: BaseStatKey): number {
+//     const propMap: Record<BaseStatKey, keyof PlayerRosterEntry> = {
+//         hp: 'currentHp',
+//         firepower: 'currentFirepower',
+//         torpedo: 'currentTorpedo',
+//         aa: 'currentAa',
+//         armor: 'currentArmor',
+//         evasion: 'currentEvasion',
+//         asw: 'currentAsw',
+//         los: 'currentLos',
+//         luck: 'currentLuck',
+//     };
+//     return (entry[propMap[key]] as number) ?? 0;
+// }
 
 // --- Ranges ---
 export const RANGE_OPTIONS = [
