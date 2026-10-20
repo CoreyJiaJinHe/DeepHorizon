@@ -293,10 +293,8 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
         setIsRepairPreviewOpen(false);
         setIsInstantFinishModalOpen(false);
     };
-    if (isSlotsLoading) {
-        return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Repair Bays...</div>;
-    }
 
+    
     const missingHp = selectedShipForRepair ? Math.max(0, selectedShipForRepair.maxHp - selectedShipForRepair.currentHp) : 0;
     const repairCosts = selectedShipForRepair
         ? calculateRepairCosts(selectedShipForRepair.level, missingHp, selectedShipForRepair.tier ?? 1, selectedShipForRepair.shipType)
@@ -330,6 +328,10 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
         const instantTokens = (resources as Record<string, number>)?.['instant_repair'] ?? 0;
         return instantTokens >= 1;
     }, [resources]);
+
+    if (isSlotsLoading) {
+        return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Repair Bays...</div>;
+    }
 
     return (
         <div style={{

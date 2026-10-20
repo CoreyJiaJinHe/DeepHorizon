@@ -50,7 +50,6 @@ interface ShipRosterTableProps {
     ignoreLock?: boolean;
     disabledShipIds?: number[];
 }
-
 export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
     roster,
     onShipClick,
@@ -69,6 +68,8 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
     const [activeGroups, setActiveGroups] = useState<Exclude<FilterCategory, 'ALL'>[]>(allGroupKeys);
     // State for Row 2 (Specific Hull Types like "battleship", "light_cruiser")
     const [activeSubTypes, setActiveSubTypes] = useState<string[]>([]);
+    // Sorting State ('level' | 'missingHealth' | 'recent')
+    const [sortBy, setSortBy] = useState<'level' | 'missingHealth' | 'recent'>('level');
 
     // Group Active Flags
     const isAllGroupsActive = activeGroups.length === allGroupKeys.length;
@@ -128,8 +129,22 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
             }
         }
 
-        return result;
-    }, [roster, activeGroups, activeSubTypes, isSpecificGroupSelected]);
+        // 3. Sort Roster
+        const sorted = [...result].sort((a, b) => {
+            if (sortBy === 'level') {
+                return (b.level ?? 0) - (a.level ?? 0);
+            } else if (sortBy === 'missingHealth') {
+                const missingA = Math.max(0, (a.maxHp ?? 100) - (a.currentHp ?? 100));
+                const missingB = Math.max(0, (b.maxHp ?? 100) - (b.currentHp ?? 100));
+                return missingB - missingA;
+            } else if (sortBy === 'recent') {
+                return (b.playerShipId ?? 0) - (a.playerShipId ?? 0);
+            }
+            return 0;
+        });
+
+        return sorted;
+    }, [roster, activeGroups, activeSubTypes, isSpecificGroupSelected, sortBy]);
 
     const { currentPage, totalPages, paddedItems: paddedRoster, handleWheelPagination } = usePagination({
         items: filteredRoster,
@@ -306,6 +321,8 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
                     borderRight: '1px solid #ccc',
                     borderTop: '1px solid #ccc',
                     borderBottom: 'none',
+                    display: 'flex',
+                    alignItems: 'center',
                     overflow: 'hidden', // Clips intrinsic layout size from escaping upward
                     contain: 'inline-size', // Isolates layout calculations completely
                 }}
@@ -313,7 +330,7 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
                 {/* Row 2 Inner Scroll Container */}
                 <div
                     style={{
-                        width: '100%',
+                        flex: 1,
                         height: '100%',
                         display: 'flex',
                         alignItems: 'center',
@@ -376,6 +393,42 @@ export const ShipRosterTable: React.FC<ShipRosterTableProps> = ({
                             Select a category above (e.g., BB/BC, CV) to filter by hull type.
                         </span>
                     )}
+                </div>
+
+                {/* Pinned Right-Side Sort Switch Button */}
+                <div style={{
+                    flexShrink: 0,
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: '0 8px',
+                    borderLeft: '1px solid #ccc',
+                    backgroundColor: '#e9ecef',
+                }}>
+                    <button
+                        onClick={() => {
+                            setSortBy((prev) => {
+                                if (prev === 'level') return 'missingHealth';
+                                if (prev === 'missingHealth') return 'recent';
+                                return 'level';
+                            });
+                        }}
+                        style={{
+                            padding: '4px 10px',
+                            fontSize: '0.75em',
+                            borderRadius: '4px',
+                            border: '1px solid #0056b3',
+                            backgroundColor: '#007bff',
+                            color: '#ffffff',
+                            width: '130px', // Fixed minimum width to prevent width jitter when text changes
+                            textAlign: 'center', // <-- Added: Keeps text centered inside the rigid frame
+                            cursor: 'pointer',
+                            fontWeight: 'bold',
+                            whiteSpace: 'nowrap',
+                        }}
+                    >
+                        Sort: {sortBy === 'level' ? 'Level' : sortBy === 'missingHealth' ? 'Missing HP' : 'Recent'}
+                    </button>
                 </div>
             </div>
 
@@ -545,7 +598,7 @@ export const ShipCardRow: React.FC<ShipCardRowProps> = ({
                 whiteSpace: 'nowrap',
                 color: 'var(--color-text, inherit)',
             }}>
-                {shipCardData.name}
+                Lvl {shipCardData.level} {shipCardData.name}
             </h4>
 
             {/* Stats Columns */}
