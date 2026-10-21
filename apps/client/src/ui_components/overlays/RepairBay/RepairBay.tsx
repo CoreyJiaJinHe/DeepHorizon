@@ -10,6 +10,7 @@ import { ShipRosterTable } from '../../shared_components/ShipRosterTable.tsx';
 
 import steelIcon from '@assets/icons/steel.png';
 import fuelIcon from '@assets/icons/fuel.png';
+import { ModalBackdrop } from '../../shared_components/ModalBackdrop.tsx';
 //import rareEarthsIcon from '@assets/icons/rare_earths.png';
 
 const mockRepairSlots: RepairDockSlotData[] = [
@@ -378,6 +379,8 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
             </div>
 
             {/* Instant Finish Modal */}
+            {isInstantFinishModalOpen && (
+                <ModalBackdrop onClose={() => setIsInstantFinishModalOpen(false)}>
             <InstantFinishRepairModal
                 isOpen={isInstantFinishModalOpen}
                 hasInstantToken={hasInstantToken}
@@ -389,23 +392,12 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
                 }}
                 onClose={() => setIsInstantFinishModalOpen(false)}
             />
-
-            {/* Outside-Click Dismissal Backdrop for Sliding Panels */}
-            {(isRosterModalOpen || isRepairPreviewOpen) && (
-                <div
-                    className="RepairBayBackdrop"
-                    onClick={closeAllPanels}
-                    style={{
-                        position: 'absolute',
-                        inset: 0,
-                        backgroundColor: 'var(--equipment-panel-backdrop-bg)',
-                        zIndex: 5,
-                    }}
-                />
+                </ModalBackdrop>
             )}
 
             {/* Right Sliding Drawer Panel: ShipRosterTable */}
             {isRosterModalOpen && (
+                <ModalBackdrop onClose={closeAllPanels} style={{ justifyContent: 'flex-end' }}>
                 <div
                     style={{
                         position: 'absolute',
@@ -436,9 +428,12 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
                         />
                     </div>
                 </div>
+                </ModalBackdrop>
             )}
 
             {/* Sliding Right Overlay: Repair Preview & Configuration */}
+            {isRepairPreviewOpen && selectedShipForRepair && (
+                <ModalBackdrop onClose={() => setIsRepairPreviewOpen(false)} style={{ justifyContent: 'flex-end' }}>
             <RepairPreviewModal
                 isOpen={isRepairPreviewOpen}
                 selectedShipForRepair={selectedShipForRepair}
@@ -460,6 +455,8 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
                 }}
                 onClose={() => setIsRepairPreviewOpen(false)}
             />
+                </ModalBackdrop>
+            )}
         </div>
     );
 };

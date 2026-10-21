@@ -10,12 +10,14 @@ interface HorizontalFleetSelectorWheelProps {
     selectedFleet: number; // 1-indexed (1 to 10)
     unlockedCount: number; // Fleets <= unlockedCount are available
     onSelectFleet: (fleetNum: number) => void;
+    allowAlternateView?: boolean; // Optional prop defaulting to false
 }
 
 export const HorizontalFleetSelectorWheel: React.FC<HorizontalFleetSelectorWheelProps> = ({
     selectedFleet,
     unlockedCount,
-    onSelectFleet
+    onSelectFleet,
+    allowAlternateView = false,
 }) => {
     const wheelRef = useRef<HTMLDivElement>(null);
 
@@ -25,18 +27,21 @@ export const HorizontalFleetSelectorWheel: React.FC<HorizontalFleetSelectorWheel
     // Sync window if selectedFleet changes externally
     useEffect(() => {
         setWindowStart(() => {
+            const maxAllowedFleet = allowAlternateView ? unlockedCount + 1 : unlockedCount;
+            const targetFleet = Math.min(selectedFleet, maxAllowedFleet);
+
             // Left boundary: Fleet 1 stays on the left
-            if (selectedFleet <= 1) {
+            if (targetFleet <= 1) {
                 return 1;
             }
             // Right boundary: Last fleet stays on the right
-            if (selectedFleet >= TOTAL_FLEETS) {
+            if (targetFleet >= TOTAL_FLEETS) {
                 return TOTAL_FLEETS - 2;
             }
             // Center position: Keep selectedFleet in the middle slot (index 1)
-            return selectedFleet - 1;
+            return targetFleet - 1;
         });
-    }, [selectedFleet]);
+    }, [selectedFleet, allowAlternateView]);
 
     // Handle scroll wheel events to shift both the active fleet and the window
     useEffect(() => {
@@ -51,10 +56,12 @@ export const HorizontalFleetSelectorWheel: React.FC<HorizontalFleetSelectorWheel
             accumDelta += e.deltaY;
 
             if (Math.abs(accumDelta) >= SENSITIVITY_THRESHOLD) {
+                const maxAllowedFleet = allowAlternateView ? unlockedCount + 1 : unlockedCount;
+
                 if (accumDelta > 0) {
                     // SCROLL DOWN / RIGHT
                     // 1. Shift the active fleet selection if within unlocked bounds
-                    if (selectedFleet < unlockedCount) {
+                    if (selectedFleet < maxAllowedFleet) {
                         onSelectFleet(selectedFleet + 1);
                     }
                     // 2. Allow the visual wheel to continue scrolling up to the end
@@ -77,7 +84,7 @@ export const HorizontalFleetSelectorWheel: React.FC<HorizontalFleetSelectorWheel
         return () => {
             element.removeEventListener('wheel', handleNativeWheel);
         };
-    }, [selectedFleet, unlockedCount, onSelectFleet]);
+    }, [selectedFleet, allowAlternateView, onSelectFleet]);
 
     const visibleFleets = [windowStart, windowStart + 1, windowStart + 2];
 
@@ -96,7 +103,8 @@ export const HorizontalFleetSelectorWheel: React.FC<HorizontalFleetSelectorWheel
     const handleStepRight = () => {
         if (canScrollRight) {
             setWindowStart((prev) => Math.min(prev + 1, TOTAL_FLEETS - 2));
-            if (selectedFleet < unlockedCount) {
+            const maxAllowedFleet = allowAlternateView ? unlockedCount + 1 : unlockedCount;
+            if (selectedFleet < maxAllowedFleet) {
                 onSelectFleet(selectedFleet + 1);
             }
         }
