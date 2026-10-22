@@ -1,4 +1,4 @@
-import type { FleetConfig, PlayerRoster, PlayerRosterEntry } from "@deephorizon/shared/index";
+import { calculateAirplaneResupplyCosts, type FleetConfig, type PlayerRoster, type PlayerRosterEntry } from "@deephorizon/shared/index";
 import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useGameInventoryData } from "../../../context/InventoryDataContext";
@@ -21,9 +21,9 @@ const ShipResupplyCard: React.FC<{
     const isOccupied = shipData != null;
     const [imageError, setImageError] = useState(false);
     // Check for whether current equals total (assume false if not provided)
-    const isFullResupply = isOccupied && 
+    const isFullResupply = !(isOccupied && 
         (shipData.currentAmmo ?? 0) >= (shipData.totalAmmo ?? 100) && 
-        (shipData.currentFuel ?? 0) >= (shipData.totalFuel ?? 100);
+        (shipData.currentFuel ?? 0) >= (shipData.totalFuel ?? 100))
 
     return (
         <div
@@ -329,8 +329,15 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl, onBack }) =>
                 ammoCost += missingAmmo;
 
                 // Add stubs/properties for bauxite or rare earths if present on the ship model
-                bauxiteCost += (ship as any).missingBauxite ?? 0;
-                rareEarthsCost += (ship as any).missingRareEarths ?? 0;
+                const shipData = {
+                    maxAirplaneCount: ship.maxAirplaneCount ?? ship?.maxAirplaneCount,
+                    currentAirplaneCount: ship.currentAirplaneCount,
+                    shipType: ship.shipType,
+                };
+
+                const airCosts = calculateAirplaneResupplyCosts(shipData);
+                bauxiteCost += airCosts.bauxite;
+                rareEarthsCost += airCosts.rareEarths;
             }
         });
 
