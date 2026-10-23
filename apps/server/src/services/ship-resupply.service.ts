@@ -5,19 +5,19 @@ import {
 } from '../db/schema';
 import { eq, max, and, sql, lt, inArray } from 'drizzle-orm';
 import { db } from '../db/client';
-import { ShipType, AllResourceTypes, calculateRepairCosts, calculateAirplaneResupplyCosts } from '@deephorizon/shared'
+import { ShipType, AllResourceTypes, calculateRepairCosts, calculateAirplaneResupplyCosts, ResupplyTypes } from '@deephorizon/shared'
 import { ResourceService } from './resource.service';
 
-const resupplyTypes = [
-    "ammo",
-    "fuel",
-    "aircraft"
-] as const;
+// const resupplyTypes = [
+//     "ammo",
+//     "fuel",
+//     "aircraft"
+// ] as const;
 
 interface ResupplyInput {
     userId: number;
     targetPlayerShipIds: number[];
-    resupplyType: (typeof resupplyTypes[number])[];
+    resupplyType: ResupplyTypes[];
 }
 
 export class ShipResupplyService {
@@ -25,19 +25,7 @@ export class ShipResupplyService {
         private readonly playerResourceService: ResourceService
     ) { }
 
-    public async getResupplyCosts(userId: number, targetPlayerShipIds: number[], tx?: any) {
-        const client = tx ?? db;
-
-        const roster = await client.query.rosterEntries.findMany({
-            where: and(
-                eq(rosterEntries.userId, userId),
-                inArray(rosterEntries.playerShipId, targetPlayerShipIds)
-            ),
-            with: {
-                template: true, // Accessing template relation for shipType and ship metadata
-            }
-        });
-
+    public async getResupplyCosts(userId: number, roster: any[], tx?: any) {
         let totalFuel = 0;
         let totalAmmo = 0;
         let totalBauxite = 0;
@@ -75,5 +63,64 @@ export class ShipResupplyService {
         // Resource validation
         // Consume resources
         // Update rosterEntries records to resupply.
+        const { userId, targetPlayerShipIds, resupplyType } = ResupplyInput
+
+        return await db.transaction(async (tx) => {
+            const selectedRosterShips = await tx.query.rosterEntries.findMany({
+                where: and(
+                    eq(rosterEntries.userId, userId),
+                    inArray(rosterEntries.playerShipId, targetPlayerShipIds)
+                ),
+                with: {
+                    shipTemplate: true, // Accessing template relation for shipType and ship metadata
+                }
+            });
+
+            if (selectedRosterShips.length !== targetPlayerShipIds.length) {
+                throw new Error("One or more target ships were not found or do not belong to the user.");
+            }
+
+            const resupplyCosts = await this.getResupplyCosts(userId, selectedRosterShips, tx)
+
+            const { hasEnough, missing } = await this.playerResourceService.hasEnoughResources(resupplyCosts, userId, tx);
+            if (!hasEnough) {
+                const missingStr = Object.entries(missing)
+                    .map(([res, amt]) => `${res}: ${amt}`)
+                    .join(", ");
+                throw new Error(`Insufficient resources for this crafting batch. Missing: ${missingStr}`);
+            }
+
+            const payCosts = await this.playerResourceService.consumeMultipleResources(resupplyCosts, userId, tx)
+
+            if (!payCosts) {
+                throw new Error("Something went wrong. Costs could not be paid.")
+            }
+            const typesToResupply = Array.isArray(resupplyType) ? resupplyType : [resupplyType];
+
+            for (const ship of selectedRosterShips) {
+                const updateData: Record<string, any> = {};
+
+                if (typesToResupply.includes("fuel")) {
+                    updateData.currentFuel = ship.shipTemplate.totalFuel;
+                }
+                if (typesToResupply.includes("ammo")) {
+                    updateData.currentAmmo = ship.shipTemplate.totalAmmo;
+                }
+                if (typesToResupply.includes("aircraft")) {
+                    updateData.currentAirplaneCount = ship.maxAirplaneCount;
+                }
+
+                if (Object.keys(updateData).length > 0) {
+                    await tx.update(rosterEntries)
+                        .set(updateData)
+                        .where(eq(rosterEntries.playerShipId, ship.playerShipId));
+                }
+            }
+            return {
+                success: true,
+                consumed: resupplyCosts,
+            };
+        })
+
     }
 }

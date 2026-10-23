@@ -6,6 +6,7 @@ export * from './types/equipment'
 export * from './types/exercise'
 export * from "./types/player"
 export * from './types/resources'
+export * from './types/resupply'
 export * from './types/roster'
 export * from './types/shared'
 export * from './types/ships'

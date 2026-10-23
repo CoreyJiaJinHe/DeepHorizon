@@ -94,13 +94,14 @@ export async function shipResupplyRoutes(fastify: FastifyInstance) {
             const { targetPlayerShipIds, resupplyType } = request.body;
 
             try {
-                await resupplyService.processResupplyRequest({
+                const result = await resupplyService.processResupplyRequest({
                     userId, targetPlayerShipIds, resupplyType
                 });
 
                 return reply.status(200).send({
                     success: true,
                     message: "Resupply completed successfully.",
+                    consumed: result.consumed,
                 });
             } catch (error: any) {
                 fastify.log.error(error, `Failed to process resupply for user ${userId}`);
