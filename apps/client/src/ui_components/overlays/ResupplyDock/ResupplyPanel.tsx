@@ -392,7 +392,7 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
             if (resourcePreview.fuel > (resources.fuel ?? 0)) return true;
             if (resourcePreview.ammo > (resources.ammo ?? 0)) return true;
         }
-        return true;
+        return false;
     };
     const getMissingDetails = (actionType: 'fuel' | 'ammo' | 'aircraft' | 'general') => {
         const missing: string[] = [];
@@ -416,7 +416,7 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
         return missing.join(', ');
     };
 
-    const currentHoverLacking = hoveredAction ? isLackingResources(hoveredAction as any) : true;
+    const currentHoverLacking = hoveredAction ? isLackingResources(hoveredAction as any) : false;
 
     if (isFleetsLoading) {
         return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Resupply Dock...</div>;

@@ -8,22 +8,22 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // Create a single QueryClient instance outside the render tree
 const queryClient = new QueryClient({
-    defaultOptions: {
-        queries: {
-            refetchOnWindowFocus: false,
-            retry: 1,
-        },
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
     },
+  },
 });
-
 
 import { DeveloperFrame } from './ui_components/dev-panel/DeveloperFrame';
 
 import { useGameExitSync } from './hooks/useGameExitSync';
-import { useUser } from './context/UserContext'; // <-- ADD THIS
+import { useUser } from './context/UserContext';
 
 import './App.css'
 import { InventoryDataProvider } from './context/InventoryDataContext';
+import React from 'react';
 
 // Define the API base URL
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
@@ -89,7 +89,13 @@ function App() {
   };
 
   const handleRegister = async (username: string, password: string, confirmPassword: string) => {
-    return await register(username, password, confirmPassword);
+    const resultBoolean = await register(username, password, confirmPassword);
+
+    if (resultBoolean) {
+      setShowRegister(false)
+      setLoginUIState(true)
+    }
+
     // If register succeeds, useAuth updates isLoggedIn.
   };
 
@@ -112,7 +118,12 @@ function App() {
     setLoginUIState(false); // Drop them back to the hero page
     setIsPlaying(false);
     setPlayerData(null);
+    setSelectingStarter(false);
+    setStarterOptions(null);
   };
+
+  const [starterOptions, setStarterOptions] = useState<any[] | null>(null);
+  const [selectingStarter, setSelectingStarter] = useState(false);
 
   // --- NEW: OnStart Handler triggered by the StartGame button ---
   const handleStartGame = async () => {
@@ -132,22 +143,23 @@ function App() {
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Failed to initialize game state.");
       }
+      console.log(result.data)
+      // Check if backend flagged this user as a new player needing starter selection
+      if (result.data.isNewPlayer == true) {
+        console.log("New player detected. Loading starter ship options...");
+        setStarterOptions(result.data.starterShipOptions);
+        console.log(starterOptions)
+        setSelectingStarter(true);
+        return;
+      }
 
-      console.log("Game state synchronized cleanly:", result.data);
-
-      // 1. Destructure the tuple array into its explicit database sub-parts
-      const [playerProfile, playerResources] = result.data;
-
-      // 2. Flatten them completely into a unified object shape
-      const flattenedPlayerData = {
-        ...playerProfile,
-        ...playerResources
-      };
+      // --- EXISTING PATHWAY FOR RETURNING PLAYERS ---
+      console.log("Existing game state synchronized cleanly:", result.data);
       // Save your resources/base configurations into main state context
-      setPlayerData(flattenedPlayerData);
-
+      setPlayerData(result.data.playerData);
       // Swap out the component wrapper to render the main game frame
       setIsPlaying(true);
+      setSelectingStarter(false);
 
     } catch (err: any) {
       console.error(err);
@@ -156,7 +168,40 @@ function App() {
       setGameLoading(false);
     }
   };
+  // Handler when user picks a starter ship card
+  const handleSelectStarter = async (targetShipTemplateCode: string) => {
+    setGameLoading(true);
+    setGameError(null);
 
+    try {
+      const response = await fetch(`${API_URL}/api/player/initialize`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetShipTemplateCode }),
+        credentials: "include"
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Failed to initialize player with starter ship.");
+      }
+
+      console.log("Starter ship initialized successfully:", result.playerData);
+
+      // Flatten or map the initialized data to match your game state structure
+      setPlayerData(result.playerData);
+      setSelectingStarter(false);
+      setStarterOptions(null);
+      setIsPlaying(true);
+
+    } catch (err: any) {
+      console.error(err);
+      setGameError(err.message || "Failed to complete starter selection.");
+    } finally {
+      setGameLoading(false);
+    }
+  };
 
   useEffect(() => {
     const rootEl = document.getElementById('root');
@@ -238,15 +283,25 @@ function App() {
             zIndex: 10
           }}>
             <QueryClientProvider client={queryClient}>
-            <InventoryDataProvider apiUrl={API_URL}>
-              <DeepHorizonFrame
-                initialPlayerData={playerData}
-                apiUrl={API_URL}
-                userName={userName}
-                onClose={() => setIsPlaying(false)}
-                onLogout={handleLogout} />
-            </InventoryDataProvider>
+              <InventoryDataProvider apiUrl={API_URL}>
+                <DeepHorizonFrame
+                  initialPlayerData={playerData}
+                  apiUrl={API_URL}
+                  userName={userName}
+                  onClose={() => setIsPlaying(false)}
+                  onLogout={handleLogout} />
+              </InventoryDataProvider>
             </QueryClientProvider>
+          </div>
+        ) : selectingStarter && starterOptions ? (
+          // --- NEW: STARTER SHIP SELECTION LAUNCHPAD ---
+          <div className="empty-page-container">
+            {gameError && <p className="error-message" style={{ color: 'red', textAlign: 'center' }}>{gameError}</p>}
+            <StarterShipSelector
+              options={starterOptions}
+              onSelectStarter={handleSelectStarter}
+              isLoading={gameLoading}
+            />
           </div>
         ) : (
           // --- START GAME LAUNCHPAD SCREEN ---
@@ -295,3 +350,144 @@ function App() {
 }
 
 export default App;
+
+export function StarterShipSelector({ options, onSelectStarter, isLoading }: { options: any[], onSelectStarter: (code: string) => void, isLoading: boolean }) {
+  console.log("StarterShipOptions", options)
+
+  return (
+    <div style={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 'calc(100vh - 60px)',
+      padding: '24px',
+      boxSizing: 'border-box',
+    }}>
+      <h2 style={{ marginBottom: '8px', color: 'var(--color-text, #fff)' }}>Select Your Starter Vessel</h2>
+      <p style={{ marginBottom: '32px', color: 'var(--color-text-muted, #94a3b8)', textAlign: 'center' }}>
+        Choose the ship that will lead your initial fleet operations.
+      </p>
+
+      {/* Cards Container */}
+      <div style={{
+        display: 'flex',
+        gap: '24px',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        maxWidth: '1200px',
+      }}>
+        {options?.map((shipData) => {
+          // Local fallback error state per card if desired, or handle via component state
+          const [imageError, setImageError] = React.useState(false);
+
+          return (
+            <div
+              key={shipData.code}
+              onClick={() => !isLoading && onSelectStarter(shipData.code)}
+              style={{
+                position: 'relative',
+                width: '240px',
+                height: '380px',
+                borderRadius: '16px',
+                overflow: 'hidden',
+                cursor: isLoading ? 'wait' : 'pointer',
+                border: '2px solid var(--border-color, #334155)',
+                backgroundColor: 'var(--bg-surface, #1e293b)',
+                boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.3)',
+                transition: 'transform 0.2s ease, border-color 0.2s ease',
+              }}
+              onMouseEnter={(e) => {
+                if (!isLoading) {
+                  e.currentTarget.style.transform = 'translateY(-6px)';
+                  e.currentTarget.style.borderColor = 'var(--accent-color, #3b82f6)';
+                }
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.borderColor = 'var(--border-color, #334155)';
+              }}
+            >
+              {/* Card Background Image / Fallback pattern */}
+              {shipData?.imageUrl && !imageError ? (
+                <>
+                  <img
+                    key={shipData.imageUrl}
+                    src={shipData.imageUrl}
+                    alt={shipData.name ?? 'Ship'}
+                    onError={() => setImageError(true)}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      objectPosition: 'top center',
+                    }}
+                  />
+                  {/* Bottom Gradient Overlay */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      height: '45%',
+                      background: 'linear-gradient(to top, var(--modal-dialog-text, rgba(15, 23, 42, 0.95)) 0%, transparent 100%)',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                </>
+              ) : (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+                    backgroundImage: 'radial-gradient(var(--modal-dialog-text, rgba(255, 255, 255, 0.08)) 1px, transparent 1px)',
+                    backgroundSize: '12px 12px',
+                    color: 'var(--modal-dialog-text, #64748b)',
+                  }}
+                >
+                  <span style={{ fontSize: '0.75rem', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    No Art
+                  </span>
+                </div>
+              )}
+
+              {/* Card Content Footer Overlay */}
+              <div style={{
+                position: 'absolute',
+                bottom: 0,
+                left: 0,
+                right: 0,
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+                zIndex: 2,
+              }}>
+                <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#fff', fontWeight: '700' }}>
+                  {shipData.name}
+                </h3>
+                <span style={{ fontSize: '0.8rem', color: '#fff' }}>
+                  {shipData.shipClass}-Class
+                </span>
+                <span style={{ fontSize: '0.8rem', color: '#fff' }}>
+                  {shipData.shipType}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

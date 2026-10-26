@@ -1,4 +1,4 @@
-import { eq, desc, DrizzleError, count } from 'drizzle-orm';
+import { eq, desc, DrizzleError, count, inArray } from 'drizzle-orm';
 import {
     users,
     playerProfiles,
@@ -10,10 +10,16 @@ import {
     activeGameSessions,
     gameSessions,
     fleets,
-    rosterEntries
+    rosterEntries,
+    shipTemplateEquipmentSlots,
+    shipTemplates,
+    playerEquipment,
+    rosterEquipmentAssignments,
+    playerDiscoveredEquipment,
+    fleetMembers
 } from '../db/schema';
 import { db } from '../db/client';
-import { syncColumnsOnConflict } from "../db/init-seed/utils";
+import { getShipTemplateByCodeName, syncColumnsOnConflict } from "../db/init-seed/utils";
 
 import { type InferSelectModel } from 'drizzle-orm';
 export type User = InferSelectModel<typeof users>;
@@ -30,6 +36,41 @@ const INITIAL_RESOURCES = [
 ] as const;
 
 export class PlayerService {
+    public static readonly STARTER_SHIP_CODES = [
+        "united_states_cairo_1861_base", "china_dingyuan_1881_base"
+        // Add other starter options here if available
+    ];
+
+    private static async getFleetSize(userId:number, tx?:any){
+        const client = tx ?? db
+
+        const [accountCaps] = await client.select()
+            .from(playerAccountCaps)
+            .where(eq(playerAccountCaps.userId, userId))
+        return (accountCaps?.activeFleetBaseCapacity ?? 1) + (accountCaps?.activeFleetBonusCapacity ?? 0);
+
+    }
+    private static async getRosterSize(userId:number, tx?:any ){
+        const client = tx ?? db
+        const [result] = await client
+            .select({ value: count() })
+            .from(rosterEntries)
+            .where(eq(rosterEntries.userId, userId));
+
+        return result?.value ?? 0;
+    }
+
+    private static async retrieveStarterShipOptions(tx?:any){
+        const client = tx ?? db
+        const code = this.STARTER_SHIP_CODES
+        const templates = await client.query.shipTemplates.findMany({
+            where: inArray(shipTemplates.code, code)
+            
+        })
+        console.log("templates", templates)
+        return templates
+
+    }
     /**
      * Evaluates the player's profile state.
      * If they have an account but no game state, it runs the onboarding initialization.
@@ -57,15 +98,16 @@ export class PlayerService {
 
             // 3. First time hitting "Play" / "New Game": Run your transactional seed pipeline
             console.log(`[PlayerService] Initiating first-time game state seeding for user ID: ${userId}`);
-            const newPlayer = await this.seedNewPlayer(userRow.username, userId);
+            // const newPlayer = await this.seedNewPlayer(userId, );
 
             // Fetch and return the newly generated base state
-            await this.startGameSession(userId);
+            // await this.startGameSession(userId);
             //const resources = await ResourceService.getPlayerResources(userId)
 
             return {
                 isNewPlayer: true,
-                playerData: newPlayer,
+                starterShipOptions: await this.retrieveStarterShipOptions(null)
+                // playerData: newPlayer,
                 //resourceData: resources,
             };
         }
@@ -98,30 +140,20 @@ export class PlayerService {
             .where(eq(playerProfiles.userId, userId))
             .limit(1);
 
-        const [accountCaps] = await db.select()
-        .from(playerAccountCaps)
-        .where(eq(playerAccountCaps.userId, userId))
-
-        console.log (accountCaps)
-        const fleetSize = (accountCaps?.activeFleetBaseCapacity ?? 1) + (accountCaps?.activeFleetBonusCapacity ?? 0);
-
-        const [{ value: rosterSize }] = await db
-            .select({ value: count() })
-            .from(rosterEntries)
-            .where(eq(rosterEntries.userId, userId));
+        const fleetSize = await this.getFleetSize(userId, null)
+        const rosterSize = await this.getRosterSize(userId, null)
         // Combine player record with computed fleetSize
         const playerDataWithFleet = {
             ...updatedPlayer,
             fleetSize,
             rosterSize
         };
-
+        console.log(playerDataWithFleet)
         //const resources = await ResourceService.getPlayerResources(userId)
         return {
             isNewPlayer: false,
             playerData: playerDataWithFleet,
             //resourceData: resources,
-            
         };
     }
 
@@ -174,15 +206,19 @@ export class PlayerService {
     /**
    * Core game-start seed pipeline
    */
-    private static async seedNewPlayer(username: string, userId: number) {
+    public static async seedNewPlayer(userId: number, shipTemplateCode: string = "japan_fubuki_1927_base") {
         try {
             return await db.transaction(async (tx) => {
                 // 1. Seed Core Player Base Stats
-                await tx.insert(playerProfiles).values({
+                const [playerProfile] = await tx
+                .insert(playerProfiles)
+                .values({
                     userId: userId,
                     level: 1,
                     experience: 0,
-                }).onConflictDoNothing();
+                })
+                .onConflictDoNothing()
+                .returning();
 
                 // 2. Seed Account Caps
                 await tx.insert(playerAccountCaps).values({
@@ -192,7 +228,7 @@ export class PlayerService {
                     fleetPresetCapacity: 1,
                     shipEquipmentPresetCapacity: 2,
                 }).onConflictDoNothing();
-                
+
                 // 2.1 Seed initial fleet record.
                 const [initialFleet] = await tx
                     .insert(fleets)
@@ -202,9 +238,9 @@ export class PlayerService {
                         name: "Fleet 1",
                         isLocked: false,
                     })
-                    .returning();
+                    .returning({id:fleets.id});
 
-                    
+
                 // 3. Seed Initial Resources
                 await tx.insert(playerResources)
                     .values(INITIAL_RESOURCES.map(r => ({ userId, ...r })))
@@ -227,23 +263,38 @@ export class PlayerService {
                         target: [playerBaseFacilities.userId, playerBaseFacilities.facilityType],
                         set: syncColumnsOnConflict(playerBaseFacilities, ['id', 'userId', 'facilityType'])
                     });
+                // 5. Seed first ship
+                // 5.1 Fetch the static ship template to extract baseline rules
+                // const shipTemplateCode = "japan_fubuki_1927_base"
+                const seededShip = await this.acquireShipForPlayer(tx, userId, shipTemplateCode)
+                    
+                await tx.insert(fleetMembers).values({
+                    fleetId: initialFleet.id,
+                    rosterEntryId: seededShip.ship.id,
+                    slotIndex: 0,
+                }).onConflictDoNothing();
 
-                // Pull the final created playerProfiles state to return to the client
-                const [playerRow] = await tx
-                    .select()
-                    .from(playerProfiles)
-                    .where(eq(playerProfiles.userId, userId))
-                    .limit(1);
-                if (!playerRow) {
-                    throw new Error("Failed to fetch initialized player base record.");
-                }
+                console.log(`Successfully completed onboarding pipeline for: ${userId}`);
 
-                console.log(`Successfully completed onboarding pipeline for: ${username}`);
-                return playerRow;
+                const fleetSize = await this.getFleetSize(userId, tx)
+                const rosterSize = await this.getRosterSize(userId, tx)
+                const playerData = {
+                    ...playerProfile,
+                    fleetSize,
+                    rosterSize
+                };
+
+                //const resources = await ResourceService.getPlayerResources(userId)
+                return {
+                    isNewPlayer: false,
+                    playerData: playerData,
+                    //resourceData: resources,
+
+                };
             });
 
         } catch (error) {
-            console.error(`[Pipeline Error] Onboarding aborted for username "${username}":`, error);
+            console.error(`[Pipeline Error] Onboarding aborted for username "${userId}":`, error);
 
             if (error instanceof DrizzleError) {
                 throw new Error(`Database transaction failed during player onboarding: ${error.message}`);
@@ -254,6 +305,124 @@ export class PlayerService {
             );
         }
     }
+
+    //This is a function cloned from ship-craft.service.ts.
+    //I do not want to import shipcraftservice in this module as it would not make sense. But I also want to insert a starter ship and fleet.
+    private static async acquireShipForPlayer(tx: any, userId: number, shipTemplateCode: string) {
+        // 1. Fetch the static ship template to extract baseline rules
+        const template = await tx.query.shipTemplates.findFirst({
+            where: eq(shipTemplates.code, shipTemplateCode),
+        });
+
+        if (!template) {
+            throw new Error(`Target ship template code "${shipTemplateCode}" does not exist.`);
+        }
+
+        // Fetch the corresponding configured default slots from your junction table
+        const defaultSlots = await tx.query.shipTemplateEquipmentSlots.findMany({
+            where: eq(shipTemplateEquipmentSlots.shipTemplateCode, shipTemplateCode)
+        });
+        // 2. Compute the next sequential human-readable identifier for this player's fleet profile
+        const nextPlayerShipID = 1;
+
+        // 3. Inject the finalized instance ledger row
+        const [insertedShip] = await tx
+            .insert(rosterEntries)
+            .values({
+                userId: userId,
+                playerShipId: nextPlayerShipID,
+                shipTemplateCode: template.code,
+
+                // Baseline Level Config
+                level: 1,
+                maxLevel: 100,
+                limitBreakCount: 0,
+
+                // Snapshot baseline attributes onto instance states
+                currentFirepower: template.firepower,
+                currentTorpedo: template.torpedo,
+                currentAa: template.aa,
+                currentArmor: template.armor,
+                currentEvasion: template.evasion,
+                currentAsw: template.asw,
+                currentLos: template.los,
+                currentLuck: template.luck,
+
+                // Current runtime pools
+                bonusCapHP: 0,
+                maxHp: template.hp,
+                currentHp: template.hp,
+                currentFuel: template.totalFuel,
+                currentAmmo: template.totalAmmo,
+
+                // --- Dynamic Airplane Management ---
+                // Initial current/max are set identical to template baseline
+                currentAirplaneCount: template.airplaneCount,
+                maxAirplaneCount: template.airplaneCount,
+
+                // --- Rare Material Custom Slots ---
+                // Always initializes at 0 upgrades added
+                extraSlotsAdded: 0,
+
+                currentMorale: 49,
+                isLocked: false,
+            })
+            .returning();
+
+        // 1. Collect unique equipment template codes to avoid duplicate discovery calls
+        const codesToDiscover = new Set<string>();
+
+        // 4. Loop through the slots and mint default items if configured
+        for (const slot of defaultSlots) {
+            // Some slots might be structurally open but empty by default
+            if (!slot.defaultEquipmentTemplateCode) {
+                continue;
+            }
+
+            // Step A: Materialize the weapon/item instance inside the player's warehouse tracking table
+            const [newGearInstance] = await tx
+                .insert(playerEquipment)
+                .values({
+                    userId: userId,
+                    equipmentTemplateCode: slot.defaultEquipmentTemplateCode,
+                    upgradeLevel: 1,
+                    isLocked: false,
+                })
+                .returning({ id: playerEquipment.id });
+
+            if (!newGearInstance) {
+                throw new Error(`Failed to instantiate starting gear '${slot.defaultEquipmentTemplateCode}' during ship acquisition context.`);
+            }
+
+            // Step B: Bind the newly minted physical item instance directly to the ship's assigned slot index
+            await tx
+                .insert(rosterEquipmentAssignments)
+                .values({
+                    userId: userId,
+                    rosterEntryId: insertedShip.id, // Direct DB primary key pointer references
+                    playerShipId: insertedShip.playerShipId, // Composite block component 2 (or nextPlayerShipID)
+                    slotIndex: slot.slotIndex,       // Preserves the historical index layout (0, 1, 2, etc.)
+                    playerEquipmentId: newGearInstance.id
+                });
+            codesToDiscover.add(slot.defaultEquipmentTemplateCode);
+
+        }
+        // 5. Batch discover all unique equipment templates loaded onto this ship in a single query
+        if (codesToDiscover.size > 0) {
+            // Map array to batch insert payload
+            const recordsToInsert = Array.from(codesToDiscover).map(code => ({
+                userId: userId,
+                equipmentTemplateCode: code,
+            }));
+
+            // Single DB round-trip for all unique item discoveries
+            await tx
+                .insert(playerDiscoveredEquipment)
+                .values(recordsToInsert)
+                .onConflictDoNothing();
+        }
+        return { 'ship': insertedShip};
+    };
 
 
 }
