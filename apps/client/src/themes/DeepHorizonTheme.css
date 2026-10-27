@@ -99,6 +99,8 @@
   --modal-btn-bg: #3b82f6;
   --modal-btn-hover: #1d4ed8;
 
+
+  --resource-bar-empty-bg: rgba(15, 23, 42, 0.1);
 }
 
 /* ==========================================================================
@@ -191,7 +193,7 @@
   --modal-btn-bg: #3b82f6;
   --modal-btn-hover: #2563eb;
 
-  
+  --resource-bar-empty-bg: rgba(255, 255, 255, 0.12);
 }
 
 /* ==========================================================================
@@ -283,4 +285,6 @@
   --modal-outcome-error-text: #991b1b;
   --modal-btn-bg: #c2410c;
   --modal-btn-hover: #9a3412;
+
+  --resource-bar-empty-bg: rgba(43, 43, 36, 0.15);
 }

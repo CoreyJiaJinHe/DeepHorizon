@@ -229,6 +229,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                             current={shipData.currentFuel}
                             showValues={false}
                             total={shipData.totalFuel}
+                            height="100%"
                         />
 
                         {/* Ammo Meter */}
@@ -238,6 +239,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                             current={shipData.currentAmmo}
                             showValues={false}
                             total={shipData.totalAmmo}
+                            height="100%"
                         />
                     </div>
                 </div>
