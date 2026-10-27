@@ -10,6 +10,8 @@ import {ModernizeShipInfoPanel} from './ModernizeShipInfoPanel.tsx';
 import { ShipHangarExpansionModal } from './ShipHangarExpansionModal.tsx';
 import { ShipPlaneAllocationModal } from './ShipPlaneAllocationModal.tsx';
 import { useGameInventoryData } from '../../../context/InventoryDataContext.tsx';
+import { usePlayerFleets } from '../../../hooks/usePlayerFleets.ts';
+import { usePlayerFleetSlots } from '../../../hooks/usePlayerFleetSlots.ts';
 
 interface RefitYardProps {
     apiUrl: string;
@@ -51,47 +53,13 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
         setActivePanel('equipment');
     };
 
-    // Fetch Fleets and Player Roster Data via TanStack Query
+    // Fetch Fleets and Player Roster Data via TanStack Query hook
     const {
-        data: fleetsData,
-        isPending: isFleetsLoading,
-        isFetching: isFleetsFetching,
-        error: fetchError,
-    } = useQuery({
-        queryKey: ['playerFleetsData', apiUrl],
-        queryFn: async () => {
-            const response = await fetch(`${apiUrl}/api/player/get-player-allowed-fleets`, {
-                method: 'GET',
-                credentials: 'include',
-            });
-
-            if (!response.ok) {
-                throw new Error(`Failed to fetch ships: ${response.statusText}`);
-            }
-
-            const data = await response.json();
-            console.log('[RefitYard] Response received:', data);
-
-            if (data?.success) {
-                // Safely extract fleets and roster from data.data or fallback to top-level/empty array
-                const safeFleets: FleetConfig[] = Array.isArray(data.data?.fleets)
-                    ? data.data.fleets
-                    : Array.isArray(data.fleets)
-                        ? data.fleets
-                        : [];
-
-                const safeRoster: PlayerRoster = Array.isArray(data.data?.roster)
-                    ? data.data.roster
-                    : Array.isArray(data.roster)
-                        ? data.roster
-                        : [];
-
-                return { fleets: safeFleets, roster: safeRoster };
-            } else {
-                throw new Error(data?.message || 'Invalid API response format');
-            }
-        },
-    });
+            data: fleetsData,
+            isPending: isFleetsLoading,
+            isFetching: isFleetsFetching,
+            error: fetchError,
+        } = usePlayerFleets({ apiUrl });
 
     // --- Derived State ---
     const fleets = fleetsData?.fleets || [];
@@ -146,29 +114,8 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
             }
         );
     }, [activeFleet, rosterMap]);
-
-    const { data: unlockedFleetCount = 1 } = useQuery({
-        queryKey: ['playerFleetSlots', apiUrl],
-        queryFn: async () => {
-            const response = await fetch(`${apiUrl}/api/player/get-player-fleet-slots`, {
-                method: 'GET',
-                credentials: 'include',
-            });
-
-            if (!response.ok) {
-                throw new Error(`Failed to fetch fleet slot data: ${response.statusText}`);
-            }
-
-            const data = await response.json();
-            console.log('[RefitYard] Response received:', data);
-
-            if (data?.success) {
-                return data.data as number;
-            } else {
-                throw new Error(data?.message || 'Invalid API response format');
-            }
-        },
-    });
+    // Fetch Unlocked Fleet Slot Count via TanStack Query hook
+    const { data: unlockedFleetCount = 1 } = usePlayerFleetSlots({ apiUrl });
 
     // Single mutation for all refit operations (equip, swap, unequip, strip)
     const refitMutation = useMutation({

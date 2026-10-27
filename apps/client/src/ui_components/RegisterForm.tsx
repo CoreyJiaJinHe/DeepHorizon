@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import styles from './RegisterForm.module.css'; // Import CSS Module
 
 interface RegisterFormProps {
-    onRegister: (username: string, password: string, confirmPassword: string) => Promise<boolean>;
+    onRegister: (username: string, password: string, confirmPassword: string) => void;
     onSwitchToLogin: () => void;
     error: string | null;
     isLoading: boolean;

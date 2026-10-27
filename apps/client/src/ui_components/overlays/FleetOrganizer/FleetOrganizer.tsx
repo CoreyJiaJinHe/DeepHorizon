@@ -44,70 +44,17 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     const [renameFailed, setRenameFailed] = useState<boolean>(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    // Fetch Fleets and Player Roster Data via TanStack Query
+    // Fetch Fleets and Player Roster Data via TanStack Query hook
     const {
-        data: fleetsData,
-        isPending: isFleetsLoading,
-        error: fetchError,
-    } = useQuery({
-        queryKey: ['playerFleetsData', apiUrl],
-        queryFn: async () => {
-            const response = await fetch(`${apiUrl}/api/player/get-player-allowed-fleets`, {
-                method: 'GET',
-                credentials: 'include',
-            });
-
-            if (!response.ok) {
-                throw new Error(`Failed to fetch ships: ${response.statusText}`);
-            }
-
-            const data = await response.json();
-            console.log('[FleetOrganizer] Response received:', data);
-
-            if (data?.success) {
-                // Safely extract fleets and roster from data.data or fallback to top-level/empty array
-                const safeFleets: FleetConfig[] = Array.isArray(data.data?.fleets)
-                    ? data.data.fleets
-                    : Array.isArray(data.fleets)
-                        ? data.fleets
-                        : [];
-
-                const safeRoster: PlayerRoster = Array.isArray(data.data?.roster)
-                    ? data.data.roster
-                    : Array.isArray(data.roster)
-                        ? data.roster
-                        : [];
-
-                return { fleets: safeFleets, roster: safeRoster };
-            } else {
-                throw new Error(data?.message || 'Invalid API response format');
-            }
-        },
-    });
+            data: fleetsData,
+            isPending: isFleetsLoading,
+            isFetching: isFleetsFetching,
+            error: fetchError,
+        } = usePlayerFleets({ apiUrl });
+        
     // console.log(fleetsData)
-    // Fetch Unlocked Fleet Slot Count via TanStack Query
-    const { data: unlockedFleetCount = 1 } = useQuery({
-        queryKey: ['playerFleetSlots', apiUrl],
-        queryFn: async () => {
-            const response = await fetch(`${apiUrl}/api/player/get-player-fleet-slots`, {
-                method: 'GET',
-                credentials: 'include',
-            });
-
-            if (!response.ok) {
-                throw new Error(`Failed to fetch fleet slot data: ${response.statusText}`);
-            }
-
-            const data = await response.json();
-            console.log('[FleetOrganizer] Response received:', data);
-
-            if (data?.success) {
-                return data.data as number;
-            } else {
-                throw new Error(data?.message || 'Invalid API response format');
-            }
-        },
-    });
+    // Fetch Unlocked Fleet Slot Count via TanStack Query hook
+    const { data: unlockedFleetCount = 1 } = usePlayerFleetSlots({ apiUrl });
 
     const fleets = fleetsData?.fleets || [];
     const playerRoster = fleetsData?.roster || [];
@@ -917,6 +864,8 @@ import { useEffectiveShipStats } from '../../../hooks/useEffectiveShipStats';
 import { AntiAirIcon } from '../../shared_components/AntiAirIcon';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { ModalBackdrop } from '../../shared_components/ModalBackdrop';
+import { usePlayerFleets } from '../../../hooks/usePlayerFleets';
+import { usePlayerFleetSlots } from '../../../hooks/usePlayerFleetSlots';
 
 export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
     shipData,

@@ -9,6 +9,8 @@ import AmmoIcon from '@assets/icons/ammo.png';
 import FuelIcon from '@assets/icons/fuel.png';
 import { ResourceMeterBar } from "../../shared_components/ResourceMeterBar";
 import { StarRating } from "../../shared_components/StarRatingComponent";
+import { usePlayerFleets } from "../../../hooks/usePlayerFleets";
+import { usePlayerFleetSlots } from "../../../hooks/usePlayerFleetSlots";
 
 interface ResupplyDockProps {
     apiUrl: string;
@@ -193,43 +195,13 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
     const [selectedShipIds, setSelectedShipIds] = useState<number[]>([]);
     const [showAlternateRosterView, setShowAlternateRosterView] = useState<boolean>(false);
     console.log("rareEarths Flag", isRareEarthsUnlocked)
-    // Fetch Fleets and Player Roster Data via TanStack Query
+    // Fetch Fleets and Player Roster Data via TanStack Query hook
     const {
         data: fleetsData,
         isPending: isFleetsLoading,
         isFetching: isFleetsFetching,
-    } = useQuery({
-        queryKey: ['playerFleetsData', apiUrl],
-        queryFn: async () => {
-            const response = await fetch(`${apiUrl}/api/player/get-player-allowed-fleets`, {
-                method: 'GET',
-                credentials: 'include',
-            });
-
-            if (!response.ok) {
-                throw new Error(`Failed to fetch ships: ${response.statusText}`);
-            }
-
-            const data = await response.json();
-            if (data?.success) {
-                const safeFleets: FleetConfig[] = Array.isArray(data.data?.fleets)
-                    ? data.data.fleets
-                    : Array.isArray(data.fleets)
-                        ? data.fleets
-                        : [];
-
-                const safeRoster: PlayerRoster = Array.isArray(data.data?.roster)
-                    ? data.data.roster
-                    : Array.isArray(data.roster)
-                        ? data.roster
-                        : [];
-
-                return { fleets: safeFleets, roster: safeRoster };
-            } else {
-                throw new Error(data?.message || 'Invalid API response format');
-            }
-        },
-    });
+        error: fetchError,
+    } = usePlayerFleets({ apiUrl });
 
     // --- Derived State ---
     const fleets = fleetsData?.fleets || [];
@@ -263,27 +235,8 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
             }
         );
     }, [activeFleet, rosterMap]);
-
-    const { data: unlockedFleetCount = 1 } = useQuery({
-        queryKey: ['playerFleetSlots', apiUrl],
-        queryFn: async () => {
-            const response = await fetch(`${apiUrl}/api/player/get-player-fleet-slots`, {
-                method: 'GET',
-                credentials: 'include',
-            });
-
-            if (!response.ok) {
-                throw new Error(`Failed to fetch fleet slot data: ${response.statusText}`);
-            }
-
-            const data = await response.json();
-            if (data?.success) {
-                return data.data as number;
-            } else {
-                throw new Error(data?.message || 'Invalid API response format');
-            }
-        },
-    });
+    // Fetch Unlocked Fleet Slot Count via TanStack Query hook
+    const { data: unlockedFleetCount = 1 } = usePlayerFleetSlots({ apiUrl });
 
     // Toggle Selection for individual ship cards
     const handleToggleSelectShip = (ship: PlayerRosterEntry) => {

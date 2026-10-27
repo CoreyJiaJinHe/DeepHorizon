@@ -8,12 +8,16 @@ import fuelIcon from '@assets/icons/fuel.png';
 import ammoIcon from '@assets/icons/ammo.png';
 import steelIcon from '@assets/icons/steel.png';
 import bauxiteIcon from '@assets/icons/bauxite.png';
+
 import { InventoryShelf } from './overlays/InventoryOverlay';
 import { AssemblyGantry } from './overlays/AssemblyGantry';
 import { useGameInventoryData } from '../context/InventoryDataContext';
 import { FleetOrganizer } from './overlays/FleetOrganizer/FleetOrganizer';
 
-import {RefitYard} from './overlays/RefitYard'
+import { RefitYard } from './overlays/RefitYard/RefitYard'
+import { RepairBay } from './overlays/RepairBay/RepairBay';
+import { ResupplyDock } from './overlays/ResupplyDock/ResupplyPanel';
+import { useQueryClient } from '@tanstack/react-query';
 
 
 
@@ -23,58 +27,60 @@ import {RefitYard} from './overlays/RefitYard'
 type ViewType = 'home' | 'base' | 'fleet' | 'resupply' | 'refit' | 'repair' | 'build' | 'improve' | 'item';
 
 interface OverlayConfig {
-  header: string;
-  showBackButton?: boolean;
-  highPriority?: boolean;
-  render: (apiUrl: string, handleNavigation: (view: ViewType) => void) => React.ReactNode;
+    header: string;
+    showBackButton?: boolean;
+    highPriority?: boolean;
+    render: (apiUrl: string, handleNavigation: (view: ViewType) => void) => React.ReactNode;
 }
 
 const OVERLAY_MODULES: Record<string, OverlayConfig> = {
-  fleet: {
-    header: 'FLEET ORGANIZER',
-    showBackButton: false,
-    highPriority: true,
-    render: (apiUrl, handleNav) => <FleetOrganizer apiUrl={apiUrl} onBack={() => handleNav('home')} />,
-  },
-  build: {
-    header: 'ARSENAL',
-    showBackButton: true, // Needs back button in bottom-right
-    highPriority: true,
-    render: (apiUrl, handleNav) => <AssemblyGantry apiUrl={apiUrl} onBack={() => handleNav('home')} />,
-  },
-  refit: {
-    header: 'REFIT',
-    showBackButton: false,
-    highPriority: true,
-    render: (apiUrl, handleNav) => <RefitYard apiUrl={apiUrl} onBack={() => handleNav('home')} />,
-  },
-  item: {
-    header: 'QUARTERMASTER STORAGE & INVENTORY PROFILE',
-    showBackButton: true, // Needs back button in bottom-right
-    highPriority: true,
-    render: (apiUrl, handleNav) => <InventoryShelf onBack={() => handleNav('home')} />,
-  },
-  // Default fallback panels for simple modules
-  resupply: {
-    header: 'RESUPPLY COMMAND MODULE',
-    showBackButton: false,
-    render: () => <p>Custom content for Resupply module.</p>,
-  },
-  repair: {
-    header: 'REPAIR COMMAND MODULE',
-    showBackButton: false,
-    render: () => <p>Custom content for Repair module.</p>,
-  },
-  base: {
-    header: 'BASE COMMAND MODULE',
-    showBackButton: false,
-    render: () => <p>Custom content for Base module.</p>,
-  },
-  improve: {
-    header: 'IMPROVE COMMAND MODULE',
-    showBackButton: false,
-    render: () => <p>Custom content for Improve module.</p>,
-  },
+    fleet: {
+        header: 'FLEET ORGANIZER',
+        showBackButton: false,
+        highPriority: true,
+        render: (apiUrl, handleNav) => <FleetOrganizer apiUrl={apiUrl} onBack={() => handleNav('home')} />,
+    },
+    build: {
+        header: 'ARSENAL',
+        showBackButton: true, // Needs back button in bottom-right
+        highPriority: true,
+        render: (apiUrl, handleNav) => <AssemblyGantry apiUrl={apiUrl} onBack={() => handleNav('home')} />,
+    },
+    refit: {
+        header: 'REFIT',
+        showBackButton: false,
+        highPriority: true,
+        render: (apiUrl, handleNav) => <RefitYard apiUrl={apiUrl} onBack={() => handleNav('home')} />,
+    },
+    item: {
+        header: 'QUARTERMASTER STORAGE & INVENTORY PROFILE',
+        showBackButton: true, // Needs back button in bottom-right
+        highPriority: true,
+        render: (apiUrl, handleNav) => <InventoryShelf onBack={() => handleNav('home')} />,
+    },
+    // Default fallback panels for simple modules
+    resupply: {
+        header: 'RESUPPLY COMMAND MODULE',
+        highPriority: true,
+        showBackButton: false,
+        render: (apiUrl, handleNav) => <ResupplyDock apiUrl={apiUrl}/>,
+    },
+    repair: {
+        header: 'REPAIR COMMAND MODULE',
+        showBackButton: false,
+        highPriority: true,
+        render: (apiUrl, handleNav) => <RepairBay apiUrl={apiUrl} onBack={() => handleNav('home')} />,
+    },
+    base: {
+        header: 'BASE COMMAND MODULE',
+        showBackButton: false,
+        render: () => <p>Custom content for Base module.</p>,
+    },
+    improve: {
+        header: 'IMPROVE COMMAND MODULE',
+        showBackButton: false,
+        render: () => <p>Custom content for Improve module.</p>,
+    },
 };
 
 // Moved out of render body to prevent array allocations on window resize/state updates
@@ -127,7 +133,7 @@ function uiReducer(state: UIState, action: UIAction): UIState {
     }
 }
 
-interface PlayerData{
+interface PlayerData {
     level: number;
     fleetSize?: number;
     rosterSize?: number;
@@ -152,11 +158,20 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     onClose,
     onLogout,
 }) => {
-    const { 
-        resources, 
-        fetchResources, 
-        syncResources, 
-        fetchInventory 
+    const queryClient = useQueryClient();
+    // Seed the query cache immediately with initial player data to prevent prop-drilling down to child modules
+    useEffect(() => {
+        if (initialPlayerData?.fleetSize) {
+            queryClient.setQueryData(['playerFleetSlots', apiUrl], initialPlayerData.fleetSize);
+        }
+    }, [initialPlayerData, apiUrl, queryClient]);
+    
+    console.log("initialPlayerData", initialPlayerData)
+    const {
+        resources,
+        fetchResources,
+        syncResources,
+        fetchInventory
     } = useGameInventoryData();
 
     // Theme state configuration (Defaults to dark, unexposed to UI for now)
@@ -182,23 +197,23 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     // --- Core Action Coordinator ---
     const handleNavigation = async (targetView: ViewType) => {
         dispatch({ type: 'SET_VIEW', payload: targetView });
-    // Lazy resource catch-up checker when returning Home
-            if (targetView === 'home') {
-                const now = Date.now();
-                const sixtySeconds = 60 * 1000;
+        // Lazy resource catch-up checker when returning Home
+        if (targetView === 'home') {
+            const now = Date.now();
+            const sixtySeconds = 60 * 1000;
 
-                if (now - lastCheckTimeRef.current >= sixtySeconds) {
-                    console.log("[Resource Sync] 1 minute elapsed. Triggering catch-up passive generation...");
-                    await syncResources();
-                    lastCheckTimeRef.current = Date.now();
-                }
+            if (now - lastCheckTimeRef.current >= sixtySeconds) {
+                console.log("[Resource Sync] 1 minute elapsed. Triggering catch-up passive generation...");
+                await syncResources();
+                lastCheckTimeRef.current = Date.now();
             }
+        }
     };
     // Initial load on mount
     useEffect(() => {
         fetchResources();
     }, [apiUrl, fetchResources]);
-    
+
     // Lazy load or refresh data through Context state dynamically on navigation
     useEffect(() => {
         if (state.currentView === 'item') {
@@ -234,6 +249,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
             });
         }
     }, [initialPlayerData]);
+
 
     // --- STUBS: Navigation Handlers ---
     const handleNavClick = (view: string) => {
@@ -360,27 +376,27 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                     {/* =========================================================
                         DYNAMIC OVERLAY ENGINE (Single Shell Instance Per View)
                     ========================================================= */}
-                        {Object.entries(OVERLAY_MODULES).map(([viewId, config]) => {
-                            const isOpen = state.currentView === viewId;
+                    {Object.entries(OVERLAY_MODULES).map(([viewId, config]) => {
+                        const isOpen = state.currentView === viewId;
 
-                            return (
-                                <OverlayWrapper
-                                    key={viewId}
-                                    isOpen={isOpen}
-                                    headerText={config.header}
-                                    onClose={() => handleNavigation('home')}
-                                    showBackButton={config.showBackButton ?? false}
-                                    className={config.highPriority ? 'highPriorityLayer' : ''}
-                                >
-                                    {/* 
+                        return (
+                            <OverlayWrapper
+                                key={viewId}
+                                isOpen={isOpen}
+                                headerText={config.header}
+                                onClose={() => handleNavigation('home')}
+                                showBackButton={config.showBackButton ?? false}
+                                className={config.highPriority ? 'highPriorityLayer' : ''}
+                            >
+                                {/* 
                                     Mount content ONLY when open. 
                                     This prevents background updates/mounting overhead 
                                     while preserving slide CSS transitions on the wrapper itself.
                                     */}
-                                    {isOpen && config.render(apiUrl, handleNavigation)}
-                                </OverlayWrapper>
-                            );
-                        })}
+                                {isOpen && config.render(apiUrl, handleNavigation)}
+                            </OverlayWrapper>
+                        );
+                    })}
                 </main>
             </div>
 
@@ -431,20 +447,59 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
 
 //TODO: Implement the UI, and the GameConfigs for each World. I am undecided again about the database stuff. 
 // I feel like it is unnecessary to have db tables for this.
-interface SortieOverlayProps{
-    
+interface SortieOverlayProps {
+
 }
 
 
-export const SortieOverlay: React.FC<SortieOverlayProps>=({})=>{
+export const SortieOverlay: React.FC<SortieOverlayProps> = ({ }) => {
 
 
-    return(
+    return (
         <div>
 
 
+
+            <div className={'styles.SortieOverlayWorldButtonRow'}>
+
+                <button>
+                    World 1
+                </button>
+                <button>
+                    World 2
+                </button>
+                <button>
+                    World 3
+                </button>
+                <button>
+                    World 4
+                </button>
+                <button>
+                    World 5
+                </button>
+                <button>
+                    World 6
+                </button>
+                <button>
+                    World 7
+                </button>
+                <button>
+                    World 8
+                </button>
+            </div>
         </div>
     )
+}
 
+interface WorldStageSelectionProps{
 
+}
+
+export const WorldStageSelectionOverlay: React.FC<WorldStageSelectionProps>=({ })=>{
+
+    return (
+        <div>
+
+        </div>
+    )
 }
