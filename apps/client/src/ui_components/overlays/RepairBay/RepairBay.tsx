@@ -2,15 +2,12 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { calculateRepairCosts, type PlayerRoster, type PlayerRosterEntry } from '@deephorizon/shared';
 import { useGameInventoryData } from '../../../context/InventoryDataContext.tsx';
-import { PadlockIcon } from '../../shared_components/PadlockIcon.tsx';
-import { StarRating } from '../../shared_components/StarRatingComponent.tsx';
-import { HealthBar } from '../../shared_components/HealthBarComponent.tsx';
-import { SlotTimer } from '../../shared_components/SlotTimer.tsx'
 import { ShipRosterTable } from '../../shared_components/ShipRosterTable.tsx';
+import {RepairBayShipCard} from './RepairBayShipCard.tsx'
 
-import steelIcon from '@assets/icons/steel.png';
-import fuelIcon from '@assets/icons/fuel.png';
 import { ModalBackdrop } from '../../shared_components/ModalBackdrop.tsx';
+import { InstantFinishRepairModal } from './InstantFinishRepairModal.tsx';
+import { RepairPreviewModal } from './RepairBayPreviewModal.tsx';
 //import rareEarthsIcon from '@assets/icons/rare_earths.png';
 
 const mockRepairSlots: RepairDockSlotData[] = [
@@ -56,34 +53,6 @@ const mockRepairSlots: RepairDockSlotData[] = [
         isComplete: false,
     },
 ];
-
-// Simple modal styling helpers
-const modalBackdropStyle: React.CSSProperties = {
-    position: 'fixed',
-    inset: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 100,
-};
-
-const modalContentStyle: React.CSSProperties = {
-    backgroundColor: '#1e293b',
-    padding: '24px',
-    borderRadius: '8px',
-    width: '400px',
-    color: '#fff',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-};
-
-export const formatShipType = (type?: string | null): string => {
-    if (!type) return 'Unknown Class';
-    return type
-        .split('_')
-        .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-        .join(' ');
-};
 
 interface RepairBayProps {
     apiUrl: string;
@@ -335,7 +304,8 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
     }
 
    return (
-        <div style={{
+        <div className=""
+        style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -434,25 +404,25 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
             {/* Sliding Right Overlay: Repair Preview & Configuration */}
             {isRepairPreviewOpen && selectedShipForRepair && (
                 <ModalBackdrop onClose={() => setIsRepairPreviewOpen(false)} style={{ justifyContent: 'flex-end' }}>
-            <RepairPreviewModal
-                isOpen={isRepairPreviewOpen}
-                selectedShipForRepair={selectedShipForRepair}
-                selectedShipImageError={selectedShipImageError}
-                setSelectedShipImageError={setSelectedShipImageError}
-                repairCosts={repairCosts}
-                isInstantRepairToggled={isInstantRepairToggled}
-                setIsInstantRepairToggled={setIsInstantRepairToggled}
-                hasSufficientResources={hasSufficientResources}
-                isPending={repairShipMutation.isPending}
-                onConfirm={() => {
-                    if (selectedDockIndex !== null && selectedShipForRepair && hasSufficientResources) {
-                        repairShipMutation.mutate({
-                            playerShipId: selectedShipForRepair.playerShipId,
-                            dockIndex: selectedDockIndex,
-                            instantRepair: isInstantRepairToggled,
-                        });
-                    }
-                }}
+                <RepairPreviewModal
+                    isOpen={isRepairPreviewOpen}
+                    selectedShipForRepair={selectedShipForRepair}
+                    selectedShipImageError={selectedShipImageError}
+                    setSelectedShipImageError={setSelectedShipImageError}
+                    repairCosts={repairCosts}
+                    isInstantRepairToggled={isInstantRepairToggled}
+                    setIsInstantRepairToggled={setIsInstantRepairToggled}
+                    hasSufficientResources={hasSufficientResources}
+                    isPending={repairShipMutation.isPending}
+                    onConfirm={() => {
+                        if (selectedDockIndex !== null && selectedShipForRepair && hasSufficientResources) {
+                            repairShipMutation.mutate({
+                                playerShipId: selectedShipForRepair.playerShipId,
+                                dockIndex: selectedDockIndex,
+                                instantRepair: isInstantRepairToggled,
+                            });
+                        }
+                    }}
                 onClose={() => setIsRepairPreviewOpen(false)}
             />
                 </ModalBackdrop>
@@ -461,493 +431,493 @@ export const RepairBay: React.FC<RepairBayProps> = ({ apiUrl, onBack }) => {
     );
 };
 
-interface RepairBayShipCardProps {
-    slot: RepairDockSlotData;
-    onClick: () => void;
-}
+// interface RepairBayShipCardProps {
+//     slot: RepairDockSlotData;
+//     onClick: () => void;
+// }
 
-export const RepairBayShipCard: React.FC<RepairBayShipCardProps> = ({ slot, onClick }) => {
-    const [imageError, setImageError] = useState<boolean>(false);
-    const isLocked = slot.availability === 'locked';
-    const isOccupied = slot.availability === 'repairing' || slot.availability === 'completed';
+// export const RepairBayShipCard: React.FC<RepairBayShipCardProps> = ({ slot, onClick }) => {
+//     const [imageError, setImageError] = useState<boolean>(false);
+//     const isLocked = slot.availability === 'locked';
+//     const isOccupied = slot.availability === 'repairing' || slot.availability === 'completed';
 
-    return (
-        <div
-            onClick={onClick}
-            style={{
-                minHeight: '200px',
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '16px 24px',
-                borderRadius: '8px',
-                boxSizing: 'border-box',
-                cursor: isLocked ? 'not-allowed' : 'pointer',
-                border: '2px solid rgba(0,0,0,0.2)',
-                backgroundColor: isLocked
-                    ? 'rgba(100, 100, 100, 0.1)'
-                    : 'var(--bg-main, #1e293b)',
-                opacity: isLocked ? 0.6 : 1,
-                transition: 'all 0.15s ease-in-out',
-            }}
-            title={isLocked ? "Slot locked. Fulfill requirements to unlock." : undefined}
-        >
-            {isLocked ? (
-                <div style={{
-                    width: '100%',
-                    textAlign: 'center',
-                    color: '#888',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    fontSize: '1rem'
-                }}>
-                    <span style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        verticalAlign: 'middle',
-                        lineHeight: 1,
-                        transform: 'translateY(-1px)'
-                    }}>
-                        <PadlockIcon style={{ width: '18px', height: '18px', fill: 'currentColor' }} />
-                    </span>
-                    <span>Locked Slot</span>
-                </div>
-            ) : (
-                <>
-                    {/* Left: Image Container (~80% remaining height / fixed dimensions fitting 200px card) */}
-                    <div
-                        style={{
-                            width: '250px',
-                            height: '150px',
-                            position: 'relative',
-                            borderRadius: '6px',
-                            overflow: 'hidden',
-                            backgroundColor: 'var(--bg-main, white)',
-                            border: '1px solid var(--modal-backdrop-bg, black)',
-                            boxSizing: 'border-box',
-                            flexShrink: 0,
-                        }}
-                    >
-                        {isOccupied && slot.imageUrl && !imageError ? (
-                            <>
-                                <img
-                                    key={slot.imageUrl}
-                                    src={slot.imageUrl}
-                                    alt={slot.shipName ?? 'Ship'}
-                                    onError={() => setImageError(true)}
-                                    style={{
-                                        position: 'absolute',
-                                        top: 0,
-                                        left: 0,
-                                        width: '100%',
-                                        height: '100%',
-                                        objectFit: 'cover',
-                                        objectPosition: 'top center',
-                                    }}
-                                />
-                                {/* Bottom Gradient Overlay */}
-                                <div
-                                    style={{
-                                        position: 'absolute',
-                                        bottom: 0,
-                                        left: 0,
-                                        right: 0,
-                                        height: '35%',
-                                        background: 'linear-gradient(to top, var(--modal-dialog-text, rgba(15, 23, 42, 0.85)) 0%, transparent 100%)',
-                                        pointerEvents: 'none',
-                                    }}
-                                />
-                            </>
-                        ) : isOccupied ? (
-                            /* Fallback when occupied but no art / image error */
-                            <div
-                                style={{
-                                    position: 'absolute',
-                                    top: 0,
-                                    left: 0,
-                                    width: '100%',
-                                    height: '100%',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                                    backgroundImage: 'radial-gradient(var(--modal-dialog-text, rgba(255, 255, 255, 0.08)) 1px, transparent 1px)',
-                                    backgroundSize: '12px 12px',
-                                    color: 'var(--modal-dialog-text, #64748b)',
-                                }}
-                            >
-                                <span style={{ fontSize: '0.75rem', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    No Art
-                                </span>
-                            </div>
-                        ) : (
-                            /* Unoccupied Slot Placeholder displaying 'empty' */
-                            <div
-                                style={{
-                                    position: 'absolute',
-                                    top: 0,
-                                    left: 0,
-                                    width: '100%',
-                                    height: '100%',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    backgroundColor: 'rgba(203, 213, 225, 0.08)',
-                                    border: '1px dashed rgba(255, 255, 255, 0.2)',
-                                }}
-                            >
-                                <span style={{
-                                    color: 'var(--color-text, black)',
-                                    fontStyle: 'italic',
-                                    fontSize: '0.85rem',
-                                    letterSpacing: '1px'
-                                }}>
-                                    Empty
-                                </span>
-                            </div>
-                        )}
-                    </div>
+//     return (
+//         <div
+//             onClick={onClick}
+//             style={{
+//                 minHeight: '200px',
+//                 width: '100%',
+//                 display: 'flex',
+//                 alignItems: 'center',
+//                 justifyContent: 'space-between',
+//                 padding: '16px 24px',
+//                 borderRadius: '8px',
+//                 boxSizing: 'border-box',
+//                 cursor: isLocked ? 'not-allowed' : 'pointer',
+//                 border: '2px solid rgba(0,0,0,0.2)',
+//                 backgroundColor: isLocked
+//                     ? 'rgba(100, 100, 100, 0.1)'
+//                     : 'var(--bg-main, #1e293b)',
+//                 opacity: isLocked ? 0.6 : 1,
+//                 transition: 'all 0.15s ease-in-out',
+//             }}
+//             title={isLocked ? "Slot locked. Fulfill requirements to unlock." : undefined}
+//         >
+//             {isLocked ? (
+//                 <div style={{
+//                     width: '100%',
+//                     textAlign: 'center',
+//                     color: '#888',
+//                     display: 'flex',
+//                     alignItems: 'center',
+//                     justifyContent: 'center',
+//                     gap: '8px',
+//                     fontSize: '1rem'
+//                 }}>
+//                     <span style={{
+//                         display: 'inline-flex',
+//                         alignItems: 'center',
+//                         verticalAlign: 'middle',
+//                         lineHeight: 1,
+//                         transform: 'translateY(-1px)'
+//                     }}>
+//                         <PadlockIcon style={{ width: '18px', height: '18px', fill: 'currentColor' }} />
+//                     </span>
+//                     <span>Locked Slot</span>
+//                 </div>
+//             ) : (
+//                 <>
+//                     {/* Left: Image Container (~80% remaining height / fixed dimensions fitting 200px card) */}
+//                     <div
+//                         style={{
+//                             width: '250px',
+//                             height: '150px',
+//                             position: 'relative',
+//                             borderRadius: '6px',
+//                             overflow: 'hidden',
+//                             backgroundColor: 'var(--bg-main, white)',
+//                             border: '1px solid var(--modal-backdrop-bg, black)',
+//                             boxSizing: 'border-box',
+//                             flexShrink: 0,
+//                         }}
+//                     >
+//                         {isOccupied && slot.imageUrl && !imageError ? (
+//                             <>
+//                                 <img
+//                                     key={slot.imageUrl}
+//                                     src={slot.imageUrl}
+//                                     alt={slot.shipName ?? 'Ship'}
+//                                     onError={() => setImageError(true)}
+//                                     style={{
+//                                         position: 'absolute',
+//                                         top: 0,
+//                                         left: 0,
+//                                         width: '100%',
+//                                         height: '100%',
+//                                         objectFit: 'cover',
+//                                         objectPosition: 'top center',
+//                                     }}
+//                                 />
+//                                 {/* Bottom Gradient Overlay */}
+//                                 <div
+//                                     style={{
+//                                         position: 'absolute',
+//                                         bottom: 0,
+//                                         left: 0,
+//                                         right: 0,
+//                                         height: '35%',
+//                                         background: 'linear-gradient(to top, var(--modal-dialog-text, rgba(15, 23, 42, 0.85)) 0%, transparent 100%)',
+//                                         pointerEvents: 'none',
+//                                     }}
+//                                 />
+//                             </>
+//                         ) : isOccupied ? (
+//                             /* Fallback when occupied but no art / image error */
+//                             <div
+//                                 style={{
+//                                     position: 'absolute',
+//                                     top: 0,
+//                                     left: 0,
+//                                     width: '100%',
+//                                     height: '100%',
+//                                     display: 'flex',
+//                                     alignItems: 'center',
+//                                     justifyContent: 'center',
+//                                     backgroundColor: 'rgba(15, 23, 42, 0.6)',
+//                                     backgroundImage: 'radial-gradient(var(--modal-dialog-text, rgba(255, 255, 255, 0.08)) 1px, transparent 1px)',
+//                                     backgroundSize: '12px 12px',
+//                                     color: 'var(--modal-dialog-text, #64748b)',
+//                                 }}
+//                             >
+//                                 <span style={{ fontSize: '0.75rem', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+//                                     No Art
+//                                 </span>
+//                             </div>
+//                         ) : (
+//                             /* Unoccupied Slot Placeholder displaying 'empty' */
+//                             <div
+//                                 style={{
+//                                     position: 'absolute',
+//                                     top: 0,
+//                                     left: 0,
+//                                     width: '100%',
+//                                     height: '100%',
+//                                     display: 'flex',
+//                                     alignItems: 'center',
+//                                     justifyContent: 'center',
+//                                     backgroundColor: 'rgba(203, 213, 225, 0.08)',
+//                                     border: '1px dashed rgba(255, 255, 255, 0.2)',
+//                                 }}
+//                             >
+//                                 <span style={{
+//                                     color: 'var(--color-text, black)',
+//                                     fontStyle: 'italic',
+//                                     fontSize: '0.85rem',
+//                                     letterSpacing: '1px'
+//                                 }}>
+//                                     Empty
+//                                 </span>
+//                             </div>
+//                         )}
+//                     </div>
 
-                    {/* Middle: Compact Centered Details Box (Name, Level, Limit Break Stars & Health Bar) */}
-                    <div style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        flex: 1,
-                        height: '150px',
-                        width: '250px',
-                        maxWidth: '400px',
-                        margin: '0 auto',
-                        padding: '12px 16px',
+//                     {/* Middle: Compact Centered Details Box (Name, Level, Limit Break Stars & Health Bar) */}
+//                     <div style={{
+//                         display: 'flex',
+//                         flexDirection: 'column',
+//                         flex: 1,
+//                         height: '150px',
+//                         width: '250px',
+//                         maxWidth: '400px',
+//                         margin: '0 auto',
+//                         padding: '12px 16px',
 
-                        border: '1px solid var(--modal-backdrop-bg, black)',
-                        borderRadius: '8px',
-                        gap: '10px',
-                        justifyContent: 'center',
-                        boxSizing: 'border-box'
-                    }}>
-                        {isOccupied ? (
-                            <>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <div style={{ display: 'flex', gap: '10px', fontSize: '1rem', fontWeight: 'bold', color: 'var(--color-text, white)', alignItems: 'center' }}>
-                                        <span>{slot.shipName ?? 'Unknown Ship'}</span>
-                                        <span style={{ fontSize: '0.85rem', opacity: 0.8 }}>Lv. {slot.level ?? 1}</span>
-                                    </div>
-                                    <StarRating rating={slot.limitBreakCount ?? 0} />
-                                </div>
-                                <HealthBar currentHp={slot.currentHp ?? 0} maxHp={slot.maxHp ?? 100} />
-                            </>
-                        ) : (
-                            <div style={{ height: '30px' }} />
-                        )}
-                    </div>
+//                         border: '1px solid var(--modal-backdrop-bg, black)',
+//                         borderRadius: '8px',
+//                         gap: '10px',
+//                         justifyContent: 'center',
+//                         boxSizing: 'border-box'
+//                     }}>
+//                         {isOccupied ? (
+//                             <>
+//                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+//                                     <div style={{ display: 'flex', gap: '10px', fontSize: '1rem', fontWeight: 'bold', color: 'var(--color-text, white)', alignItems: 'center' }}>
+//                                         <span>{slot.shipName ?? 'Unknown Ship'}</span>
+//                                         <span style={{ fontSize: '0.85rem', opacity: 0.8 }}>Lv. {slot.level ?? 1}</span>
+//                                     </div>
+//                                     <StarRating rating={slot.limitBreakCount ?? 0} />
+//                                 </div>
+//                                 <HealthBar currentHp={slot.currentHp ?? 0} maxHp={slot.maxHp ?? 100} />
+//                             </>
+//                         ) : (
+//                             <div style={{ height: '30px' }} />
+//                         )}
+//                     </div>
 
-                    {/* Right: SlotTimer Component */}
-                    <div style={{ minWidth: '140px', display: 'flex', justifyContent: 'flex-end' }}>
-                        {isOccupied ? (
-                            <SlotTimer fontSize={30} endsAt={slot.endsAt} />
-                        ) : null}
-                    </div>
-                </>
-            )}
-        </div>
-    );
-};
+//                     {/* Right: SlotTimer Component */}
+//                     <div style={{ minWidth: '140px', display: 'flex', justifyContent: 'flex-end' }}>
+//                         {isOccupied ? (
+//                             <SlotTimer fontSize={30} endsAt={slot.endsAt} />
+//                         ) : null}
+//                     </div>
+//                 </>
+//             )}
+//         </div>
+//     );
+// };
 
-interface InstantFinishRepairModalProps {
-    isOpen: boolean;
-    hasInstantToken: boolean;
-    isPending: boolean;
-    onConfirm: () => void;
-    onClose: () => void;
-}
+// interface InstantFinishRepairModalProps {
+//     isOpen: boolean;
+//     hasInstantToken: boolean;
+//     isPending: boolean;
+//     onConfirm: () => void;
+//     onClose: () => void;
+// }
 
-export const InstantFinishRepairModal: React.FC<InstantFinishRepairModalProps> = ({
-    isOpen,
-    hasInstantToken,
-    isPending,
-    onConfirm,
-    onClose,
-}) => {
-    if (!isOpen) return null;
+// export const InstantFinishRepairModal: React.FC<InstantFinishRepairModalProps> = ({
+//     isOpen,
+//     hasInstantToken,
+//     isPending,
+//     onConfirm,
+//     onClose,
+// }) => {
+//     if (!isOpen) return null;
 
-    return (
-        <div style={{
-            position: 'absolute',
-            inset: 0,
-            backgroundColor: 'var(--modal-backdrop-bg)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 100,
-        }} onClick={onClose}>
-            <div style={{
-                backgroundColor: 'var(--modal-dialog-bg)',
-                color: 'var(--modal-dialog-text)',
-                border: '1px solid var(--modal-dialog-border)',
-                borderRadius: '8px',
-                padding: '24px',
-                width: '400px',
-                boxShadow: '0 4px 12px var(--modal-dialog-shadow)',
-                boxSizing: 'border-box',
-            }} onClick={(e) => e.stopPropagation()}>
-                <h3 style={{ margin: '0 0 12px 0', fontSize: '1.1rem' }}>Instant Finish Repair</h3>
-                <p style={{ color: 'var(--modal-text-muted)', margin: '0 0 16px 0', fontSize: '0.9rem' }}>
-                    Do you want to immediately finish this repair at the cost of one instant repair material?</p>
-                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                    <button
-                        disabled={!hasInstantToken || isPending}
-                        style={{
-                            backgroundColor: hasInstantToken ? 'var(--modal-btn-bg)' : 'var(--modal-text-subtle)',
-                            color: 'var(--modal-btn-text)',
-                            border: 'none',
-                            borderRadius: '6px',
-                            padding: '8px 16px',
-                            fontWeight: 'bold',
-                            cursor: hasInstantToken ? 'pointer' : 'not-allowed',
-                        }}
-                        onClick={onConfirm}
-                    >{isPending ? 'Processing...' : 'Confirm'}</button>
-                    <button style={{
-                        backgroundColor: 'transparent',
-                        color: 'var(--modal-dialog-text)',
-                        border: '1px solid var(--modal-dialog-border)',
-                        borderRadius: '6px',
-                        padding: '8px 16px',
-                        cursor: 'pointer',
-                    }} onClick={onClose}>Cancel</button>
-                </div>
-            </div>
-        </div>
-    );
-};
+//     return (
+//         <div style={{
+//             position: 'absolute',
+//             inset: 0,
+//             backgroundColor: 'var(--modal-backdrop-bg)',
+//             display: 'flex',
+//             alignItems: 'center',
+//             justifyContent: 'center',
+//             zIndex: 100,
+//         }} onClick={onClose}>
+//             <div style={{
+//                 backgroundColor: 'var(--modal-dialog-bg)',
+//                 color: 'var(--modal-dialog-text)',
+//                 border: '1px solid var(--modal-dialog-border)',
+//                 borderRadius: '8px',
+//                 padding: '24px',
+//                 width: '400px',
+//                 boxShadow: '0 4px 12px var(--modal-dialog-shadow)',
+//                 boxSizing: 'border-box',
+//             }} onClick={(e) => e.stopPropagation()}>
+//                 <h3 style={{ margin: '0 0 12px 0', fontSize: '1.1rem' }}>Instant Finish Repair</h3>
+//                 <p style={{ color: 'var(--modal-text-muted)', margin: '0 0 16px 0', fontSize: '0.9rem' }}>
+//                     Do you want to immediately finish this repair at the cost of one instant repair material?</p>
+//                 <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+//                     <button
+//                         disabled={!hasInstantToken || isPending}
+//                         style={{
+//                             backgroundColor: hasInstantToken ? 'var(--modal-btn-bg)' : 'var(--modal-text-subtle)',
+//                             color: 'var(--modal-btn-text)',
+//                             border: 'none',
+//                             borderRadius: '6px',
+//                             padding: '8px 16px',
+//                             fontWeight: 'bold',
+//                             cursor: hasInstantToken ? 'pointer' : 'not-allowed',
+//                         }}
+//                         onClick={onConfirm}
+//                     >{isPending ? 'Processing...' : 'Confirm'}</button>
+//                     <button style={{
+//                         backgroundColor: 'transparent',
+//                         color: 'var(--modal-dialog-text)',
+//                         border: '1px solid var(--modal-dialog-border)',
+//                         borderRadius: '6px',
+//                         padding: '8px 16px',
+//                         cursor: 'pointer',
+//                     }} onClick={onClose}>Cancel</button>
+//                 </div>
+//             </div>
+//         </div>
+//     );
+// };
 
 
-interface RepairPreviewModalProps {
-    isOpen: boolean;
-    selectedShipForRepair: PlayerRosterEntry | null;
-    selectedShipImageError: boolean;
-    setSelectedShipImageError: (error: boolean) => void;
-    repairCosts: Partial<Record<string, number>>;
-    isInstantRepairToggled: boolean;
-    setIsInstantRepairToggled: (toggled: boolean) => void;
-    hasSufficientResources: boolean;
-    isPending: boolean;
-    onConfirm: () => void;
-    onClose: () => void;
-}
+// interface RepairPreviewModalProps {
+//     isOpen: boolean;
+//     selectedShipForRepair: PlayerRosterEntry | null;
+//     selectedShipImageError: boolean;
+//     setSelectedShipImageError: (error: boolean) => void;
+//     repairCosts: Partial<Record<string, number>>;
+//     isInstantRepairToggled: boolean;
+//     setIsInstantRepairToggled: (toggled: boolean) => void;
+//     hasSufficientResources: boolean;
+//     isPending: boolean;
+//     onConfirm: () => void;
+//     onClose: () => void;
+// }
 
-export const RepairPreviewModal: React.FC<RepairPreviewModalProps> = ({
-    isOpen,
-    selectedShipForRepair,
-    selectedShipImageError,
-    setSelectedShipImageError,
-    repairCosts,
-    isInstantRepairToggled,
-    setIsInstantRepairToggled,
-    hasSufficientResources,
-    isPending,
-    onConfirm,
-    onClose,
-}) => {
-    if (!isOpen || !selectedShipForRepair) return null;
+// export const RepairPreviewModal: React.FC<RepairPreviewModalProps> = ({
+//     isOpen,
+//     selectedShipForRepair,
+//     selectedShipImageError,
+//     setSelectedShipImageError,
+//     repairCosts,
+//     isInstantRepairToggled,
+//     setIsInstantRepairToggled,
+//     hasSufficientResources,
+//     isPending,
+//     onConfirm,
+//     onClose,
+// }) => {
+//     if (!isOpen || !selectedShipForRepair) return null;
 
-    return (
-        <div style={{
-            position: 'absolute',
-            inset: 0,
-            backgroundColor: 'var(--modal-backdrop-bg)',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            zIndex: 110,
-        }} onClick={onClose}>
-            <div
-                style={{
-                    position: 'absolute',
-                    top: 0,
-                    right: 0,
-                    bottom: 0,
-                    width: '420px',
-                    backgroundColor: 'var(--bg-overlay)',
-                    color: 'var(--color-text)',
-                    borderLeft: '1px solid var(--border-color)',
-                    padding: '24px',
-                    boxShadow: '-4px 0 16px rgba(0,0,0,0.3)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '20px',
-                    boxSizing: 'border-box',
-                    zIndex: 110,
-                    animation: 'slideInRight 0.2s ease-out',
-                    overflowY: 'auto',
-                }}
-                onClick={(e) => e.stopPropagation()}
-            >
-                <h3 style={{ margin: 0, color: 'var(--color-text)' }}>Confirm Repair Order</h3>
+//     return (
+//         <div style={{
+//             position: 'absolute',
+//             inset: 0,
+//             backgroundColor: 'var(--modal-backdrop-bg)',
+//             display: 'flex',
+//             justifyContent: 'flex-end',
+//             zIndex: 110,
+//         }} onClick={onClose}>
+//             <div
+//                 style={{
+//                     position: 'absolute',
+//                     top: 0,
+//                     right: 0,
+//                     bottom: 0,
+//                     width: '420px',
+//                     backgroundColor: 'var(--bg-overlay)',
+//                     color: 'var(--color-text)',
+//                     borderLeft: '1px solid var(--border-color)',
+//                     padding: '24px',
+//                     boxShadow: '-4px 0 16px rgba(0,0,0,0.3)',
+//                     display: 'flex',
+//                     flexDirection: 'column',
+//                     gap: '20px',
+//                     boxSizing: 'border-box',
+//                     zIndex: 110,
+//                     animation: 'slideInRight 0.2s ease-out',
+//                     overflowY: 'auto',
+//                 }}
+//                 onClick={(e) => e.stopPropagation()}
+//             >
+//                 <h3 style={{ margin: 0, color: 'var(--color-text)' }}>Confirm Repair Order</h3>
 
-                {/* Selected Ship Compact Summary */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-color)', padding: '12px', borderRadius: '8px', marginBottom: '16px' }}>
-                    {/* Name (Left) and Level (Right) above the image */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                        <span style={{ fontWeight: 'bold', fontSize: '1rem', color: 'var(--color-text)' }}>{selectedShipForRepair.name}</span>
-                        <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Lv. {selectedShipForRepair.level}</span>
-                    </div>
+//                 {/* Selected Ship Compact Summary */}
+//                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-color)', padding: '12px', borderRadius: '8px', marginBottom: '16px' }}>
+//                     {/* Name (Left) and Level (Right) above the image */}
+//                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+//                         <span style={{ fontWeight: 'bold', fontSize: '1rem', color: 'var(--color-text)' }}>{selectedShipForRepair.name}</span>
+//                         <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Lv. {selectedShipForRepair.level}</span>
+//                     </div>
 
-                    {/* Thumbnail Image Container */}
-                    <div
-                        style={{
-                            width: '100%',
-                            height: '95px',
-                            position: 'relative',
-                            borderRadius: '6px',
-                            overflow: 'hidden',
-                            backgroundColor: 'var(--input-bg)',
-                            border: '1px solid var(--border-color)',
-                            boxSizing: 'border-box',
-                            flexShrink: 0,
-                            alignSelf: 'center',
-                        }}
-                    >
-                        {selectedShipForRepair?.imageUrl && !selectedShipImageError ? (
-                            <>
-                                <img
-                                    key={selectedShipForRepair.imageUrl}
-                                    src={selectedShipForRepair.imageUrl}
-                                    alt={selectedShipForRepair.name ?? 'Ship'}
-                                    onError={() => setSelectedShipImageError(true)}
-                                    style={{
-                                        position: 'absolute',
-                                        top: 0,
-                                        left: 0,
-                                        width: '100%',
-                                        height: '100%',
-                                        objectFit: 'cover',
-                                        objectPosition: 'top center',
-                                    }}
-                                />
-                                {/* Bottom Gradient Overlay */}
-                                <div
-                                    style={{
-                                        position: 'absolute',
-                                        bottom: 0,
-                                        left: 0,
-                                        right: 0,
-                                        height: '35%',
-                                        background: 'linear-gradient(to top, rgba(15, 23, 42, 0.85) 0%, transparent 100%)',
-                                        pointerEvents: 'none',
-                                    }}
-                                />
-                            </>
-                        ) : (
-                            /* Full-Bleed Fallback Placeholder */
-                            <div
-                                style={{
-                                    position: 'absolute',
-                                    top: 0,
-                                    left: 0,
-                                    width: '100%',
-                                    height: '100%',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    backgroundColor: 'var(--input-bg)',
-                                    backgroundImage: 'radial-gradient(var(--border-color) 1px, transparent 1px)',
-                                    backgroundSize: '12px 12px',
-                                    color: 'var(--color-text-muted)',
-                                }}
-                            >
-                                <span style={{ fontSize: '0.65rem', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    No Art
-                                </span>
-                            </div>
-                        )}
-                    </div>
+//                     {/* Thumbnail Image Container */}
+//                     <div
+//                         style={{
+//                             width: '100%',
+//                             height: '95px',
+//                             position: 'relative',
+//                             borderRadius: '6px',
+//                             overflow: 'hidden',
+//                             backgroundColor: 'var(--input-bg)',
+//                             border: '1px solid var(--border-color)',
+//                             boxSizing: 'border-box',
+//                             flexShrink: 0,
+//                             alignSelf: 'center',
+//                         }}
+//                     >
+//                         {selectedShipForRepair?.imageUrl && !selectedShipImageError ? (
+//                             <>
+//                                 <img
+//                                     key={selectedShipForRepair.imageUrl}
+//                                     src={selectedShipForRepair.imageUrl}
+//                                     alt={selectedShipForRepair.name ?? 'Ship'}
+//                                     onError={() => setSelectedShipImageError(true)}
+//                                     style={{
+//                                         position: 'absolute',
+//                                         top: 0,
+//                                         left: 0,
+//                                         width: '100%',
+//                                         height: '100%',
+//                                         objectFit: 'cover',
+//                                         objectPosition: 'top center',
+//                                     }}
+//                                 />
+//                                 {/* Bottom Gradient Overlay */}
+//                                 <div
+//                                     style={{
+//                                         position: 'absolute',
+//                                         bottom: 0,
+//                                         left: 0,
+//                                         right: 0,
+//                                         height: '35%',
+//                                         background: 'linear-gradient(to top, rgba(15, 23, 42, 0.85) 0%, transparent 100%)',
+//                                         pointerEvents: 'none',
+//                                     }}
+//                                 />
+//                             </>
+//                         ) : (
+//                             /* Full-Bleed Fallback Placeholder */
+//                             <div
+//                                 style={{
+//                                     position: 'absolute',
+//                                     top: 0,
+//                                     left: 0,
+//                                     width: '100%',
+//                                     height: '100%',
+//                                     display: 'flex',
+//                                     alignItems: 'center',
+//                                     justifyContent: 'center',
+//                                     backgroundColor: 'var(--input-bg)',
+//                                     backgroundImage: 'radial-gradient(var(--border-color) 1px, transparent 1px)',
+//                                     backgroundSize: '12px 12px',
+//                                     color: 'var(--color-text-muted)',
+//                                 }}
+//                             >
+//                                 <span style={{ fontSize: '0.65rem', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+//                                     No Art
+//                                 </span>
+//                             </div>
+//                         )}
+//                     </div>
 
-                    {/* Star Rating Centered Beneath the Image */}
-                    <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-                        <StarRating rating={selectedShipForRepair.limitBreakCount} />
-                    </div>
+//                     {/* Star Rating Centered Beneath the Image */}
+//                     <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+//                         <StarRating rating={selectedShipForRepair.limitBreakCount} />
+//                     </div>
 
-                    {/* HealthBar Spanning Full Width at Bottom */}
-                    <div style={{ width: '100%', marginTop: '4px' }}>
-                        <HealthBar currentHp={selectedShipForRepair.currentHp} maxHp={selectedShipForRepair.maxHp} />
-                    </div>
-                </div>
+//                     {/* HealthBar Spanning Full Width at Bottom */}
+//                     <div style={{ width: '100%', marginTop: '4px' }}>
+//                         <HealthBar currentHp={selectedShipForRepair.currentHp} maxHp={selectedShipForRepair.maxHp} />
+//                     </div>
+//                 </div>
 
-                {/* Repair Costs & Duration Breakdown */}
-                <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-color)', padding: '16px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <h4 style={{ margin: '0 0 4px 0', fontSize: '0.95rem', color: 'var(--color-text-muted)' }}>Repair Requirements</h4>
+//                 {/* Repair Costs & Duration Breakdown */}
+//                 <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-color)', padding: '16px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+//                     <h4 style={{ margin: '0 0 4px 0', fontSize: '0.95rem', color: 'var(--color-text-muted)' }}>Repair Requirements</h4>
                     
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: 'var(--color-text)' }}>
-                        <span style={{ fontWeight: 'bold' }}>Duration:</span>
-                        <span>{/* Insert duration value here */}</span>
-                    </div>
+//                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: 'var(--color-text)' }}>
+//                         <span style={{ fontWeight: 'bold' }}>Duration:</span>
+//                         <span>{/* Insert duration value here */}</span>
+//                     </div>
 
-                    <div style={{ marginTop: '4px', fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--color-text)', textAlign: 'left', width: '100%' }}>Resource Costs:</div>
-                    {Object.entries(repairCosts).map(([resKey, amount]) => {
-                        const iconSrc = resKey === 'steel' 
-                            ? steelIcon 
-                            : resKey === 'fuel' 
-                            ? fuelIcon 
-                            // : resKey === 'rare_earths' 
-                            // ? rareEarthsIcon 
-                            : null;
+//                     <div style={{ marginTop: '4px', fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--color-text)', textAlign: 'left', width: '100%' }}>Resource Costs:</div>
+//                     {Object.entries(repairCosts).map(([resKey, amount]) => {
+//                         const iconSrc = resKey === 'steel' 
+//                             ? SteelIcon 
+//                             : resKey === 'fuel' 
+//                             ? FuelIcon 
+//                             // : resKey === 'rare_earths' 
+//                             // ? rareEarthsIcon 
+//                             : null;
 
-                        return (
-                            <div key={resKey} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.9rem', color: 'var(--color-text)' }}>
-                                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', textTransform: 'capitalize' }}>
-                                    {iconSrc && (
-                                        <span style={{ display: 'inline-flex', alignItems: 'center', width: '16px', height: '16px' }}>
-                                            <img src={iconSrc} alt={resKey} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-                                        </span>
-                                    )}
-                                    {resKey.replace('_', ' ')}:
-                                </span>
-                                <span>{(amount as number).toLocaleString()}</span>
-                            </div>
-                        );
-                    })}
-                </div>
+//                         return (
+//                             <div key={resKey} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.9rem', color: 'var(--color-text)' }}>
+//                                 <span style={{ display: 'flex', alignItems: 'center', gap: '6px', textTransform: 'capitalize' }}>
+//                                     {iconSrc && (
+//                                         <span style={{ display: 'inline-flex', alignItems: 'center', width: '16px', height: '16px' }}>
+//                                             <img src={iconSrc} alt={resKey} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+//                                         </span>
+//                                     )}
+//                                     {resKey.replace('_', ' ')}:
+//                                 </span>
+//                                 <span>{(amount as number).toLocaleString()}</span>
+//                             </div>
+//                         );
+//                     })}
+//                 </div>
 
-                {/* Instant Repair Toggle Switch */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-color)', padding: '12px 16px', borderRadius: '8px' }}>
-                    <span style={{ color: 'var(--color-text)' }}>Instant Repair </span>
-                    <input
-                        type="checkbox"
-                        checked={isInstantRepairToggled}
-                        onChange={(e) => setIsInstantRepairToggled(e.target.checked)}
-                        style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-                    />
-                </div>
+//                 {/* Instant Repair Toggle Switch */}
+//                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-color)', padding: '12px 16px', borderRadius: '8px' }}>
+//                     <span style={{ color: 'var(--color-text)' }}>Instant Repair </span>
+//                     <input
+//                         type="checkbox"
+//                         checked={isInstantRepairToggled}
+//                         onChange={(e) => setIsInstantRepairToggled(e.target.checked)}
+//                         style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+//                     />
+//                 </div>
 
-                {/* Action Buttons */}
-                <div style={{ display: 'flex', gap: '12px', marginTop: 'auto' }}>
-                    <button
-                        disabled={!hasSufficientResources || isPending}
-                        style={{ 
-                            flex: 1, 
-                            padding: '12px', 
-                            backgroundColor: hasSufficientResources ? 'var(--accent-color)' : 'var(--color-text-muted)', 
-                            color: 'var(--btn-primary-text)', 
-                            border: 'none', 
-                            borderRadius: '6px', 
-                            fontWeight: 'bold', 
-                            cursor: hasSufficientResources ? 'pointer' : 'not-allowed' 
-                        }}
-                        onClick={onConfirm}
-                    >
-                        {isPending ? 'Processing...' : 'Initiate Repair'}
-                    </button>
-                    <button
-                        style={{ padding: '12px 16px', backgroundColor: 'transparent', color: 'var(--color-text)', border: '1px solid var(--border-color)', borderRadius: '6px', cursor: 'pointer' }}
-                        onClick={onClose}
-                    >
-                        Cancel
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-};
+//                 {/* Action Buttons */}
+//                 <div style={{ display: 'flex', gap: '12px', marginTop: 'auto' }}>
+//                     <button
+//                         disabled={!hasSufficientResources || isPending}
+//                         style={{ 
+//                             flex: 1, 
+//                             padding: '12px', 
+//                             backgroundColor: hasSufficientResources ? 'var(--accent-color)' : 'var(--color-text-muted)', 
+//                             color: 'var(--btn-primary-text)', 
+//                             border: 'none', 
+//                             borderRadius: '6px', 
+//                             fontWeight: 'bold', 
+//                             cursor: hasSufficientResources ? 'pointer' : 'not-allowed' 
+//                         }}
+//                         onClick={onConfirm}
+//                     >
+//                         {isPending ? 'Processing...' : 'Initiate Repair'}
+//                     </button>
+//                     <button
+//                         style={{ padding: '12px 16px', backgroundColor: 'transparent', color: 'var(--color-text)', border: '1px solid var(--border-color)', borderRadius: '6px', cursor: 'pointer' }}
+//                         onClick={onClose}
+//                     >
+//                         Cancel
+//                     </button>
+//                 </div>
+//             </div>
+//         </div>
+//     );
+// };
