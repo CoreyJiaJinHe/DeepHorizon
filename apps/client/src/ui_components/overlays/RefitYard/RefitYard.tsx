@@ -1,6 +1,6 @@
 import React, { useState, useMemo, } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { FleetConfig, PlayerRoster, PlayerRosterEntry, RosterEquipment } from '@deephorizon/shared';
+import type { PlayerRosterEntry, RosterEquipment } from '@deephorizon/shared';
 import { HorizontalFleetSelectorWheel } from '../../shared_components/HorizontalFleetSelectorWheel.tsx';
 import { fetchPlayerEquipmentRoster, } from '../../../hooks/useEquipmentRoster.ts';
 
@@ -12,10 +12,12 @@ import { ShipPlaneAllocationModal } from './ShipPlaneAllocationModal.tsx';
 import { useGameInventoryData } from '../../../context/InventoryDataContext.tsx';
 import { usePlayerFleets } from '../../../hooks/usePlayerFleets.ts';
 import { usePlayerFleetSlots } from '../../../hooks/usePlayerFleetSlots.ts';
+import { ShipLimitBreakModal } from './ShipLimitBreakModal.tsx';
+import { ShipRosterTable } from '../../shared_components/ShipRosterTable.tsx';
+import { ModalBackdrop } from '../../shared_components/ModalBackdrop.tsx';
 
 interface RefitYardProps {
     apiUrl: string;
-    onBack: () => void;
 }
 
 const SLOT_COUNT = 6;
@@ -26,9 +28,10 @@ export interface PlayerShipEquipmentRefitRequest {
     targetSlotIndex?: number | null;
     isStripShip?: boolean;
 }
-type ActivePanel = 'equipment' | 'hangar' | 'planes' | 'modernize' | null;
+type ActiveDrawer = 'equipment' | 'modernize' | 'roster' | null;
+type ActiveModal = 'hangar' | 'planes' | 'limitbreak' | null;
 
-export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
+export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
     const queryClient = useQueryClient();
     const { fetchResources, fetchInventory } = useGameInventoryData();
     // TanStack Query Implementation
@@ -44,13 +47,20 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
     const [currentFleetIndex, setCurrentFleetIndex] = useState<number>(0);
     const [currentSlotIndex, setCurrentSlotIndex] = useState<number>(0);
 
-    const [activePanel, setActivePanel] = useState<ActivePanel>(null);
-    const closeActivePanel = () => setActivePanel(null);
+    const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(null);
+    const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+    const [selectedSacrificeShipId, setSelectedSacrificeShipId] = useState<number | null>(null);
+
+    const closeAll = () => {
+        setActiveDrawer(null);
+        setActiveModal(null);
+        setSelectedSacrificeShipId(null);
+    };
 
     const infoPanelEquipmentSlotCallback = (slotIndex: number) => {
         setCurrentSlotIndex(slotIndex);
         // setActiveOverlayEquipment(true);
-        setActivePanel('equipment');
+        setActiveDrawer('equipment');
     };
 
     // Fetch Fleets and Player Roster Data via TanStack Query hook
@@ -82,6 +92,21 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
         return fleetsData.roster.find((ship) => ship.playerShipId === activeShipId) ?? null;
     }, [activeShipId, fleetsData]);
 
+    const selectedSacrificeShip = useMemo(() => {
+        if (!selectedSacrificeShipId || !playerRoster) return null;
+        return playerRoster.find((ship) => ship.playerShipId === selectedSacrificeShipId) ?? null;
+    }, [selectedSacrificeShipId, playerRoster]);
+    // 1. Compute disabledShipIds so non-duplicate ships (and the active ship itself) cannot be selected as sacrifice
+    const disabledShipIds = useMemo(() => {
+        if (!activeOverlayShip) return [];
+        return playerRoster
+            .filter(
+                (ship) =>
+                    ship.playerShipId === activeOverlayShip.playerShipId ||
+                    ship.originalShipCode !== activeOverlayShip.originalShipCode
+            )
+            .map((ship) => ship.playerShipId);
+    }, [playerRoster, activeOverlayShip]);
     // 1. Create a lookup map of the player roster by playerShipId for fast O(1) resolution
     const rosterMap = useMemo(() => {
         const map = new Map<number, PlayerRosterEntry>();
@@ -150,7 +175,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                     queryKey: ['playerEquipmentRoster'],
                 }),
             ]);
-            closeActivePanel();
+            closeAll();
         },
         onError: (error) => {
             console.error('Failed to perform refit action:', error);
@@ -211,7 +236,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
         const newFleetIndex = fleetNum - 1;
         setCurrentFleetIndex(newFleetIndex);
         // setActiveOverlayEquipment(false);
-        setActivePanel(null);
+        closeAll();
 
         const targetFleet = fleets[newFleetIndex];
         const targetRawSlots = targetFleet?.slots || [];
@@ -262,7 +287,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                     queryKey: ['playerFleetsData'],
                 })
             ]);
-            closeActivePanel();
+            closeAll();
         },
         onError: (error) => {
             console.error('Failed to expand ship hangar:', error);
@@ -300,7 +325,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                     queryKey: ['playerFleetsData'],
                 })
             ]);
-            closeActivePanel();
+            closeAll();
         },
         onError: (error) => {
             console.error('Failed to reallocate aircraft on ship:', error);
@@ -315,6 +340,41 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
         aircraftAllocationMutation.mutate({
             targetPlayerShipId: activeOverlayShip.playerShipId,
             slotAllocations: allocations
+        });
+    }
+
+    const limitBreakMutation = useMutation({
+        mutationFn: async (payload: { targetPlayerShipId: number; fodderPlayerShipId: number }) => {
+            const response = await fetch(`${apiUrl}/api/player/ship-limit-break-request`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify(payload),
+            });
+            if (!response.ok) {
+                throw new Error('Failed to execute limit break');
+            }
+            return response.json();
+        },
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: ['playerFleetsData'],
+                }),
+            ]);
+            closeAll();
+        },
+        onError: (error) => {
+            console.error('Failed to execute limit break:', error);
+        },
+    });
+
+    const handleLimitBreak = () => {
+        if (!activeOverlayShip || !selectedSacrificeShipId) return;
+        console.log("Attempt Limit Break")
+        limitBreakMutation.mutate({
+            targetPlayerShipId: activeOverlayShip.playerShipId,
+            fodderPlayerShipId: selectedSacrificeShipId,
         });
     }
 
@@ -358,11 +418,10 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
         equipmentLockMutation.mutate({ targetEquipmentId: equipmentId });
     };
 
-
-
     // --- Combined Pending States ---
     const isAnyMutationPending =
         refitMutation.isPending ||
+        limitBreakMutation.isPending ||
         hangarExpansionMutation.isPending ||
         aircraftAllocationMutation.isPending ||
         equipmentLockMutation.isPending;
@@ -504,9 +563,9 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                     </div>
 
                     {/* Outside-Click Dismissal Backdrop */}
-                    {activePanel !==null && (
+                    {(activeDrawer !== null || activeModal !== null) && (
                         <div className={'RefitYardDismissalBackdrop'}
-                            onClick={closeActivePanel}
+                            onClick={closeAll}
                             style={{
                                 position: 'absolute',
                                 inset: 0,
@@ -529,7 +588,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                         <div style={{
                             position: 'absolute',
                             inset: 0,
-                            zIndex: 1,
+                            zIndex: 10,
                             overflowY: 'auto',
                         }}>
                             <RefitShipInfoPanel
@@ -539,58 +598,119 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl, onBack }) => {
                                 isUpdating={isRefitUpdating}
                                 onUnequipSlotCallback={handleUnequipSlot}
                                 onUnequipAllCallback={handleUnequipAll}
-                                onOpenPlaneAllocationModal={() => setActivePanel('planes')}
-                                onOpenHangarExpansionModal={() => setActivePanel('hangar')}
-                                onModernizeCallback={() => setActivePanel('modernize')}
+                                onOpenPlaneAllocationModal={() => setActiveModal('planes')}
+                                onOpenHangarExpansionModal={() => setActiveModal('hangar')}
+                                onModernizeCallback={() => setActiveDrawer('modernize')}
+                                onLimitBreakCallback={()=> setActiveModal('limitbreak')}
                             />
                         </div>
 
                         {/* Top Layer: Equipment Roster (Only accessible when RefitShipInfoPanel is active) */}
-                        {activeOverlayShip != null && activePanel === 'equipment' && (
+                        {activeOverlayShip != null && activeDrawer === 'equipment' && (
                             <div style={{
                                 position: 'absolute',
                                 inset: 0,
-                                zIndex: 2,
+                                zIndex: 11,
                                 overflowY: 'auto',
                             }}>
                                 <EquipmentRosterPanel
                                     playerEquipmentRoster={playerEquipmentRoster}
-                                    closeModal={closeActivePanel}
+                                    closeModal={() => setActiveDrawer(null)}
                                     allowedEquipmentTypes={activeOverlayShip.allowedEquipmentTypes}
                                     SwapFunctionCallback={handleEquipmentChange}
                                     handleEquipmentLockCallback={handleEquipmentLockCallback}
                                 />
                             </div>
                         )}
+
+                        {/* Drawer Layer: Modernize Panel */}
+                        {activeOverlayShip != null && activeDrawer === 'modernize' && (
+                            <div style={{
+                                position: 'absolute',
+                                inset: 0,
+                                zIndex: 12,
+                                overflowY: 'auto',
+                            }}>
+                                <ModernizeShipInfoPanel
+                                    apiUrl={apiUrl}
+                                    shipRoster={playerRoster}
+                                    shipData={activeOverlayShip}
+                                    closeModal={() => setActiveDrawer(null)}
+                                    isSubmitting={isAnyMutationPending}
+                                />
+                            </div>
+                        )}
+
+                        
                     </div>
                     {/* Modal Layer */}
-                    {activeOverlayShip != null && activePanel === 'hangar' && (
+                    {activeOverlayShip != null && activeModal === 'hangar' && (
                         <ShipHangarExpansionModal
                             shipData={activeOverlayShip}
                             isSubmitting={hangarExpansionMutation.isPending}
-                            closeModal={closeActivePanel}
+                            closeModal={() => setActiveModal(null)}
                             onSave={handleHangarModification}
                         />
                     )}
 
-                    {activeOverlayShip != null && activePanel === 'planes' && (
+                    {activeOverlayShip != null && activeModal === 'planes' && (
                         <ShipPlaneAllocationModal
                             shipData={activeOverlayShip}
                             isSubmitting={aircraftAllocationMutation.isPending}
-                            closeModal={closeActivePanel}
+                            closeModal={() => setActiveModal(null)}
                             onSave={handleAircraftAllocation}
                         />
                     )}
-
-                    {activeOverlayShip != null && activePanel === 'modernize' && (
-                        <ModernizeShipInfoPanel
-                            apiUrl={apiUrl}
-                            shipRoster={playerRoster}
+                    {/* Root-Level Drawer Layer: Ship Roster Table (Escapes Right Column stacking context) */}
+                    {activeOverlayShip != null && activeDrawer === 'roster' && (
+                        <ModalBackdrop
+                            onClose={() => setActiveDrawer(null)}
+                            style={{ zIndex: 10000 }} // Ensures it sits cleanly above modals and right-column contexts
+                        >
+                            <div
+                                onClick={(e) => e.stopPropagation()}
+                                style={{
+                                    position: 'fixed',
+                                    top: '0',
+                                    right: '0',
+                                    width: 'max-content',
+                                    height: '100%',
+                                    display: 'flex',
+                                    background: 'var(--bg-overlay, #1e293b)',
+                                    boxSizing: 'border-box',
+                                    borderLeft: '1px solid var(--border-color, rgba(255, 255, 255, 0.15))',
+                                    boxShadow: '-10px 0 40px rgba(0, 0, 0, 0.35)',
+                                    zIndex: 10001,
+                                }}
+                            >
+                                <ShipRosterTable
+                                    roster={playerRoster}
+                                    onShipClick={(duplicateShip) => {
+                                        setSelectedSacrificeShipId(duplicateShip.playerShipId);
+                                        setActiveDrawer(null); // Closes roster, leaving ShipLimitBreakModal active underneath
+                                    }}
+                                    enableSelection={true}
+                                    disabledShipIds={disabledShipIds}
+                                />
+                            </div>
+                        </ModalBackdrop>
+                    )}
+                    {activeOverlayShip != null && activeModal === 'limitbreak' && (
+                        <ShipLimitBreakModal
                             shipData={activeOverlayShip}
-                            closeModal={closeActivePanel}
-                            isSubmitting={isAnyMutationPending}
+                            sacrificeShip={selectedSacrificeShip}
+                            isSubmitting={limitBreakMutation.isPending}
+                            canLimitBreak={true}
+                            closeModal={() => {
+                                setActiveModal(null);
+                                setSelectedSacrificeShipId(null);
+                            }}
+                            onOpenRoster={() => setActiveDrawer('roster')}
+                            onClearSacrifice={()=>setSelectedSacrificeShipId(null)}
+                            onSave={handleLimitBreak}
                         />
                     )}
+
                 </div>
             </div>
     );

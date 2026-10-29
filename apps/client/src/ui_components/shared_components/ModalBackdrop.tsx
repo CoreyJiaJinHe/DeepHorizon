@@ -10,7 +10,31 @@ interface ModalBackdropProps {
     /** Optional override styles for the backdrop (e.g., z-index, background color). */
     style?: CSSProperties;
 }
-
+/**
+ * Renders a full-screen backdrop overlay with built-in escape key handling, 
+ * click-outside dismissal, and callback stability.
+ * 
+ * Supports two primary usage patterns:
+ * 1. Standard Modal: Enforces flex-centering (alignItems/justifyContent center) 
+ *    to position modal dialog cards in the middle of the viewport.
+ * 2. Side-Anchored Drawer: Can be repurposed for slide-out drawers IF a child 
+ *    <div> with explicit fixed styling (e.g., position: 'fixed', top: '0', right: '0') 
+ *    is present inside, which overrides the default flex-centering layout.
+ * 
+ * @example
+ * // Standard Modal Usage:
+ * <ModalBackdrop onClose={() => setIsOpen(false)}>
+ *   <div className="modal-card">...</div>
+ * </ModalBackdrop>
+ * 
+ * @example
+ * // Drawer Usage (with inner fixed div):
+ * <ModalBackdrop onClose={() => setActiveDrawer(null)}>
+ *   <div style={{ position: 'fixed', top: '0', right: '0', height: '100%' }}>
+ *     <ShipRosterTable />
+ *   </div>
+ * </ModalBackdrop>
+ */
 export const ModalBackdrop: React.FC<ModalBackdropProps> = ({
     children,
     onClose,

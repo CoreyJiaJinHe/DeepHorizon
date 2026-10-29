@@ -387,7 +387,8 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
 
                         {/* Limit Break Button - Enabled only when Level == MaxLevel */}
                         <button
-                            disabled={!canLimitBreak}
+                            onClick={(onLimitBreakCallback)}
+                            disabled={canLimitBreak}
                             style={{
                                 flex: 1,
                                 padding: '10px 16px',
@@ -397,7 +398,7 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                 transition: 'all 0.15s ease-in-out',
                                 textTransform: 'uppercase',
                                 letterSpacing: '0.5px',
-                                ...(canLimitBreak
+                                ...(!canLimitBreak
                                     ? {
                                         color: '#ffffff',
                                         background: 'linear-gradient(135deg, rgba(180, 83, 9, 0.85), rgba(120, 53, 15, 0.95))',

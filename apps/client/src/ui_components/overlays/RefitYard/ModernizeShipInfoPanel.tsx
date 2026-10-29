@@ -7,6 +7,7 @@ import { ModalBackdrop } from "../../shared_components/ModalBackdrop";
 import { ShipRosterTable } from "../../shared_components/ShipRosterTable";
 import { StarRating } from "../../shared_components/StarRatingComponent";
 import { formatShipType } from "../../../hooks/formatShipType";
+import { DrawerBackdrop } from "../../shared_components/DrawerBackdrop";
 
 export interface ModernizationYieldItem {
     stats: BaseStatKey;
@@ -92,7 +93,7 @@ export const FodderShipCard: React.FC<FodderShipCardProps> = ({
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                 ) : (
-                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>No Image</span>
+                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>No Artwork Available</span>
                 )}
             </div>
 
@@ -112,11 +113,12 @@ export const FodderShipCard: React.FC<FodderShipCardProps> = ({
                     <span
                         style={{
                             fontWeight: '600',
-                            fontSize: '0.8rem',
+                            fontSize: '1rem',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
                             minWidth: 0,
+                            color: 'var(--color-text, #f8fafc)'
                         }}
                         title={shipData.name}
                     >
@@ -124,9 +126,9 @@ export const FodderShipCard: React.FC<FodderShipCardProps> = ({
                     </span>
                     <span
                         style={{
-                            fontSize: '0.75rem',
+                            fontSize: '1rem',
                             fontWeight: '600',
-                            color: '#64748b',
+                            color: 'var(--color-text, #f8fafc',
                             flexShrink: 0,
                             whiteSpace: 'nowrap',
                         }}
@@ -675,19 +677,18 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
     const isUpdating = modernizeMutation.isPending || Boolean(isExternalUpdating);
 
     return (
-        <ModalBackdrop
+        <DrawerBackdrop
             onClose={closeModal}
             // Central source of truth: dismissal is blocked while submitting form.
             dismissible={!isUpdating}
-            // Standardizing backdrop appearance via base refit context style tokens.
-            style={{ zIndex: 1000 }} // Refit context z-index token override.
+            // Side alignment for the drawer panel
+            side="right"
+            // Refit context z-index token override.
+            style={{ zIndex: 1000 }} 
         >
             <div
                 style={{
                     zIndex: '1001',
-                    position: 'fixed',
-                    top: '0',
-                    right: '0',
                     width: '1200px',
                     height: '100%',
                     display: 'flex',
@@ -1162,7 +1163,7 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                         </div>
                     </div>
                 </div>
-                <div
+                {/* <div
                     className="closable-overlay"
                     onClick={() => {
                         if (!isUpdating) setIsShipSelectionPanelOpen(false);
@@ -1184,7 +1185,10 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                         pointerEvents: isShipSelectionPanelOpen && !isUpdating ? 'auto' : 'none',
                         transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
                     }}
-                >
+                > */}
+                <ModalBackdrop onClose={()=>setIsShipSelectionPanelOpen(false)} style={{opacity: isShipSelectionPanelOpen ? 1 : 0,
+                        pointerEvents: isShipSelectionPanelOpen && !isUpdating ? 'auto' : 'none',
+                        transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)'}}>
                     <div
                         onClick={(e) => e.stopPropagation()} // Prevent backdrop click from closing when clicking inside panel
                         style={{
@@ -1214,8 +1218,9 @@ export const ModernizeShipInfoPanel: React.FC<ModernizeShipInfoPanelProps> = ({
                             disabledShipIds={disabledShipIds}
                         />
                     </div>
-                </div>
+                    </ModalBackdrop>
+                {/* </div> */}
             </div>
-        </ModalBackdrop>
+        </DrawerBackdrop>
     );
 };

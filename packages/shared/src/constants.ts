@@ -109,3 +109,147 @@ export const getHangarExpansionRule = (
 
     return ShipHangarModificationRules[shipType] ?? DEFAULT_EXPANSION_RULE;
 };
+
+export interface LimitBreakRule {
+    /** Resource cost per upgrade step */
+    costs: Partial<Record<AllResourceTypes, number>>;
+    duplicateCost?: number
+}
+export interface LimitBreakTierConfig extends LimitBreakRule {
+    shipTypes: ShipType[];
+}
+export const DEFAULT_LIMIT_BREAK_RULE: LimitBreakRule = {
+    costs: {
+        steel: 100,
+        ammo: 100,
+        bauxite: 100,
+        fuel: 100,
+        rare_earths: 100,
+    },
+};
+
+export const LIMIT_BREAK_CONFIG: LimitBreakTierConfig[] = [
+    {
+        shipTypes: ['torpedo_boat', 'coastal', 'cargo_ship', 'reefer'],
+        costs: {
+            steel: 1000,
+            ammo: 1000,
+            bauxite: 1000,
+            fuel: 1000,
+            rare_earths: 1000,
+        },
+    },
+    {
+        shipTypes: ['corvette', 'decoy_ship'],
+        costs: {
+            steel: 1000,
+            ammo: 1000,
+            bauxite: 1000,
+            fuel: 1000,
+            rare_earths: 1000,
+        },
+    },
+    {
+        shipTypes: [
+            'destroyer',
+            'destroyer_escort',
+            'frigate',
+            'troop_transport',
+            'auxiliary',
+            'icebreaker',
+            'seaplane_tender',
+        ],
+        costs: {
+            steel: 1000,
+            ammo: 1000,
+            bauxite: 1000,
+            fuel: 1000,
+            rare_earths: 1000,
+        },
+    },
+    {
+        shipTypes: [
+            'ironclad',
+            'protected_cruiser',
+            'light_cruiser',
+            'heavy_cruiser',
+            'submarine',
+            'submarine_tender',
+            'fleet_oiler',
+            'repair_ship',
+        ],
+        costs: {
+            steel: 1500,
+            ammo: 1500,
+            bauxite: 1500,
+            fuel: 1500,
+            rare_earths: 1500,
+        },
+    },
+    {
+        shipTypes: [
+            'battlecruiser',
+            'battleship',
+            'aircraft_carrier',
+            'light_aircraft_carrier',
+        ],
+        costs: {
+            steel: 2000,
+            ammo: 2000,
+            bauxite: 2000,
+            fuel: 2000,
+            rare_earths: 2000,
+        },
+    },
+    {
+        shipTypes: [
+            'guided_missile_cruiser',
+            'guided_missile_destroyer',
+        ],
+        costs: {
+            steel: 3000,
+            ammo: 3000,
+            bauxite: 3000,
+            fuel: 3000,
+            rare_earths: 3000,
+        },
+    },
+    {
+        shipTypes: [
+            'modern_aircraft_carrier',
+            'nuclear_submarine',
+        ],
+        costs: {
+            steel: 5000,
+            ammo: 5000,
+            bauxite: 5000,
+            fuel: 5000,
+            rare_earths: 5000,
+        },
+    },
+];
+
+export const getLimitBreakRule = (
+    shipType: ShipType,
+    nextLimitBreakCount: number
+): LimitBreakRule => {
+    if (!shipType) {
+        return DEFAULT_LIMIT_BREAK_RULE;
+    }
+
+    const baseRule = LIMIT_BREAK_CONFIG.find((config) => config.shipTypes.includes(shipType)) ?? DEFAULT_LIMIT_BREAK_RULE;
+
+    // 1st attempt = 1x, 2nd attempt = 2x, 3rd attempt = 4x (2^(n-1))
+    const multiplier = Math.pow(2, Math.max(0, nextLimitBreakCount - 1));
+
+    const scaledCosts: Partial<Record<AllResourceTypes, number>> = {};
+    for (const [resource, cost] of Object.entries(baseRule.costs)) {
+        if (typeof cost === 'number') {
+            scaledCosts[resource as AllResourceTypes] = cost * multiplier;
+        }
+    }
+
+    return {
+        costs: scaledCosts,
+    };
+};
