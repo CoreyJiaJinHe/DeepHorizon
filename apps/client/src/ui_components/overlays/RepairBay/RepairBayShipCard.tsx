@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { HealthBar } from "../../shared_components/HealthBarComponent";
-import { PadlockIcon } from "../../shared_components/PadlockIcon";
+import { PadlockIcon } from "../../shared_components/stat_icons/PadlockIcon";
 import { SlotTimer } from "../../shared_components/SlotTimer";
 import { StarRating } from "../../shared_components/StarRatingComponent";
+import { ShipImageContainer } from "../../shared_components/ShipImageContainer";
 
 interface RepairDockSlotData {
     imageUrl?: string;
@@ -27,7 +28,6 @@ interface RepairBayShipCardProps {
 }
 
 export const RepairBayShipCard: React.FC<RepairBayShipCardProps> = ({ slot, onClick }) => {
-    const [imageError, setImageError] = useState<boolean>(false);
     const isLocked = slot.availability === 'locked';
     const isOccupied = slot.availability === 'repairing' || slot.availability === 'completed';
 
@@ -77,7 +77,7 @@ export const RepairBayShipCard: React.FC<RepairBayShipCardProps> = ({ slot, onCl
                 </div>
             ) : (
                 <>
-                    {/* Left: Image Container (~80% remaining height / fixed dimensions fitting 200px card) */}
+                    {/* Left: Image Container */}
                     <div
                         style={{
                             width: '250px',
@@ -91,65 +91,19 @@ export const RepairBayShipCard: React.FC<RepairBayShipCardProps> = ({ slot, onCl
                             flexShrink: 0,
                         }}
                     >
-                        {isOccupied && slot.imageUrl && !imageError ? (
-                            <>
-                                <img
-                                    key={slot.imageUrl}
-                                    src={slot.imageUrl}
-                                    alt={slot.shipName ?? 'Ship'}
-                                    onError={() => setImageError(true)}
-                                    style={{
-                                        position: 'absolute',
-                                        top: 0,
-                                        left: 0,
-                                        width: '100%',
-                                        height: '100%',
-                                        objectFit: 'cover',
-                                        objectPosition: 'top center',
-                                    }}
-                                />
-                                {/* Bottom Gradient Overlay */}
-                                <div
-                                    style={{
-                                        position: 'absolute',
-                                        bottom: 0,
-                                        left: 0,
-                                        right: 0,
-                                        height: '35%',
-                                        background: 'linear-gradient(to top, var(--modal-dialog-text, rgba(15, 23, 42, 0.85)) 0%, transparent 100%)',
-                                        pointerEvents: 'none',
-                                    }}
-                                />
-                            </>
-                        ) : isOccupied ? (
-                            /* Fallback when occupied but no art / image error */
-                            <div
+                        {isOccupied ? (
+                            <ShipImageContainer
+                                imageUrl={slot.imageUrl}
+                                alt={slot.shipName ?? 'Ship'}
                                 style={{
-                                    position: 'absolute',
-                                    top: 0,
-                                    left: 0,
                                     width: '100%',
                                     height: '100%',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                                    backgroundImage: 'radial-gradient(var(--modal-dialog-text, rgba(255, 255, 255, 0.08)) 1px, transparent 1px)',
-                                    backgroundSize: '12px 12px',
-                                    color: 'var(--modal-dialog-text, #64748b)',
                                 }}
-                            >
-                                <span style={{ fontSize: '0.75rem', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    No Art
-                                </span>
-                            </div>
+                            />
                         ) : (
                             /* Unoccupied Slot Placeholder displaying 'empty' */
                             <div
                                 style={{
-                                    position: 'absolute',
-                                    top: 0,
-                                    left: 0,
                                     width: '100%',
                                     height: '100%',
                                     display: 'flex',

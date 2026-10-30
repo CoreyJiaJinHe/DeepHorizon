@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useEffectiveShipStats } from "../../../hooks/useEffectiveShipStats";
-import { AntiAirIcon } from "../../shared_components/AntiAirIcon";
-import ArmorIcon from "../../shared_components/ArmorIcon";
-import FirepowerIcon from "../../shared_components/FirepowerIcon";
+import { AntiAirIcon } from "../../shared_components/stat_icons/AntiAirIcon";
+import ArmorIcon from "../../shared_components/stat_icons/ArmorIcon";
+import FirepowerIcon from "../../shared_components/stat_icons/FirepowerIcon";
 import { HealthBar } from "../../shared_components/HealthBarComponent";
 import { StarRating } from "../../shared_components/StarRatingComponent";
-import TorpedoIcon from "../../shared_components/TorpedoIcon";
+import TorpedoIcon from "../../shared_components/stat_icons/TorpedoIcon";
 import type { PlayerRosterEntry } from "@deephorizon/shared/";
 
 import styles from './FleetOrganizer.module.css';
+import { ShipImageContainer } from "../../shared_components/ShipImageContainer";
 
 /* -------------------------------------------------------------------------- */
 /*                      Fleet Organizer Ship Card Component                    */
@@ -70,7 +71,7 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
     // console.log(shipData)
 
 
-    const { effectiveStats, effectiveSpeed, effectiveRange, equipmentBonuses } =
+    const { effectiveStats } =
         useEffectiveShipStats(shipData);
     return (
         <div style={{ width: '100%', height: '100%' }}>
@@ -178,73 +179,15 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                     </div>
 
                     {/* Image Container (~80% remaining height) */}
-                    <div
-                        className={styles.FleetOrganizerShipCardImageContainer}
+                    <ShipImageContainer
+                        imageUrl={shipData?.imageUrl}
+                        alt={shipData?.name ?? 'Ship'}
                         style={{
                             width: '100%',
                             flex: 1,
-                            position: 'relative',
-                            borderRadius: '6px',
-                            overflow: 'hidden',
-                            backgroundColor: 'var(--bg-main, white)',
-                            border: '1px solid var(--modal-backdrop-bg, black)',
-                            boxSizing: 'border-box',
                         }}
-                    >
-                        {shipData?.imageUrl && !imageError ? (
-                            <>
-                                <img
-                                    key={shipData.imageUrl}
-                                    src={shipData.imageUrl}
-                                    alt={shipData.name ?? 'Ship'}
-                                    onError={() => setImageError(true)}
-                                    style={{
-                                        position: 'absolute',
-                                        top: 0,
-                                        left: 0,
-                                        width: '100%',
-                                        height: '100%',
-                                        objectFit: 'cover',
-                                        objectPosition: 'top center',
-                                    }}
-                                />
-                                {/* Bottom Gradient Overlay */}
-                                <div
-                                    style={{
-                                        position: 'absolute',
-                                        bottom: 0,
-                                        left: 0,
-                                        right: 0,
-                                        height: '35%',
-                                        background: 'linear-gradient(to top, var(--modal-dialog-text, rgba(15, 23, 42, 0.85) 0%, transparent 100%)',
-                                        pointerEvents: 'none',
-                                    }}
-                                />
-                            </>
-                        ) : (
-                            /* Full-Bleed Fallback Placeholder (Replaces 'null') */
-                            <div
-                                style={{
-                                    position: 'absolute',
-                                    top: 0,
-                                    left: 0,
-                                    width: '100%',
-                                    height: '100%',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                                    backgroundImage: 'radial-gradient(var(--modal-dialog-text, rgba(255, 255, 255, 0.08)) 1px, transparent 1px)',
-                                    backgroundSize: '12px 12px',
-                                    color: 'var(--modal-dialog-text, #64748b)',
-                                }}
-                            >
-                                <span style={{ fontSize: '0.75rem', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    No Art
-                                </span>
-                            </div>
-                        )}
-                    </div>
+                    />
+
                 </div>
 
                 {/* Right Stack: Action Buttons */}

@@ -9,8 +9,10 @@ import { StarRating } from './StarRatingComponent'
 import { HealthBar } from './HealthBarComponent'
 import React from 'react'
 import { useEffectiveShipStats } from '../../hooks/useEffectiveShipStats'
-import { getStatIcon, } from './IconMatrix'
+import { getStatIcon, } from './stat_icons/IconMatrix'
 import { EquipmentSlot } from './EquipmentSlot'
+import { ShipImageContainer } from './ShipImageContainer'
+import { ExpBar } from './ExpBar'
 
 
 interface ShipInfoPanelExtendedProps {
@@ -153,14 +155,11 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
 
             {/* ================= RIGHT COLUMN: Large Image & Class Banner ================= */}
             <div className={styles.ShipInfoPanelRightColumn}>
-                {shipData.imageUrl && !imageError ? (
-                    <img
-                        src={shipData.imageUrl}
-                        alt="Ship Artwork"
-                        onError={() => setImageError(true)}
-                        className={styles.ShipInfoPanelArtworkImage}
-                    />
-                ) : null}
+                <ShipImageContainer
+                    imageUrl={shipData?.imageUrl}
+                    alt="Ship Artwork"
+                    imageClassName={styles.ShipInfoPanelArtworkImage}
+                />
 
                 {/* Ship Class Banner Stub */}
                 <div className={styles.ShipInfoPanelShipTypeBanner}>
@@ -170,65 +169,3 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
         </div>
     );
 };
-
-interface ExpBarProps {
-    level: number | string;
-    currentExp: number | string | bigint;
-    requiredExp?: number | string | bigint;
-    maxLevel?: number;
-    height?: number;
-    showValues?: boolean; // Controls numeric display
-    className?: string;
-}
-
-function toNumber(val: number | string | bigint | undefined | null, fallback = 0): number {
-    if (val === undefined || val === null) return fallback;
-    const parsed = Number(val);
-    return Number.isNaN(parsed) ? fallback : parsed;
-}
-
-export function ExpBar({
-    level: rawLevel,
-    currentExp: rawCurrentExp,
-    requiredExp: rawRequiredExp,
-    maxLevel = 150,
-    height = 10,
-    showValues = true,
-    className,
-}: ExpBarProps) {
-    const level = toNumber(rawLevel, 1);
-    const currentExp = toNumber(rawCurrentExp, 0);
-    const isMaxLevel = level >= maxLevel;
-
-    const targetExp = rawRequiredExp !== undefined
-        ? toNumber(rawRequiredExp, 0)
-        : (isMaxLevel ? 0 : 100 + level * 20);
-
-    const progressPercent = isMaxLevel || targetExp === 0
-        ? 100
-        : Math.min(100, Math.max(0, (currentExp / targetExp) * 100));
-
-    return (
-        <div className={`${styles.ExpBarContainer} ${className || ''}`}>
-            <div className={styles.ExpBarLabelGroup}>
-                <span className={styles.ExpBarTitle}>EXP</span>
-                {showValues && (
-                    <span className={styles.ExpBarValueText}>
-                        {isMaxLevel ? (
-                            'MAX'
-                        ) : (
-                            `${currentExp.toLocaleString()} / ${targetExp.toLocaleString()}`
-                        )}
-                    </span>
-                )}
-            </div>
-
-            <div className={styles.ExpBarTrack} style={{ height: `${height}px` }}>
-                <div
-                    className={styles.ExpBarFill}
-                    style={{ width: `${progressPercent}%` }}
-                />
-            </div>
-        </div>
-    );
-}

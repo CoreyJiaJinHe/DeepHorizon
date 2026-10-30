@@ -5,7 +5,7 @@ import {
     type RosterEquipment,
     getRarityGrade
 } from '@deephorizon/shared';
-import { PadlockIcon } from '../../shared_components/PadlockIcon.tsx';
+import { PadlockIcon } from '../../shared_components/stat_icons/PadlockIcon.tsx';
 import { type BaseApiProps } from './types'
 import { usePagination } from '../../../hooks/useTablePagination.ts'
 import { fetchPlayerEquipmentRoster, filterAndSortEquipmentRoster } from '../../../hooks/useEquipmentRoster.ts';

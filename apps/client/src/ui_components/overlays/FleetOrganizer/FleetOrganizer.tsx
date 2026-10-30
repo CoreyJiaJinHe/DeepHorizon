@@ -16,14 +16,6 @@ import { DraggableFleetShipCard } from './DraggableFleetShipCard';
 //          OKAY. BIG THING. FUTURE THING.
 //          TANSTACKQUERY. It needs to be elevated to DeepHorizonFrame.tsx.
 //          Mutations stay here. The general query data for playerFleetsData/Roster/Equipment needs to move up.
-//
-//
-// Updated interface to include slots structure
-// interface FleetConfig {
-//     id?: number;
-//     name?: string;
-//     slots?: PlayerRosterEntry[];
-// }
 
 interface FleetOrganizerProps {
     apiUrl: string;

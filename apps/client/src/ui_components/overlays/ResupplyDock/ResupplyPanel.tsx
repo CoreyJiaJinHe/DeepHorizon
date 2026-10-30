@@ -11,6 +11,7 @@ import { ResourceMeterBar } from "../../shared_components/ResourceMeterBar";
 import { StarRating } from "../../shared_components/StarRatingComponent";
 import { usePlayerFleets } from "../../../hooks/usePlayerFleets";
 import { usePlayerFleetSlots } from "../../../hooks/usePlayerFleetSlots";
+import { ShipImageContainer } from "../../shared_components/ShipImageContainer";
 
 interface ResupplyDockProps {
     apiUrl: string;
@@ -25,7 +26,6 @@ const ShipResupplyCard: React.FC<{
     onSelect: () => void;
 }> = ({ shipData, isSelected, onSelect }) => {
     const isOccupied = shipData != null;
-    const [imageError, setImageError] = useState(false);
     // Check for whether current equals total (assume false if not provided)
     const isFullResupply = (isOccupied &&
         (shipData.currentAmmo ?? 0) >= (shipData.totalAmmo ?? 100) &&
@@ -55,73 +55,15 @@ const ShipResupplyCard: React.FC<{
             {isOccupied ? (
                 <>
                     {/* Ship Thumbnail Image Container */}
-                    <div
+                    <ShipImageContainer
+                        imageUrl={shipData?.imageUrl}
+                        alt={shipData?.name ?? 'Ship'}
                         style={{
                             width: '300px',
                             height: '100%',
-                            position: 'relative',
-                            borderRadius: '6px',
-                            overflow: 'hidden',
-                            backgroundColor: 'var(--bg-main, white)',
-                            border: '1px solid var(--modal-backdrop-bg, black)',
-                            boxSizing: 'border-box',
                             flexShrink: 0,
                         }}
-                    >
-                        {shipData?.imageUrl && !imageError ? (
-                            <>
-                                <img
-                                    key={shipData.imageUrl}
-                                    src={shipData.imageUrl}
-                                    alt={shipData.name ?? 'Ship'}
-                                    onError={() => setImageError(true)}
-                                    style={{
-                                        position: 'absolute',
-                                        top: 0,
-                                        left: 0,
-                                        width: '100%',
-                                        height: '100%',
-                                        objectFit: 'cover',
-                                        objectPosition: 'top center',
-                                    }}
-                                />
-                                {/* Bottom Gradient Overlay */}
-                                <div
-                                    style={{
-                                        position: 'absolute',
-                                        bottom: 0,
-                                        left: 0,
-                                        right: 0,
-                                        height: '35%',
-                                        background: 'linear-gradient(to top, var(--modal-dialog-text, rgba(15, 23, 42, 0.85)) 0%, transparent 100%)',
-                                        pointerEvents: 'none',
-                                    }}
-                                />
-                            </>
-                        ) : (
-                            /* Full-Bleed Fallback Placeholder (Replaces 'null') */
-                            <div
-                                style={{
-                                    position: 'absolute',
-                                    top: 0,
-                                    left: 0,
-                                    width: '100%',
-                                    height: '100%',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                                    backgroundImage: 'radial-gradient(var(--modal-dialog-text, rgba(255, 255, 255, 0.08)) 1px, transparent 1px)',
-                                    backgroundSize: '12px 12px',
-                                    color: 'var(--modal-dialog-text, #64748b)',
-                                }}
-                            >
-                                <span style={{ fontSize: '1rem', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    No Art
-                                </span>
-                            </div>
-                        )}
-                    </div>
+                    />
 
                     {/* Ship Info & Resource Layout */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flex: 1, height: '100%' }}>
@@ -535,8 +477,6 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
                         </div>
                     )}
                 </div>
-
-                {/* Right Column (~30%): Resupply Resource Consumption Preview (2x2 Grid) */}
                 {/* Right Column (~30%): Resupply Resource Consumption Preview (2x2 Grid) */}
                 <div style={{
                     flex: 1,
@@ -740,3 +680,5 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
         </div>
     );
 };
+
+

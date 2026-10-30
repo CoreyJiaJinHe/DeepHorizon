@@ -1,12 +1,8 @@
 
 import type { PlayerRosterEntry } from '@deephorizon/shared/index';
 import { useRef } from 'react';
-import { useDrop, useDrag, DndProvider } from 'react-dnd';
+import { useDrop, useDrag } from 'react-dnd';
 import { FleetOrganizerShipCard } from './FleetOrganizerShipCard';
-
-// export const ItemTypes = {
-//     FLEET_SHIP_SLOT: 'FLEET_SHIP_SLOT',
-// };
 
 interface DragItem {
     slotIndex: number;

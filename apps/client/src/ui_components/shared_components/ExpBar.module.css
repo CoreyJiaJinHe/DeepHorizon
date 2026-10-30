@@ -1,0 +1,45 @@
+
+/* ==========================================================================
+   EXP Progress Bar
+   ========================================================================== */
+
+.ExpBarContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+}
+
+.ExpBarLabelGroup {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.8rem;
+}
+
+.ExpBarTitle {
+    font-weight: bold;
+    color: var(--color-text);
+}
+
+.ExpBarValueText {
+    font-family: monospace;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
+.ExpBarTrack {
+    width: 100%;
+    background-color: var(--bg-resource);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+}
+
+.ExpBarFill {
+    height: 100%;
+    background-color: var(--accent-color);
+    border-radius: 2px;
+    transition: width 0.3s ease-in-out;
+}

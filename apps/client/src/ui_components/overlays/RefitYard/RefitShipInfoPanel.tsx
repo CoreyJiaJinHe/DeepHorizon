@@ -1,7 +1,7 @@
 import { calculateShipModernization, isAircraftEquipment, SHIP_STAT_MATRIX, type BaseStatKey, type PlayerRosterEntry, } from '@deephorizon/shared'
 import { useEffectiveShipStats } from '../../../hooks/useEffectiveShipStats.tsx';
 import { HealthBar } from '../../shared_components/HealthBarComponent.tsx';
-import { getStatIcon } from '../../shared_components/IconMatrix.ts';
+import { getStatIcon } from '../../shared_components/stat_icons/IconMatrix.ts';
 import { StarRating } from '../../shared_components/StarRatingComponent.tsx';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';

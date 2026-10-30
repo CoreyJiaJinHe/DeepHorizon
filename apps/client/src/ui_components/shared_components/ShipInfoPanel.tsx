@@ -9,7 +9,8 @@ import { ResourceMeterBar } from './ResourceMeterBar'
 import fuelIcon from '@assets/icons/fuel.png';
 import ammoIcon from '@assets/icons/ammo.png';
 import { EquipmentSlot } from './EquipmentSlot'
-import { ExpBar } from './ShipInfoPanelExtended'
+import { ShipImageContainer } from './ShipImageContainer'
+import { ExpBar } from './ExpBar'
 
 interface ShipInfoPanelProps {
     shipData: PlayerRosterEntry | null,
@@ -159,16 +160,12 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                 </div>
 
                 {/* Image Container */}
-                <div className={styles.ShipInfoPanelImageContainer}>
-                    {shipData.imageUrl && !imageError ? (
-                        <img
-                            src={shipData.imageUrl}
-                            alt="Ship"
-                            onError={() => setImageError(true)}
-                            className={styles.ShipInfoPanelArtworkImage}
-                        />
-                    ) : null}
-                </div>
+                <ShipImageContainer
+                    imageUrl={shipData?.imageUrl}
+                    alt={shipData?.name ?? 'Ship'}
+                    className={styles.ShipInfoPanelImageContainer}
+                    imageClassName={styles.ShipInfoPanelArtworkImage}
+                />
 
                 {/* Equipment Slots */}
                 <div className={styles.ShipInfoPanelEquipmentSlotsContainer}>

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import styles from './ShipAssemblyPanel.module.css';
 import { ResourceInputPanel, type ResourceInputState } from '../../shared_components/ResourceInputPanel';
-import { PlusIcon } from '../../shared_components/PlusIcon'
-import { PadlockIcon } from '../../shared_components/PadlockIcon'
+import { PlusIcon } from '../../shared_components/stat_icons/PlusIcon'
+import { PadlockIcon } from '../../shared_components/stat_icons/PadlockIcon'
 import { SlotTimer } from '../../shared_components/SlotTimer'
 import { type BaseApiPropsRareEarthsExtended } from './types'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';

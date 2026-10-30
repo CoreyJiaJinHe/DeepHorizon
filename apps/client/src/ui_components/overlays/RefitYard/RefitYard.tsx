@@ -15,6 +15,7 @@ import { usePlayerFleetSlots } from '../../../hooks/usePlayerFleetSlots.ts';
 import { ShipLimitBreakModal } from './ShipLimitBreakModal.tsx';
 import { ShipRosterTable } from '../../shared_components/ShipRosterTable.tsx';
 import { ModalBackdrop } from '../../shared_components/ModalBackdrop.tsx';
+import { ShipImageContainer } from '../../shared_components/ShipImageContainer.tsx';
 
 interface RefitYardProps {
     apiUrl: string;
@@ -516,30 +517,19 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
                                         }}
                                     >
                                         {isOccupied ? (
-                                            <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-                                                {shipData.imageUrl ? (
-                                                    <img
-                                                        src={shipData.imageUrl}
-                                                        alt={shipData.name ?? 'Ship'}
-                                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                                    />
-                                                ) : (
-                                                    /* Fallback styled with the radial grid pattern */
-                                                    <div style={{
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center',
-                                                        height: '100%',
-                                                        backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                                                        backgroundImage: 'radial-gradient(var(--modal-dialog-text, rgba(255, 255, 255, 0.08)) 1px, transparent 1px)',
-                                                        backgroundSize: '16px 16px',
-                                                        color: 'var(--color-text)',
-                                                        fontSize: '0.875rem',
-                                                    }}>
-                                                        {shipData.name ?? 'Occupied Ship'}
-                                                    </div>
-                                                )}
-                                            </div>
+                                            <ShipImageContainer
+                                                imageUrl={shipData.imageUrl}
+                                                alt={shipData.name ?? 'Ship'}
+                                                fallbackText={shipData.name ?? 'Occupied Ship'}
+                                                fallbackStyle={{
+                                                    backgroundSize: '16px 16px',
+                                                }}
+                                                fallbackTextStyle={{
+                                                    fontSize: '0.875rem',
+                                                    textTransform: 'none',
+                                                }}
+                                                style={{ width: '100%', height: '100%' }}
+                                            />
                                         ) : (
                                             <div style={{
                                                 color: 'var(--color-text)',
