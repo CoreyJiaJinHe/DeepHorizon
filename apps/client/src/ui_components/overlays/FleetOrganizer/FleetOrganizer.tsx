@@ -12,6 +12,8 @@ import { usePlayerFleets } from '../../../hooks/usePlayerFleets';
 import { usePlayerFleetSlots } from '../../../hooks/usePlayerFleetSlots';
 import { DndProvider } from 'react-dnd';
 import { DraggableFleetShipCard } from './DraggableFleetShipCard';
+import { usePlayerRosterMap } from '../../../hooks/usePlayerRosterMap';
+import { useNormalizedFleetSlots } from '../../../hooks/useNormalizedFleetSlots';
 
 //          OKAY. BIG THING. FUTURE THING.
 //          TANSTACKQUERY. It needs to be elevated to DeepHorizonFrame.tsx.
@@ -46,12 +48,12 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
 
     // Fetch Fleets and Player Roster Data via TanStack Query hook
     const {
-            data: fleetsData,
-            isPending: isFleetsLoading,
-            isFetching: isFleetsFetching,
-            error: fetchError,
-        } = usePlayerFleets({ apiUrl });
-        
+        data: fleetsData,
+        isPending: isFleetsLoading,
+        isFetching: isFleetsFetching,
+        error: fetchError,
+    } = usePlayerFleets({ apiUrl });
+
     // console.log(fleetsData)
     // Fetch Unlocked Fleet Slot Count via TanStack Query hook
     const { data: unlockedFleetCount = 1 } = usePlayerFleetSlots({ apiUrl });
@@ -326,129 +328,104 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
         setTargetSwapSlot(slotIndex);
     };
 
-    // 1. Create a lookup map of the player roster by playerShipId for fast O(1) resolution
-    const rosterMap = useMemo(() => {
-        const map = new Map<number, PlayerRosterEntry>();
-        playerRoster.forEach((ship) => {
-            if (ship?.playerShipId) {
-                map.set(ship.playerShipId, ship);
-            }
-        });
-        return map;
-    }, [playerRoster]);
-
-    // Safely retrieve slots from the first fleet or fall back to an empty array
-    // Retrieve active fleet slots and fill array up to 6 positions with nulls if sparse or missing
-    // 2. Safely retrieve raw slot identifiers/entries from activeFleet
-    const rawSlots = activeFleet?.slots || [];
-    // 3. Normalize slots to length 6, resolving each slot's ID against the authoritative playerRoster
-    const normalizedSlots: (PlayerRosterEntry | null)[] = Array.from(
-        { length: SLOT_COUNT },
-        (_, i) => {
-            const slotEntry = rawSlots[i];
-            if (!slotEntry) return null;
-
-            // Extract the ship ID whether the slot holds a full object or just an object reference containing an ID
-            const shipId = typeof slotEntry === 'object' && 'playerShipId' in slotEntry
-                ? slotEntry.playerShipId
-                : (typeof slotEntry === 'number' ? slotEntry : null);
-
-            if (shipId === null) return null;
-
-            // Return the live ship from the roster map, falling back to the slotEntry itself if not found in roster
-            return rosterMap.get(shipId) || (slotEntry as PlayerRosterEntry);
-        }
-    );
+    const rosterMap = usePlayerRosterMap(playerRoster);
+    const normalizedSlots = useNormalizedFleetSlots(activeFleet, rosterMap);
 
     // 1. Check how many non-null ships are in Fleet 1 (index 0)
     const fleet1Slots = fleets[0]?.slots?.filter((slot): slot is PlayerRosterEntry => slot !== null) || [];
     const isFleet1SingleShip = fleet1Slots.length === 1;
 
-    // 2. Identify the ship currently occupying the target swap slot (if any)
-    const targetSlotOccupant =
-        targetSwapSlot !== null && activeFleet?.slots ? activeFleet.slots[targetSwapSlot] : null;
+    const disabledShipIds = useMemo(() => {
+        // 2. Identify the ship currently occupying the target swap slot (if any)
+        const targetSlotOccupant =
+            targetSwapSlot !== null && activeFleet?.slots ? activeFleet.slots[targetSwapSlot] : null;
 
-    // 3. Track active fleet ship IDs and originalShipCodes (excluding targetSwapSlot)
-    const activeFleetShipIds = new Set<number>();
-    const activeFleetOriginalCodes = new Set<string>();
+        // 3. Track active fleet ship IDs and originalShipCodes (excluding targetSwapSlot)
+        const activeFleetShipIds = new Set<number>();
+        const activeFleetOriginalCodes = new Set<string>();
 
-    activeFleet?.slots?.forEach((slot, index) => {
-        if (!slot) return;
-
-        // Track ALL ships currently in this active fleet
-        activeFleetShipIds.add(slot.playerShipId);
-
-        // Skip the target slot occupant when building duplicate codes
-        if (targetSwapSlot !== null && index === targetSwapSlot) return;
-
-        if (slot.originalShipCode) {
-            activeFleetOriginalCodes.add(slot.originalShipCode);
-        }
-    });
-
-    // 4. Build the disabled IDs array
-    const disabledShipIds: number[] = [];
-
-    // Rule A: Fleet 1 sole ship protection
-    if (isFleet1SingleShip) {
-        disabledShipIds.push(fleet1Slots[0].playerShipId);
-    }
-
-    // Rule B: Disable target slot occupant itself from being re-selected in its own slot
-    if (targetSlotOccupant?.playerShipId) {
-        disabledShipIds.push(targetSlotOccupant.playerShipId);
-    }
-
-    // Helper to check if a ship violates the two-way swap rules
-    const causesDuplicate = (candidateShip: { playerShipId: number; originalShipCode?: string }, candidateFleet?: any, candidateSlotIndex?: number) => {
-        const candidateCode = candidateShip.originalShipCode;
-        const isAlreadyInActiveFleet = activeFleetShipIds.has(candidateShip.playerShipId);
-
-        // Check 1: Active Fleet duplicate check (skip if already inside active fleet)
-        if (!isAlreadyInActiveFleet && candidateCode && activeFleetOriginalCodes.has(candidateCode)) {
-            return true; // Would cause duplicate in active fleet
-        }
-
-        // Check 2: Remote Fleet duplicate check (only applies if swapping from another fleet and we have an evicted occupant)
-        if (candidateFleet && targetSlotOccupant && candidateCode) {
-            const evictedCode = targetSlotOccupant.originalShipCode;
-            if (evictedCode) {
-                // Check if remote fleet has the evicted code *outside* of the candidate's slot
-                const hasRemoteDuplicate = candidateFleet.slots.some((slot: any, idx: number) => {
-                    if (!slot) return false;
-                    if (idx === candidateSlotIndex) return false; // Skip the slot being vacated
-                    return slot.originalShipCode === evictedCode;
-                });
-
-                // If remote fleet would get a duplicate, it's only allowed if the candidate ship itself was holding that exact code
-                if (hasRemoteDuplicate && candidateCode !== evictedCode) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    };
-    // Rule C: Disable BENCH / UNASSIGNED ships that share a code with active fleet members
-    playerRoster.forEach((ship) => {
-        if (causesDuplicate(ship)) {
-            disabledShipIds.push(ship.playerShipId);
-        }
-    });
-
-    // Rule D: Disable SHIPS IN OTHER FLEETS that violate duplication rules in either direction
-    fleets.forEach((fleet) => {
-        if (fleet.id === activeFleet.id) return;
-
-        fleet?.slots?.forEach((slot, slotIndex) => {
+        activeFleet?.slots?.forEach((slot, index) => {
             if (!slot) return;
-            const shipData = { playerShipId: Number(slot.playerShipId), originalShipCode: slot.originalShipCode };
 
-            if (causesDuplicate(shipData, fleet, slotIndex)) {
-                disabledShipIds.push(shipData.playerShipId);
+            // Track ALL ships currently in this active fleet
+            activeFleetShipIds.add(slot.playerShipId);
+
+            // Skip the target slot occupant when building duplicate codes
+            if (targetSwapSlot !== null && index === targetSwapSlot) return;
+
+            if (slot.originalShipCode) {
+                activeFleetOriginalCodes.add(slot.originalShipCode);
             }
         });
-    });
+
+        // 4. Build the disabled IDs array
+        const disabledIds: number[] = [];
+
+        // Rule A: Fleet 1 sole ship protection
+        if (isFleet1SingleShip) {
+            disabledIds.push(fleet1Slots[0].playerShipId);
+        }
+
+        // Rule B: Disable target slot occupant itself from being re-selected in its own slot
+        if (targetSlotOccupant?.playerShipId) {
+            disabledIds.push(targetSlotOccupant.playerShipId);
+        }
+
+        // Helper to check if a ship violates the two-way swap rules
+        const causesDuplicate = (candidateShip: { playerShipId: number; originalShipCode?: string }, candidateFleet?: any, candidateSlotIndex?: number) => {
+            const candidateCode = candidateShip.originalShipCode;
+            const isAlreadyInActiveFleet = activeFleetShipIds.has(candidateShip.playerShipId);
+
+            // Check 1: Active Fleet duplicate check (skip if already inside active fleet)
+            if (!isAlreadyInActiveFleet && candidateCode && activeFleetOriginalCodes.has(candidateCode)) {
+                return true; // Would cause duplicate in active fleet
+            }
+
+            // Check 2: Remote Fleet duplicate check (only applies if swapping from another fleet and we have an evicted occupant)
+            if (candidateFleet && targetSlotOccupant && candidateCode) {
+                const evictedCode = targetSlotOccupant.originalShipCode;
+                if (evictedCode) {
+                    // Check if remote fleet has the evicted code *outside* of the candidate's slot
+                    const hasRemoteDuplicate = candidateFleet.slots.some((slot: any, idx: number) => {
+                        if (!slot) return false;
+                        if (idx === candidateSlotIndex) return false; // Skip the slot being vacated
+                        return slot.originalShipCode === evictedCode;
+                    });
+
+                    // If remote fleet would get a duplicate, it's only allowed if the candidate ship itself was holding that exact code
+                    if (hasRemoteDuplicate && candidateCode !== evictedCode) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        };
+
+        // Rule C: Disable BENCH / UNASSIGNED ships that share a code with active fleet members
+        playerRoster.forEach((ship) => {
+            if (causesDuplicate(ship)) {
+                disabledIds.push(ship.playerShipId);
+            }
+        });
+
+        // Rule D: Disable SHIPS IN OTHER FLEETS that violate duplication rules in either direction
+        fleets.forEach((fleet) => {
+            if (fleet.id === activeFleet?.id) return;
+
+            fleet?.slots?.forEach((slot, slotIndex) => {
+                if (!slot) return;
+                const shipData = { playerShipId: Number(slot.playerShipId), originalShipCode: slot.originalShipCode };
+
+                if (causesDuplicate(shipData, fleet, slotIndex)) {
+                    disabledIds.push(shipData.playerShipId);
+                }
+            });
+        });
+
+        return disabledIds;
+    }, [activeFleet, fleets, playerRoster, targetSwapSlot]);
+
     const handleBackdropClose = () => {
         if (isShipInfoPanelExtendedOpen) {
             handleCloseShipInfoPanelExtended();
@@ -470,11 +447,11 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
         <>
             <DndProvider backend={HTML5Backend}>
                 <div className={styles.FleetOrganizerContainer}
-                style={{
-                    opacity: isActionPending ? 0.7 : 1,
-                    pointerEvents: isActionPending ? 'none' : 'auto',
-                    minHeight: 0, // Prevents flex container from overflowing parent
-                }}
+                    style={{
+                        opacity: isActionPending ? 0.7 : 1,
+                        pointerEvents: isActionPending ? 'none' : 'auto',
+                        minHeight: 0, // Prevents flex container from overflowing parent
+                    }}
                 >
                     <h2
                         style={{
@@ -655,8 +632,8 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
                         }}
                     >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                        <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Select Ship to Insert</h3>
-                    </div>
+                            <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Select Ship to Insert</h3>
+                        </div>
                         <ShipRosterTable
                             roster={playerRoster}
                             enableSelection={false}

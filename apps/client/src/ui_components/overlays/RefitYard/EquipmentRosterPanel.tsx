@@ -3,7 +3,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { renderStats } from "../AssemblyGantry/EquipmentTooltip";
 import { filterAndSortEquipmentRoster } from "../../../hooks/useEquipmentRoster";
 import { usePagination } from "../../../hooks/useTablePagination";
-import { PadlockIcon, PadlockUnlockedIcon } from "../../shared_components/PadlockIcon";
+import { PadlockIcon, PadlockUnlockedIcon } from "../../shared_components/stat_icons/PadlockIcon";
 import { type FilterTag, EquipmentFilterSelect } from "../EquipmentFilterSelect";
 import { ModalBackdrop } from "../../shared_components/ModalBackdrop";
 

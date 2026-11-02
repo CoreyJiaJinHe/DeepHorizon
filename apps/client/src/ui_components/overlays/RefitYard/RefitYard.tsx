@@ -16,6 +16,8 @@ import { ShipLimitBreakModal } from './ShipLimitBreakModal.tsx';
 import { ShipRosterTable } from '../../shared_components/ShipRosterTable.tsx';
 import { ModalBackdrop } from '../../shared_components/ModalBackdrop.tsx';
 import { ShipImageContainer } from '../../shared_components/ShipImageContainer.tsx';
+import { usePlayerRosterMap } from '../../../hooks/usePlayerRosterMap.ts';
+import { useNormalizedFleetSlots } from '../../../hooks/useNormalizedFleetSlots.ts';
 
 interface RefitYardProps {
     apiUrl: string;
@@ -108,38 +110,11 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
             )
             .map((ship) => ship.playerShipId);
     }, [playerRoster, activeOverlayShip]);
-    // 1. Create a lookup map of the player roster by playerShipId for fast O(1) resolution
-    const rosterMap = useMemo(() => {
-        const map = new Map<number, PlayerRosterEntry>();
-        playerRoster.forEach((ship) => {
-            if (ship?.playerShipId) {
-                map.set(ship.playerShipId, ship);
-            }
-        });
-        return map;
-    }, [playerRoster]);
+    
+    
+    const rosterMap = usePlayerRosterMap(playerRoster);
+    const normalizedSlots = useNormalizedFleetSlots(activeFleet, rosterMap);
 
-    // 3. Normalize slots to length 6, resolving each slot's ID against the authoritative playerRoster
-    const normalizedSlots: (PlayerRosterEntry | null)[] = useMemo(() => {
-        const rawSlots = activeFleet?.slots || [];
-        return Array.from(
-            { length: SLOT_COUNT },
-            (_, i) => {
-                const slotEntry = rawSlots[i];
-                if (!slotEntry) return null;
-
-                // Extract the ship ID whether the slot holds a full object or just an object reference containing an ID
-                const shipId = typeof slotEntry === 'object' && 'playerShipId' in slotEntry
-                    ? slotEntry.playerShipId
-                    : (typeof slotEntry === 'number' ? slotEntry : null);
-
-                if (shipId === null) return null;
-
-                // Return the live ship from the roster map, falling back to the slotEntry itself if not found in roster
-                return rosterMap.get(shipId) || (slotEntry as PlayerRosterEntry);
-            }
-        );
-    }, [activeFleet, rosterMap]);
     // Fetch Unlocked Fleet Slot Count via TanStack Query hook
     const { data: unlockedFleetCount = 1 } = usePlayerFleetSlots({ apiUrl });
 

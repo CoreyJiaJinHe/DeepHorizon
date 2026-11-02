@@ -12,6 +12,8 @@ import { StarRating } from "../../shared_components/StarRatingComponent";
 import { usePlayerFleets } from "../../../hooks/usePlayerFleets";
 import { usePlayerFleetSlots } from "../../../hooks/usePlayerFleetSlots";
 import { ShipImageContainer } from "../../shared_components/ShipImageContainer";
+import { usePlayerRosterMap } from "../../../hooks/usePlayerRosterMap";
+import { useNormalizedFleetSlots } from "../../../hooks/useNormalizedFleetSlots";
 
 interface ResupplyDockProps {
     apiUrl: string;
@@ -45,7 +47,11 @@ const ShipResupplyCard: React.FC<{
                 boxSizing: 'border-box',
                 cursor: isOccupied && !isFullResupply ? 'pointer' : 'default',
                 opacity: isFullResupply ? 0.6 : 1,
-                border: isSelected ? '2px solid #3b82f6' : '1px solid var(--border-color, #cbd5e1)',
+                border: isSelected 
+                    ? '2px solid #3b82f6' 
+                    : isOccupied 
+                        ? '1px solid var(--border-color, #cbd5e1)' 
+                        : '1px dashed var(--border-color, #cbd5e1)',
                 backgroundColor: 'var(--bg-surface, #ffffff)',
                 padding: '8px',
                 gap: '12px',
@@ -109,7 +115,6 @@ const ShipResupplyCard: React.FC<{
                     color: 'var(--color-text-muted)',
                     fontSize: '1rem',
                     fontStyle: 'italic',
-                    border: '1px dashed var(--border-color)',
                     width: '100%',
                     height: '100%',
                     display: 'flex',
@@ -149,34 +154,10 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
     const fleets = fleetsData?.fleets || [];
     const playerRoster = fleetsData?.roster || [];
     const activeFleet = fleets[currentFleetIndex];
-
-    const rosterMap = useMemo(() => {
-        const map = new Map<number, PlayerRosterEntry>();
-        playerRoster.forEach((ship) => {
-            if (ship?.playerShipId) {
-                map.set(ship.playerShipId, ship);
-            }
-        });
-        return map;
-    }, [playerRoster]);
-
-    const normalizedSlots: (PlayerRosterEntry | null)[] = useMemo(() => {
-        const rawSlots = activeFleet?.slots || [];
-        return Array.from(
-            { length: SLOT_COUNT },
-            (_, i) => {
-                const slotEntry = rawSlots[i];
-                if (!slotEntry) return null;
-
-                const shipId = typeof slotEntry === 'object' && 'playerShipId' in slotEntry
-                    ? slotEntry.playerShipId
-                    : (typeof slotEntry === 'number' ? slotEntry : null);
-
-                if (shipId === null) return null;
-                return rosterMap.get(shipId) || (slotEntry as PlayerRosterEntry);
-            }
-        );
-    }, [activeFleet, rosterMap]);
+    
+    const rosterMap = usePlayerRosterMap(playerRoster);
+    const normalizedSlots = useNormalizedFleetSlots(activeFleet, rosterMap);
+    
     // Fetch Unlocked Fleet Slot Count via TanStack Query hook
     const { data: unlockedFleetCount = 1 } = usePlayerFleetSlots({ apiUrl });
 
@@ -528,51 +509,36 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
                             gap: '12px',
                             flex: 1,
                         }}>
-                            {/* Fuel Shelf */}
-                            <div style={{ backgroundColor: 'var(--input-bg)', padding: '12px', borderRadius: '8px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative', overflow: 'hidden' }}>
-                                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                    <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Fuel</span>
-                                    <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--color-text)' }}>{resourcePreview.fuel.toLocaleString()}</span>
-                                </div>
-                                <div style={{ height: '24px', position: 'relative', display: 'flex', alignItems: 'flex-end', overflow: 'hidden' }}>
-                                    {/* Stacking resource icons will render here when preview value > 0 */}
-                                </div>
-                            </div>
-
-                            {/* Ammo Shelf */}
-                            <div style={{ backgroundColor: 'var(--input-bg)', padding: '12px', borderRadius: '8px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative', overflow: 'hidden' }}>
-                                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                    <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Ammo</span>
-                                    <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--color-text)' }}>{resourcePreview.ammo.toLocaleString()}</span>
-                                </div>
-                                <div style={{ height: '24px', position: 'relative', display: 'flex', alignItems: 'flex-end', overflow: 'hidden' }}>
-                                    {/* Stacking resource icons will render here when preview value > 0 */}
-                                </div>
-                            </div>
-
-                            {/* Bauxite Shelf */}
-                            <div style={{ backgroundColor: 'var(--input-bg)', padding: '12px', borderRadius: '8px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative', overflow: 'hidden' }}>
-                                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                    <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Bauxite</span>
-                                    <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--color-text)' }}>{resourcePreview.bauxite.toLocaleString()}</span>
-                                </div>
-                                <div style={{ height: '24px', position: 'relative', display: 'flex', alignItems: 'flex-end', overflow: 'hidden' }}>
-                                    {/* Stacking resource icons will render here when preview value > 0 */}
-                                </div>
-                            </div>
-
-                            {/* Rare Earths Shelf */}
-                            {isRareEarthsUnlocked && (
-                                <div style={{ backgroundColor: 'var(--input-bg)', padding: '12px', borderRadius: '8px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative', overflow: 'hidden' }}>
+                            {[
+                                { label: 'Fuel', value: resourcePreview.fuel },
+                                { label: 'Ammo', value: resourcePreview.ammo },
+                                { label: 'Bauxite', value: resourcePreview.bauxite },
+                                ...(isRareEarthsUnlocked ? [{ label: 'Rare Earths', value: resourcePreview.rareEarths }] : []),
+                            ].map(({ label, value }) => (
+                                <div 
+                                    key={label}
+                                    style={{ 
+                                        backgroundColor: 'var(--input-bg)', 
+                                        padding: '12px', 
+                                        borderRadius: '8px', 
+                                        display: 'flex', 
+                                        flexDirection: 'column', 
+                                        justifyContent: 'space-between', 
+                                        position: 'relative', 
+                                        overflow: 'hidden' 
+                                    }}
+                                >
                                     <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                        <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Rare Earths</span>
-                                        <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--color-text)' }}>{resourcePreview.rareEarths.toLocaleString()}</span>
+                                        <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{label}</span>
+                                        <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--color-text)' }}>
+                                            {value.toLocaleString()}
+                                        </span>
                                     </div>
                                     <div style={{ height: '24px', position: 'relative', display: 'flex', alignItems: 'flex-end', overflow: 'hidden' }}>
                                         {/* Stacking resource icons will render here when preview value > 0 */}
                                     </div>
                                 </div>
-                            )}
+                            ))}
                         </div>
                     </div>
                     {/* Replenish Airplanes Button */}
