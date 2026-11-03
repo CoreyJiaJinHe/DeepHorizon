@@ -79,8 +79,16 @@ export class ShipResupplyService {
             if (selectedRosterShips.length !== targetPlayerShipIds.length) {
                 throw new Error("One or more target ships were not found or do not belong to the user.");
             }
+            
+            const typesToResupply = Array.isArray(resupplyType) ? resupplyType : [resupplyType];
 
-            const resupplyCosts = await this.getResupplyCosts(userId, selectedRosterShips, tx)
+            const rawResupplyCosts = await this.getResupplyCosts(userId, selectedRosterShips, tx)
+            const resupplyCosts = {
+                fuel: typesToResupply.includes("fuel") ? rawResupplyCosts.fuel : 0,
+                ammo: typesToResupply.includes("ammo") ? rawResupplyCosts.ammo : 0,
+                bauxite: typesToResupply.includes("aircraft") ? rawResupplyCosts.bauxite : 0,
+                rareEarths: typesToResupply.includes("aircraft") ? rawResupplyCosts.rareEarths : 0,
+            };
 
             const { hasEnough, missing } = await this.playerResourceService.hasEnoughResources(resupplyCosts, userId, tx);
             if (!hasEnough) {
@@ -95,7 +103,6 @@ export class ShipResupplyService {
             if (!payCosts) {
                 throw new Error("Something went wrong. Costs could not be paid.")
             }
-            const typesToResupply = Array.isArray(resupplyType) ? resupplyType : [resupplyType];
 
             for (const ship of selectedRosterShips) {
                 const updateData: Record<string, any> = {};

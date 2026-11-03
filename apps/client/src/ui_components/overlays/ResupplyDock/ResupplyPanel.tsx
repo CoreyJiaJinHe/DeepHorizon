@@ -1,8 +1,7 @@
-import { calculateAirplaneResupplyCosts, type FleetConfig, type PlayerRoster, type PlayerRosterEntry, type ResupplyTypes } from "@deephorizon/shared";
-import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
+import { calculateAirplaneResupplyCosts, SHIP_TYPE_MAP, type PlayerRoster, type PlayerRosterEntry, type ResupplyTypes } from "@deephorizon/shared";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useGameInventoryData } from "../../../context/InventoryDataContext";
-import { fetchPlayerEquipmentRoster } from "../../../hooks/useEquipmentRoster";
 import { HorizontalFleetSelectorWheel } from "../../shared_components/HorizontalFleetSelectorWheel";
 
 import AmmoIcon from '@assets/icons/ammo.png';
@@ -161,6 +160,37 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
     // Fetch Unlocked Fleet Slot Count via TanStack Query hook
     const { data: unlockedFleetCount = 1 } = usePlayerFleetSlots({ apiUrl });
 
+    // --- Alternate Roster Derived Data ---
+    // 1. Gather all ship IDs currently assigned across ALL fleets to exclude them
+    const assignedShipIds = useMemo(() => {
+        const ids = new Set<number>();
+        fleets.forEach((fleet) => {
+            fleet?.slots?.forEach((slot) => {
+                if (slot?.playerShipId) {
+                    ids.add(Number(slot.playerShipId));
+                }
+            });
+        });
+        return ids;
+    }, [fleets]);
+
+    // 2. Filter roster for alternate view (unassigned ships only)
+    const alternateRoster = useMemo(() => {
+        if (!Array.isArray(playerRoster)) return [];
+        return playerRoster.filter((ship) => !assignedShipIds.has(ship.playerShipId));
+    }, [playerRoster, assignedShipIds]);
+
+    // 3. Automatically calculate disabled IDs for ships that are already fully supplied (fuel and ammo full)
+    const disabledRosterShipIds = useMemo(() => {
+        return alternateRoster
+            .filter((ship) => {
+                const isFuelFull = (ship.currentFuel ?? 0) >= (ship.totalFuel ?? 100);
+                const isAmmoFull = (ship.currentAmmo ?? 0) >= (ship.totalAmmo ?? 100);
+                return isFuelFull && isAmmoFull;
+            })
+            .map((ship) => ship.playerShipId);
+    }, [alternateRoster]);
+
     // Toggle Selection for individual ship cards
     const handleToggleSelectShip = (ship: PlayerRosterEntry) => {
         if (!ship.playerShipId) return;
@@ -173,22 +203,18 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
 
     // Select All eligible ships (whose ammo/fuel are not full)
     const handleSelectAllToggle = () => {
-        const eligibleShipIds = normalizedSlots
+        const targetSlots = showAlternateRosterView ? alternateRoster : normalizedSlots;
+        const eligibleShipIds = targetSlots
             .filter((ship): ship is PlayerRosterEntry => {
                 if (!ship) return false;
-                const isFull = (ship.currentAmmo ?? 0) >= (ship.totalAmmo ?? 100) &&
-                    (ship.currentFuel ?? 0) >= (ship.totalFuel ?? 100);
-                return !isFull;
+                return (ship.currentAmmo ?? 0) < (ship.totalAmmo ?? 100) ||
+                    (ship.currentFuel ?? 0) < (ship.totalFuel ?? 100);
             })
             .map((ship) => ship.playerShipId!)
             .filter((id): id is number => id !== undefined);
 
         const allSelected = eligibleShipIds.every((id) => selectedShipIds.includes(id));
-        if (allSelected) {
-            setSelectedShipIds([]);
-        } else {
-            setSelectedShipIds(eligibleShipIds);
-        }
+        setSelectedShipIds(allSelected ? [] : eligibleShipIds);
     };
 
     const handleSelectFleet = (fleetNum: number) => {
@@ -196,6 +222,7 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
 
         // If fleetNum exceeds unlocked fleets, trigger alternate list view stub UI
         if (fleetNum > unlockedFleetCount) {
+            setSelectedShipIds([]);
             setShowAlternateRosterView(true);
             return;
         }
@@ -354,7 +381,22 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
                 boxSizing: 'border-box',
             }}>
                 {/* Left Column (~70%): Fleet Selector Wheel, Select All button & 6 Ship Cards or Alternate Stub View */}
-                <div style={{
+                <div 
+                onWheel={(e) => {
+                    if (e.deltaY === 0) return;
+
+                    const currentSelectedFleetNum = showAlternateRosterView ? unlockedFleetCount + 1 : currentFleetIndex + 1;
+                    const maxFleetNum = unlockedFleetCount + 1;
+
+                    const direction = e.deltaY > 0 ? 1 : -1;
+                    const nextFleetNum = currentSelectedFleetNum + direction;
+
+                    if (nextFleetNum >= 1 && nextFleetNum <= maxFleetNum) {
+                        e.preventDefault();
+                        handleSelectFleet(nextFleetNum);
+                    }
+                }}
+                style={{
                     display: 'flex',
                     flexDirection: 'column',
                     width: '70%',
@@ -390,50 +432,24 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
                     </div>
 
                     {showAlternateRosterView ? (
-                        /* Alternate List View Stub UI (Resembles shipRosterTable placeholder) */
+                        //* Embedded Alternate Roster Table for unassigned ships */
                         <div style={{
                             display: 'flex',
                             flexDirection: 'column',
                             flex: 1,
                             backgroundColor: 'var(--bg-surface, #ffffff)',
                             borderRadius: '8px',
-                            border: '1px dashed var(--border-color, #cbd5e1)',
-                            padding: '16px',
-                            gap: '12px',
+                            border: '1px solid var(--border-color, #cbd5e1)',
+                            overflow: 'hidden',
                             boxSizing: 'border-box',
                         }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <span style={{ fontWeight: 'bold', fontSize: '0.95rem', color: 'var(--color-text)' }}>
-                                    All Ships Roster View Stub
-                                </span>
-                                <button
-                                    onClick={() => setShowAlternateRosterView(false)}
-                                    style={{
-                                        padding: '4px 10px',
-                                        fontSize: '0.75rem',
-                                        borderRadius: '4px',
-                                        border: '1px solid var(--border-color)',
-                                        backgroundColor: 'var(--input-bg)',
-                                        cursor: 'pointer',
-                                    }}
-                                >
-                                    Back to Active Fleets
-                                </button>
-                            </div>
-                            <div style={{
-                                flex: 1,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: 'var(--color-text-muted)',
-                                fontStyle: 'italic',
-                                fontSize: '0.85rem',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '6px',
-                                backgroundColor: 'var(--input-bg, #f8fafc)',
-                            }}>
-                                [Placeholder Stub: shipRosterTable-like layout]
-                            </div>
+                            <ResupplyReserveRosterTable
+                                roster={alternateRoster}
+                                onShipClick={handleToggleSelectShip}
+                                selectedShipIds={selectedShipIds}
+                                disabledShipIds={disabledRosterShipIds}
+                                ignoreLock={true}
+                            />
                         </div>
                     ) : (
                         /* Vertical slots container for the 6 ship cards */
@@ -648,3 +664,241 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
 };
 
 
+
+import {  useRef, } from 'react';
+import React from 'react'
+import { usePagination } from "../../../hooks/useTablePagination.ts";
+
+// Shared row style to keep the containers identical
+const ROW_STYLE: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    height: '100%', // Stretches the card to fill the flex wrapper
+    gap: '12px',
+    padding: '0 10px', // Horizontal padding; vertical space is filled naturally
+    boxSizing: 'border-box',
+    width: '100%',
+    overflow: 'hidden',
+};
+
+// Column width specifications
+const COL_WIDTHS = {
+    select: {minWidth: '0px', flexShrink: 0 },
+    type: { width: '50px', minWidth: '50px', flexShrink: 0 },
+    name: { width: '180px', minWidth: '180px', flexShrink: 0 },
+    lvl: { width: '40px', minWidth: '40px', flexShrink: 0 },
+    ammo: { width: '120px', minWidth: '40px', flexShrink: 0 },
+    fuel: { width: '120px', minWidth: '40px', flexShrink: 0 },
+};
+
+interface ResupplyReserveRosterTableProps {
+    roster: PlayerRoster;
+    onShipClick: (ship: PlayerRosterEntry) => void;
+    enableSelection?: boolean;
+    selectedShipIds?: number[];
+    ignoreLock?: boolean;
+    disabledShipIds?: number[];
+}
+
+export const ResupplyReserveRosterTable: React.FC<ResupplyReserveRosterTableProps> = ({
+    roster,
+    onShipClick,
+    selectedShipIds = [],
+    ignoreLock = false,
+    disabledShipIds = [],
+}) => {
+    // Sorted strictly by level, highest to lowest
+    const sortedRoster = useMemo(() => {
+        if (!Array.isArray(roster)) return [];
+        return [...roster].sort((a, b) => (b.level ?? 0) - (a.level ?? 0));
+    }, [roster]);
+
+    const { currentPage, totalPages, paddedItems: paddedRoster, handleWheelPagination } = usePagination({
+        items: sortedRoster,
+    });
+
+    const tableContainerRef = useRef<HTMLDivElement>(null);
+
+    return (
+        <div
+            ref={tableContainerRef}
+            className="reserve-roster-container"
+            onWheel={(e) => {
+                // If on page 0 and trying to scroll UP, let it bubble up to parent 
+                // to switch back to the previous fleet/view.
+                if (currentPage === 0 && e.deltaY < 0) {
+                    return;
+                }
+                // Otherwise, let usePagination handle turning the page and stop propagation.
+                handleWheelPagination(e);
+                // Kill propagation so that scroll from page 1 to page 0 does not jump to parent scroll
+                e.stopPropagation();
+            }}
+            style={{
+                display: 'flex',
+                flexDirection: 'column',
+                height: '100%',
+                boxSizing: 'border-box',
+            }}
+        >
+            {/* CSS Rules for Scrollbar Hiding */}
+            <style>{`
+                .reserve-roster-container div::-webkit-scrollbar {
+                    display: none;
+                }
+            `}</style>
+
+
+            {/* Table Section */}
+            {sortedRoster.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '30px', color: 'var(--color-text-muted, #888)' }}>
+                    No ships found in roster.
+                </div>
+            ) : (
+                <div 
+                    style={{ display: 'flex', height: '100%', flexDirection: 'column', overflow: 'auto' }}
+                >
+                    {paddedRoster.slice(0, 10).map((ship, idx) =>
+                        ship ? (
+                            <div key={ship.playerShipId} style={{ flex: 1, display: 'flex', }}>
+                                <ReserveShipCardRow
+                                    shipData={ship}
+                                    isSelected={selectedShipIds.includes(ship.playerShipId)}
+                                    isDisabled={disabledShipIds?.includes(ship.playerShipId)}
+                                    ignoreLock={ignoreLock}
+                                    onClick={onShipClick}
+                                />
+                            </div>
+                        ) : (
+                            <div key={`empty-${idx}`} style={{ flex: 1, display: 'flex', alignItems: 'center' }} />
+                        )
+                    )}
+                </div>
+            )}
+
+            {/* Pagination Footer */}
+            <div style={{ fontSize: '1rem', marginTop: 'auto', paddingTop: '8px', color: 'var(--color-text-muted, #666)' }}>
+                Page {sortedRoster.length === 0 ? 0 : currentPage + 1} of {totalPages} (Scroll to page)
+            </div>
+        </div>
+    );
+};
+
+interface ReserveShipCardRowProps {
+    shipData: PlayerRosterEntry;
+    onClick: (shipData: PlayerRosterEntry) => void;
+    // Selection mode flags
+    isSelected?: boolean;
+    // Optional override if locks shouldn't block modal clicks
+    ignoreLock?: boolean;
+    //Optional override to prevent ships from being removed from Fleet 1 if it is the last ship in the fleet
+    isDisabled?: boolean;
+}
+
+
+export const ReserveShipCardRow: React.FC<ReserveShipCardRowProps> = ({
+    shipData,
+    onClick,
+    isSelected = false,
+    isDisabled = false,
+}) => {
+    const handleClick = () => {
+        if (!isDisabled) {
+            onClick(shipData);
+        }
+    };
+
+    return (
+        <div
+            role="button"
+            tabIndex={isDisabled ? -1 : 0}
+            className={`reserve-ship-card-row ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}`}
+            onClick={handleClick}
+            onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !isDisabled) {
+                    e.preventDefault();
+                    onClick(shipData);
+                }
+            }}
+            style={{
+                ...ROW_STYLE,
+                border: '1px solid var(--border-color, #ccc)',
+                // borderRadius: '4px',
+                cursor: isDisabled ? 'not-allowed' : 'pointer',
+                backgroundColor: isSelected ? 'var(--bg-resource, #e6f7ff)' : 'var(--bg-overlay, #fff)',
+                color: 'var(--color-text, #0f172a)',
+                userSelect: 'none',
+            }}
+        >
+            {/* Larger select checkbox */}
+            <div style={{ ...COL_WIDTHS.select, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <input
+                    type="checkbox"
+                    checked={isSelected}
+                    disabled={isDisabled}
+                    readOnly
+                    style={{
+                        width: '20px',
+                        height: '20px',
+                        cursor: isDisabled ? 'not-allowed' : 'pointer',
+                        opacity: isDisabled ? 0.5 : 1,
+                    }}
+                />
+            </div>
+
+            {/* Type */}
+            <div className="badge" style={{ ...COL_WIDTHS.type, textAlign: 'center', fontSize: '0.9em', color: 'var(--color-text-muted, inherit)' }}>
+                {SHIP_TYPE_MAP[shipData.shipType] || shipData.shipType || '??'}
+            </div>
+
+            {/* Name */}
+            <h4 style={{
+                ...COL_WIDTHS.name,
+                margin: 0,
+                fontSize: '1em',
+                fontWeight: 'bold',
+                textAlign: 'left',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                color: 'var(--color-text, inherit)',
+            }}>
+                {shipData.name}
+            </h4>
+            <div style={{...COL_WIDTHS.lvl}}>
+                Lvl {shipData.level} 
+            </div>
+            {/* Stats Icons: Grouped into their own row/container on the right side */}
+            <div style={{
+                marginLeft: 'auto',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                paddingRight: '12px',
+            }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <img 
+                        src={FuelIcon} 
+                        alt="Fuel" 
+                        style={{ 
+                            height: '1.2em',
+                            width: 'auto', 
+                            objectFit: 'contain' 
+                        }} 
+                    />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}> 
+                    <img 
+                        src={AmmoIcon} 
+                        alt="Ammo" 
+                        style={{ 
+                            height: '1.2em',
+                            width: 'auto', 
+                            objectFit: 'contain' 
+                        }} 
+                    />
+                </div>
+            </div>
+        </div>
+    );
+};
