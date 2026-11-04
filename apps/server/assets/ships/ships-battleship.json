@@ -28,7 +28,7 @@
         "capASW": 0,
         "capLOS": 60,
         "capLuck": 50,
-        "airplaneCount": 0,
+        "aircraftCount": 0,
         "allowedEquipmentTypes": [
             "main_gun_large",
             "aa_gun",

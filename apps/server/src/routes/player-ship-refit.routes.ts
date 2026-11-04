@@ -1,7 +1,4 @@
 import { FastifyInstance } from "fastify";
-import { db } from "../db/client";
-import { eq } from "drizzle-orm";
-import { PlayerFleetService } from "../services/fleet.service";
 import { PlayerRosterService } from '../services/player-roster.service';
 import {ResourceService} from '../services/resource.service'
 import {PlayerShipRefitService} from '../services/player-ship-refit.service'
@@ -33,7 +30,7 @@ export interface PlayerShipModernizationRequest {
 
 // Limit Break
 interface PlayerShipLimitBreakBody extends BaseShipRefitRequest {
-    consumedShipId: number;
+    fodderPlayerShipId: number;
 }
 
 export interface PlayerShipLimitBreakRequest {
@@ -163,18 +160,18 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
                     type: 'object',
                     properties: {
                         targetPlayerShipId: { type: 'number' },
-                        consumedShipId: { type: 'number' }
+                        fodderPlayerShipId: { type: 'number' }
                     },
-                    required: ['targetPlayerShipId', 'consumedShipId']
+                    required: ['targetPlayerShipId', 'fodderPlayerShipId']
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { targetPlayerShipId, consumedShipId } = request.body;
+            const { targetPlayerShipId, fodderPlayerShipId } = request.body;
 
             try {
-                const result = await refitService.processLimitBreak(userId, targetPlayerShipId, consumedShipId)
+                const result = await refitService.processLimitBreak(userId, targetPlayerShipId, fodderPlayerShipId)
                 return reply.send({
                     success: true,
                     result: result

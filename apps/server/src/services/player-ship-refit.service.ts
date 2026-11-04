@@ -166,9 +166,9 @@ export class PlayerShipRefitService {
                 currentLevel: ship.level,
                 maxLevel: ship.maxLevel,
             },
-            airplaneData: {
-                currentAirplaneCount: ship.currentAirplaneCount,
-                maxAirplaneCount: ship.maxAirplaneCount,
+            aircraftData: {
+                currentAircraftCount: ship.currentAircraftCount,
+                maxAircraftCount: ship.maxAircraftCount,
             },
             equipmentSlots,
             allowedEquipmentTypes
@@ -185,7 +185,7 @@ export class PlayerShipRefitService {
                 baseArmor: shipTemplates.armor,
                 baseHp: shipTemplates.hp,
                 baseEvasion: shipTemplates.evasion,
-                baseAirplaneCount: shipTemplates.airplaneCount,
+                baseAircraftCount: shipTemplates.aircraftCount,
                 baseAsw: shipTemplates.asw,
                 baseSpeed: shipTemplates.speed,
                 baseLos: shipTemplates.los,
@@ -698,7 +698,7 @@ export class PlayerShipRefitService {
             //Grab the expansion rules
             const expansionRulesandCosts = getHangarExpansionRule(
                 playerShipDetail.shipType,
-                playerShipDetail.airplaneData.maxAirplaneCount ?? 0);
+                playerShipDetail.aircraftData.maxAircraftCount ?? 0);
             if (!expansionRulesandCosts) {
                 throw new Error("Ship does not have a modifiable hangar.")
             }
@@ -719,10 +719,10 @@ export class PlayerShipRefitService {
                 throw new Error("Something went wrong. Costs could not be paid.")
             }
 
-            //Expand hangar (roster maxAirplaneCount)
+            //Expand hangar (roster maxAircraftCount)
             return await tx.update(rosterEntries)
                 .set({
-                    maxAirplaneCount: playerShipDetail.airplaneData.maxAirplaneCount + expansionRulesandCosts.planesGranted,
+                    maxAircraftCount: playerShipDetail.aircraftData.maxAircraftCount + expansionRulesandCosts.planesGranted,
                     updatedAt: new Date()
                 })
                 .where(

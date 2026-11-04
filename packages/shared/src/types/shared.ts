@@ -102,7 +102,7 @@ export type StatBlock = Partial<BaseStatBlock>;
 
 // Ship Domain: Extends BaseStatBlock + ship-only numbers
 export interface ShipStatBlock extends BaseStatBlock {
-  airplaneCount: number; // Lives strictly on Ships
+  aircraftCount: number; // Lives strictly on Ships
 }
 
 // Equipment Domain: Extends BaseStatBlock + equipment-only numbers
@@ -116,7 +116,7 @@ export interface EquipmentStatBlock extends Partial<BaseStatBlock> {
 // ============================================================================
 
 // All possible keys for UI display labels
-export type DisplayStatKey = BaseStatKey | "accuracy" | "airplaneCount"| "fighterPower"| "aircraftTorpedo"| "aircraftBomb"| "aircraftInterception"
+export type DisplayStatKey = BaseStatKey | "accuracy" | "aircraftCount"| "fighterPower"| "aircraftTorpedo"| "aircraftBomb"| "aircraftInterception"
 
 export const STAT_LABELS: Record<DisplayStatKey, string> = {
   hp: "HP",
@@ -129,7 +129,7 @@ export const STAT_LABELS: Record<DisplayStatKey, string> = {
   los: "Scout/LOS",
   luck: "Luck Roll",
   accuracy: "Accuracy",
-  airplaneCount: "Aircraft Count",
+  aircraftCount: "Aircraft Count",
   fighterPower: "Fighter Power",
   aircraftTorpedo: "Aircraft Torpedo",
   aircraftBomb: "Aircraft Bomb",
@@ -147,7 +147,7 @@ export const STAT_ABBREVIATIONS: Record<DisplayStatKey, string> = {
   los: "LoS",
   luck: "LCK",
   accuracy: "ACC",
-  airplaneCount: "AC",
+  aircraftCount: "AC",
   fighterPower: "FFP",
   aircraftTorpedo: "PTP",
   aircraftBomb: "PB",
@@ -180,7 +180,7 @@ export const SHIP_STAT_MATRIX = BASE_STAT_KEYS.map((baseKey) => ({
   abbreviation: STAT_ABBREVIATIONS[baseKey],
 }));
 
-// 2. Pure Equipment Matrix (Base stats + accuracy ONLY — airplaneCount physically impossible)
+// 2. Pure Equipment Matrix (Base stats + accuracy ONLY — aircraftCount physically impossible)
 export const EQUIPMENT_STAT_MATRIX = EQUIPMENT_STAT_KEYS.map((statKey) => ({
   statKey,
   label: STAT_LABELS[statKey],

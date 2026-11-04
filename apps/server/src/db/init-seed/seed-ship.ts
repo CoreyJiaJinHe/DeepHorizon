@@ -170,11 +170,11 @@ export function flattenUnifiedJsonToModels(classesList: UnifiedShipJsonClass[]):
                     resolvedStats[key] = resolveStatWaterfall(dynamicChain, key, (classNode as any)[key]);
                 }
                 resolvedStats.maxBonusCapHP = classNode.maxBonusCapHP ?? defaultHPCap;
-                resolvedStats.airplaneCount = resolveStatWaterfall(
+                resolvedStats.aircraftCount = resolveStatWaterfall(
                     [specificMutation?.statOverrides, globalTier?.statOverrides, variant],
                     // [specificMutation?.statOverrides, globalCustomMutation?.statOverrides, globalTier?.statOverrides, variant],
-                    'airplaneCount',
-                    classNode.airplaneCount ?? 0
+                    'aircraftCount',
+                    classNode.aircraftCount ?? 0
                 );
 
                 const computedSlots = variant.defaultEquipmentSlots

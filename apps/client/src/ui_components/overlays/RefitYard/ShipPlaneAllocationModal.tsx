@@ -16,7 +16,7 @@ export const ShipPlaneAllocationModal: React.FC<ShipPlaneAllocationModalProps> =
     onSave,
 }) => {
     // Single source of truth for total available aircraft capacity
-    const totalCapacity = shipData.maxAirplaneCount ?? 0;
+    const totalCapacity = shipData.maxAircraftCount ?? 0;
     // Bound the unlocked slot count to a maximum of 6 slots
     const unlockedCount = Math.min(shipData.slotCount ?? 0, 6);
 

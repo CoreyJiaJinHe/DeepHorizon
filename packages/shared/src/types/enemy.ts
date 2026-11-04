@@ -11,7 +11,7 @@ export interface JsonEnemyVariant {
     slotCount?: number;
     speed?: ShipSpeed;
     range?: ShipRange;
-    airplaneCount?: number;
+    aircraftCount?: number;
 
     isPlayable?: boolean; // Set to false to explicitly opt out if class defines group.playableStats
     totalFuel?: number;
@@ -36,7 +36,7 @@ export interface UnifiedJsonEnemyClass {
     slotCount: number;
     speed: ShipSpeed;
     range: ShipRange;
-    airplaneCount: number;
+    aircraftCount: number;
     baseExpWorth: number;
 
     // Base properties block

@@ -136,7 +136,8 @@
   "compounds": [
     {
       "name": "App: Dev + Browser",
-      "configurations": ["Server: Dev", "Worker: Dev", "Client: Dev Server", "Client: Open Browser"]
+      "configurations": ["Server: Dev",  "Client: Dev Server", "Client: Open Browser"],
+      "commentedout": "Worker: Dev",
     },
     {
       "name": "DB: Sync + Studio + Browser",

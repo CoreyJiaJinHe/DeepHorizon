@@ -628,7 +628,7 @@ Scope boundary:
 Target foreign keys to add:
 
 1. `player_expedition_runs (fleet_id, user_id)` -> `fleets (id, user_id)`
-2. `player_repair_runs (roster_entry_id, user_id)` -> `roster_entries (id, user_id)`
+2. `player_repair_docks (roster_entry_id, user_id)` -> `roster_entries (id, user_id)`
 
 Required supporting constraints:
 

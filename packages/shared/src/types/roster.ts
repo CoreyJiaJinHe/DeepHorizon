@@ -103,8 +103,8 @@ export interface PlayerRosterEntry extends ShipTemplateData {
     currentHp: number;
     currentFuel: number;
     currentAmmo: number;
-    currentAirplaneCount: number;
-    maxAirplaneCount: number;
+    currentAircraftCount: number;
+    maxAircraftCount: number;
     extraSlotsAdded: number;
     currentMorale: number;
     isLocked: boolean;

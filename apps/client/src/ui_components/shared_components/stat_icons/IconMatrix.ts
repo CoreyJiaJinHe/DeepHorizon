@@ -22,7 +22,7 @@ const STAT_ICONS: Record<string, React.ComponentType<UIIconProps>> = {
     los: LoSIcon,
     luck: LuckIcon,
     accuracy: AccuracyIcon,
-    airplaneCount: AircraftCountIcon,
+    aircraftCount: AircraftCountIcon,
     speed: SpeedIcon,
     range: RangeIcon,
 };

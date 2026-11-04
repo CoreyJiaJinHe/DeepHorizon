@@ -111,7 +111,7 @@ export const EquipmentSlot: React.FC<EquipmentSlotProps> = ({
                     fontSize: '0.85rem', 
                     minWidth: '20px', 
                     textAlign: 'right',
-                    color: isInteractivePlaneSlot ? 'var(--color-airplane-highlight, lightblue)' : '#cbd5e1', 
+                    color: isInteractivePlaneSlot ? 'var(--color-aircraft-highlight, lightblue)' : '#cbd5e1', 
                     fontWeight: 500,
                     cursor: isInteractivePlaneSlot ? 'pointer' : 'inherit',
                     textDecoration: isInteractivePlaneSlot ? 'underline' : 'none',

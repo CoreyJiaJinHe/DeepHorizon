@@ -301,14 +301,14 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                         };
                                     }),
                                     {
-                                        key: 'airplaneCount',
+                                        key: 'aircraftCount',
                                         label: 'Aircraft',
-                                        value: shipData?.maxAirplaneCount ?? 0,
-                                        icon: getStatIcon('airplaneCount'),
+                                        value: shipData?.maxAircraftCount ?? 0,
+                                        icon: getStatIcon('aircraftCount'),
                                         // Added properties for step 3
-                                        isClickable: (shipData?.maxAirplaneCount ?? 0) > 0,
+                                        isClickable: (shipData?.maxAircraftCount ?? 0) > 0,
                                         onClick: (onOpenHangarExpansionModal),
-                                        valueColor: 'var(--color-airplane-highlight, lightblue)'
+                                        valueColor: 'var(--color-aircraft-highlight, lightblue)'
                                     },
                                     {
                                         key: 'speed',

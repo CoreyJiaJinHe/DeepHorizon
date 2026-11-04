@@ -7,7 +7,7 @@ export interface ResourceRequirement {
 }
 
 export interface HangarExpansionRule {
-    /** The amount added to maxAirplaneCount per upgrade */
+    /** The amount added to maxAircraftCount per upgrade */
     planesGranted: number;
     /** Resource cost per upgrade step */
     costs: Partial<Record<AllResourceTypes, number>>;
@@ -95,15 +95,15 @@ export const ShipHangarModificationRules: Partial<Record<ShipType, HangarExpansi
 
 /**
  * Gets requirements for a ship, returning null if the ship cannot expand its hangar.
- * Returns the amount added to maxAirplaneCount per upgrade planesGranted: number;
+ * Returns the amount added to maxAircraftCount per upgrade planesGranted: number;
  * Resource cost per upgrade step costs: ResourceRequirement[];
  */
 export const getHangarExpansionRule = (
     shipType: ShipType,
-    existingAirplaneCount: number
+    existingAircraftCount: number
 ): HangarExpansionRule | null => {
     // The sole rule: Base aircraft count must be > 0
-    if (!existingAirplaneCount || existingAirplaneCount <= 0) {
+    if (!existingAircraftCount || existingAircraftCount <= 0) {
         return null;
     }
 

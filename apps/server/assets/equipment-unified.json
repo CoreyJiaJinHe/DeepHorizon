@@ -365,7 +365,7 @@
       {
         "code": "zero_t21",
         "name": "Type 0 Fighter Model 21",
-        "description": "Legendary carrier-based fleet fighter airplane.",
+        "description": "Legendary carrier-based fleet fighter aircraft.",
         "rarity": 3,
         "maxUpgradeLevel": 10,
         "isCraftable": true,
@@ -484,7 +484,7 @@
       {
         "code": "type96",
         "name": "Type 96 Carrier Bomber",
-        "description": "Early dive-bomber configuration support airplane.",
+        "description": "Early dive-bomber configuration support aircraft.",
         "rarity": 2,
         "maxUpgradeLevel": 10,
         "isCraftable": true,
@@ -530,7 +530,7 @@
       {
         "code": "kate_t97",
         "name": "Type 97 Torpedo Bomber",
-        "description": "Standard carrier-borne flagship torpedo strike airplane.",
+        "description": "Standard carrier-borne flagship torpedo strike aircraft.",
         "rarity": 3,
         "maxUpgradeLevel": 10,
         "isCraftable": true,

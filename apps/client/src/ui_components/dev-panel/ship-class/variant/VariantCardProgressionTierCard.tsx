@@ -350,7 +350,7 @@ export function VariantCardProgressionTierCard({
             rarity: computedStatsMatrixValues.rarity,
             totalFuel: computedStatsMatrixValues.totalFuel,
             totalAmmo: computedStatsMatrixValues.totalAmmo,
-            airplaneCount: computedStatsMatrixValues.airplaneCount,
+            aircraftCount: computedStatsMatrixValues.aircraftCount,
             slotCount: computedStatsMatrixValues.slotCount,
             speed: computedStatsMatrixValues.speed,
             range: computedStatsMatrixValues.fireRange || computedStatsMatrixValues.range,

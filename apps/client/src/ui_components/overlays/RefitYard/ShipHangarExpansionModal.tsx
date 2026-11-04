@@ -20,7 +20,7 @@ export const ShipHangarExpansionModal: React.FC<ShipHangarExpansionModalProps> =
 
     const expansionRule = getHangarExpansionRule(
         shipData.shipType,
-        shipData.maxAirplaneCount ?? 0);
+        shipData.maxAircraftCount ?? 0);
     const getAvailableAmount = (key: string): number => {
         if (key in resources) {
             return resources[key as keyof typeof resources] ?? 0;
@@ -73,8 +73,8 @@ export const ShipHangarExpansionModal: React.FC<ShipHangarExpansionModalProps> =
                     <>
                         <div style={{ fontSize: '0.9rem', lineHeight: '1.4' }}>
                             Expand hangar capacity for <strong>{shipData.name}</strong>?
-                            <div style={{ marginTop: '8px', color: 'var(--color-airplane-highlight, lightblue)' }}>
-                                Airplane Capacity: {shipData.maxAirplaneCount} ➔ {shipData.maxAirplaneCount + expansionRule.planesGranted} (+{expansionRule.planesGranted})
+                            <div style={{ marginTop: '8px', color: 'var(--color-aircraft-highlight, lightblue)' }}>
+                                Aircraft Capacity: {shipData.maxAircraftCount} ➔ {shipData.maxAircraftCount + expansionRule.planesGranted} (+{expansionRule.planesGranted})
                             </div>
                         </div>
 

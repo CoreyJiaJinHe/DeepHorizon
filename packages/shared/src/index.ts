@@ -12,7 +12,7 @@ export * from './types/shared'
 export * from './types/ships'
 export * from './types/gameplay'
 
-export * from './utils/calculateAirplaneResupplyCosts'
+export * from './utils/calculateAircraftResupplyCosts'
 export * from './utils/useEffectiveStats'
 export * from './utils/determineHpCap'
 export * from './utils/modernizationCalculations'

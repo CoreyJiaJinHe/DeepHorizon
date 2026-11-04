@@ -6,7 +6,7 @@ interface OperationalCapabilitiesFormProps {
     rarity: number;
     totalFuel: number;
     totalAmmo: number;
-    airplaneCount: number;
+    aircraftCount: number;
     slotCount: number;
     speed: string;
     range: string;
@@ -70,7 +70,7 @@ export function OperationalCapabilitiesForm({ values, schema, onChange }: Operat
 
       <label className={styles.operationalCapabilitiesFormLabel}>
         <span>Aircraft Count:</span>
-        <input type="number" value={values.airplaneCount} onChange={(e) => onChange('airplaneCount', Number(e.target.value))} className={styles.operationalCapabilitiesFormInput} />
+        <input type="number" value={values.aircraftCount} onChange={(e) => onChange('aircraftCount', Number(e.target.value))} className={styles.operationalCapabilitiesFormInput} />
       </label>
 
       <label className={styles.operationalCapabilitiesFormLabel}>

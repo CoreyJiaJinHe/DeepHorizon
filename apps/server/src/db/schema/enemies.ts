@@ -26,7 +26,7 @@ export const enemyTemplates = pgTable(
         asw: integer("asw").notNull(),
         los: integer("los").notNull(),
         luck: integer("luck").notNull(),
-        airplaneCount: integer("airplane_count").notNull().default(0),
+        aircraftCount: integer("aircraft_count").notNull().default(0),
         slotCount: integer("slot_count").notNull().default(1),
         speed: shipSpeedEnum("speed").notNull(),
         range: shipRangeEnum("range").notNull(),

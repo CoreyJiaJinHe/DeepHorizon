@@ -34,8 +34,8 @@ export const playerRepairDocks = pgTable(
         dockIndex: integer("dock_index").notNull(),
         status: repairRunStatusEnum("status").notNull().default("locked"),
 
-        playerShipId: integer("player_ship_id")
-            .references(() => rosterEntries.playerShipId, { onDelete: "set null" }),
+        playerShipId: integer("player_ship_id"),
+        //    .references(() => rosterEntries.playerShipId, { onDelete: "set null" }),
 
         hpLostSnapshot: integer("hp_lost_snapshot"),
         shipWeightSnapshot: integer("ship_weight_snapshot"),
@@ -56,6 +56,12 @@ export const playerRepairDocks = pgTable(
         
         // 2. Enforce absolute bounds across all 10 potential slots (0 to 9)
         dockIndexBounds: check("player_repair_docks_dock_index_bounds_chk", sql`${t.dockIndex} between 0 and 9`),
+        // COMPOSITE FOREIGN KEY: Matches the (userId, playerShipId) unique constraint on roster_entries
+        userShipFk: foreignKey({
+            columns: [t.userId, t.playerShipId],
+            foreignColumns: [rosterEntries.userId, rosterEntries.playerShipId],
+            name: "repair_docks_user_ship_fk"
+        }).onDelete("set null"),
         
         // 3. Conditional constraints allowing nulls when idle/locked, validating bounds when active
         hpLostPositive: check("player_repair_docks_hp_lost_positive_chk", sql`${t.hpLostSnapshot} IS NULL OR ${t.hpLostSnapshot} > 0`),

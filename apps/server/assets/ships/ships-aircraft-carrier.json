@@ -28,7 +28,7 @@
         "capASW": 0,
         "capLOS": 89,
         "capLuck": 49,
-        "airplaneCount": 60,
+        "aircraftCount": 60,
         "allowedEquipmentTypes": [
             "fighter",
             "dive_bomber",
@@ -73,7 +73,7 @@
                     "capEvasion": 58,
                     "capLOS": 98,
                     "capLuck": 59,
-                    "airplaneCount": 91
+                    "aircraftCount": 91
                 },
                 "defaultEquipmentSlots": [
                     {
@@ -123,7 +123,7 @@
         "capASW": 0,
         "capLOS": 95,
         "capLuck": 80,
-        "airplaneCount": 36,
+        "aircraftCount": 36,
         "allowedEquipmentTypes": [
             "fighter",
             "dive_bomber",
@@ -156,7 +156,7 @@
                     "capEvasion": 56,
                     "capLOS": 105,
                     "capLuck": 85,
-                    "airplaneCount": 48
+                    "aircraftCount": 48
                 },
                 "defaultEquipmentSlots": []
             }

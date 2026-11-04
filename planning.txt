@@ -98,7 +98,7 @@ Ships
         Armor
         HP
         Evasion
-        Airplane Count
+        Aircraft Count
         ASW (Anti-Submarine warfare)
         Speed (Fastest/Fast/Slow/Slowest)
         LOS (Line of Sight)

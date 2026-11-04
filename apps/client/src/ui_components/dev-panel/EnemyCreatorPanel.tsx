@@ -71,7 +71,7 @@ const mockExistingData: UnifiedJsonEnemyClass[] = [
         slotCount: 4,
         speed: "fast",
         range: "long",
-        airplaneCount: 12,
+        aircraftCount: 12,
         baseExpWorth: 600,
         totalFuel: 90,
         totalAmmo: 120,
@@ -116,7 +116,7 @@ const emptyFormState: UnifiedJsonEnemyClass = {
     slotCount: 1, 
     speed: "slow", 
     range: "short", 
-    airplaneCount: 0, 
+    aircraftCount: 0, 
     baseExpWorth: 100,
     hp: 1, firepower: 1, torpedo: 1, aa: 1, armor: 1, evasion: 1, asw: 1, los: 1, luck: 1,
     defaultEquipmentSlots: [],
@@ -567,7 +567,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                         values={{
                             rarity: formData.rarity,
                             slotCount: formData.slotCount,
-                            airplaneCount: formData.airplaneCount,
+                            aircraftCount: formData.aircraftCount,
                             speed: formData.speed,
                             range: formData.range,
                             totalFuel: formData.totalFuel,
@@ -1305,7 +1305,7 @@ interface EnemyOperationalCapabilitiesFormProps {
     values: {
         rarity: number;
         slotCount: number;
-        airplaneCount: number;
+        aircraftCount: number;
         speed: string;
         range: string;
         totalFuel?: number;
@@ -1384,8 +1384,8 @@ export function EnemyOperationalCapabilitiesForm({ values, schema, onChange, isP
                 <span>Aircraft Count:</span>
                 <input
                     type="number"
-                    value={values.airplaneCount}
-                    onChange={(e) => onChange('airplaneCount', Number(e.target.value))}
+                    value={values.aircraftCount}
+                    onChange={(e) => onChange('aircraftCount', Number(e.target.value))}
                     style={styles.input}
                 />
             </label>

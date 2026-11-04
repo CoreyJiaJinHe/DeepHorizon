@@ -11,7 +11,7 @@
         "totalFuel": 50,
         "totalAmmo": 50,
         "weight": 139,
-        "airplaneCount": 36,
+        "aircraftCount": 36,
         "isBaseForm": true,
         "hp": 30,
         "firepower": 8,

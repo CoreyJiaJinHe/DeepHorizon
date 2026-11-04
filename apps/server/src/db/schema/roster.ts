@@ -51,8 +51,8 @@ export const rosterEntries= pgTable(
         currentFuel: integer("current_fuel").notNull().default(0),
         currentAmmo: integer("current_ammo").notNull().default(0),
 
-        currentAirplaneCount: integer("current_airplane_count").notNull().default(0),
-        maxAirplaneCount: integer("max_airplane_count").notNull().default(0),
+        currentAircraftCount: integer("current_aircraft_count").notNull().default(0),
+        maxAircraftCount: integer("max_aircraft_count").notNull().default(0),
 
         extraSlotsAdded: integer("extra_slots_added").notNull().default(0),
 
@@ -85,13 +85,13 @@ export const rosterEntries= pgTable(
         check("roster_entries_current_hp_bounds_chk", sql`${t.currentHp} >= 0 AND ${t.currentHp} <= ${t.maxHp}`),
         check("roster_entries_current_fuel_non_negative_chk", sql`${t.currentFuel} >= 0`),
         check("roster_entries_current_ammo_non_negative_chk", sql`${t.currentAmmo} >= 0`),
-        check("roster_entries_current_airplane_count_non_negative_chk", sql`${t.currentAirplaneCount} >= 0`),
+        check("roster_entries_current_aircraft_count_non_negative_chk", sql`${t.currentAircraftCount} >= 0`),
         check("roster_entries_morale_bounds_chk", sql`${t.currentMorale} between 0 and 100`),
 
         // Ensures the rare slot expansion item can only be used up to twice per ship
         check("roster_entries_extra_slots_bounds_chk", sql`${t.extraSlotsAdded} between 0 and 2`),
-        //Guarantees max airplane capacity can never accidentally drop below zero
-        check("roster_entries_max_airplane_count_non_negative_chk", sql`${t.maxAirplaneCount} >= 0`),
+        //Guarantees max aircraft capacity can never accidentally drop below zero
+        check("roster_entries_max_aircraft_count_non_negative_chk", sql`${t.maxAircraftCount} >= 0`),
     ]
 );
 

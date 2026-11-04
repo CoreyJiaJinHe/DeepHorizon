@@ -5,14 +5,8 @@ import {
 } from '../db/schema';
 import { eq, max, and, sql, lt, inArray } from 'drizzle-orm';
 import { db } from '../db/client';
-import { ShipType, AllResourceTypes, calculateRepairCosts, calculateAirplaneResupplyCosts, ResupplyTypes } from '@deephorizon/shared'
+import { ShipType, AllResourceTypes, calculateRepairCosts, calculateAircraftResupplyCosts, ResupplyTypes } from '@deephorizon/shared'
 import { ResourceService } from './resource.service';
-
-// const resupplyTypes = [
-//     "ammo",
-//     "fuel",
-//     "aircraft"
-// ] as const;
 
 interface ResupplyInput {
     userId: number;
@@ -39,14 +33,14 @@ export class ShipResupplyService {
             totalFuel += missingFuel;
             totalAmmo += missingAmmo;
 
-            // Airplane-based resources (Bauxite & Rare Earths) using shared utility
+            // Aircraft-based resources (Bauxite & Rare Earths) using shared utility
             const shipData = {
-                maxAirplaneCount: entry.maxAirplaneCount ?? (entry.template as any)?.maxAirplaneCount,
-                currentAirplaneCount: entry.currentAirplaneCount,
+                maxAircraftCount: entry.maxAircraftCount ?? (entry.template as any)?.maxAircraftCount,
+                currentAircraftCount: entry.currentAircraftCount,
                 shipType: (entry.template as any)?.shipType,
             };
 
-            const airCosts = calculateAirplaneResupplyCosts(shipData);
+            const airCosts = calculateAircraftResupplyCosts(shipData);
             totalBauxite += airCosts.bauxite;
             totalRareEarths += airCosts.rareEarths;
         }
@@ -59,10 +53,6 @@ export class ShipResupplyService {
         };
     }
     public async processResupplyRequest(ResupplyInput: ResupplyInput) {
-        // I should grab the rosterEntries here, pass it down into getResupplyCosts to get the totals
-        // Resource validation
-        // Consume resources
-        // Update rosterEntries records to resupply.
         const { userId, targetPlayerShipIds, resupplyType } = ResupplyInput
 
         return await db.transaction(async (tx) => {
@@ -114,7 +104,7 @@ export class ShipResupplyService {
                     updateData.currentAmmo = ship.shipTemplate.totalAmmo;
                 }
                 if (typesToResupply.includes("aircraft")) {
-                    updateData.currentAirplaneCount = ship.maxAirplaneCount;
+                    updateData.currentAircraftCount = ship.maxAircraftCount;
                 }
 
                 if (Object.keys(updateData).length > 0) {

@@ -51,7 +51,7 @@ export async function seedStandardEnemiesFromJSON(jsonContent: string) {
                     range: variant.range ?? group.range,
                     slotCount: finalSlotCount,
                     baseExpWorth: variant.baseExpWorth ?? group.baseExpWorth,
-                    airplaneCount: variant.airplaneCount ?? group.airplaneCount,
+                    aircraftCount: variant.aircraftCount ?? group.aircraftCount,
                     hp: variant.hp ?? group.hp,
                     firepower: variant.firepower ?? group.firepower,
                     torpedo: variant.torpedo ?? group.torpedo,
@@ -214,7 +214,7 @@ export async function seedBossEnemiesFromJSON(jsonContent: string) {
                     range: variant.range ?? group.range,
                     slotCount: finalSlotCount,
                     baseExpWorth: variant.baseExpWorth ?? group.baseExpWorth,
-                    airplaneCount: variant.airplaneCount ?? group.airplaneCount,
+                    aircraftCount: variant.aircraftCount ?? group.aircraftCount,
                     playableShipTemplateCode: permanentPlayableCode, // Foreign key link to `shipTemplates` (or null)
 
                     // Combat stat fallbacks: Variant level -> Root group level

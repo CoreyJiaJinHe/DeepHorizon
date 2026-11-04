@@ -7,7 +7,7 @@
     "slotCount": 4,
     "speed": "fast",
     "range": "long",
-    "airplaneCount": 12,
+    "aircraftCount": 12,
     "baseExpWorth": 600,
     "totalFuel": 90,
     "totalAmmo": 120,

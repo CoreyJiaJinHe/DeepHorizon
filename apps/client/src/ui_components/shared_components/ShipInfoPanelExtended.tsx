@@ -118,10 +118,10 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                                     };
                                 }),
                                 {
-                                    key: 'airplaneCount',
+                                    key: 'aircraftCount',
                                     label: 'Aircraft',
-                                    value: shipData?.maxAirplaneCount ?? 0,
-                                    icon: getStatIcon('airplaneCount'),
+                                    value: shipData?.maxAircraftCount ?? 0,
+                                    icon: getStatIcon('aircraftCount'),
                                 },
                                 {
                                     key: 'speed',

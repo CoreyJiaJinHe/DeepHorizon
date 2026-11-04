@@ -1,4 +1,4 @@
-import { calculateAirplaneResupplyCosts, SHIP_TYPE_MAP, type PlayerRoster, type PlayerRosterEntry, type ResupplyTypes } from "@deephorizon/shared";
+import { calculateAircraftResupplyCosts, SHIP_TYPE_MAP, type PlayerRoster, type PlayerRosterEntry, type ResupplyTypes } from "@deephorizon/shared";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useGameInventoryData } from "../../../context/InventoryDataContext";
@@ -279,7 +279,7 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
                 fuelCost += missingFuel;
                 ammoCost += missingAmmo;
 
-                const airCosts = calculateAirplaneResupplyCosts({maxAirplaneCount: ship.maxAirplaneCount, currentAirplaneCount: ship.currentAirplaneCount, shipType: ship.shipType});
+                const airCosts = calculateAircraftResupplyCosts({maxAircraftCount: ship.maxAircraftCount, currentAircraftCount: ship.currentAircraftCount, shipType: ship.shipType});
 
                 bauxiteCost += airCosts.bauxite;
                 rareEarthsCost += airCosts.rareEarths;
@@ -334,7 +334,7 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
 
         return missing.join(', ');
     };
-    // Check if at least one selected ship actually needs airplane replenishment
+    // Check if at least one selected ship actually needs aircraft replenishment
     const hasEligibleAircraftShips = useMemo(() => {
         if (selectedShipIds.length === 0) return false;
 
@@ -342,8 +342,8 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
             const ship = rosterMap.get(shipId);
             if (!ship) return false;
 
-            const maxAir = ship.maxAirplaneCount ?? 0;
-            const currentAir = ship.currentAirplaneCount ?? 0;
+            const maxAir = ship.maxAircraftCount ?? 0;
+            const currentAir = ship.currentAircraftCount ?? 0;
 
             // Eligible if max capacity exists and current is less than max
             return maxAir > 0 && currentAir < maxAir;
@@ -557,7 +557,7 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
                             ))}
                         </div>
                     </div>
-                    {/* Replenish Airplanes Button */}
+                    {/* Replenish Aircrafts Button */}
                     <button
                         disabled={
                             selectedShipIds.length === 0 || 

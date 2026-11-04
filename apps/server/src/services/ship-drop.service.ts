@@ -98,7 +98,7 @@ export async function awardShipToUser(userId: number, shipTemplateCode: string):
             currentHp: template.hp, // Fresh ship starts completely repaired
             currentFuel: template.totalFuel, // Filled up and ready to deploy
             currentAmmo: template.totalAmmo,
-            currentAirplaneCount: template.airplaneCount,
+            currentAircraftCount: template.aircraftCount,
 
             isLocked: false
         });
@@ -162,7 +162,7 @@ export async function awardAbyssalShipToUser(userId: number, shipTemplateCode: s
             currentHp: template.hp, 
             currentFuel: template.totalFuel, // Filled up or set to 0 depending on your lore
             currentAmmo: template.totalAmmo,
-            currentAirplaneCount: template.airplaneCount,
+            currentAircraftCount: template.aircraftCount,
 
             // Good practice: You might want to auto-lock rare Abyssal acquisitions so players don't accidentally scrap them
             isLocked: true 

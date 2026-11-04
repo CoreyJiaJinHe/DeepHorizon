@@ -494,10 +494,10 @@ export class ShipCraftService {
                 currentFuel: template.totalFuel,
                 currentAmmo: template.totalAmmo,
 
-                // --- Dynamic Airplane Management ---
+                // --- Dynamic Aircraft Management ---
                 // Initial current/max are set identical to template baseline
-                currentAirplaneCount: template.airplaneCount,
-                maxAirplaneCount: template.airplaneCount,
+                currentAircraftCount: template.aircraftCount,
+                maxAircraftCount: template.aircraftCount,
 
                 // --- Rare Material Custom Slots ---
                 // Always initializes at 0 upgrades added

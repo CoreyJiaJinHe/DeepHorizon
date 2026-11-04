@@ -28,7 +28,7 @@
     "capASW": 79,
     "capLOS": 49,
     "capLuck": 49,
-    "airplaneCount": 0,
+    "aircraftCount": 0,
     "allowedEquipmentTypes": [
       "main_gun_small",
       "torpedo",
@@ -146,7 +146,7 @@
     "capASW": 82,
     "capLOS": 54,
     "capLuck": 69,
-    "airplaneCount": 0,
+    "aircraftCount": 0,
     "allowedEquipmentTypes": [
       "main_gun_small",
       "torpedo",
@@ -221,7 +221,7 @@
     "capASW": 84,
     "capLOS": 52,
     "capLuck": 59,
-    "airplaneCount": 0,
+    "aircraftCount": 0,
     "allowedEquipmentTypes": [
       "main_gun_small",
       "torpedo",

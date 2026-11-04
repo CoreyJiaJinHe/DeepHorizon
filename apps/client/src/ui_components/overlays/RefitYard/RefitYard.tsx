@@ -348,7 +348,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
         },
     })
 
-    //Note to self: Aircraft and Airplane are used interchangeably. I've used Airplane so much that I cannot change it without having to trog through the whole codebase.
+    //Note to self: Aircraft and Aircraft are used interchangeably. I've used Aircraft so much that I cannot change it without having to trog through the whole codebase.
     // Though I should really be using Aircraft.
     const handleAircraftAllocation = (allocations: Record<number, number>) => {
         console.log("Attempting allocation redistribution")

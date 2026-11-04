@@ -43,8 +43,8 @@ export async function seedPlayerRoster() {
                 currentHp: fubuki.hp,
                 currentFuel: fubuki.totalFuel,
                 currentAmmo: fubuki.totalAmmo,
-                currentAirplaneCount: fubuki.airplaneCount,
-                maxAirplaneCount: fubuki.airplaneCount,
+                currentAircraftCount: fubuki.aircraftCount,
+                maxAircraftCount: fubuki.aircraftCount,
                 
                 isLocked: false,
             })
@@ -76,8 +76,8 @@ export async function seedPlayerRoster() {
             currentHp: fubuki.hp,
             currentFuel: fubuki.totalFuel,
             currentAmmo: fubuki.totalAmmo,
-            currentAirplaneCount: fubuki.airplaneCount,
-            maxAirplaneCount: fubuki.airplaneCount,
+            currentAircraftCount: fubuki.aircraftCount,
+            maxAircraftCount: fubuki.aircraftCount,
             isLocked: false,
         });
 

@@ -298,12 +298,12 @@ export const useModernizeStatGrid = ({
         // 3. Append static non-modernizable attributes
         const staticRows: StatGridRow[] = [
             {
-                key: 'airplaneCount',
+                key: 'aircraftCount',
                 label: 'Aircraft',
-                icon: getStatIcon('airplaneCount'),
-                baseValue: shipData?.maxAirplaneCount ?? 0,
+                icon: getStatIcon('aircraftCount'),
+                baseValue: shipData?.maxAircraftCount ?? 0,
                 isAtMaxCap: false,
-                previewValue: shipData?.maxAirplaneCount ?? 0,
+                previewValue: shipData?.maxAircraftCount ?? 0,
                 diff: null,
                 valueColor: 'lightblue',
                 diffColor: 'inherit',
