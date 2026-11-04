@@ -132,3 +132,48 @@ export const ResourceMeterBar: React.FC<ResourceMeterBarProps> = ({
         </div>
     );
 };
+
+
+export const FlatResourceMeterBar: React.FC<{
+    current: number;
+    total: number;
+    height?: number | string;
+}> = ({
+    current,
+    total,
+    height = 24,
+}) => {
+    const safeTotal = total > 0 ? total : 1;
+    const percentage = Math.min(100, Math.max(0, (current / safeTotal) * 100));
+    const filledBarsCount = Math.round((percentage / 100) * 10);
+    const activeColor = getStatusColor(percentage);
+
+    return (
+        <div
+            style={{
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: '3px',
+                height: typeof height === 'number' ? `${height}px` : height,
+                width: '100%',
+                boxSizing: 'border-box',
+            }}
+        >
+            {Array.from({ length: 10 }).map((_, index) => {
+                const isFilled = index < filledBarsCount;
+                return (
+                    <div
+                        key={index}
+                        style={{
+                            flex: 1,
+                            height: '100%',
+                            backgroundColor: isFilled ? activeColor : 'var(--bar-empty-bg, rgba(128, 128, 128, 0.2))',
+                            borderRadius: '1px',
+                            transition: 'background-color 0.2s ease',
+                        }}
+                    />
+                );
+            })}
+        </div>
+    );
+};

@@ -6,7 +6,7 @@ import { HorizontalFleetSelectorWheel } from "../../shared_components/Horizontal
 
 import AmmoIcon from '@assets/icons/ammo.png';
 import FuelIcon from '@assets/icons/fuel.png';
-import { ResourceMeterBar } from "../../shared_components/ResourceMeterBar";
+import { FlatResourceMeterBar, ResourceMeterBar } from "../../shared_components/ResourceMeterBar";
 import { StarRating } from "../../shared_components/StarRatingComponent";
 import { usePlayerFleets } from "../../../hooks/usePlayerFleets";
 import { usePlayerFleetSlots } from "../../../hooks/usePlayerFleetSlots";
@@ -791,7 +791,7 @@ interface ReserveShipCardRowProps {
     isSelected?: boolean;
     // Optional override if locks shouldn't block modal clicks
     ignoreLock?: boolean;
-    //Optional override to prevent ships from being removed from Fleet 1 if it is the last ship in the fleet
+    //Disable selection based on parent criteria. 
     isDisabled?: boolean;
 }
 
@@ -875,27 +875,38 @@ export const ReserveShipCardRow: React.FC<ReserveShipCardRowProps> = ({
                 alignItems: 'center',
                 gap: '12px',
                 paddingRight: '12px',
+                width:'30%'
             }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width:'50%' }}>
                     <img 
                         src={FuelIcon} 
                         alt="Fuel" 
                         style={{ 
-                            height: '1.2em',
+                            height: '2em',
                             width: 'auto', 
                             objectFit: 'contain' 
                         }} 
                     />
+                    <FlatResourceMeterBar 
+                    current={shipData.currentFuel}
+                    total={shipData.totalFuel}
+                    height={'1.2em'}
+                    />
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}> 
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center',  width:'50%', height:'100%'}}> 
                     <img 
                         src={AmmoIcon} 
                         alt="Ammo" 
                         style={{ 
-                            height: '1.2em',
-                            width: 'auto', 
-                            objectFit: 'contain' 
+                            height: '2em',
+                            width: 'auto',
+                            objectFit: 'contain'
                         }} 
+                    />
+                    <FlatResourceMeterBar 
+                    current={shipData.currentAmmo}
+                    total={shipData.totalAmmo}
+                    height={'1.2em'}
                     />
                 </div>
             </div>

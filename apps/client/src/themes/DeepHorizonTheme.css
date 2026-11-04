@@ -101,6 +101,10 @@
 
 
   --resource-bar-empty-bg: rgba(15, 23, 42, 0.1);
+
+
+  --ship-fallback-bg: rgba(15, 23, 42, 0.08);
+  --ship-fallback-dots: rgba(15, 23, 42, 0.15);
 }
 
 /* ==========================================================================
@@ -194,6 +198,10 @@
   --modal-btn-hover: #2563eb;
 
   --resource-bar-empty-bg: rgba(255, 255, 255, 0.12);
+
+
+  --ship-fallback-bg: rgba(255, 255, 255, 0.05);
+  --ship-fallback-dots: rgba(255, 255, 255, 0.12);
 }
 
 /* ==========================================================================
@@ -287,4 +295,8 @@
   --modal-btn-hover: #9a3412;
 
   --resource-bar-empty-bg: rgba(43, 43, 36, 0.15);
+
+
+  --ship-fallback-bg: rgba(43, 43, 36, 0.08);
+  --ship-fallback-dots: rgba(43, 43, 36, 0.15);
 }

@@ -76,7 +76,8 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                     position: 'fixed',
                     top: '0',
                     right: '0',
-                    width: '900px',
+//                    width: '900px',
+                    width: '70%',
                     height: '100%',
                     display: 'flex',
                     background: 'var(--bg-overlay)',
@@ -94,6 +95,7 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                     style={{
                         flex: '1',
                         display: 'flex',
+                        minWidth:'fit-content',
                         flexDirection: 'column',
                         gap: '16px',
                         overflowY: 'auto',

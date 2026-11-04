@@ -1,6 +1,6 @@
 import React, { useState, useMemo, } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { PlayerRosterEntry, RosterEquipment } from '@deephorizon/shared';
+import { SHIP_TYPE_MAP, type PlayerRoster, type PlayerRosterEntry, type RosterEquipment } from '@deephorizon/shared';
 import { HorizontalFleetSelectorWheel } from '../../shared_components/HorizontalFleetSelectorWheel.tsx';
 import { fetchPlayerEquipmentRoster, } from '../../../hooks/useEquipmentRoster.ts';
 
@@ -117,6 +117,36 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
 
     // Fetch Unlocked Fleet Slot Count via TanStack Query hook
     const { data: unlockedFleetCount = 1 } = usePlayerFleetSlots({ apiUrl });
+    // --- Alternate Roster Derived Data ---
+    // 1. Gather all ship IDs currently assigned across ALL fleets to exclude them
+    const assignedShipIds = useMemo(() => {
+        const ids = new Set<number>();
+        fleets.forEach((fleet) => {
+            fleet?.slots?.forEach((slot) => {
+                if (slot?.playerShipId) {
+                    ids.add(Number(slot.playerShipId));
+                }
+            });
+        });
+        return ids;
+    }, [fleets]);
+
+    // 2. Filter roster for alternate view (unassigned ships only)
+    const alternateRoster = useMemo(() => {
+        if (!Array.isArray(playerRoster)) return [];
+        return playerRoster.filter((ship) => !assignedShipIds.has(ship.playerShipId));
+    }, [playerRoster, assignedShipIds]);
+
+    // 3. Automatically calculate disabled IDs for ships that are already fully supplied (fuel and ammo full)
+    const disabledRosterShipIds = useMemo(() => {
+        return alternateRoster
+            .filter((ship) => {
+                const isFuelFull = (ship.currentFuel ?? 0) >= (ship.totalFuel ?? 100);
+                const isAmmoFull = (ship.currentAmmo ?? 0) >= (ship.totalAmmo ?? 100);
+                return isFuelFull && isAmmoFull;
+            })
+            .map((ship) => ship.playerShipId);
+    }, [alternateRoster]);
 
     // Single mutation for all refit operations (equip, swap, unequip, strip)
     const refitMutation = useMutation({
@@ -206,12 +236,22 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
         });
     }
 
-
+        const [showAlternateRosterView, setShowAlternateRosterView] = useState<boolean>(false);
+    
     // Auto-selects the first ship when switching fleets
     const handleSelectFleet = (fleetNum: number) => {
         const newFleetIndex = fleetNum - 1;
+        // If fleetNum exceeds unlocked fleets, trigger alternate list view stub UI
+        if (fleetNum > unlockedFleetCount) {
+            const targetShip = alternateRoster[0]
+            setShowAlternateRosterView(true);
+            setActiveShipId(targetShip.playerShipId);
+            return;
+        }
+
+
         setCurrentFleetIndex(newFleetIndex);
-        // setActiveOverlayEquipment(false);
+        setShowAlternateRosterView(false);
         closeAll();
 
         const targetFleet = fleets[newFleetIndex];
@@ -438,11 +478,27 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
                     <div style={{
                         display: 'flex',
                         flexDirection: 'column',
-                        width: '300px',
+                        //minWidth: '400px',
+                        width: '25%',
                         flexShrink: 0,
                         gap: '12px',
                         height: '100%',
-                    }}>
+                    }}
+                    onWheel={(e) => {
+                        if (e.deltaY === 0) return;
+
+                        const currentSelectedFleetNum = showAlternateRosterView ? unlockedFleetCount + 1 : currentFleetIndex + 1;
+                        const maxFleetNum = unlockedFleetCount + 1;
+
+                        const direction = e.deltaY > 0 ? 1 : -1;
+                        const nextFleetNum = currentSelectedFleetNum + direction;
+
+                        if (nextFleetNum >= 1 && nextFleetNum <= maxFleetNum) {
+                            e.preventDefault();
+                            handleSelectFleet(nextFleetNum);
+                        }
+                    }}
+                    >
                         <h2 style={{
                             fontSize: '1.25rem',
                             fontWeight: '700',
@@ -454,8 +510,9 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
                         </h2>
 
                         <HorizontalFleetSelectorWheel
-                            selectedFleet={currentFleetIndex + 1}
+                            selectedFleet={showAlternateRosterView ? unlockedFleetCount + 1 : currentFleetIndex + 1}
                             unlockedCount={unlockedFleetCount}
+                            allowAlternateView={true}
                             onSelectFleet={handleSelectFleet}
                         />
 
@@ -467,6 +524,31 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
                             flex: 1,
                             paddingRight: '4px',
                         }}>
+                            {showAlternateRosterView ? (
+                                <div style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    flex: 1,
+                                    backgroundColor: 'var(--bg-surface, #ffffff)',
+                                    borderRadius: '8px',
+                                    border: '1px solid var(--border-color, #cbd5e1)',
+                                    overflow: 'hidden',
+                                    boxSizing: 'border-box',
+                                }}>
+                                    <RefitReserveRosterTable
+                                        roster={alternateRoster}
+                                        onShipClick={handleSelectShip}
+                                        selectedShip={activeShipId || null}
+                                        ignoreLock={true}
+                                    />
+                                </div>
+                            ):(
+                                <div style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            overflowY: 'auto',
+                            flex: 1,
+                            paddingRight: '4px',}}>
                             {normalizedSlots.map((shipData, index) => {
                                 const isOccupied = shipData != null;
                                 const isSelected = activeOverlayShip?.playerShipId === shipData?.playerShipId;
@@ -524,6 +606,8 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
                                     </div>
                                 );
                             })}
+                            </div>
+                        )}
                         </div>
                     </div>
 
@@ -543,7 +627,8 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
                     {/* Right Column: Stacked Overlay Panels */}
                     <div style={{
                         flex: 1,
-                        minWidth: 0,
+                        //minWidth: '300px',
+                        width: '70%',
                         height: '100%',
                         position: 'relative',
                         zIndex: 10,
@@ -678,5 +763,189 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
 
                 </div>
             </div>
+    );
+};
+
+
+
+import {  useRef, } from 'react';
+import { usePagination } from "../../../hooks/useTablePagination.ts";
+
+// Shared row style to keep the containers identical
+const ROW_STYLE: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    height: '100%', // Stretches the card to fill the flex wrapper
+    gap: '12px',
+    padding: '0 10px', // Horizontal padding; vertical space is filled naturally
+    boxSizing: 'border-box',
+    width: '100%',
+    overflow: 'hidden',
+};
+
+// Column width specifications
+const COL_WIDTHS = {
+    select: {minWidth: '0px', flexShrink: 0 },
+    type: { width: '50px', minWidth: '50px', flexShrink: 0 },
+    name: { width: '180px', minWidth: '180px', flexShrink: 0 },
+    lvl: { width: '40px', minWidth: '40px', flexShrink: 0 },
+    ammo: { width: '120px', minWidth: '40px', flexShrink: 0 },
+    fuel: { width: '120px', minWidth: '40px', flexShrink: 0 },
+};
+
+interface RefitReserveRosterTableProps {
+    roster: PlayerRoster;
+    onShipClick: (ship: PlayerRosterEntry) => void;
+    enableSelection?: boolean;
+    ignoreLock?: boolean;
+    selectedShip?: number | null;
+}
+
+export const RefitReserveRosterTable: React.FC<RefitReserveRosterTableProps> = ({
+    roster,
+    onShipClick,
+    ignoreLock = false,
+    selectedShip=0,
+}) => {
+    // Sorted strictly by level, highest to lowest
+    const sortedRoster = useMemo(() => {
+        if (!Array.isArray(roster)) return [];
+        return [...roster].sort((a, b) => (b.level ?? 0) - (a.level ?? 0));
+    }, [roster]);
+
+    const { currentPage, totalPages, paddedItems: paddedRoster, handleWheelPagination } = usePagination({
+        items: sortedRoster,
+    });
+
+    const tableContainerRef = useRef<HTMLDivElement>(null);
+
+    return (
+        <div
+            ref={tableContainerRef}
+            className="reserve-roster-container"
+            onWheel={(e) => {
+                // If on page 0 and trying to scroll UP, let it bubble up to parent 
+                // to switch back to the previous fleet/view.
+                if (currentPage === 0 && e.deltaY < 0) {
+                    return;
+                }
+                // Otherwise, let usePagination handle turning the page and stop propagation.
+                handleWheelPagination(e);
+                // Kill propagation so that scroll from page 1 to page 0 does not jump to parent scroll
+                e.stopPropagation();
+            }}
+            style={{
+                display: 'flex',
+                flexDirection: 'column',
+                height: '100%',
+                boxSizing: 'border-box',
+            }}
+        >
+            {/* CSS Rules for Scrollbar Hiding */}
+            <style>{`
+                .reserve-roster-container div::-webkit-scrollbar {
+                    display: none;
+                }
+            `}</style>
+
+
+            {/* Table Section */}
+            {sortedRoster.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '30px', color: 'var(--color-text-muted, #888)' }}>
+                    No ships found in roster.
+                </div>
+            ) : (
+                <div 
+                    style={{ display: 'flex', height: '100%', flexDirection: 'column', overflow: 'auto' }}
+                >
+                    {paddedRoster.slice(0, 10).map((ship, idx) =>
+                        ship ? (
+                            <div key={ship.playerShipId} style={{ flex: 1, display: 'flex', }}>
+                                <ReserveShipCardRow
+                                    shipData={ship}
+                                    isSelected={(selectedShip==ship.playerShipId)}
+                                    onClick={onShipClick}
+                                />
+                            </div>
+                        ) : (
+                            <div key={`empty-${idx}`} style={{ flex: 1, display: 'flex', alignItems: 'center' }} />
+                        )
+                    )}
+                </div>
+            )}
+
+            {/* Pagination Footer */}
+            <div style={{ fontSize: '1rem', marginTop: 'auto', paddingTop: '8px', color: 'var(--color-text-muted, #666)' }}>
+                Page {sortedRoster.length === 0 ? 0 : currentPage + 1} of {totalPages} (Scroll to page)
+            </div>
+        </div>
+    );
+};
+
+interface ReserveShipCardRowProps {
+    shipData: PlayerRosterEntry;
+    onClick: (shipData: PlayerRosterEntry) => void;
+    // Selection mode flags
+    isSelected?: boolean;
+    isDisabled?: boolean;
+}
+
+
+export const ReserveShipCardRow: React.FC<ReserveShipCardRowProps> = ({
+    shipData,
+    onClick,
+    isSelected = false,
+    isDisabled = false,
+}) => {
+    const handleClick = () => {
+        if (!isDisabled) {
+            onClick(shipData);
+        }
+    };
+    return (
+        <div
+            role="button"
+            tabIndex={isDisabled ? -1 : 0}
+            className={`reserve-ship-card-row ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}`}
+            onClick={handleClick}
+            onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !isDisabled) {
+                    e.preventDefault();
+                    onClick(shipData);
+                }
+            }}
+            style={{
+                ...ROW_STYLE,
+                cursor: 'pointer',
+                border: isSelected ? '2px solid #3b82f6' : '1px solid var(--color-text,black)',
+                backgroundColor: isSelected ? 'var(--bg-main, #e6f7ff)' : 'var(--bg-overlay, #fff)',
+                color: 'var(--color-text, #0f172a)',
+                userSelect: 'none',
+            }}
+        >
+
+            {/* Type */}
+            <div className="badge" style={{ ...COL_WIDTHS.type, textAlign: 'center', fontSize: '0.9em', color: 'var(--color-text-muted, inherit)' }}>
+                {SHIP_TYPE_MAP[shipData.shipType] || shipData.shipType || '??'}
+            </div>
+
+            {/* Name */}
+            <h4 style={{
+                ...COL_WIDTHS.name,
+                margin: 0,
+                fontSize: '1em',
+                fontWeight: 'bold',
+                textAlign: 'left',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                color: 'var(--color-text, inherit)',
+            }}>
+                {shipData.name}
+            </h4>
+            <div style={{...COL_WIDTHS.lvl}}>
+                Lvl {shipData.level} 
+            </div>
+        </div>
     );
 };
