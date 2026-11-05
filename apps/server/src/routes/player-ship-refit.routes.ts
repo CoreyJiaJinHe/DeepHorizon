@@ -62,15 +62,47 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
         {
             preHandler: [fastify.authenticate],
             schema: {
+                tags: ['ship-refit'],
+                summary: 'Process equipment refit action',
+                description: 'Handles equipment equipping, swapping, unequipped, and stripping actions for a player ship slot.',
                 body: {
                     type: 'object',
                     properties: {
-                        targetPlayerShipId: { type: 'number' },
-                        incomingPlayerEquipmentId: { type: ['number', 'null'] },
-                        targetSlotIndex: { type: ['number', 'null'] },
-                        isStripShip: { type: 'boolean' }
+                        targetPlayerShipId: { type: 'number', description: 'The unique ID of the target player ship' },
+                        incomingPlayerEquipmentId: { type: ['number', 'null'], description: 'Equipment ID to equip or swap' },
+                        targetSlotIndex: { type: ['number', 'null'], description: 'Target equipment slot index' },
+                        isStripShip: { type: 'boolean', description: 'Flag to strip all equipment from ship' }
                     },
                     required: ['targetPlayerShipId']
+                },
+                response: {
+                    200: {
+                        description: 'Ship configuration updated successfully',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            data: { type: 'object', additionalProperties: true }
+                        },
+                        required: ['success', 'data']
+                    },
+                    400: {
+                        description: 'Invalid equipment ID, locked ship state, or incompatible slot index',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    },
+                    500: {
+                        description: 'Internal server error processing equipment refit',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    }
                 }
             }
         },
@@ -112,16 +144,49 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
         {
             preHandler: [fastify.authenticate],
             schema: {
+                tags: ['ship-refit'],
+                summary: 'Modernize ship stats',
+                description: 'Consumes fodder ship assets to modernize and improve target player ship statistics.',
                 body: {
                     type: 'object',
                     properties: {
-                        targetPlayerShipId: { type: 'number' },
+                        targetPlayerShipId: { type: 'number', description: 'Target ship to modernize' },
                         targetPlayerFodderShipIds: {
                             type: 'array',
-                            items: { type: 'integer' }
+                            items: { type: 'integer' },
+                            description: 'List of fodder ship IDs consumed for stat boosts'
                         }
                     },
                     required: ['targetPlayerShipId', 'targetPlayerFodderShipIds']
+                },
+                response: {
+                    200: {
+                        description: 'Ship modernized successfully',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            ship: { type: 'object', additionalProperties: true }
+                        },
+                        required: ['success', 'ship']
+                    },
+                    400: {
+                        description: 'Invalid fodder selection, missing target ship, or ship at max modernization stats',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    },
+                    500: {
+                        description: 'Internal server error processing ship modernization',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    }
                 }
             }
         },
@@ -156,13 +221,45 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
         {
             preHandler: [fastify.authenticate],
             schema: {
+                tags: ['ship-refit'],
+                summary: 'Limit break ship',
+                description: 'Performs a limit break on a target player ship using a duplicate or required fodder ship.',
                 body: {
                     type: 'object',
                     properties: {
-                        targetPlayerShipId: { type: 'number' },
-                        fodderPlayerShipId: { type: 'number' }
+                        targetPlayerShipId: { type: 'number', description: 'Target ship undergoing limit break' },
+                        fodderPlayerShipId: { type: 'number', description: 'Fodder ship consumed for the limit break' }
                     },
                     required: ['targetPlayerShipId', 'fodderPlayerShipId']
+                },
+                response: {
+                    200: {
+                        description: 'Ship limit break processed successfully',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            result: { type: 'object', additionalProperties: true }
+                        },
+                        required: ['success', 'result']
+                    },
+                    400: {
+                        description: 'Invalid fodder ship, level requirement not met, or ship at max limit break tier',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    },
+                    500: {
+                        description: 'Internal server error processing limit break',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    }
                 }
             }
         },
@@ -193,12 +290,44 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
         {
             preHandler: [fastify.authenticate],
             schema: {
+                tags: ['ship-refit'],
+                summary: 'Expand ship hangar',
+                description: 'Expands the hangar capacity or capabilities for a target carrier/aviation ship.',
                 body: {
                     type: 'object',
                     properties: {
-                        targetPlayerShipId: { type: 'number' }
+                        targetPlayerShipId: { type: 'number', description: 'Target ship for hangar expansion' }
                     },
                     required: ['targetPlayerShipId']
+                },
+                response: {
+                    200: {
+                        description: 'Hangar expanded successfully',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    },
+                    400: {
+                        description: 'Ship does not support hangar expansion or insufficient resources',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    },
+                    500: {
+                        description: 'Internal server error processing hangar expansion',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    }
                 }
             }
         },
@@ -230,16 +359,49 @@ export async function playerShipRefitRoutes(fastify: FastifyInstance) {
         {
             preHandler: [fastify.authenticate],
             schema: {
+                tags: ['ship-refit'],
+                summary: 'Reallocate aircraft across slots',
+                description: 'Updates aircraft distribution counts across the flight deck slots of an aviation ship.',
                 body: {
                     type: 'object',
                     properties: {
-                        targetPlayerShipId: { type: 'number' },
+                        targetPlayerShipId: { type: 'number', description: 'Target aircraft carrier ship' },
                         slotAllocations: {
                             type: 'object',
-                            additionalProperties: { type: 'integer' }
+                            additionalProperties: { type: 'integer' },
+                            description: 'Map of slot index to assigned aircraft count'
                         }
                     },
                     required: ['targetPlayerShipId', 'slotAllocations']
+                },
+                response: {
+                    200: {
+                        description: 'Planes reallocated successfully',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    },
+                    400: {
+                        description: 'Invalid slot index, aircraft count exceeds slot maximum, or insufficient aircraft pool',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    },
+                    500: {
+                        description: 'Internal server error processing aircraft reallocation',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    }
                 }
             }
         },

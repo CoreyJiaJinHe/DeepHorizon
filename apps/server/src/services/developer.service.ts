@@ -66,6 +66,23 @@ const extract = <T>(source: any, keys: readonly string[], parser: (val: any) => 
     }, {} as Record<string, T>);
 };
 
+const mapCosts = (costs: any) => {
+    if (!costs || !Array.isArray(costs) || costs.length === 0) return undefined;
+    return costs.map((cost: any) => ({
+        resourceType: cost.resourceType as ResourceTypeEnum,
+        amount: Number(cost.amount),
+    }));
+};
+
+const mapSlots = (slots: any, maxSlots: number) => {
+    if (!slots || !Array.isArray(slots) || slots.length === 0) return undefined;
+    return slots
+        .filter((slot: any) => Number(slot.slotIndex) < maxSlots)
+        .map((slot: any) => ({
+            slotIndex: Number(slot.slotIndex),
+            equipmentCode: String(slot.equipmentCode),
+        }));
+};
 
 
 export async function getMetaData() {
@@ -179,7 +196,7 @@ export async function appendShipJsonSeed(
     formData: any
 ): Promise<{ success: boolean; filePath?: string; error?: string }> {
     const REQUIRED_CORE_FIELDS = ["shipClass", "shipType", "nationality", "launchYear", "rarity", "slotCount"] as const;
-    //const METRICS = ["launchYear", "rarity", "slotCount", "totalFuel", "totalAmmo", "weight", "airplaneCount", "maxBonusCapHP"] as const;
+    //const METRICS = ["launchYear", "rarity", "slotCount", "totalFuel", "totalAmmo", "weight", "aircraftCount", "maxBonusCapHP"] as const;
     console.log("Core Validation Checks")
 
     const envPath = process.env.SHIP_DATA_PATH;

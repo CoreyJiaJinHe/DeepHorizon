@@ -35,7 +35,43 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
      */
     fastify.get(
         "/api/player/get-ship-roster-light",
-        { preHandler: [fastify.authenticate] },
+        { preHandler: [fastify.authenticate],
+            schema: {
+                tags: ['player-roster'],
+                summary: 'Get player ship roster light',
+                description: 'Retrieves all player-owned ships with light details.',
+                response: {
+                    200: {
+                        description: 'Ship roster successfully retrieved',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' },
+                            data: { type: 'array', items: { type: 'object', additionalProperties: true } }
+                        },
+                        required: ['success', 'message', 'data']
+                    },
+                    400: {
+                        description: 'Roster request denied',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
+                    },
+                    500: {
+                        description: 'Internal server error retrieving ship roster',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
+                    }
+                }
+            }
+        },
         async (request, reply) => {
             const userId = request.user.id;
             try {
@@ -61,7 +97,43 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
     );
     fastify.get(
         "/api/player/get-ship-roster-detailed",
-        { preHandler: [fastify.authenticate] },
+        { preHandler: [fastify.authenticate],
+            schema: {
+                tags: ['player-roster'],
+                summary: 'Get player ship roster detailed',
+                description: 'Retrieves all player-owned ships with detailed attribute listings.',
+                response: {
+                    200: {
+                        description: 'Detailed ship roster successfully retrieved',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' },
+                            data: { type: 'array', items: { type: 'object', additionalProperties: true } }
+                        },
+                        required: ['success', 'message', 'data']
+                    },
+                    400: {
+                        description: 'Roster request denied',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
+                    },
+                    500: {
+                        description: 'Internal server error retrieving detailed ship roster',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
+                    }
+                }
+            }
+        },
         async (request, reply) => {
             const userId = request.user.id;
             try {
@@ -88,7 +160,58 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
     
     fastify.post(
         "/api/player/disassemble-ships",
-        {preHandler:[fastify.authenticate]},
+        {preHandler: [fastify.authenticate],
+            schema: {
+                tags: ['player-roster'],
+                summary: 'Disassemble player ships',
+                description: 'Scraps specified player ships from the roster, returning resources and optionally stripping equipment.',
+                body: {
+                    type: 'object',
+                    properties: {
+                        playerShipIds: {
+                            type: 'array',
+                            items: { type: 'integer' },
+                            description: 'Array of unique player ship IDs to disassemble'
+                        },
+                        stripEquipment: {
+                            type: 'boolean',
+                            description: 'Flag to automatically unequip and retain all attached equipment before scrapping'
+                        }
+                    },
+                    required: ['playerShipIds']
+                },
+                response: {
+                    200: {
+                        description: 'Ships disassembled successfully',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' },
+                            data: { type: 'object', additionalProperties: true }
+                        },
+                        required: ['success', 'message', 'data']
+                    },
+                    400: {
+                        description: 'Invalid ship IDs payload or roster modification denied',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
+                    },
+                    500: {
+                        description: 'Internal server error during ship disassembly',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
+                    }
+                }
+            }
+        },
         async (request,reply) =>{
             const userId= request.user.id
             const { playerShipIds, stripEquipment } = request.body as {
@@ -133,10 +256,43 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
         {
             preHandler: [fastify.authenticate],
             schema: {
+                tags: ['player-roster'],
+                summary: 'Get player equipment roster',
+                description: 'Retrieves all equipment pieces owned by the player, with filtering options for equipped items.',
                 querystring: {
                     type: 'object',
                     properties: {
-                        getEquipped: { type: 'boolean', default: true }
+                        getEquipped: { type: 'boolean', default: true, description: 'Include equipped items in response' }
+                    }
+                },
+                response: {
+                    200: {
+                        description: 'Equipment roster successfully retrieved',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' },
+                            data: { type: 'array', items: { type: 'object', additionalProperties: true } }
+                        },
+                        required: ['success', 'message', 'data']
+                    },
+                    400: {
+                        description: 'Equipment roster request denied',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
+                    },
+                    500: {
+                        description: 'Internal server error retrieving equipment roster',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
                     }
                 }
             }
@@ -177,13 +333,45 @@ export async function playerRosterRoutes(fastify: FastifyInstance) {
         {
             preHandler: [fastify.authenticate],
             schema: {
+                tags: ['player-roster'],
+                summary: 'Lock or unlock player equipment',
+                description: 'Toggles the lock status of a specific player equipment item to prevent accidental scrapping or usage.',
                 body: {
                     type: 'object',
                     properties: {
-                        targetEquipmentId: { type: 'integer', minimum: 1}
+                        targetEquipmentId: { type: 'integer', minimum: 1, description: 'Unique ID of the equipment item to lock/unlock' }
                     },
                     required: ['targetEquipmentId']
                 },
+                response: {
+                    200: {
+                        description: 'Equipment lock state updated successfully',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            equipmentId: { type: 'integer' }
+                        },
+                        required: ['success', 'equipmentId']
+                    },
+                    400: {
+                        description: 'Invalid equipment ID or lock request denied',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
+                    },
+                    500: {
+                        description: 'Internal server error updating equipment lock state',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
+                    }
+                }
             }
         },
         async (request,reply)=>{

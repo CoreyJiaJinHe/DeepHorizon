@@ -41,16 +41,19 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
     const playerResourceService = new ResourceService();
     // Assuming db is accessible or imported in this file
     const craftService = new ShipCraftService(progressionService, playerDiscoveryService, playerResourceService);
-    
+
     /**
      * POST /api/player/craft-ship
      * Initiates construction. Passes request elements down to the service validation pipeline.
      */
     fastify.post<CraftShipRequest>(
         "/api/player/craft-ship",
-        { 
+        {
             preHandler: [fastify.authenticate],
             schema: {
+                tags: ['shipyard'],
+                summary: 'Initiate ship construction',
+                description: 'Consumes resources to start construction in a specific shipyard slot.',
                 body: {
                     type: 'object',
                     required: ['fuel', 'ammo', 'steel', 'bauxite', 'shipyardIndex'],
@@ -73,13 +76,34 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
                                 }
                             }
                         }
-                    ]
+                    ], 
+                    response: {
+                        200: {
+                            description: 'Construction initialized successfully',
+                            type: 'object',
+                            properties: {
+                                success: { type: 'boolean' },
+                                message: { type: 'string' },
+                                data: { type: 'object', additionalProperties: true }
+                            },
+                            required: ['success', 'message', 'data']
+                        },
+                        400: {
+                            description: 'Crafting order denied',
+                            type: 'object',
+                            properties: {
+                                error: { type: 'string' },
+                                message: { type: 'string' }
+                            },
+                            required: ['error', 'message']
+                        }
+                    }
                 }
             }
         },
         async (request, reply) => {
             const userId = request.user.id;
-            const { fuel, ammo, steel, bauxite, rareEarths=0, shipyardIndex } = request.body;
+            const { fuel, ammo, steel, bauxite, rareEarths = 0, shipyardIndex } = request.body;
 
             try {
                 const constructionState = await craftService.startShipConstruction(userId, {
@@ -107,12 +131,39 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
      */
     fastify.get(
         "/api/player/shipyard-slots",
-        { preHandler: [fastify.authenticate] },
+        {
+            preHandler: [fastify.authenticate],
+            schema: {
+                tags: ['shipyard'],
+                summary: 'Get player shipyard slots',
+                description: 'Retrieves active ship operations underway across all shipyard slots.',
+                response: {
+                    200: {
+                        description: 'Shipyard slots successfully retrieved',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            slots: { type: 'array', items: { type: 'object', additionalProperties: true } }
+                        },
+                        required: ['success', 'slots']
+                    },
+                    500: {
+                        description: 'Internal server error',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
+                    }
+                }
+            }
+        },
         async (request, reply) => {
             const userId = request.user.id;
             console.log(userId)
             try {
-                const completeSlotsArray= await craftService.getShipyardsforPlayer(userId)
+                const completeSlotsArray = await craftService.getShipyardsforPlayer(userId)
 
                 return reply.status(200).send({
                     success: true,
@@ -128,22 +179,45 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
         }
     );
     fastify.post<InstantShipConstructRequest>(
-        "/api/player/instant-construct-ship",{
-            preHandler: [fastify.authenticate],
-            schema:{
-                body:{
+        "/api/player/instant-construct-ship", {
+        preHandler: [fastify.authenticate],
+        schema: {
+            tags: ['shipyard'],
+            summary: 'Instantly construct ship',
+            description: 'Instantly finishes construction in a shipyard slot.',
+            body: {
+                type: 'object',
+                required: ['shipyardIndex'],
+                properties: {
+                    shipyardIndex: { type: 'integer', minimum: 0, maximum: 9 }
+                }
+            },
+            response: {
+                200: {
+                    description: 'Ship construction finished',
                     type: 'object',
-                    required: ['shipyardIndex'],
-                    properties:{
-                        shipyardIndex:{type:'integer', minimum:0, maximum:9}
-                    }
+                    properties: {
+                        success: { type: 'boolean' },
+                        message: { type: 'string' }
+                    },
+                    required: ['success', 'message']
+                },
+                400: {
+                    description: 'Instant construct order denied',
+                    type: 'object',
+                    properties: {
+                        error: { type: 'string' },
+                        message: { type: 'string' }
+                    },
+                    required: ['error', 'message']
                 }
             }
-        },
-        async (request,reply)=>{
+        }
+    },
+        async (request, reply) => {
             const userId = request.user.id;
             const { shipyardIndex } = request.body;
-            try{
+            try {
                 const successResult = await craftService.finishShipConstruction(userId, shipyardIndex);
                 const responsePayload = {
                     success: successResult,
@@ -151,7 +225,7 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
                 };
                 return responsePayload
             }
-            catch (error: any){
+            catch (error: any) {
                 fastify.log.error(error, `Failed to process instant ship construction in ${shipyardIndex} for user ${userId}`);
                 return reply.status(400).send({
                     error: "Instant Construct Order Denied",
@@ -167,14 +241,40 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
      */
     fastify.post<ClaimShipRequest>(
         "/api/player/claim-ship",
-        { 
+        {
             preHandler: [fastify.authenticate],
             schema: {
+                tags: ['shipyard'],
+                summary: 'Claim finished ship',
+                description: 'Claims a finished vessel, moving it into fleet operations.',
                 body: {
                     type: 'object',
                     required: ['shipyardIndex'],
                     properties: {
                         shipyardIndex: { type: 'integer', minimum: 0, maximum: 9 }
+                    }
+                },
+                response: {
+                    200: {
+                        description: 'Ship successfully claimed',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' },
+                            ship: { type: 'object', additionalProperties: true },
+                            name: { type: 'string' },
+                            description: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    },
+                    400: {
+                        description: 'Claim order denied',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
                     }
                 }
             }
@@ -190,7 +290,7 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
                     message: "New vessel successfully added to fleet operations ledger.",
                     ship: claimedShip.ship,
                     name: claimedShip.shipName,
-                    description:claimedShip.shipDescription
+                    description: claimedShip.shipDescription
                 };
 
                 // 2. Serialize safely by converting BigInt to standard Numbers 

@@ -11,7 +11,35 @@ export async function playerRoutes(fastify: FastifyInstance) {
     // Triggered when hitting "Play" or "New Game" from the main menu/dashboard
     fastify.post(
         "/api/player/play",
-        { preHandler: [fastify.authenticate] },
+        { 
+            preHandler: [fastify.authenticate],
+            schema: {
+                tags: ['player'],
+                summary: 'Enter game session',
+                description: 'Initializes or synchronizes the player game session, returning starter ship options if a new player.',
+                response: {
+                    200: {
+                        description: 'Game session synchronized successfully',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' },
+                            data: { type: 'object', additionalProperties: true }
+                        },
+                        required: ['success', 'message', 'data']
+                    },
+                    500: {
+                        description: 'Server error launching gameplay loop',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
+                    }
+                }
+            }
+        },
         async (request, reply) => {
             const userId = request.user.id;
 
@@ -52,12 +80,36 @@ export async function playerRoutes(fastify: FastifyInstance) {
         {
             preHandler: [fastify.authenticate],
             schema: {
+                tags: ['player'],
+                summary: 'Initialize new player account',
+                description: 'Seeds a new player account with the selected starter ship template.',
                 body: {
                     type: 'object',
                     properties: {
-                        targetPlayerShipCode: { type: 'string' },
+                        targetShipTemplateCode: { type: 'string' },
                     },
                     required: ['targetShipTemplateCode']
+                },
+                response: {
+                    200: {
+                        description: 'New player successfully initialized',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' },
+                            data: { type: 'array', items: { type: 'object', additionalProperties: true } }
+                        },
+                        required: ['success', 'message', 'data']
+                    },
+                    500: {
+                        description: 'Server error initializing account',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
+                    }
                 }
             }
         },
@@ -85,7 +137,32 @@ export async function playerRoutes(fastify: FastifyInstance) {
     
     fastify.post(
         "/api/player/exit",
-        { preHandler: [fastify.authenticate] },
+        { preHandler: [fastify.authenticate],
+            schema: {
+                tags: ['player'],
+                summary: 'Exit game session',
+                description: 'Saves and cleanly exits the current gameplay session.',
+                response: {
+                    200: {
+                        description: 'Session saved cleanly',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' }
+                        },
+                        required: ['success', 'message']
+                    },
+                    500: {
+                        description: 'Server error exiting session',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' }
+                        },
+                        required: ['error']
+                    }
+                }
+            }
+        },
         async (request, reply) => {
             const userId = request.user.id;
 
