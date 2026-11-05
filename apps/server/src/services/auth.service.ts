@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { users, userSessions, activeUserSessions } from '../db/schema';
-import { db } from '../db/client'; // Adjust path to your drizzle client
+import { db } from '../db/client'; 
 import argon2 from 'argon2';
 import { randomBytes , createHash} from 'crypto';
 

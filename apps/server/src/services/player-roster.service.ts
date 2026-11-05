@@ -14,7 +14,7 @@ import {
     playerRepairDocks
 } from '../db/schema';
 import { eq, max, and, asc, sql, inArray, notInArray, isNull } from 'drizzle-orm';
-import { db } from '../db/client'; // Adjust path to your drizzle client
+import { db } from '../db/client'; 
 import { PlayerRoster } from '@deephorizon/shared'
 import { getRequiredExpForShipLevel } from '../utils/expUtils';
 

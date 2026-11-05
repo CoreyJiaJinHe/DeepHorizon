@@ -1,4 +1,4 @@
-import { db } from '../db/client'; // Adjust path to your drizzle client
+import { db } from '../db/client'; 
 import { sql, eq, and, inArray } from "drizzle-orm";
 import { dropPoolItems, rosterEntries, shipTemplates, worldStageNodeDrops } from '../db/schema';
 

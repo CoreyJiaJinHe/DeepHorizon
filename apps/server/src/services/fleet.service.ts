@@ -6,7 +6,7 @@ import {
     playerAccountCaps
 } from '../db/schema';
 import { eq, max, and, sql, inArray, notInArray, asc } from 'drizzle-orm';
-import { db } from '../db/client'; // Adjust path to your drizzle client
+import { db } from '../db/client'; 
 import { PlayerRoster } from '@deephorizon/shared'
 import { PlayerRosterService } from './player-roster.service';
 
@@ -329,9 +329,6 @@ export class PlayerFleetService {
      * We just trade the rosterEntryIds between the two chairs. No gaps are created, 
      * so no compaction or Flagship validation is needed (fleet sizes stay the same).
      */
-
-
-    //TODO: BUG: YOU CAN SWAP SHIPS AND ALLOW FOR DUPLICATES IN A GIVEN FLEET.
     private async swapShips(tx: any, movingShipId: number, movingAssignment: any, targetSlotOccupant: any) {
         console.log("Swapping ships", movingAssignment, targetSlotOccupant)
         const isDuplicate = await this.hasFleetDuplicate(tx, targetSlotOccupant.fleetId, targetSlotOccupant.id, movingShipId);

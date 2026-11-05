@@ -5,7 +5,7 @@ import {
     playerEquipment,
 } from '../db/schema';
 import { eq, max, and, sql, lt } from 'drizzle-orm';
-import { db } from '../db/client'; // Adjust path to your drizzle client
+import { db } from '../db/client'; 
 
 import { PlayerDiscoveryService } from '../utils/player-discovery.utils';
 import { PlayerProgressionService } from '../utils/player-progression.utils';

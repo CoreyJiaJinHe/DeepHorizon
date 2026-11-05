@@ -18,7 +18,7 @@ import {
     playerEquipment,
     rosterEquipmentAssignments
 } from '../db/schema';
-import { db } from '../db/client'; // Adjust path to your drizzle client
+import { db } from '../db/client'; 
 
 import fs from 'fs/promises';
 import path from 'path';
@@ -33,7 +33,7 @@ import { calculateHighestPlayerShipID } from '../utils/calculateHighestPlayerShi
 // Data Dictionaries for DRY Extraction
 // -----------------------------------------------------------------------------
 // We omit stats here since they are handled by the imported BASE_STAT_KEYS
-const METRICS = ["baseExpWorth", "totalFuel", "totalAmmo", "weight", "airplaneCount", "rarity", "slotCount"] as const;
+const METRICS = ["baseExpWorth", "totalFuel", "totalAmmo", "weight", "aircraftCount", "rarity", "slotCount"] as const;
 const ENUMS = ["speed", "range", "nationality"] as const;
 
 // -----------------------------------------------------------------------------
@@ -304,32 +304,12 @@ export async function appendShipJsonSeed(
         totalFuel: Number(formData.totalFuel || 0),
         totalAmmo: Number(formData.totalAmmo || 0),
         weight: Number(formData.weight || 0),
-        airplaneCount: Number(formData.airplaneCount || 0),
+        aircraftCount: Number(formData.aircraftCount || 0),
         isBaseForm: hasValue(formData.isBaseForm) ? Boolean(formData.isBaseForm) : undefined,
 
         // Base Stats
         hp: Number(formData.hp),
         ...extract(formData, [...METRICS, ...BASE_STAT_KEYS, ...CAP_STAT_KEYS], Number) as any,
-        // capHP: Number(formData.capHP),
-        // firepower: Number(formData.firepower),
-        // torpedo: Number(formData.torpedo),
-        // aa: Number(formData.aa),
-        // armor: Number(formData.armor),
-        // evasion: Number(formData.evasion),
-        // asw: Number(formData.asw),
-        // los: Number(formData.los),
-        // luck: Number(formData.luck),
-
-        // Caps
-        // maxBonusCapHP: Number(formData.maxBonusCapHP),
-        // capFirepower: Number(formData.capFirepower),
-        // capTorpedo: Number(formData.capTorpedo),
-        // capAA: Number(formData.capAA),
-        // capArmor: Number(formData.capArmor),
-        // capEvasion: Number(formData.capEvasion),
-        // capASW: Number(formData.capASW),
-        // capLOS: Number(formData.capLOS),
-        // capLuck: Number(formData.capLuck),
 
         allowedEquipmentTypes: formData.allowedEquipmentTypes || [],
         defaultEquipmentSlots: mapSlots(formData.defaultEquipmentSlots, Number(formData.slotCount)) || [],
@@ -1070,8 +1050,8 @@ async function devSeedShipIntoRoster(shipTemplateCode: string, userId: number) {
             currentHp: desiredShip.hp,
             currentFuel: desiredShip.totalFuel,
             currentAmmo: desiredShip.totalAmmo,
-            currentAirplaneCount: desiredShip.airplaneCount,
-            maxAirplaneCount: desiredShip.airplaneCount,
+            currentAircraftCount: desiredShip.aircraftCount,
+            maxAircraftCount: desiredShip.aircraftCount,
 
             isLocked: false,
         })

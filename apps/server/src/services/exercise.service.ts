@@ -13,7 +13,7 @@ import {
     users
 } from '../db/schema';
 import { eq, max, and, sql, lt, inArray, between, asc, isNull } from 'drizzle-orm';
-import { db } from '../db/client'; // Adjust path to your drizzle client
+import { db } from '../db/client'; 
 
 import fs from 'fs/promises';
 import path from 'path';

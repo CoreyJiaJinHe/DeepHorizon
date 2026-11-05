@@ -1,6 +1,6 @@
 import { eq, and } from 'drizzle-orm';
 import { playerRepairDocks, rosterEntries, playerAccountCaps } from '../db/schema';
-import { db } from '../db/client'; // Adjust path to your drizzle client
+import { db } from '../db/client'; 
 
 export async function startRepair(payload: any, userId:number){
     // 1. Fetch user caps to see how many total docks they have unlocked
