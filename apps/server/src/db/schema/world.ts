@@ -26,6 +26,7 @@ export const worldTemplates = pgTable(
     {
         id: serial("id").primaryKey(),
         name: text("name").notNull().unique(),
+        description: text("description"),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     }
@@ -40,6 +41,7 @@ export const worldStages = pgTable(
         // stageNumber: integer("stage_number").notNull(),
         stageType: worldStageType("stage_type").notNull(),
         name: text("name").notNull(),
+        description: text("description"),
 
         clearsRequired: integer("clears_required").notNull().default(1),
         hasBossHealthBar: boolean("has_boss_health_bar").notNull().default(false),

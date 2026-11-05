@@ -19,7 +19,7 @@ import { dropPools } from "./ships-drop-pool"
 import { shipPoolAssignments, shipCraftingBiases } from "./ships-crafting"
 import { playerDiscoveredEquipment, playerEquipment, rosterEquipmentAssignments} from "./player-equipment";
 import { playerRepairDocks } from "./repair";
-import { playerProfiles } from "../schema";
+import { operationClearLogs, playerProfiles, playerWorldProgression } from "../schema";
 
 
 
@@ -100,17 +100,41 @@ export const worldTemplatesRelations = relations(worldTemplates, ({ many }) => (
     stages: many(worldStages),
 }));
 
-
+// 2. World Stages Relations
 export const worldStagesRelations = relations(worldStages, ({ one, many }) => ({
     worldTemplate: one(worldTemplates, {
         fields: [worldStages.worldTemplateId],
         references: [worldTemplates.id],
     }),
     nodes: many(worldStageNodes),
-    // Changed from routes to many branches
     branches: many(worldStageRouteBranches),
+    playerProgressions: many(playerWorldProgression),
+    operationClearLogs: many(operationClearLogs),
 }));
 
+// 3. Player World Progression Relations (Handles composite foreign keys to worldStages)
+export const playerWorldProgressionRelations = relations(playerWorldProgression, ({ one }) => ({
+    user: one(users, {
+        fields: [playerWorldProgression.userId],
+        references: [users.id],
+    }),
+    worldStage: one(worldStages, {
+        fields: [playerWorldProgression.worldTemplateId, playerWorldProgression.worldStageId],
+        references: [worldStages.worldTemplateId, worldStages.id],
+    }),
+}));
+
+// 4. Operation Clear Logs Relations (Handles composite foreign keys to worldStages)
+export const operationClearLogsRelations = relations(operationClearLogs, ({ one }) => ({
+    user: one(users, {
+        fields: [operationClearLogs.userId],
+        references: [users.id],
+    }),
+    worldStage: one(worldStages, {
+        fields: [operationClearLogs.worldTemplateId, operationClearLogs.worldStageId],
+        references: [worldStages.worldTemplateId, worldStages.id],
+    }),
+}));
 
 // // 2. World Stage Nodes Relations
 export const worldStageNodesRelations = relations(worldStageNodes, ({ one, many }) => ({
