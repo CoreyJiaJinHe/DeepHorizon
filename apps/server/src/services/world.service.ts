@@ -163,10 +163,11 @@ export class WorldService {
 
         // Map raw records into clean, minimal WorldDto structures
         const result: WorldDto[] = worlds.map((world) => ({
-            id: world.id,
+            id: Number(world.id), // Ensure explicit number conversion
             name: world.name,
             description: world.description,
             stages: world.stages.map((stage) => {
+                // console.log("Stage", stage.worldTemplateId, stage.id)
                 const key = `${stage.worldTemplateId}-${stage.id}`;
                 const prog = progressionMap.get(key) || null;
 
@@ -178,14 +179,19 @@ export class WorldService {
                 } : null;
 
                 return {
-                    id: stage.id,
+                    id: Number(stage.id),
                     stageType: stage.stageType,
                     name: stage.name,
                     description: stage.description,
-                    clearsRequired: stage.clearsRequired,
-                    hasBossHealthBar: stage.hasBossHealthBar,
-                    nodeCount: stage.nodeCount,
-                    playerProgress,
+                    clearsRequired: Number(stage.clearsRequired),
+                    hasBossHealthBar: Boolean(stage.hasBossHealthBar),
+                    nodeCount: Number(stage.nodeCount),
+                    playerProgress: prog ? {
+                        clearCount: Number(prog.clearCount),
+                        isCleared: Boolean(prog.isCleared),
+                        currentPhase: Number(prog.currentPhase),
+                        phaseClearCount: Number(prog.phaseClearCount),
+                    } : null,
                 };
             }),
         }));

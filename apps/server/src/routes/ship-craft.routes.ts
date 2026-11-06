@@ -76,29 +76,30 @@ export async function shipCraftRoutes(fastify: FastifyInstance) {
                                 }
                             }
                         }
-                    ], 
-                    response: {
-                        200: {
-                            description: 'Construction initialized successfully',
-                            type: 'object',
-                            properties: {
-                                success: { type: 'boolean' },
-                                message: { type: 'string' },
-                                data: { type: 'object', additionalProperties: true }
-                            },
-                            required: ['success', 'message', 'data']
+                    ],
+                },
+                response: {
+                    200: {
+                        description: 'Construction initialized successfully',
+                        type: 'object',
+                        properties: {
+                            success: { type: 'boolean' },
+                            message: { type: 'string' },
+                            data: { type: 'object', additionalProperties: true }
                         },
-                        400: {
-                            description: 'Crafting order denied',
-                            type: 'object',
-                            properties: {
-                                error: { type: 'string' },
-                                message: { type: 'string' }
-                            },
-                            required: ['error', 'message']
-                        }
+                        required: ['success', 'message', 'data']
+                    },
+                    400: {
+                        description: 'Crafting order denied',
+                        type: 'object',
+                        properties: {
+                            error: { type: 'string' },
+                            message: { type: 'string' }
+                        },
+                        required: ['error', 'message']
                     }
                 }
+
             }
         },
         async (request, reply) => {

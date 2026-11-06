@@ -2,10 +2,12 @@ import { FastifyInstance } from 'fastify';
 import '@fastify/sensible';
 import { db } from '../db/client';
 import {PlayerProgressionService} from '../utils/player-progression.utils'
+import {WorldService} from '../services/world.service'
 
 
 export async function worldRoutes(fastify: FastifyInstance) {
     const playerProgressionService = new PlayerProgressionService();
+    const worldService = new WorldService();
 
     fastify.get(
         "/api/world/get-worlds-and-stages",
@@ -22,14 +24,17 @@ export async function worldRoutes(fastify: FastifyInstance) {
                         properties: {
                             success: { type: 'boolean' },
                             data: {
-                                type: 'object',
-                                additionalProperties: { type: 'number' }
+                                type: 'array',
+                                items: {
+                                    type: 'object',
+                                    additionalProperties: true 
+                                }
                             }
                         },
                         required: ['success', 'data']
                     },
                     500: {
-                        description: 'Server error during resource sync',
+                        description: 'Server error during world get',
                         type: 'object',
                         properties: {
                             error: { type: 'string' }
@@ -42,14 +47,15 @@ export async function worldRoutes(fastify: FastifyInstance) {
         async (request, reply) => {
             try{
                 const userId = request.user.id;
+                const data = await worldService.getWorlds(userId)
 
                 return reply.status(200).send({
                     success: true,
-                    //data: currentResources
+                    data: data
                 });
             }catch (error) {
                 fastify.log.error(error);
-                return reply.status(500).send({ error: "Failed to sync resources" });
+                return reply.status(500).send({ error: "Failed to get world data" });
             }
         }
     );

@@ -17,14 +17,16 @@ import { FleetOrganizer } from './overlays/FleetOrganizer/FleetOrganizer';
 import { RefitYard } from './overlays/RefitYard/RefitYard'
 import { RepairBay } from './overlays/RepairBay/RepairBay';
 import { ResupplyDock } from './overlays/ResupplyDock/ResupplyPanel';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { PadlockIcon } from './shared_components/stat_icons/PadlockIcon';
+import { StageHealthBar } from './shared_components/StageHealthBar';
 
 
 
 // ============================================================================
 // REDUCER & STATE DEFINITIONS
 // ============================================================================
-type ViewType = 'home' | 'base' | 'fleet' | 'resupply' | 'refit' | 'repair' | 'build' | 'improve' | 'item';
+type ViewType = 'home' | 'base' | 'fleet' | 'resupply' | 'refit' | 'repair' | 'build' | 'improve' | 'item' |'sortie';
 
 interface OverlayConfig {
     header: string;
@@ -50,7 +52,7 @@ const OVERLAY_MODULES: Record<string, OverlayConfig> = {
         header: 'REFIT',
         showBackButton: false,
         highPriority: true,
-        render: (apiUrl, handleNav) => <RefitYard apiUrl={apiUrl} onBack={() => handleNav('home')} />,
+        render: (apiUrl, handleNav) => <RefitYard apiUrl={apiUrl} />,
     },
     item: {
         header: 'QUARTERMASTER STORAGE & INVENTORY PROFILE',
@@ -63,7 +65,7 @@ const OVERLAY_MODULES: Record<string, OverlayConfig> = {
         header: 'RESUPPLY COMMAND MODULE',
         highPriority: true,
         showBackButton: false,
-        render: (apiUrl, handleNav) => <ResupplyDock apiUrl={apiUrl}/>,
+        render: (apiUrl, handleNav) => <ResupplyDock apiUrl={apiUrl} />,
     },
     repair: {
         header: 'REPAIR COMMAND MODULE',
@@ -81,6 +83,11 @@ const OVERLAY_MODULES: Record<string, OverlayConfig> = {
         showBackButton: false,
         render: () => <p>Custom content for Improve module.</p>,
     },
+    sortie: {
+        header: "Sortie",
+        showBackButton: false,
+        render: (apiUrl) => <SortieOverlay apiUrl={apiUrl}/>
+    }
 };
 
 // Moved out of render body to prevent array allocations on window resize/state updates
@@ -165,7 +172,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
             queryClient.setQueryData(['playerFleetSlots', apiUrl], initialPlayerData.fleetSize);
         }
     }, [initialPlayerData, apiUrl, queryClient]);
-    
+
     console.log("initialPlayerData", initialPlayerData)
     const {
         resources,
@@ -265,6 +272,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     // --- STUBS: Sortie Action Handlers ---
     const handleSortieAction = (mode: string) => {
         console.log(`Launching operational mode: ${mode}`);
+
     };
 
     const frameRef = useRef<HTMLDivElement>(null);
@@ -315,6 +323,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                 {/* Row B: Navigation & Resource Hub */}
                 <div className={styles.gameNavBar}>
                     <div className={styles.navButtonsGroup}>
+                        <button onClick={() => handleNavigation('home')} className={styles.navBtn}>Home</button>
                         <button onClick={() => handleNavClick('glossary')} className={styles.navBtn}>Glossary</button>
                         <button onClick={() => handleNavClick('info')} className={styles.navBtn}>Player Info</button>
                         <button onClick={() => handleNavClick('quest')} className={styles.navBtn}>Missions</button>
@@ -430,7 +439,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
 
                 {/* Fan-out menu nodes */}
                 <div className={`${styles.sortieFanMenu} ${state.isSortieFanOpen ? styles.fanActive : ''}`}>
-                    <button onClick={() => handleNavClick('sortie')} className={`${styles.fanNode} ${styles.nodeSortie}`}>Sortie</button>
+                    <button onClick={() => handleNavigation('sortie')} className={`${styles.fanNode} ${styles.nodeSortie}`}>Sortie</button>
                     <button onClick={() => handleNavClick('exercise')} className={`${styles.fanNode} ${styles.nodeExercise}`}>Exercise</button>
                     <button onClick={() => handleNavClick('expeditions')} className={`${styles.fanNode} ${styles.nodeExpeditions}`}>Expeditions</button>
                 </div>
@@ -447,59 +456,232 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
 
 //TODO: Implement the UI, and the GameConfigs for each World. I am undecided again about the database stuff. 
 // I feel like it is unnecessary to have db tables for this.
+export interface PlayerProgress {
+    clearCount: number;
+    isCleared: boolean;
+    currentPhase: number;
+    phaseClearCount: number;
+}
+
+export interface WorldStage {
+    id: number;
+    stageType: 'normal' | 'special';
+    name: string;
+    description: string | null;
+    clearsRequired: number;
+    hasBossHealthBar: boolean;
+    nodeCount: number;
+    playerProgress: PlayerProgress | null;
+}
+
+export interface World {
+    id: number;
+    name: string;
+    description: string | null;
+    stages: WorldStage[];
+}
+
 interface SortieOverlayProps {
-
+    apiUrl: string;
+    onSelectStage?: (worldTemplateId: number, stageId: number) => void;
 }
 
+export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectStage }) => {
+    const queryClient = useQueryClient();
 
-export const SortieOverlay: React.FC<SortieOverlayProps> = ({ }) => {
+    // 1. World Query
+    const {
+        data: worlds = [],
+        isLoading: isWorldSortieLoading,
+        refetch: fetchWorld
+    } = useQuery<World[]>({
+        queryKey: ['world', apiUrl],
+        queryFn: async () => {
+            const response = await fetch(`${apiUrl}/api/world/get-worlds-and-stages`, { method: 'GET', credentials: 'include' });
+            const data = await response.json();
+            if (data.success && Array.isArray(data.data)) {
+                return data.data;
+            }
+            throw new Error('Invalid API response format');
+        },
+        enabled: Boolean(apiUrl),
+    });
 
+    const [extraOperationView, setExtraOperationView] = useState<boolean>(false);
+    const [currentWorldIndex, setCurrentWorldIndex] = useState<number>(0);
+    const [currentStageIndex, setCurrentStageIndex]= useState<number|null>(null);
+    const isLoading = isWorldSortieLoading;
 
-    return (
-        <div>
+    const currentWorld = worlds[currentWorldIndex] || {
+        id: currentWorldIndex + 1,
+        name: `World ${currentWorldIndex + 1}`,
+        description: null,
+        stages: []
+    };
 
+    // Helper to render an individual stage card based on state
+    const renderStageCard = (targetStageId: number) => {
+        const stage = currentWorld.stages.find((s: WorldStage) => s.id === targetStageId);
 
+        // 1. Unimplemented (Stage data doesn't exist in fetched world yet)
+        if (!stage) {
+            return (
+                <div key={targetStageId} style={{ border: '1px dashed #666', padding: '16px', textAlign: 'center', opacity: 0.5, position: 'relative', minHeight: '120px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+                    <div style={{ fontSize: '14px', fontStyle: 'italic' }}>Coming Soon</div>
+                </div>
+            );
+        }
 
-            <div className={'styles.SortieOverlayWorldButtonRow'}>
+        const isUnlocked = stage.playerProgress !== null;
 
-                <button>
-                    World 1
-                </button>
-                <button>
-                    World 2
-                </button>
-                <button>
-                    World 3
-                </button>
-                <button>
-                    World 4
-                </button>
-                <button>
-                    World 5
-                </button>
-                <button>
-                    World 6
-                </button>
-                <button>
-                    World 7
-                </button>
-                <button>
-                    World 8
-                </button>
+        // 2. Locked and Implemented (Stage exists but no progress record)
+        if (!isUnlocked) {
+            return (
+                <div key={targetStageId} style={{ border: '1px solid #444', padding: '16px', textAlign: 'center', backgroundColor: 'var(--bg-main)', position: 'relative', minHeight: '120px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', cursor: 'not-allowed' }}>
+                    <div style={{ fontSize: '20px', marginBottom: '8px' }}><PadlockIcon/></div>
+                    <div style={{ fontWeight: 'bold', letterSpacing: '2px' }}>???</div>
+                </div>
+            );
+        }
+
+        // 3. Unlocked and Accessible
+        return (
+            <div 
+                key={targetStageId} 
+                onClick={() => onSelectStage?.(currentWorld.id, stage.id)}
+                style={{ 
+                    border: '2px solid #4a90e2', 
+                    padding: '16px', 
+                    textAlign: 'left', 
+                    backgroundColor: '#var(--bg-main)', 
+                    position: 'relative', 
+                    minHeight: '120px', 
+                    display: 'flex', 
+                    flexDirection: 'column', 
+                    justifyContent: 'flex-end', 
+                    alignItems: 'flex-start', 
+                    cursor: 'pointer', 
+                    transition: 'transform 0.1s ease' 
+                }}
+            >
+                {/* Top Left: Stage Identifier / Stub */}
+                <div style={{ position: 'absolute', top: '8px', left: '8px', fontSize: '12px'}}>
+                    Region {stage.id}
+                </div>
+
+                {/* Top Right: Health Bar Indicator */}
+                <div style={{ position: 'absolute', top: '8px', right: '8px', fontSize: '12px', width: '30%',}}>
+                    {!stage.hasBossHealthBar && (
+                        <StageHealthBar 
+                            clearsRequired={5} 
+                            currentClears={stage.playerProgress?.clearCount || 0} 
+                        />
+                    )}
+                </div>
+
+                {/* Bottom, Aligned Left: Stage Name Heading */}
+                <div style={{ width: '100%', fontWeight: 'bold', fontSize: '20px' }}>
+                    {stage.name}
+                </div>
             </div>
-        </div>
-    )
-}
-
-interface WorldStageSelectionProps{
-
-}
-
-export const WorldStageSelectionOverlay: React.FC<WorldStageSelectionProps>=({ })=>{
+        );
+    };
+    console.log(worlds)
 
     return (
-        <div>
+        <div style={{ padding: '20px', color: 'var(--color-text)', backgroundColor: 'var(--bg-main)', fontFamily: 'sans-serif' ,display: 'flex', flexDirection: 'column', height:'100%'}}>
+            {isLoading ? (
+                <div style={{ textAlign: 'center', padding: '40px' }}>Loading Sortie Data...</div>
+            ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+                    <div className={'styles.SortieOverlayHeaderRow'} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                        <h2 style={{color:'var(--color-text)'}}>{currentWorld.name}: Active Operations</h2>
+                        <div>
+                            <button 
+                                onClick={() => setExtraOperationView(false)}
+                                style={{ marginRight: '10px', padding: '6px 12px', background: !extraOperationView ? '#4a90e2' : '#333', color: '#fff', border: 'none', cursor: 'pointer' }}
+                            >
+                                Normal Operations
+                            </button>
+                            <button 
+                                onClick={() => setExtraOperationView(true)}
+                                style={{ padding: '6px 12px', background: extraOperationView ? '#e24a4a' : '#333', color: '#fff', border: 'none', cursor: 'pointer' }}
+                            >
+                                Extra Operations
+                            </button>
+                        </div>
+                    </div>
 
+                    <div className={'styles.SortieOverlayMainContent'} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, marginBottom: '20px' }}>
+                        {!extraOperationView ? (
+                            // Normal Stages: 2x2 Grid (Stages 1 to 4)
+                            <div className={'styles.SortieOverlayMainGrid'} style={{ 
+                                display: 'grid', 
+                                gridTemplateColumns: 'repeat(2, 1fr)', 
+                                gridTemplateRows: 'repeat(2, 1fr)', 
+                                gap: '16px', 
+                                flex: 1, minHeight: 0
+                            }}>
+                                {[1, 2, 3, 4].map((stageId) => renderStageCard(stageId))}
+                            </div>
+                        ) : (
+                            // Extra Operations / Special Stages (Stages 5 to 7)
+                            <div>
+                                <h3 style={{ marginBottom: '12px', color: '#e24a4a' }}>Monthly Special Operations</h3>
+                                <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: '16px' }}>
+                                        {[5, 6, 7].map((stageId) => renderStageCard(stageId))}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className={'styles.SortieOverlayExtraOperationsButtonHolder'} style={{ marginTop: '16px', textAlign: 'right' }}>
+                            {/* Additional control placeholders if needed */}
+                        </div>
+                    </div>
+
+                    {/* World Selection Row (Supports 8 buttons as requested) */}
+                    <div className={'styles.SortieOverlayWorldButtonRow'} style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '8px' , marginBottom:'20px',marginTop: 'auto' }}>
+                        {Array.from({ length: 8 }, (_, index) => {
+                            const worldNum = index + 1;
+                            const isSelected = currentWorldIndex === index;
+                            return (
+                                <button 
+                                    key={worldNum}
+                                    onClick={() => {
+                                        setCurrentWorldIndex(index);
+                                        setExtraOperationView(false);
+                                    }}
+                                    style={{
+                                        padding: '10px 16px',
+                                        backgroundColor: isSelected ? '#4a90e2' : '#222',
+                                        color: '#fff',
+                                        border: '1px solid #444',
+                                        cursor: 'pointer',
+                                        fontWeight: isSelected ? 'bold' : 'normal',
+                                        borderRadius: '4px'
+                                    }}
+                                >
+                                    Zone {worldNum}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
         </div>
-    )
+    );
+};
+
+interface WorldStageSelectionProps {
+    worldId?: number;
+    stageId?: number;
 }
+
+export const WorldStageSelectionOverlay: React.FC<WorldStageSelectionProps> = ({ worldId, stageId }) => {
+    return (
+        <div style={{ padding: '20px', color: '#fff', backgroundColor: '#1a1a1a' }}>
+            <h3>Stage Details - World {worldId || 1}, Stage {stageId || 1}</h3>
+            <p>Select fleet configuration and prepare for sortie.</p>
+        </div>
+    );
+};

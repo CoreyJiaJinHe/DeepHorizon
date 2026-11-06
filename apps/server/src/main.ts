@@ -26,6 +26,8 @@ import {playerFleetRoutes} from './routes/player-fleet.routes'
 import {playerShipRefitRoutes} from './routes/player-ship-refit.routes'
 import {shipRepairRoutes} from './routes/ship-repair.routes'
 import {shipResupplyRoutes} from './routes/ship-resupply.routes'
+import {worldRoutes} from './routes/world.routes'
+
 const server = Fastify({ logger: process.env.NODE_ENV === 'development'
     ? {
         transport: {
@@ -112,6 +114,8 @@ await server.register(playerFleetRoutes)
 await server.register(playerShipRefitRoutes)
 await server.register(shipRepairRoutes)
 await server.register(shipResupplyRoutes)
+
+await server.register(worldRoutes)
 
 server.get("/health", async () => {
   return healthResponseSchema.parse({ ok: true, service: "server" });
