@@ -1,18 +1,14 @@
 import React, { useState, useEffect, useReducer } from 'react';
 //TODO: Unify the CSS. We have fucking five different CSS styles right now.
-//TODO: Implement showCapStats. We don't actually have a button to trigger it.
+//DONE TODO: Implement showCapStats. We don't actually have a button to trigger it.
 //DONE TODO: Adjust how enemy boss units are seeded. Right now, we appear to be seeding one playable version of each capturable boss.
 //It's fine if I make a separate json for non-capturable bosses. But if I don't, it'll be a problem.
-//
-
-//background-color: var(--dev-bg, #161622);
-
 
 const styles = {
     layout: {
         container: { display: 'flex', height: '100vh', backgroundColor: 'var(--dev-root-bg, #111827)', color: 'var(--dev-text, #f3f4f6)', padding: '1rem', gap: '1rem', fontFamily: 'sans-serif', boxSizing: 'border-box' as const },
-        sidebar: { width: '33.333%', display: 'flex', flexDirection: 'column' as const, backgroundColor: 'var(--dev-panel-bg, #1f2937)', borderRadius: '0.5rem', padding: '1rem', border: '1px solid var(--dev-border, #374151)', boxSizing: 'border-box' as const },
-        editor: { width: '66.666%', display: 'flex', flexDirection: 'column' as const, backgroundColor: 'var(--dev-panel-bg, #1f2937)', borderRadius: '0.5rem', padding: '1.5rem', border: '1px solid var(--dev-border, #374151)', overflowY: 'auto' as const, boxSizing: 'border-box' as const },
+        sidebar: { width: '30%', display: 'flex', flexDirection: 'column' as const, backgroundColor: 'var(--dev-panel-bg, #1f2937)', borderRadius: '0.5rem', padding: '1rem', border: '1px solid var(--dev-border, #374151)', boxSizing: 'border-box' as const },
+        editor: { width: '70%', display: 'flex', flexDirection: 'column' as const, backgroundColor: 'var(--dev-panel-bg, #1f2937)', borderRadius: '0.5rem', padding: '1.5rem', border: '1px solid var(--dev-border, #374151)', overflowY: 'auto' as const, boxSizing: 'border-box' as const },
         header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '1rem' },
         list: { display: 'flex', flexDirection: 'column' as const, overflowY: 'auto' as const, gap: '0.5rem', flexGrow: 1, paddingRight: '0.5rem' }
     },
@@ -57,7 +53,7 @@ const styles = {
 
 // --- Types & Interfaces ---
 
-import {type JsonEnemyVariant, type UnifiedJsonEnemyClass } from '@deephorizon/shared'
+import {determineHPCap, type JsonEnemyVariant, type ShipType, type UnifiedJsonEnemyClass } from '@deephorizon/shared'
 import type { SchemaConfig } from './types';
 
 // --- Mock Data ---
@@ -162,9 +158,20 @@ function enemyFormReducer(state: UnifiedJsonEnemyClass, action: FormAction): Uni
                 totalAmmo: action.checked ? state.totalAmmo || 0 : undefined,
                 weight: action.checked ? state.weight || 0 : undefined,
                 playableStats: action.checked ? (state.playableStats || {
-                    slotCount: state.slotCount, hp: state.hp, firepower: state.firepower,
-                    torpedo: state.torpedo, aa: state.aa, armor: state.armor,
-                    evasion: state.evasion, asw: state.asw, los: state.los, luck: state.luck
+                    slotCount: state.slotCount, hp: state.hp,
+                    firepower: Math.max(1, Math.round((state.firepower ?? 0) / 5)),
+                    torpedo: Math.max(1, Math.round((state.torpedo ?? 0) / 5)),
+                    aa: Math.max(1, Math.round((state.aa ?? 0) / 5)),
+                    armor: Math.max(1, Math.round((state.armor ?? 0) / 5)),
+                    evasion: Math.max(1, Math.round((state.evasion ?? 0) / 5)),
+                    asw: Math.max(1, Math.round((state.asw ?? 0) / 5)),
+                    los: Math.max(1, Math.round((state.los ?? 0) / 5)),
+                    luck: Math.max(1, Math.round((state.luck ?? 0) / 5)),
+                    // AUTOMATIC HP CAP FILL: When shipType changes, calculate new maxBonusCapHP
+                    maxBonusCapHP : determineHPCap(state.shipType as ShipType),
+
+                    capFirepower: state.firepower, capTorpedo: state.torpedo, capAA: state.aa, capArmor: state.armor,
+                    capEvasion: state.evasion, capASW: state.asw, capLOS: state.los, capLuck: state.luck
                 }) : undefined
             };
 
@@ -214,17 +221,36 @@ function enemyFormReducer(state: UnifiedJsonEnemyClass, action: FormAction): Uni
         case 'TOGGLE_VARIANT_PLAYABLE': {
             const variants = [...state.variants];
             const cur = variants[action.variantIndex];
+            
+            const sourceFirepower = cur.firepower ?? state.firepower ?? 0;
+            const sourceTorpedo = cur.torpedo ?? state.torpedo ?? 0;
+            const sourceAa = cur.aa ?? state.aa ?? 0;
+            const sourceArmor = cur.armor ?? state.armor ?? 0;
+            const sourceEvasion = cur.evasion ?? state.evasion ?? 0;
+            const sourceAsw = cur.asw ?? state.asw ?? 0;
+            const sourceLos = cur.los ?? state.los ?? 0;
+            const sourceLuck = cur.luck ?? state.luck ?? 0;
+
             const defaultStats = {
                 slotCount: cur.slotCount ?? state.slotCount,
                 hp: cur.hp ?? state.hp,
-                firepower: cur.firepower ?? state.firepower,
-                torpedo: cur.torpedo ?? state.torpedo,
-                aa: cur.aa ?? state.aa,
-                armor: cur.armor ?? state.armor,
-                evasion: cur.evasion ?? state.evasion,
-                asw: cur.asw ?? state.asw,
-                los: cur.los ?? state.los,
-                luck: cur.luck ?? state.luck
+                firepower: Math.max(1, Math.round(sourceFirepower / 5)),
+                torpedo: Math.max(1, Math.round(sourceTorpedo / 5)),
+                aa: Math.max(1, Math.round(sourceAa / 5)),
+                armor: Math.max(1, Math.round(sourceArmor / 5)),
+                evasion: Math.max(1, Math.round(sourceEvasion / 5)),
+                asw: Math.max(1, Math.round(sourceAsw / 5)),
+                los: Math.max(1, Math.round(sourceLos / 5)),
+                luck: Math.max(1, Math.round(sourceLuck / 5)),
+                maxBonusCapHP: determineHPCap(state.shipType as ShipType),
+                capFirepower: sourceFirepower,
+                capTorpedo: sourceTorpedo,
+                capAA: sourceAa,
+                capArmor: sourceArmor,
+                capEvasion: sourceEvasion,
+                capASW: sourceAsw,
+                capLOS: sourceLos,
+                capLuck: sourceLuck
             };
 
             variants[action.variantIndex] = {
@@ -313,11 +339,24 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
             }
         };
         fetchSchemaData();
+
+        const fetchEnemyData = async()=>{
+            try {
+                const res = await fetch(`${apiUrl}/dev/api/get-enemies`);
+                if (res.ok) {
+                    const data = await res.json();
+                    setExistingEntities(data.enemies);
+                }
+            } catch (err) {
+                console.error("Critical failure compiling base developer schema registry hooks", err);
+            }
+        }
+        fetchEnemyData();
     }, [apiUrl]);
 
-    useEffect(() => {
-        setExistingEntities(mockExistingData);
-    }, []);
+    // useEffect(() => {
+    //     setExistingEntities(mockExistingData);
+    // }, []);
 
     const filteredEntities = existingEntities.filter(e => {
         const matchesSearch = e.shipClass.toLowerCase().includes(searchTerm.toLowerCase());
@@ -413,7 +452,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
         <div style={styles.layout.container}>
             {/* LEFT COLUMN: Explorer Sidebar */}
             <div style={styles.layout.sidebar}>
-                <h2 style={{ margin: '0 0 1rem 0', fontSize: '1.25rem' }}>Enemy Database</h2>
+                <h2 style={{ margin: '0 0 1rem 0', fontSize: '1.25rem', color:'var(--color-text)' }}>Enemy Database</h2>
                 {/* Search & Filters */}
                 <div style={styles.forms.inputGroup}>
                     <input
@@ -521,6 +560,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                     onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'shipClass', value: e.target.value })}
                                     style={styles.forms.input}
                                     required
+                                    placeholder="Abyssal XXX"
                                 />
                             </div>
                             <div>
@@ -575,7 +615,6 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                             weight: formData.weight,
                         }}
                         schema={{ speeds: schema.speeds, ranges: schema.ranges }}
-                        isPlayable={Boolean(formData.playableStats)}
                         onChange={(name, value) => dispatch({ type: 'UPDATE_FIELD', field: name as keyof UnifiedJsonEnemyClass, value })}
                     />
                 </div>
@@ -606,7 +645,9 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                         <option value="">-- Unassigned Empty Slot --</option>
                                         <option value="__SEARCH__">🔍 Open Template Browser...</option>
                                         {/* Standard Inline Options */}
-                                        {(schema.equipmentTemplates || []).map(template => (
+                                        {(schema.equipmentTemplates || [])
+                                        .filter(template => template.code.includes('_aby_'))
+                                        .map(template => (
                                             <option key={template.code} value={template.code}>
                                                 {template.code} ({template.type})
                                             </option>
@@ -655,7 +696,22 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                                     los: v.los ?? formData.los,
                                     luck: v.luck ?? formData.luck
                                 };
-
+                                const baselineStats = {
+                                    hp: v.hp ?? formData.hp,
+                                    maxBonusCapHP: v.playableStats?.maxBonusCapHP ?? formData.playableStats?.maxBonusCapHP ?? determineHPCap(formData.shipType),
+                                    ...Object.fromEntries(
+                                        SHIP_STAT_MATRIX.flatMap(s => {
+                                            const baseVal = v[s.baseKey] ?? formData[s.baseKey] ?? 0;
+                                            const capVal = v.playableStats?.[s.capKey as keyof typeof v.playableStats] 
+                                                ?? formData.playableStats?.[s.capKey as keyof typeof formData.playableStats] 
+                                                ?? baseVal;
+                                            return [
+                                                [s.baseKey, Math.max(0, Math.round(baseVal / 5))], // Scaled base stats
+                                                [s.capKey, capVal]                                 // Unscaled cap stats
+                                            ];
+                                        })
+                                    )
+                                };
                                 return (
                     <div 
                         key={i} 
@@ -770,11 +826,11 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                             onChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'variant', variantIndex: i, updates: { [name]: value } })}
                             onBatchChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'variant', variantIndex: i, updates })}
                         />
-
+                        
                         <PlayableConfigPanel
                             title={`Variant "${v.code || i + 1}" Playable Configuration`}
                             playableStats={v.playableStats}
-                            baselineStats={variantStats}
+                            baselineStats={baselineStats}
                             fuel={v.totalFuel}
                             ammo={v.totalAmmo}
                             weight={v.weight}
@@ -929,7 +985,6 @@ function IncrementalInput({ value, onChange, baselineValue }: IncrementalInputPr
     );
 }
 
-// --- Main Component ---
 export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy Stats Matrix", baselineStats, showCapStats = false, allowHpCapEdit = false }: EnemyStatMatrixProps) {
     const [showCustomTray, setShowCustomTray] = useState(false);
     const [customBase, setCustomBase] = useState(0);
@@ -938,36 +993,93 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
     const adjustAllStats = (baseDelta: number, capDelta: number = 0) => {
         const updates: Record<string, number> = {};
 
-        ['hp', ...SHIP_STAT_MATRIX.map(s => s.baseKey)].forEach(stat => {
+        // HP minimum 1
+        const hpVal = stats['hp'] ?? 0;
+        if (hpVal !== 0) {
+            const newVal = hpVal + baseDelta;
+            updates['hp'] = newVal < 1 ? 1 : newVal;
+        }
+
+        // SHIP_STAT_MATRIX base keys can go to 0 (minimum 0)
+        SHIP_STAT_MATRIX.map(s => s.baseKey).forEach(stat => {
             const currentValue = stats[stat] ?? 0;
             if (currentValue === 0) return;
-            updates[stat] = currentValue + baseDelta;
+            const newVal = currentValue + baseDelta;
+            updates[stat] = newVal < 0 ? 0 : newVal;
         });
 
         if (showCapStats) {
-            ['maxBonusCapHP', ...SHIP_STAT_MATRIX.map(s => s.capKey)].forEach(cap => {
+            // maxBonusCapHP minimum 1 (HP-related)
+            const capHpVal = stats['maxBonusCapHP'] ?? 0;
+            if (capHpVal !== 0) {
+                const newVal = capHpVal + capDelta;
+                updates['maxBonusCapHP'] = newVal < 1 ? 1 : newVal;
+            }
+
+            // SHIP_STAT_MATRIX cap keys can go to 0 (minimum 0)
+            SHIP_STAT_MATRIX.map(s => s.capKey).forEach(cap => {
                 const currentValue = stats[cap] ?? 0;
                 if (currentValue === 0) return;
-                updates[cap] = currentValue + capDelta;
+                const newVal = currentValue + capDelta;
+                updates[cap] = newVal < 0 ? 0 : newVal;
             });
         }
+
         // ✅ Single callback carrying all changed stats at once
         if (onBatchChange) {
             onBatchChange(updates);
         }
     };
+
+    const equalizeCapsToBase = () => {
+        const updates: Record<string, number> = {};
+
+
+        // SHIP_STAT_MATRIX cap keys equalization to their current base values
+        SHIP_STAT_MATRIX.forEach(s => {
+            if (s.baseKey === 'hp' || s.capKey === 'maxBonusCapHP') return;
+
+            const currentBaseVal = stats[s.baseKey];
+            if (currentBaseVal !== undefined) {
+                updates[s.capKey] = currentBaseVal;
+                if (baselineStats) {
+                    baselineStats[s.capKey] = currentBaseVal;
+                }
+            }
+        });
+
+
+        if (onBatchChange) {
+            onBatchChange(updates);
+        }
+    };
+
     const resetToBaseline = () => {
         if (!baselineStats) return;
         const updates: Record<string, number> = {};
-        ['hp', ...SHIP_STAT_MATRIX.map(s => s.baseKey)].forEach(stat => {
-            updates[stat] = baselineStats[stat] ?? 0;
+
+        // HP minimum 1
+        const hpVal = baselineStats['hp'] ?? 1;
+        updates['hp'] = hpVal < 1 ? 1 : hpVal;
+
+        // SHIP_STAT_MATRIX base keys can go to 0
+        SHIP_STAT_MATRIX.map(s => s.baseKey).forEach(stat => {
+            const val = baselineStats[stat] ?? 0;
+            updates[stat] = val < 0 ? 0 : val;
         });
 
         if (showCapStats) {
-            ['maxBonusCapHP', ...SHIP_STAT_MATRIX.map(s => s.capKey)].forEach(cap => {
-                updates[cap] = baselineStats[cap] ?? 0;
+            SHIP_STAT_MATRIX.forEach(s => {
+                // EXPLICIT EXCEPTION: If the capKey is maxBonusCapHP, DO NOT fall back to s.baseKey (hp). 
+                // Use its own baseline, otherwise default to 0.
+                const val = s.capKey === 'maxBonusCapHP'
+                    ? (baselineStats['maxBonusCapHP'] ?? 0)
+                    : (baselineStats[s.capKey] ?? baselineStats[s.baseKey] ?? 0);
+                
+                updates[s.capKey] = val < 0 ? 0 : val;
             });
         }
+
         onBatchChange(updates);
     };
 
@@ -1032,22 +1144,23 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
             </h4>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px', gap: '15px', backgroundColor: 'var(--dev-panel-bg, #1f2937)', borderRadius: '4px', border: '1px solid var(--dev-border, #374151)' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '8px', padding: '0 10px', color: 'var(--dev-text, #f3f4f6)' }}>
+                <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '10%' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--dev-text, #f3f4f6)', whiteSpace: 'nowrap' }}>
                         HP Hull:
                         <input
                             type="number"
-                            value={stats.hp ?? 0}
-                            onChange={(e) => onChange('hp', Number(e.target.value))}
+                            min="1"
+                            value={stats.hp ?? 1}
+                            onChange={(e) => onChange('hp', Math.max(1, Number(e.target.value)))}
                             style={getHpStyle()}
                         />
                     </label>
                     {allowHpCapEdit && (
-                        <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '8px', padding: '0 10px', color: 'var(--dev-text, #f3f4f6)' }} title="Base HP Cap + Max Bonus Cap HP = True HP CAP">
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--dev-text, #f3f4f6)', whiteSpace: 'nowrap' }} title="Base HP Cap + Max Bonus Cap HP = True HP CAP">
                             Max Bonus Cap HP:
                             <IncrementalInput
                                 value={stats.maxBonusCapHP ?? 0}
-                                onChange={(val) => onChange('maxBonusCapHP', val)}
+                                onChange={(val) => onChange('maxBonusCapHP', Math.max(0, val))}
                                 baselineValue={baselineStats?.maxBonusCapHP}
                             />
                         </label>
@@ -1055,6 +1168,14 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', position: 'relative' }}>
+                    <button
+                        type="button"
+                        style={buttonStyle}
+                        onClick={equalizeCapsToBase}
+                        title="Equalize all cap stats to current base values"
+                    >
+                        Equalize Caps
+                    </button>
                     <span style={{ fontSize: '11px', color: 'var(--dev-text-muted, #9ca3af)', whiteSpace: 'nowrap' }}>Batch Adjust{showCapStats ? ' (Base/Cap)' : ''}:</span>
                     <button type="button" style={buttonStyle} onClick={() => adjustAllStats(2, 4)}>+2{showCapStats && '/+4'}</button>
                     <button type="button" style={buttonStyle} onClick={() => adjustAllStats(4, 8)}>+4{showCapStats && '/+8'}</button>
@@ -1138,7 +1259,7 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
                                 <div style={{ overflowX: 'hidden', whiteSpace: 'nowrap' }}>
                                     <IncrementalInput
                                         value={stats[baseKey] ?? 0}
-                                        onChange={(val) => onChange(baseKey, val)}
+                                        onChange={(val) => onChange(baseKey, Math.max(0, val))}
                                         baselineValue={baselineStats ? baselineStats[baseKey] : undefined}
                                     />
                                     {showCapStats && (
@@ -1146,7 +1267,7 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
                                             <span style={{ padding: '0 4px', color: 'var(--dev-text-muted, #9ca3af)', fontSize: '12px' }}>/ Cap:</span>
                                             <IncrementalInput
                                                 value={stats[capKey] ?? 0}
-                                                onChange={(val) => onChange(capKey, val)}
+                                                onChange={(val) => onChange(capKey, Math.max(1, val))}
                                                 baselineValue={baselineStats ? baselineStats[capKey] : undefined}
                                             />
                                         </>
@@ -1159,7 +1280,6 @@ export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy
         </div>
     );
 }
-
 
 interface EquipmentTemplateBrowserProps {
     isOpen: boolean;
@@ -1255,6 +1375,13 @@ export function EquipmentTemplateBrowser({ isOpen, onClose, onSelect, schema }: 
                             const matchString = `${item?.code || ''} ${item?.name || ''} ${item?.type || ''}`.toLowerCase();
                             return matchString.includes(searchQuery.toLowerCase());
                         })
+                        .sort((a: any, b: any) => {
+                            const aHasAby = a?.code?.includes('_aby_');
+                            const bHasAby = b?.code?.includes('_aby_');
+                            if (aHasAby && !bHasAby) return -1;
+                            if (!aHasAby && bHasAby) return 1;
+                            return 0;
+                        })
                         .map((item: any) => (
                             <div 
                                 key={item.code} 
@@ -1268,12 +1395,15 @@ export function EquipmentTemplateBrowser({ isOpen, onClose, onSelect, schema }: 
                                     border: '1px solid var(--dev-card-border, #4b5563)' 
                                 }}
                             >
-                                <div>
-                                    <div style={{ fontWeight: 'bold', color: 'var(--dev-text, #f3f4f6)', marginBottom: '0.25rem' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
+                                    <div style={{ fontWeight: 'bold', color: 'var(--dev-text, #f3f4f6)' }}>
                                         {item?.name || 'Unnamed Template'}
                                     </div>
                                     <div style={{ fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)' }}>
-                                        Code: <span style={{ color: 'var(--dev-card-title, #93c5fd)' }}>{item.code}</span> | Type: {item?.type || 'N/A'}
+                                        Code: <span style={{ color: 'var(--dev-card-title, #93c5fd)' }}>{item.code}</span>
+                                    </div>
+                                    <div style={{ fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)' }}>
+                                        Type: {item?.type || 'N/A'}
                                     </div>
                                 </div>
                                 <button
@@ -1286,7 +1416,8 @@ export function EquipmentTemplateBrowser({ isOpen, onClose, onSelect, schema }: 
                                         padding: '0.5rem 1rem', 
                                         borderRadius: '0.25rem', 
                                         cursor: 'pointer', 
-                                        fontWeight: 'bold' 
+                                        fontWeight: 'bold',
+                                        flexShrink: 0
                                     }}
                                 >
                                     Select
@@ -1317,9 +1448,8 @@ interface EnemyOperationalCapabilitiesFormProps {
         ranges: string[];
     };
     onChange: (name: string, value: any) => void;
-    isPlayable: boolean;
 }
-export function EnemyOperationalCapabilitiesForm({ values, schema, onChange, isPlayable }: EnemyOperationalCapabilitiesFormProps) {
+export function EnemyOperationalCapabilitiesForm({ values, schema, onChange }: EnemyOperationalCapabilitiesFormProps) {
     const styles = {
         root: {
             display: 'grid',
@@ -1531,6 +1661,8 @@ export function PlayableConfigPanel({
                     <EnemyStatMatrix
                         title="Playable Stats (vs Baseline)"
                         stats={playableStats}
+                        showCapStats={true}
+                        allowHpCapEdit={true}
                         baselineStats={baselineStats}
                         onChange={onStatChange}
                         onBatchChange={onBatchStatChange}
