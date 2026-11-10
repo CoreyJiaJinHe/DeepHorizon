@@ -21,6 +21,7 @@ export interface JsonEnemyVariant {
         slotCount: number;
         hp: number; firepower: number; torpedo: number; aa: number;
         armor: number; evasion: number; asw: number; los: number; luck: number;
+        maxBonusCapHP?: number;
         capFirepower?: number; capTorpedo?: number; capAA?: number; 
         capArmor?: number; capEvasion?: number; capASW?: number; capLOS?: number; capLuck?: number;
     };
@@ -53,6 +54,7 @@ export interface UnifiedJsonEnemyClass {
         slotCount: number;
         hp: number; firepower: number; torpedo: number; aa: number;
         armor: number; evasion: number; asw: number; los: number; luck: number;
+        maxBonusCapHP?: number;
         capFirepower?: number; capTorpedo?: number; capAA?: number;
         capArmor?: number; capEvasion?: number; capASW?: number; capLOS?: number; capLuck?: number;
     };

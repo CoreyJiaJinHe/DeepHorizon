@@ -182,7 +182,7 @@ export interface EquipmentFamilyData {
     range?: EquipmentRange;
     serviceYear: number;
     nationality: Nationality;
-
+    isUnsaved?: boolean; // Front-End Flag for Create Equipment
     items: EquipmentData[];
     evolutionLinks?: EvolutionLink[]; // Populates `equipment_evolutions`
 }

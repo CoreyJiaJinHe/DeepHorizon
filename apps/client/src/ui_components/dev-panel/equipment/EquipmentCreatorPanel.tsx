@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { EquipmentItemManager } from './EquipmentItemManager';
 import { EvolutionLinksManager } from './EvolutionLinksManager'
-import { type Nationality,
+import {
+    type Nationality,
     type EquipmentData,
     type EquipmentFamilyData,
     type EvolutionLink,
@@ -19,9 +20,10 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
 
     const [statusMsg, setStatusMsg] = useState('');
     const [equipmentFamilyList, setEquipmentFamilyList] = useState<EquipmentFamilyData[]>([]);
+    const [localDrafts, setLocalDrafts] = useState<EquipmentFamilyData[]>([]);
 
     const [schema, setSchema] = useState<SchemaConfig>({
-        shipTypes:[],
+        shipTypes: [],
         nationalities: [],
         speeds: [],
         ranges: [],
@@ -42,6 +44,25 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         items: [],
         evolutionLinks: []
     });
+    
+    const handleCreateNewDraft = () => {
+        const newDraft: EquipmentFamilyData = {
+            groupCode: 'new_equipment_family',
+            type: equipmentData.type || schema.equipmentTypes[0] || 'none',
+            behaviorKey: 'none',
+            range: undefined,
+            speed: undefined,
+            serviceYear: 1900,
+            nationality: (schema.nationalities[0] || 'Unknown') as Nationality,
+            items: [],
+            evolutionLinks: [],
+            isUnsaved: true
+        };
+
+        setLocalDrafts(prev => [newDraft, ...prev]);
+        setEquipmentData(newDraft);
+        setStatusMsg('Initialized new in-memory workspace draft.');
+    };
 
     useEffect(() => {
         const fetchSchemaData = async () => {
@@ -169,9 +190,9 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                 return {
                     from: formatCode(link.from),
                     to: formatCode(link.to),
-                ...(link.fodderCosts && Object.keys(link.fodderCosts).length > 0 && { fodderCosts: link.fodderCosts }),
-                ...(link.resourceCosts && Object.keys(link.resourceCosts).length > 0 && { resourceCosts: link.resourceCosts })
-            };
+                    ...(link.fodderCosts && Object.keys(link.fodderCosts).length > 0 && { fodderCosts: link.fodderCosts }),
+                    ...(link.resourceCosts && Object.keys(link.resourceCosts).length > 0 && { resourceCosts: link.resourceCosts })
+                };
             })
             .filter((l) => l.from !== '' && l.to !== '');
 
@@ -203,6 +224,22 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
             });
             if (response.ok) {
                 setStatusMsg('✅ Configuration written successfully.');
+                
+                // Preserve/maintain the isUnsaved flag immutably in state since final external confirmation occurs outside
+                if (equipmentData.isUnsaved) {
+                    setEquipmentData((prev: any) => ({
+                        ...prev,
+                        isUnsaved: true
+                    }));
+                    setEquipmentFamilyList((prevList: any[]) =>
+                        prevList.map((fam: any) =>
+                            fam.groupCode === finalPayload.groupCode
+                                ? { ...fam, isUnsaved: true }
+                                : fam
+                        )
+                    );
+                }
+
             } else {
                 setStatusMsg('❌ Host pipeline rejected configuration data.');
             }
@@ -278,7 +315,7 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                 <h3 className={styles.equipmentCreatorTitle}>⚙️ Equipment Family Creator Panel</h3>
 
                 {/* Header Action Matrix Row */}
-                <div className={styles.equipmentCreatorHeaderActions}>
+                {/* <div className={styles.equipmentCreatorHeaderActions}>
                     <label className={styles.equipmentCreatorFilterLabel}>
                         <span className={styles.equipmentCreatorFilterText}>Filter Context:</span>
                         <select
@@ -290,14 +327,25 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                             {schema.equipmentTypes.map(t => <option key={t} value={t}>{t}</option>)}
                         </select>
                     </label>
-                </div>
+                </div> */}
             </div>
             <div className={styles.equipmentCreatorMainContainer}>
                 {/* Left Side Repository Structural Output Block */}
                 <div className={styles.equipmentCreatorSidebar}>
-                    <h4 className={styles.equipmentCreatorSidebarHeading}>
-                        Existing Equipment Families ({equipmentData.type || 'None'})
-                    </h4>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', }}>
+                        <h4 className={styles.equipmentCreatorSidebarHeading} style={{ margin: 0 }}>
+                            Existing Equipment Families <select
+                                name="type"
+                                value={equipmentData.type}
+                                onChange={handleInputChange}
+                                className={styles.equipmentCreatorFilterSelect}
+                            >
+                                {schema.equipmentTypes.map(t => (
+                                    <option key={t} value={t}>{t}</option>
+                                ))}
+                            </select>
+                        </h4>
+                    </div>
                     {/* Search Controls Row */}
                     <div className={styles.equipmentCreatorControlsRow}>
                         <input
@@ -319,7 +367,62 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
 
                     {/* List Body */}
                     <div className={styles.equipmentCreatorFamilyList}>
-                        {filteredEquipmentFamilies.length === 0 ? (
+                        {/* Static Create New Family Card at the top */}
+                    <div
+                        className={styles.equipmentCreatorFamilyCard}
+                        style={{
+                            border: '2px dashed var(--dev-border, #4b5563)',
+                            backgroundColor: 'var(--dev-panel-bg, #1f2937)',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: '1rem',
+                            textAlign: 'center'
+                        }}
+                        onClick={handleCreateNewDraft}
+                        >
+                            <div style={{ fontWeight: 'bold', color: 'var(--dev-text-heading, #63b3ed)', fontSize: '1rem' }}>
+                                + Create New Equipment Family
+                            </div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginTop: '0.25rem' }}>
+                                Click to add an unpersisted working draft card
+                            </div>
+                        </div>
+
+                        {/* Render Local In-Memory Drafts First */}
+                        {localDrafts.map((draft, index) => (
+                            <div
+                                key={`draft-${draft.groupCode || index}`}
+                                className={styles.equipmentCreatorFamilyCard}
+                                style={{ borderLeft: '4px solid #f59e0b' }}
+                                onClick={() => {
+                                    setEquipmentData(draft);
+                                    setStatusMsg(`Loaded draft ${draft.groupCode} into workspace.`);
+                                }}
+                            >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <div className={styles.equipmentCreatorFamilyCardTitle}>
+                                        {draft.groupCode || 'Unnamed Draft'}
+                                    </div>
+                                    
+                                </div>
+                                    {draft.isUnsaved && (
+                                        <span style={{ fontSize: '0.65rem', backgroundColor: '#f59e0b', color: '#111827', padding: '0.125rem 0.375rem', borderRadius: '0.25rem', fontWeight: 'bold' }}>
+                                            UNSAVED DRAFT
+                                        </span>
+                                    )}
+                                <div className={styles.equipmentCreatorFamilyCardDetails}>
+                                    <span>🌍 Nationality: {draft.nationality || '??'}</span>
+                                    <span>Service Year: {draft.serviceYear || '??'}</span>
+                                    <span># of Items: {Array.isArray(draft.items) ? draft.items.length : 0}</span>
+                                </div>
+                            </div>
+                        ))}
+
+                        {/* Render Server-Fetched Filtered Families */}
+                        {filteredEquipmentFamilies.length === 0 && localDrafts.length === 0 ? (
                             <div className={styles.equipmentCreatorEmptyState}>
                                 No profiles mapped under these filter criteria.
                             </div>
@@ -428,9 +531,9 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
                                 {/* Evolution Links Node Manager */}
                                 <div className={styles.equipmentCreatorEvolutionLinks}>
                                     <EvolutionLinksManager
-                                        schema = {schema}
+                                        schema={schema}
                                         evolutionLinks={equipmentData.evolutionLinks || []}
-                                        equipmentFamily ={equipmentData}
+                                        equipmentFamily={equipmentData}
                                         availableItems={equipmentData.items || []}
                                         onUpdateLinks={(nextLinks) => setEquipmentData((prev) => ({ ...prev, evolutionLinks: nextLinks }))}
                                     />

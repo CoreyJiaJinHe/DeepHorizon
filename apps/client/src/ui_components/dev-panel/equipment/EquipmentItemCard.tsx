@@ -320,6 +320,12 @@ export function EquipmentItemCard({ equipment, vIdx, equipmentFamily, schema, on
                                 baseStats: { ...equipment.baseStats, [statKey]: val }
                             })
                         }
+                        onBatchChange={(newBaseStats) =>
+                            onUpdateEquipment({
+                                baseStats: newBaseStats
+                            })
+                        }
+                        baselineStats={equipment.baseStats || {}}
                     />
 
                     {/* Recipe Production Cost Framework Layout Matrix */}
@@ -388,7 +394,7 @@ export function EquipmentItemCard({ equipment, vIdx, equipmentFamily, schema, on
                             </button>
                         </div>
 
-                        {(equipment.statMilestones || []).map((_milestone, mIdx) => (
+                        {(currentStatMilestones || []).map((_milestone, mIdx) => (
                             <EquipmentItemStatMilestoneRow
                                 key={mIdx}
                                 mIdx={mIdx}
@@ -661,6 +667,15 @@ export function EquipmentItemStatMilestoneRow({
         }
         onUpdateMilestone(mIdx, { ...milestone, stats });
     };
+    /**
+     * Handles atomic batch updates for all stats within the milestone.
+     */
+    const handleBatchStatChange = (newStats: Record<string, number>) => {
+        onUpdateMilestone(mIdx, {
+            ...milestone,
+            stats: newStats as EquipmentStatsMap
+        });
+    };
 
     return (
         <div className={styles.equipmentItemCardOverridesPanel} style={{ marginBottom: '8px' }}>
@@ -713,6 +728,8 @@ export function EquipmentItemStatMilestoneRow({
                         title={`Milestone Lvl ${milestone.level} Stats`}
                         stats={milestone.stats}
                         onChange={handleStatChange}
+                        onBatchChange={handleBatchStatChange}
+                        baselineStats={milestone.stats || {}}
                     />
                 </div>
             )}
