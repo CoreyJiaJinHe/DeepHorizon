@@ -3,58 +3,10 @@ import React, { useState, useEffect, useReducer, useMemo, useCallback } from 're
 //DONE TODO: Implement showCapStats. We don't actually have a button to trigger it.
 //DONE TODO: Adjust how enemy boss units are seeded. Right now, we appear to be seeding one playable version of each capturable boss.
 //It's fine if I make a separate json for non-capturable bosses. But if I don't, it'll be a problem.
-
-const styles = {
-    layout: {
-        container: { display: 'flex', height: '100vh', backgroundColor: 'var(--dev-root-bg, #111827)', color: 'var(--dev-text, #f3f4f6)', padding: '1rem', gap: '1rem', fontFamily: 'sans-serif', boxSizing: 'border-box' as const },
-        sidebar: { width: '30%', display: 'flex', flexDirection: 'column' as const, backgroundColor: 'var(--dev-panel-bg, #1f2937)', borderRadius: '0.5rem', padding: '1rem', border: '1px solid var(--dev-border, #374151)', boxSizing: 'border-box' as const },
-        editor: { width: '70%', display: 'flex', flexDirection: 'column' as const, backgroundColor: 'var(--dev-panel-bg, #1f2937)', borderRadius: '0.5rem', padding: '1.5rem', border: '1px solid var(--dev-border, #374151)', overflowY: 'auto' as const, boxSizing: 'border-box' as const },
-        header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '1rem' },
-        list: { display: 'flex', flexDirection: 'column' as const, overflowY: 'auto' as const, gap: '0.5rem', flexGrow: 1, paddingRight: '0.5rem' }
-    },
-    cards: {
-        base: { padding: '0.75rem', border: '1px solid var(--dev-card-border, #4b5563)', borderRadius: '0.25rem', cursor: 'pointer', backgroundColor: 'var(--dev-card-bg, #374151)' },
-        selected: { padding: '0.75rem', border: '1px solid var(--dev-card-selected-border, #3b82f6)', borderRadius: '0.25rem', cursor: 'pointer', backgroundColor: 'var(--dev-card-selected-bg, #1e3a8a)' },
-        header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' },
-        title: { fontWeight: 'bold', fontSize: '1rem', color: 'var(--dev-card-title, #93c5fd)', margin: 0 },
-        subtitle: { fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', textTransform: 'capitalize' as const, margin: '0.25rem 0 0 0' },
-        bossTag: { fontSize: '0.625rem', backgroundColor: 'var(--boss-tag-bg, #7f1d1d)', color: 'var(--boss-tag-text, #fca5a5)', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontWeight: 'bold' }
-    },
-    forms: {
-        inputGroup: { display: 'flex', flexDirection: 'column' as const, gap: '0.5rem', marginBottom: '1rem' },
-        row: { display: 'flex', gap: '0.5rem' },
-        input: { width: '100%', padding: '0.5rem', backgroundColor: 'var(--input-bg, #111827)', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.25rem', fontSize: '0.875rem', color: 'var(--input-text, #fff)', boxSizing: 'border-box' as const },
-        select: { flexGrow: 1, padding: '0.5rem', backgroundColor: 'var(--input-bg, #111827)', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.25rem', fontSize: '0.875rem', color: 'var(--input-text, #fff)', boxSizing: 'border-box' as const },
-        label: { display: 'block', fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' },
-        smallLabel: { display: 'block', fontSize: '0.625rem', textTransform: 'uppercase' as const, color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' },
-        checkboxContainer: { display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', backgroundColor: 'var(--checkbox-bg, rgba(55, 65, 81, 0.5))', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.375rem', marginBottom: '1.5rem', cursor: 'pointer' },
-        sectionTitle: { fontSize: '1.125rem', fontWeight: 'bold', color: 'var(--dev-text-heading, #d1d5db)', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '0.25rem', marginBottom: '1rem' }
-    },
-    buttons: {
-        primary: { backgroundColor: 'var(--btn-primary-bg, #2563eb)', color: 'var(--btn-primary-text, #fff)', padding: '0.5rem 0.75rem', borderRadius: '0.25rem', fontSize: '0.875rem', fontWeight: 600, border: 'none', cursor: 'pointer' },
-        success: { backgroundColor: 'var(--btn-success-bg, #16a34a)', color: 'var(--btn-success-text, #fff)', padding: '0.5rem 1.5rem', borderRadius: '0.25rem', fontWeight: 'bold', border: 'none', cursor: 'pointer' },
-        secondary: { backgroundColor: 'var(--btn-secondary-bg, #374151)', color: 'var(--btn-secondary-text, #fff)', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', border: 'none', cursor: 'pointer' }
-    },
-    grids: {
-        col2: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.5rem' },
-        col2Small: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' },
-        col3: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem' },
-        col4: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem' },
-        col5: { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.5rem' }
-    },
-    playablePanel: {
-        container: { padding: '1rem', border: '1px solid var(--playable-panel-border, rgba(127, 29, 29, 0.5))', backgroundColor: 'var(--playable-panel-bg, rgba(69, 10, 10, 0.2))', borderRadius: '0.5rem' },
-        title: { fontSize: '1.125rem', fontWeight: 'bold', color: 'var(--playable-panel-title-text, #fca5a5)', borderBottom: '1px solid var(--playable-panel-border, rgba(127, 29, 29, 0.5))', paddingBottom: '0.5rem', marginBottom: '1rem' },
-        label: { display: 'block', fontSize: '0.75rem', color: 'var(--playable-panel-label-text, rgba(254, 202, 202, 0.7))', marginBottom: '0.25rem' },
-        smallLabel: { display: 'block', fontSize: '0.625rem', textTransform: 'uppercase' as const, color: 'var(--playable-panel-label-text, rgba(254, 202, 202, 0.7))', marginBottom: '0.25rem' },
-        input: { width: '100%', padding: '0.25rem', backgroundColor: 'var(--input-bg, #111827)', border: '1px solid var(--playable-panel-border, rgba(127, 29, 29, 0.5))', borderRadius: '0.25rem', fontSize: '0.875rem', color: 'var(--input-text, #fff)', textAlign: 'center' as const, boxSizing: 'border-box' as const }
-    }
-};
-
 // --- Types & Interfaces ---
 
 import { determineHPCap, type JsonEnemyVariant, type ShipType, type UnifiedJsonEnemyClass } from '@deephorizon/shared'
-import type { SchemaConfig } from './types';
+import type { SchemaConfig } from '../types';
 
 // --- Mock Data ---
 
@@ -120,371 +72,7 @@ const emptyFormState: UnifiedJsonEnemyClass = {
 };
 
 
-interface EnemySidebarProps {
-    existingEntities: UnifiedJsonEnemyClass[];
-    searchTerm: string;
-    setSearchTerm: (value: string) => void;
-    filterType: string;
-    setFilterType: (value: string) => void;
-    schema: SchemaConfig;
-    handleCreateNew: () => void;
-    selectedEntityIndex: number | null;
-    handleSelectEntity: (index: number) => void;
-}
 
-function EnemySidebar({
-    existingEntities,
-    searchTerm,
-    setSearchTerm,
-    filterType,
-    setFilterType,
-    schema,
-    handleCreateNew,
-    selectedEntityIndex,
-    handleSelectEntity,
-}: EnemySidebarProps) {
-    const filteredEntities = useMemo(() => {
-        return existingEntities.filter(e => {
-            const matchesSearch = e.shipClass.toLowerCase().includes(searchTerm.toLowerCase());
-            const matchesType = filterType === "all" || e.shipType === filterType;
-            return matchesSearch && matchesType;
-        });
-    }, [existingEntities, searchTerm, filterType]);
-
-    return (
-        <div style={styles.layout.sidebar}>
-            <h2 style={{ margin: '0 0 1rem 0', fontSize: '1.25rem', color: 'var(--color-text)' }}>Enemy Database</h2>
-            {/* Search & Filters */}
-            <div style={styles.forms.inputGroup}>
-                <input
-                    type="text"
-                    placeholder="Search class name..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    style={styles.forms.input}
-                />
-                <div style={styles.forms.row}>
-                    <select
-                        value={filterType}
-                        onChange={(e) => setFilterType(e.target.value)}
-                        style={styles.forms.select}
-                    >
-                        {/* Added "All Types" Option */}
-                        <option value="all">All Types</option>
-                        {schema.shipTypes.map(t => <option key={t} value={t}>{t}</option>)}
-                    </select>
-                    <button onClick={handleCreateNew} style={styles.buttons.primary}>
-                        + New
-                    </button>
-                </div>
-            </div>
-            {/* Cards List */}
-            <div style={styles.layout.list}>
-                {filteredEntities.map((entity, idx) => (
-                    <div
-                        key={idx}
-                        onClick={() => handleSelectEntity(idx)}
-                        style={selectedEntityIndex === idx ? styles.cards.selected : styles.cards.base}
-                    >
-                        <div style={styles.cards.header}>
-                            <div>
-                                <h3 style={styles.cards.title}>{entity.shipClass || "Unnamed Class"}</h3>
-                                <p style={styles.cards.subtitle}>{entity.shipType || "Unknown"} | {entity.nationality}</p>
-                            </div>
-                            {Boolean(entity.playableStats) && <span style={styles.cards.bossTag}>BOSS</span>}
-                        </div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginTop: '0.5rem' }}>
-                            {entity.variants.length} Variant(s)
-                        </div>
-                    </div>
-                ))}
-                {filteredEntities.length === 0 && (
-                    <div style={{ textAlign: 'center', color: 'var(--dev-text-muted, #6b7280)', marginTop: '1rem', fontSize: '0.875rem' }}>
-                        No enemies found.
-                    </div>
-                )}
-            </div>
-        </div>
-    );
-}
-
-interface GeneralInfoSectionProps {
-    formData: UnifiedJsonEnemyClass;
-    schema: SchemaConfig;
-    dispatch: React.Dispatch<any>;
-}
-
-function GeneralInfoSection({ formData, schema, dispatch }: GeneralInfoSectionProps) {
-    return (
-        <div>
-            <h3 style={styles.forms.sectionTitle}>General Info</h3>
-            <div style={styles.grids.col2Small}>
-                <div>
-                    <label style={styles.forms.label}>Ship Class Name<span style={{ color: 'var(--boss-tag-text, #ef4444)' }}>*</span></label>
-                    <input
-                        type="text"
-                        value={formData.shipClass}
-                        onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'shipClass', value: e.target.value })}
-                        style={styles.forms.input}
-                        required
-                        placeholder="Abyssal XXX"
-                    />
-                </div>
-                <div>
-                    <label style={styles.forms.label}>Ship Type<span style={{ color: 'var(--boss-tag-text, #ef4444)' }}>*</span></label>
-                    <select
-                        value={formData.shipType}
-                        onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'shipType', value: e.target.value })}
-                        style={styles.forms.input}
-                        required
-                    >
-                        <option value="">Select Type...</option>
-                        {schema.shipTypes.map(t => <option key={t} value={t}>{t}</option>)}
-                    </select>
-                </div>
-                <div>
-                    <label style={styles.forms.label}>Nationality</label>
-                    <input type="text" value="Abyssal" readOnly style={{ ...styles.forms.input, color: 'var(--dev-text-muted, #9ca3af)', cursor: 'not-allowed' }} />
-                </div>
-                <div>
-                    <label style={styles.forms.label}>Base EXP Worth</label>
-                    <input
-                        type="number"
-                        value={formData.baseExpWorth}
-                        onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'baseExpWorth', value: parseInt(e.target.value) || 0 })}
-                        style={styles.forms.input}
-                    />
-                </div>
-            </div>
-        </div>
-    );
-}
-
-interface HardpointFittingsSectionProps {
-    formData: UnifiedJsonEnemyClass;
-    schema: SchemaConfig;
-    dispatch: React.Dispatch<any>;
-    setActiveSlotIndex: (idx: number | null) => void;
-    setEquipmentBrowserOpen: (isOpen: boolean) => void;
-}
-
-function HardpointFittingsSection({
-    formData,
-    schema,
-    dispatch,
-    setActiveSlotIndex,
-    setEquipmentBrowserOpen
-}: HardpointFittingsSectionProps) {
-    return (
-        <div style={{ marginTop: '2rem', padding: '1rem', backgroundColor: 'var(--input-bg, #111827)', border: '1px solid var(--dev-border, #374151)', borderRadius: '0.25rem' }}>
-            <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: 'var(--dev-text-heading, #d1d5db)', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
-                Hardpoint Layout ({formData.slotCount} Slots)
-            </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {[...Array(formData.slotCount || 0)].map((_, idx) => {
-                    const current = formData.defaultEquipmentSlots.find(s => s.slotIndex === idx);
-                    return (
-                        <div key={idx} style={{ display: 'grid', gridTemplateColumns: '120px 1fr', alignItems: 'center', gap: '1rem' }}>
-                            <span style={{ fontSize: '0.875rem', color: 'var(--dev-text-muted, #9ca3af)', fontWeight: 'bold' }}>Slot {idx + 1}:</span>
-                            <select
-                                value={current?.equipmentCode || ''}
-                                onChange={(e) => {
-                                    if (e.target.value === '__SEARCH__') {
-                                        setActiveSlotIndex(idx);
-                                        setEquipmentBrowserOpen(true);
-                                    } else {
-                                        dispatch({ type: 'UPDATE_SLOT', slotIndex: idx, equipmentCode: e.target.value });
-                                    }
-                                }}
-                                style={{ padding: '0.5rem', backgroundColor: 'var(--dev-panel-bg, #1f2937)', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.25rem', color: 'var(--input-text, #fff)', width: '100%' }}
-                            >
-                                <option value="">-- Unassigned Empty Slot --</option>
-                                <option value="__SEARCH__">🔍 Open Template Browser...</option>
-                                {/* Standard Inline Options */}
-                                {(schema.equipmentTemplates || [])
-                                    .filter(template => template.code.includes('_aby_'))
-                                    .map(template => (
-                                        <option key={template.code} value={template.code}>
-                                            {template.code} ({template.type})
-                                        </option>
-                                    ))}
-                            </select>
-                        </div>
-                    );
-                })}
-            </div>
-        </div>
-    );
-}
-
-interface VariantEditorItemProps {
-    variant: any;
-    index: number;
-    formData: UnifiedJsonEnemyClass;
-    rootBaseStats: any;
-    dispatch: React.Dispatch<any>;
-}
-
-function VariantEditorItem({ variant, index, formData, rootBaseStats, dispatch }: VariantEditorItemProps) {
-    // Baseline for variants is the root enemy stats
-    const variantStats = useMemo(() => ({
-        hp: variant.hp ?? formData.hp,
-        firepower: variant.firepower ?? formData.firepower,
-        torpedo: variant.torpedo ?? formData.torpedo,
-        aa: variant.aa ?? formData.aa,
-        armor: variant.armor ?? formData.armor,
-        evasion: variant.evasion ?? formData.evasion,
-        asw: variant.asw ?? formData.asw,
-        los: variant.los ?? formData.los,
-        luck: variant.luck ?? formData.luck
-    }), [variant, formData]);
-
-    const baselineStats = useMemo(() => ({
-        ...Object.fromEntries(
-            SHIP_STAT_MATRIX.flatMap(stat => {
-                const baseVal = variant[stat.baseKey] ?? formData[stat.baseKey] ?? 0;
-                const capVal = variant.playableStats?.[stat.capKey as keyof typeof variant.playableStats]
-                    ?? formData.playableStats?.[stat.capKey as keyof typeof formData.playableStats]
-                    ?? baseVal;
-                return [
-                    [stat.baseKey, Math.max(0, Math.round(baseVal / 5))], // Scaled base stats
-                    [stat.capKey, capVal]                               // Unscaled cap stats
-                ];
-            })),
-        hp: variant.hp ?? formData.hp,
-        maxBonusCapHP: variant.playableStats?.maxBonusCapHP ?? formData.playableStats?.maxBonusCapHP ?? determineHPCap(formData.shipType),
-        
-    }), [variant, formData]);
-    console.log("Variant", variant.index,baselineStats)
-    return (
-        <div
-            style={{
-                padding: '1rem',
-                backgroundColor: 'var(--input-bg, #111827)',
-                border: '1px solid var(--dev-border, #374151)',
-                borderRadius: '0.375rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '1rem'
-            }}
-        >
-            {/* Variant Item Card Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.875rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)' }}>
-                    Variant #{index + 1}
-                </span>
-                {/* Prevent deleting if only 1 variant exists */}
-                {formData.variants.length > 1 && (
-                    <button
-                        type="button"
-                        onClick={() => dispatch({ type: 'REMOVE_VARIANT', variantIndex: index })}
-                        style={{
-                            background: 'transparent',
-                            border: '1px solid var(--playable-panel-border, #7f1d1d)',
-                            color: 'var(--boss-tag-text, #f87171)',
-                            padding: '0.25rem 0.5rem',
-                            borderRadius: '0.25rem',
-                            fontSize: '0.75rem',
-                            cursor: 'pointer'
-                        }}
-                    >
-                        Delete Variant
-                    </button>
-                )}
-            </div>
-
-            {/* Variant Identifiers */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
-                <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' }}>
-                        Variant Code <span style={{ color: 'var(--boss-tag-text, #ef4444)' }}>*</span>
-                    </label>
-                    <input
-                        type="text"
-                        value={variant.code}
-                        onChange={(e) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: index, field: 'code', value: e.target.value })}
-                        style={{
-                            width: '100%',
-                            padding: '0.5rem',
-                            backgroundColor: 'var(--dev-panel-bg, #1f2937)',
-                            border: `1px solid ${!variant.code?.trim() ? 'var(--boss-tag-text, #ef4444)' : 'var(--input-border, #4b5563)'}`,
-                            borderRadius: '0.25rem',
-                            fontSize: '0.875rem',
-                            color: 'var(--input-text, #fff)',
-                            boxSizing: 'border-box'
-                        }}
-                        required
-                    />
-                </div>
-                <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' }}>
-                        Name Override
-                    </label>
-                    <input
-                        type="text"
-                        value={variant.name || ''}
-                        onChange={(e) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: index, field: 'name', value: e.target.value })}
-                        style={{
-                            width: '100%',
-                            padding: '0.5rem',
-                            backgroundColor: 'var(--dev-panel-bg, #1f2937)',
-                            border: '1px solid var(--input-border, #4b5563)',
-                            borderRadius: '0.25rem',
-                            fontSize: '0.875rem',
-                            color: 'var(--input-text, #fff)',
-                            boxSizing: 'border-box'
-                        }}
-                    />
-                </div>
-            </div>
-
-            {/* Description Field */}
-            <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' }}>
-                    Description
-                </label>
-                <input
-                    type="text"
-                    value={variant.description || ''}
-                    onChange={(e) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: index, field: 'description', value: e.target.value })}
-                    style={{
-                        width: '100%',
-                        padding: '0.5rem',
-                        backgroundColor: 'var(--dev-panel-bg, #1f2937)',
-                        border: '1px solid var(--input-border, #4b5563)',
-                        borderRadius: '0.25rem',
-                        fontSize: '0.875rem',
-                        color: 'var(--input-text, #fff)',
-                        boxSizing: 'border-box'
-                    }}
-                />
-            </div>
-
-            {/* Variant Stat Matrices & Panels */}
-            <EnemyStatMatrix
-                title="Variant Stats Override"
-                stats={variantStats}
-                baselineStats={rootBaseStats}
-                showCapStats={false}
-                onChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'variant', variantIndex: index, updates: { [name]: value } })}
-                onBatchChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'variant', variantIndex: index, updates })}
-            />
-
-            <PlayableConfigPanel
-                title={`Variant "${variant.code || index + 1}" Playable Configuration`}
-                playableStats={variant.playableStats}
-                baselineStats={baselineStats}
-                fuel={variant.totalFuel}
-                ammo={variant.totalAmmo}
-                weight={variant.weight}
-                onToggle={(checked) => dispatch({ type: 'TOGGLE_VARIANT_PLAYABLE', variantIndex: index, checked })}
-                onStatChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'variantPlayable', variantIndex: index, updates: { [name]: value } })}
-                onBatchStatChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'variantPlayable', variantIndex: index, updates })}
-                onFieldChange={(field, value) => dispatch({ type: 'UPDATE_VARIANT_FIELD', variantIndex: index, field, value })}
-            />
-        </div>
-    );
-}
 
 // --- Main Component ---
 interface EnemyCreatorPanelProps {
@@ -499,7 +87,7 @@ type FormAction =
     | { type: 'TOGGLE_ROOT_PLAYABLE'; checked: boolean }
     | { type: 'UPDATE_SLOT'; slotIndex: number; equipmentCode: string }
     | { type: 'ADD_VARIANT' }
-    | { type: 'REMOVE_VARIANT'; variantIndex: number } // <-- Add this
+    | { type: 'REMOVE_VARIANT'; variantIndex: number }
     | { type: 'UPDATE_VARIANT_FIELD'; variantIndex: number; field: string; value: any }
     | { type: 'TOGGLE_VARIANT_PLAYABLE'; variantIndex: number; checked: boolean }
     | {
@@ -625,7 +213,7 @@ function enemyFormReducer(state: UnifiedJsonEnemyClass, action: FormAction): Uni
                 totalFuel: action.checked ? cur.totalFuel || 0 : undefined,
                 totalAmmo: action.checked ? cur.totalAmmo || 0 : undefined,
                 weight: action.checked ? cur.weight || 0 : undefined,
-                playableStats: action.checked ? (defaultStats|| cur.playableStats) : undefined
+                playableStats: action.checked ? (defaultStats || cur.playableStats) : undefined
             };
             return { ...state, variants };
         }
@@ -820,9 +408,9 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
     console.log(formData);
 
     return (
-        <div style={styles.layout.container}>
+        <div style={{ display: 'flex', height: '100vh', backgroundColor: 'var(--dev-root-bg, #111827)', color: 'var(--dev-text, #f3f4f6)', padding: '1rem', gap: '1rem', fontFamily: 'sans-serif', boxSizing: 'border-box' }}>
             {/* LEFT COLUMN: Explorer Sidebar */}
-            <EnemySidebar
+            <EnemySidebarCodex
                 existingEntities={existingEntities}
                 searchTerm={searchTerm}
                 setSearchTerm={setSearchTerm}
@@ -835,7 +423,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
             />
 
             {/* RIGHT COLUMN: Form Editor */}
-            <form onSubmit={handleSave} style={styles.layout.editor}>
+            <form onSubmit={handleSave} style={{ width: '70%', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--dev-panel-bg, #1f2937)', borderRadius: '0.5rem', padding: '1.5rem', border: '1px solid var(--dev-border, #374151)', overflowY: 'auto', boxSizing: 'border-box' }}>
                 {/* Closable Status Banner Row */}
                 {statusMsg && (
                     <div
@@ -849,7 +437,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                             borderRadius: '4px'
                         }}
                     >
-                        <span className={'styles.enemyClassCreatorPanelStatus'}>{statusMsg}</span>
+                        <span>{statusMsg}</span>
                         <button
                             type="button"
                             onClick={() => setStatusMsg('')}
@@ -868,18 +456,18 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                         </button>
                     </div>
                 )}
-                <div style={styles.layout.header}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '1rem' }}>
                     <h2 style={{ margin: 0, fontSize: '1.5rem' }}>
                         {formData.shipClass ? `Editing: ${formData.shipClass}` : "Create New Enemy Class"}
                     </h2>
-                    <button type="submit" style={styles.buttons.success}>
+                    <button type="submit" style={{ backgroundColor: 'var(--btn-success-bg, #16a34a)', color: 'var(--btn-success-text, #fff)', padding: '0.5rem 1.5rem', borderRadius: '0.25rem', fontWeight: 'bold', border: 'none', cursor: 'pointer' }}>
                         Save to Memory
                     </button>
                 </div>
 
-                <div style={styles.grids.col2}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.5rem' }}>
                     {/* Basic Info */}
-                    <GeneralInfoSection
+                    <EnemyGeneralInfoSection
                         formData={formData}
                         schema={schema}
                         dispatch={dispatch}
@@ -897,7 +485,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
 
                 {/* Specialized Enemy Operational Capabilities Section */}
                 <div>
-                    <h3 style={styles.forms.sectionTitle}>Operational Capabilities</h3>
+                    <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: 'var(--dev-text-heading, #d1d5db)', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '0.25rem', marginBottom: '1rem' }}>Operational Capabilities</h3>
                     <EnemyOperationalCapabilitiesForm
                         values={{
                             rarity: formData.rarity,
@@ -915,7 +503,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                 </div>
 
                 {/* Hardpoint Fittings */}
-                <HardpointFittingsSection
+                <EnemyHardpointFittingsSection
                     formData={formData}
                     schema={schema}
                     dispatch={dispatch}
@@ -924,18 +512,18 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                 />
 
                 {/* Root Playable Config */}
-                <PlayableConfigPanel
-                    playableStats={formData.playableStats}
-                    baselineStats={rootBaseStats}
-                    fuel={formData.totalFuel}
-                    ammo={formData.totalAmmo}
-                    weight={formData.weight}
-                    onToggle={(checked) => dispatch({ type: 'TOGGLE_ROOT_PLAYABLE', checked })}
-                    onStatChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'rootPlayable', updates: { [name]: value } })}
-                    onBatchStatChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'rootPlayable', updates })}
-                    onFieldChange={(field, value) => dispatch({ type: 'UPDATE_FIELD', field, value })}
-                />
-
+                {/* <PlayableConfigPanel
+                playableStats={formData.playableStats}
+                baselineStats={rootBaseStats}
+                fuel={formData.totalFuel}
+                ammo={formData.totalAmmo}
+                weight={formData.weight}
+                onToggle={(checked) => dispatch({ type: 'TOGGLE_ROOT_PLAYABLE', checked })}
+                onStatChange={(name, value) => dispatch({ type: 'UPDATE_STATS', scope: 'rootPlayable', updates: { [name]: value } })}
+                onBatchStatChange={(updates) => dispatch({ type: 'UPDATE_STATS', scope: 'rootPlayable', updates })}
+                onFieldChange={(field, value) => dispatch({ type: 'UPDATE_FIELD', field, value })}
+            />
+*/}
                 {/* Variants Section */}
                 <div style={{ marginTop: '1rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
@@ -976,6 +564,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                     setEquipmentBrowserOpen(false);
                     setActiveSlotIndex(null);
                 }}
+                forAbyssal={true}
             />
         </div>
     );
@@ -983,6 +572,11 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
 
 
 import { SHIP_STAT_MATRIX } from '@deephorizon/shared';
+import { EnemySidebarCodex } from './EnemySidebarCodex';
+import { VariantEditorItem } from './EnemyVariantEditorItem';
+import { EnemyHardpointFittingsSection } from './EnemyHardpointFittingsSection';
+import { EnemyGeneralInfoSection } from './EnemyGeneralInfoSection';
+import { IncrementalInput } from '../../shared_components/IncrementalInput';
 
 // --- Types & Constants ---
 interface EnemyStatMatrixProps {
@@ -995,110 +589,6 @@ interface EnemyStatMatrixProps {
     onBatchChange: (updates: Record<string, number>) => void;
 }
 
-interface IncrementalInputProps {
-    value: number;
-    onChange: (val: number) => void;
-    baselineValue?: number;
-}
-
-
-
-// --- Subcomponents ---
-function IncrementalInput({ value, onChange, baselineValue }: IncrementalInputProps) {
-    const isUp = baselineValue !== undefined && value > baselineValue;
-    const isDown = baselineValue !== undefined && value < baselineValue;
-
-    let inputBg = 'var(--input-bg, #111827)';
-    let borderStyle = '1px solid var(--input-border, #4b5563)';
-    let colorStyle = 'var(--input-text, #ffffff)';
-
-    if (isUp) {
-        inputBg = 'var(--stat-up-bg, #22c55e)';
-        borderStyle = '1px solid var(--stat-up-border, #15803d)';
-        colorStyle = 'var(--stat-up-text, #ffffff)';
-    } else if (isDown) {
-        inputBg = 'var(--stat-down-bg, #ef4444)';
-        borderStyle = '1px solid var(--stat-down-border, #991b1b)';
-        colorStyle = 'var(--stat-down-text, #ffffff)';
-    }
-
-    return (
-        <div style={{ display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle' }}>
-            {/* Decrease Button (Red) */}
-            <button
-                type="button"
-                onClick={() => onChange(value - 1)}
-                style={{
-                    background: 'var(--stat-down-bg, #ef4444)',
-                    borderColor: 'var(--stat-down-border, #991b1b)',
-                    color: 'var(--btn-primary-text, #fff)',
-                    border: '1px solid var(--stat-down-border, #991b1b)',
-                    width: '22px',
-                    height: '24px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    fontSize: '14px',
-                    fontWeight: 'bold',
-                    userSelect: 'none',
-                    borderRadius: '4px 0 0 4px',
-                    boxSizing: 'border-box'
-                }}
-            >
-                −
-            </button>
-
-            {/* Input Field */}
-            <input
-                type="number"
-                value={value}
-                onChange={(e) => onChange(Number(e.target.value))}
-                style={{
-                    width: '40px',
-                    background: inputBg,
-                    color: colorStyle,
-                    borderTop: borderStyle,
-                    borderBottom: borderStyle,
-                    borderLeft: 'none',
-                    borderRight: 'none',
-                    textAlign: 'center',
-                    height: '24px',
-                    boxSizing: 'border-box',
-                    MozAppearance: 'textfield',
-                    WebkitAppearance: 'none',
-                    margin: 0,
-                    transition: 'background-color 0.2s ease, color 0.2s ease'
-                }}
-            />
-
-            {/* Increase Button (Green) */}
-            <button
-                type="button"
-                onClick={() => onChange(value + 1)}
-                style={{
-                    background: 'var(--btn-success-bg, #22c55e)',
-                    borderColor: 'var(--stat-up-border, #15803d)',
-                    color: 'var(--btn-success-text, #fff)',
-                    border: '1px solid var(--stat-up-border, #15803d)',
-                    width: '22px',
-                    height: '24px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    fontSize: '14px',
-                    fontWeight: 'bold',
-                    userSelect: 'none',
-                    borderRadius: '0 4px 4px 0',
-                    boxSizing: 'border-box'
-                }}
-            >
-                +
-            </button>
-        </div>
-    );
-}
 
 export function EnemyStatMatrix({ stats, onChange, onBatchChange, title = "Enemy Stats Matrix", baselineStats, showCapStats = false, allowHpCapEdit = false }: EnemyStatMatrixProps) {
     const [showCustomTray, setShowCustomTray] = useState(false);
@@ -1397,11 +887,14 @@ interface EquipmentTemplateBrowserProps {
     isOpen: boolean;
     onClose: () => void;
     onSelect: (code: string) => void;
-    schema: any;
+    schema : SchemaConfig | { code: string; type: string }[];
+    forAbyssal?: boolean | null;
 }
 
-export function EquipmentTemplateBrowser({ isOpen, onClose, onSelect, schema }: EquipmentTemplateBrowserProps) {
+export function EquipmentTemplateBrowser({ isOpen, onClose, onSelect, schema, forAbyssal = false }: EquipmentTemplateBrowserProps) {
     const [searchQuery, setSearchQuery] = useState('');
+
+    const templateList = Array.isArray(schema) ? schema : (schema?.equipmentTemplates || []);
 
     if (!isOpen) return null;
 
@@ -1482,7 +975,7 @@ export function EquipmentTemplateBrowser({ isOpen, onClose, onSelect, schema }: 
                 </div>
 
                 <div style={{ flex: 1, overflowY: 'auto', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    {(schema?.equipmentTemplates || [])
+                    {templateList
                         .filter((item: any) => {
                             const matchString = `${item?.code || ''} ${item?.name || ''} ${item?.type || ''}`.toLowerCase();
                             return matchString.includes(searchQuery.toLowerCase());
@@ -1490,9 +983,16 @@ export function EquipmentTemplateBrowser({ isOpen, onClose, onSelect, schema }: 
                         .sort((a: any, b: any) => {
                             const aHasAby = a?.code?.includes('_aby_');
                             const bHasAby = b?.code?.includes('_aby_');
-                            if (aHasAby && !bHasAby) return -1;
-                            if (!aHasAby && bHasAby) return 1;
-                            return 0;
+
+                            if (aHasAby === bHasAby) return 0;
+
+                            if (forAbyssal) {
+                                // If true, _aby_ items float to the top
+                                return aHasAby ? -1 : 1;
+                            } else {
+                                // If false/falsy, _aby_ items sink to the bottom
+                                return aHasAby ? 1 : -1;
+                            }
                         })
                         .map((item: any) => (
                             <div
@@ -1562,133 +1062,67 @@ interface EnemyOperationalCapabilitiesFormProps {
     onChange: (name: string, value: any) => void;
 }
 export function EnemyOperationalCapabilitiesForm({ values, schema, onChange }: EnemyOperationalCapabilitiesFormProps) {
-    const styles = {
-        root: {
+    return (
+        <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(4, max-content)',
             gap: '20px 24px',
-            marginTop: '15px',
-        } as React.CSSProperties,
-        label: {
-            display: 'flex',
-            flexDirection: 'column' as const,
-            gap: '6px',
-            color: 'var(--dev-text, inherit)',
-            whiteSpace: 'nowrap' as const,
-            minWidth: '180px',
-        },
-        input: {
-            width: '100%',
-            padding: '6px',
-            backgroundColor: 'var(--input-bg, #111827)',
-            color: 'var(--input-text, #ffffff)',
-            border: '1px solid var(--input-border, #4b5563)',
-            boxSizing: 'border-box' as const,
-            borderRadius: '4px',
-        },
-        select: {
-            width: '100%',
-            padding: '6px',
-            backgroundColor: 'var(--input-bg, #111827)',
-            color: 'var(--input-text, #ffffff)',
-            border: '1px solid var(--input-border, #4b5563)',
-            boxSizing: 'border-box' as const,
-            height: '31px',
-            borderRadius: '4px',
-        },
-    };
+            marginTop: '15px'
+        }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: 'var(--dev-text, inherit)', whiteSpace: 'nowrap', minWidth: '180px' }}>
 
-    return (
-        <div style={styles.root}>
-            <label style={styles.label}>
                 <span>Rarity Tier:</span>
                 <select
                     value={values.rarity}
                     onChange={(e) => onChange('rarity', Number(e.target.value))}
-                    style={styles.select}
+                    style={{ width: '100%', padding: '6px', backgroundColor: 'var(--input-bg, #111827)', color: 'var(--input-text, #ffffff)', border: '1px solid var(--input-border, #4b5563)', boxSizing: 'border-box', height: '31px', borderRadius: '4px' }}
+
                 >
                     {[1, 2, 3, 4, 5, 6].map(v => <option key={v} value={v}>★ {v}</option>)}
                 </select>
             </label>
-
-            <label style={styles.label}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: 'var(--dev-text, inherit)', whiteSpace: 'nowrap', minWidth: '180px' }}>
                 <span>Hardpoint Count:</span>
                 <select
                     value={values.slotCount}
                     onChange={(e) => onChange('slotCount', Number(e.target.value))}
-                    style={styles.select}
+                    style={{ width: '100%', padding: '6px', backgroundColor: 'var(--input-bg, #111827)', color: 'var(--input-text, #ffffff)', border: '1px solid var(--input-border, #4b5563)', boxSizing: 'border-box', height: '31px', borderRadius: '4px' }}
                 >
                     {[1, 2, 3, 4, 5, 6].map(v => <option key={v} value={v}>{v} Fitting Slots</option>)}
                 </select>
             </label>
 
-            <label style={styles.label}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: 'var(--dev-text, inherit)', whiteSpace: 'nowrap', minWidth: '180px' }}>
                 <span>Aircraft Count:</span>
                 <input
                     type="number"
                     value={values.aircraftCount}
                     onChange={(e) => onChange('aircraftCount', Number(e.target.value))}
-                    style={styles.input}
+                    style={{ width: '100%', padding: '6px', backgroundColor: 'var(--input-bg, #111827)', color: 'var(--input-text, #ffffff)', border: '1px solid var(--input-border, #4b5563)', boxSizing: 'border-box', borderRadius: '4px' }}
                 />
             </label>
 
-            <label style={styles.label}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: 'var(--dev-text, inherit)', whiteSpace: 'nowrap', minWidth: '180px' }}>
                 <span>Speed Profile:</span>
                 <select
                     value={values.speed}
                     onChange={(e) => onChange('speed', e.target.value)}
-                    style={styles.select}
+                    style={{ width: '100%', padding: '6px', backgroundColor: 'var(--input-bg, #111827)', color: 'var(--input-text, #ffffff)', border: '1px solid var(--input-border, #4b5563)', boxSizing: 'border-box', height: '31px', borderRadius: '4px' }}
                 >
                     {schema.speeds.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
             </label>
 
-            <label style={styles.label}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: 'var(--dev-text, inherit)', whiteSpace: 'nowrap', minWidth: '180px' }}>
                 <span>Fire Range Profile:</span>
                 <select
                     value={values.range}
                     onChange={(e) => onChange('range', e.target.value)}
-                    style={styles.select}
+                    style={{ width: '100%', padding: '6px', backgroundColor: 'var(--input-bg, #111827)', color: 'var(--input-text, #ffffff)', border: '1px solid var(--input-border, #4b5563)', boxSizing: 'border-box', height: '31px', borderRadius: '4px' }}
                 >
                     {schema.ranges.map(r => <option key={r} value={r}>{r}</option>)}
                 </select>
             </label>
-
-            {/* Conditionally rendered economic indicators for playable bosses */}
-            {/* Not necessary as we have the total fuel/ammo/weight inside the PlayableConfigPanel component */}
-            {/* {isPlayable && (
-                <>
-                    <label style={styles.label}>
-                        <span>Total Fuel Capacity:</span>
-                        <input
-                            type="number"
-                            value={values.totalFuel ?? 0}
-                            onChange={(e) => onChange('totalFuel', Number(e.target.value))}
-                            style={styles.input}
-                        />
-                    </label>
-
-                    <label style={styles.label}>
-                        <span>Total Ammo Capacity:</span>
-                        <input
-                            type="number"
-                            value={values.totalAmmo ?? 0}
-                            onChange={(e) => onChange('totalAmmo', Number(e.target.value))}
-                            style={styles.input}
-                        />
-                    </label>
-
-                    <label style={styles.label}>
-                        <span>Weight / Displacement:</span>
-                        <input
-                            type="number"
-                            value={values.weight ?? 0}
-                            onChange={(e) => onChange('weight', Number(e.target.value))}
-                            style={styles.input}
-                        />
-                    </label>
-                </>
-            )} */}
         </div>
     );
 }
