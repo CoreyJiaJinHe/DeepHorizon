@@ -47,7 +47,7 @@ export function EnemySidebarCodex({
             <h2 style={{
                 margin: '0 0 1rem 0',
                 fontSize: '1.25rem',
-                color: 'var(--color-text, #f3f4f6)'
+                color: 'var(--dev-text-heading, #f3f4f6)'
             }}>
                 Enemy Database
             </h2>
@@ -160,9 +160,10 @@ export function EnemySidebarCodex({
                                         fontSize: '0.75rem',
                                         color: 'var(--dev-text-muted, #9ca3af)',
                                         textTransform: 'capitalize',
-                                        margin: '0.25rem 0 0 0'
+                                        margin: '0.25rem 0 0 0',
+                                        textAlign: 'left'
                                     }}>
-                                        {entity.shipType || "Unknown"} | {entity.nationality}
+                                         {entity.nationality} {entity.shipType || "Unknown"}
                                     </p>
                                 </div>
                                 {Boolean(entity.playableStats) && (
@@ -181,7 +182,8 @@ export function EnemySidebarCodex({
                             <div style={{
                                 fontSize: '0.75rem',
                                 color: 'var(--dev-text-muted, #9ca3af)',
-                                marginTop: '0.5rem'
+                                marginTop: '0.5rem',
+                                textAlign: 'left'
                             }}>
                                 {entity.variants.length} Variant(s)
                             </div>

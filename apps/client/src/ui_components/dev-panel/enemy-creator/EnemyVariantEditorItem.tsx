@@ -1,7 +1,8 @@
 import { type UnifiedJsonEnemyClass, SHIP_STAT_MATRIX, determineHPCap } from "@deephorizon/shared";
 import { useMemo } from "react";
-import { EnemyStatMatrix, PlayableConfigPanel } from "./EnemyCreatorPanel";
-
+import { PlayableConfigPanel } from "./EnemyPlayableConfigPanel";
+import {EnemyStatMatrix} from './EnemyStatMatrix'
+import styles from './EnemyCreatorPanel.module.css'
 interface VariantEditorItemProps {
     variant: any;
     index: number;
@@ -81,7 +82,7 @@ export function VariantEditorItem({ variant, index, formData, rootBaseStats, dis
             {/* Variant Identifiers */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
                 <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' }}>
+                    <label className={styles.EnemyCreatorPanelLabel}>
                         Variant Code <span style={{ color: 'var(--boss-tag-text, #ef4444)' }}>*</span>
                     </label>
                     <input
@@ -102,7 +103,7 @@ export function VariantEditorItem({ variant, index, formData, rootBaseStats, dis
                     />
                 </div>
                 <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' }}>
+                    <label className={styles.EnemyCreatorPanelLabel}>
                         Name Override
                     </label>
                     <input
@@ -125,7 +126,7 @@ export function VariantEditorItem({ variant, index, formData, rootBaseStats, dis
 
             {/* Description Field */}
             <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '0.25rem' }}>
+                <label className={styles.EnemyCreatorPanelLabel}>
                     Description
                 </label>
                 <input

@@ -1,7 +1,8 @@
 import {type JsonSlotAssignment} from "@deephorizon/shared"
 import styles from './HardpointLayoutManager.module.css';
-import { EquipmentTemplateBrowser } from "../enemy-creator/EnemyCreatorPanel";
+
 import { useState } from "react";
+import { EquipmentTemplateBrowser } from "../../shared_components/EquipmentTemplateBrowser";
 
 interface HardpointLayoutManagerProps {
     slotCount: number;

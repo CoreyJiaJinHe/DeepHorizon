@@ -1,11 +1,23 @@
 import type { UnifiedJsonEnemyClass } from "@deephorizon/shared/index";
 import type { SchemaConfig } from "../types";
+import moduleStyles from './EnemyCreatorPanel.module.css'
+import type { CSSProperties } from "react";
 
 interface EnemyGeneralInfoSectionProps {
     formData: UnifiedJsonEnemyClass;
     schema: SchemaConfig;
     dispatch: React.Dispatch<any>;
 }
+//TODO: Figure out how to do the styles.
+const styles = {
+    EnemyCreatorPanelLabel: moduleStyles.EnemyCreatorPanelLabel,
+    EnemyGeneralInfoSectionRoot:{
+                        fontWeight: 'bold',
+
+    },
+
+}
+
 
 export function EnemyGeneralInfoSection({ formData, schema, dispatch }: EnemyGeneralInfoSectionProps) {
     return (
@@ -26,12 +38,7 @@ export function EnemyGeneralInfoSection({ formData, schema, dispatch }: EnemyGen
                 gap: '1rem'
             }}>
                 <div>
-                    <label style={{
-                        display: 'block',
-                        fontSize: '0.75rem',
-                        color: 'var(--dev-text-muted, #9ca3af)',
-                        marginBottom: '0.25rem'
-                    }}>
+                    <label className={styles.EnemyCreatorPanelLabel}>
                         Ship Class Name<span style={{ color: 'var(--boss-tag-text, #ef4444)' }}>*</span>
                     </label>
                     <input
@@ -53,12 +60,7 @@ export function EnemyGeneralInfoSection({ formData, schema, dispatch }: EnemyGen
                     />
                 </div>
                 <div>
-                    <label style={{
-                        display: 'block',
-                        fontSize: '0.75rem',
-                        color: 'var(--dev-text-muted, #9ca3af)',
-                        marginBottom: '0.25rem'
-                    }}>
+                    <label className={styles.EnemyCreatorPanelLabel}>
                         Ship Type<span style={{ color: 'var(--boss-tag-text, #ef4444)' }}>*</span>
                     </label>
                     <select
@@ -81,12 +83,7 @@ export function EnemyGeneralInfoSection({ formData, schema, dispatch }: EnemyGen
                     </select>
                 </div>
                 <div>
-                    <label style={{
-                        display: 'block',
-                        fontSize: '0.75rem',
-                        color: 'var(--dev-text-muted, #9ca3af)',
-                        marginBottom: '0.25rem'
-                    }}>
+                    <label className={styles.EnemyCreatorPanelLabel}>
                         Nationality
                     </label>
                     <input
@@ -107,12 +104,7 @@ export function EnemyGeneralInfoSection({ formData, schema, dispatch }: EnemyGen
                     />
                 </div>
                 <div>
-                    <label style={{
-                        display: 'block',
-                        fontSize: '0.75rem',
-                        color: 'var(--dev-text-muted, #9ca3af)',
-                        marginBottom: '0.25rem'
-                    }}>
+                    <label className={styles.EnemyCreatorPanelLabel}>
                         Base EXP Worth
                     </label>
                     <input

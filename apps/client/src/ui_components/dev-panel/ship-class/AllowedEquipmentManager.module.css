@@ -1,9 +1,8 @@
 .allowedEquipmentManagerRoot {
     background-color: var(--dev-nav-bg, #161622); 
-    border: 1px solid var(--dev-bg, #2d3748);
+    border: 1px solid var(--dev-solid-border, #2d3748);
     padding: 15px;
     border-radius: 6px;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .allowedEquipmentManagerTitle {

@@ -9,7 +9,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 2px solid var(--dev-bg, #2d3748);
+  border-bottom: 2px solid var(--dev-solid-border, #2d3748);
   padding-bottom: 10px;
 }
 
@@ -73,10 +73,12 @@
 .shipClassCreatorPanelLeftPanel {
   width: 280px;
   min-width: 280px;
-  margin-right: 20px;
+  height: fit-content;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  border: 1px solid var(--dev-solid-border, #2d3748);
+  background-color: var(--dev-nav-bg, #1a202c);
 }
 
 .shipClassCreatorPanelLeftHeading {
@@ -84,6 +86,11 @@
   padding-bottom: 5px;
   margin: 0 0 5px 0;
   color: var(--dev-text-muted, #a0aec0);
+}
+
+.equipmentCreatorSearchInput{
+  max-Width:150px;
+  width:'50%';
 }
 
 .shipClassCreatorPanelProfileList {
@@ -104,10 +111,10 @@
 }
 
 .shipClassCreatorPanelProfileCard {
-  background-color: var(--dev-bg, #1a202c);
+  background-color: var(--dev-nav-bg, #1a202c);
   padding: 12px;
   border-radius: 4px;
-  border: 1px solid var(--dev-bg, #2d3748);
+  border: 1px solid var(--dev-solid-border, #2d3748);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
   cursor: pointer;
 }
@@ -130,6 +137,7 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  margin: 0px 10px 0px 10px;
   width: 100%;
 }
 
@@ -147,7 +155,7 @@
 .shipClassCreatorPanelCoreSettings {
   order: 1;
   background-color: var(--dev-nav-bg, #161622);
-  border: 1px solid var(--dev-bg, #2d3748);
+  border: 1px solid var(--dev-solid-border, #2d3748);
   color: var(--dev-text, #cbd5e0);
   padding: 0 20px 20px 20px;
   border-radius: 6px;

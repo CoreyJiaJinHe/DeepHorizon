@@ -462,13 +462,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
 
         {/* Header Action Matrix Row */}
         <div className={styles.shipClassCreatorPanelHeaderActions}>
-          <button
-            type="button"
-            className={styles.shipClassCreatorPanelCreateBtn}
-            onClick={handleCreateNewClass}
-          >
-            ➕ Create New Class
-          </button>
+
           <label className={styles.shipClassCreatorPanelFilterLabel}>
             <span className={styles.shipClassCreatorPanelFilterText}>Filter Context:</span>
             <select
@@ -487,7 +481,7 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
         {/* Left Side Repository Structural Output Block */}
         <div className={styles.shipClassCreatorPanelLeftPanel}>
           <h4 className={styles.shipClassCreatorPanelLeftHeading}>
-            Existing Classes ({showAllShipTypes ? 'All Types' : shipData.shipType || 'None'})
+            Existing Classes <hr></hr>({showAllShipTypes ? 'All Types' : shipData.shipType || 'None'})
           </h4>
           {/* Search Controls Row */}
           <div className={styles.equipmentCreatorControlsRow}>
@@ -506,6 +500,13 @@ export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
               />
               <span>Show All</span>
             </label>
+            <button
+              type="button"
+              className={styles.shipClassCreatorPanelCreateBtn}
+              onClick={handleCreateNewClass}
+            >
+              ➕ Create New Class
+            </button>
           </div>
 
           <div className={styles.shipClassCreatorPanelProfileList}>

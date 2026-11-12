@@ -1,5 +1,5 @@
 .progressionTierCardCollapsedRoot {
-  background-color: var(--dev-bg, #1a1a26);
+  background-color: var(--dev-nav-bg, #1a1a26);
   padding: 8px 12px;
   border-radius: 4px;
   margin-bottom: 8px;
@@ -48,7 +48,7 @@
 
 /* FULL VIEW STYLES */
 .progressionTierCardRoot {
-  background-color: var(--dev-bg, #161622);
+  background-color: var(--dev-nav-bg, #161622);
   padding: 12px;
   border-radius: 4px;
   margin-bottom: 8px;
@@ -140,7 +140,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background-color: var(--dev-bg, #20202e);
+  background-color: var(--dev-nav-bg, #20202e);
   padding: 6px 10px;
   border-radius: 3px;
   margin-bottom: 10px;

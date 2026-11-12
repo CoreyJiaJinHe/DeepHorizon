@@ -3,7 +3,7 @@
 .baseStatMatrixRoot {
   width: 100%;
   min-width: 700px;
-  background-color: var(--dev-bg);
+  background-color: var(--dev-nav-bg);
   color: var(--dev-text);
 }
 

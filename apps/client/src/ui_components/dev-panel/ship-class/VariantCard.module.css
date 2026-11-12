@@ -1,6 +1,6 @@
 .variantCardRoot {
   padding: 15px;
-  background-color: var(--dev-bg, #1a202c);
+  background-color: var(--dev-nav-bg, #1a202c);
   border-radius: 6px;
   margin-bottom: 15px;
   border: 1px solid var(--dev-text-muted, #4a5568);
@@ -223,7 +223,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: var(--dev-bg, #1a202c);
+  background-color: var(--dev-nav-bg, #1a202c);
   padding: 6px 10px;
   border-radius: 3px;
 }

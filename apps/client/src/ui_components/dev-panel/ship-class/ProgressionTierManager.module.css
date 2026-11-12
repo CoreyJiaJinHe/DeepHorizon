@@ -1,6 +1,6 @@
 .progressionTierManagerRoot {
   margin-top: 25px;
-  background-color: var(--dev-bg, #20202e);
+  background-color: var(--dev-nav-bg, #20202e);
   padding: 15px;
   border-radius: 4px;
   border: 1px dashed var(--dev-text-muted, #4a5568);

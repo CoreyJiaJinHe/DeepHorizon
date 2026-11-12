@@ -1,5 +1,5 @@
 .variantManagerRoot {
-  background-color: var(--dev-bg, #161622);
+  background-color: var(--dev-nav-bg, #161622);
   padding: 20px;
   border-radius: 6px;
   border: 1px solid var(--dev-text-muted, #2d3748);
@@ -63,7 +63,7 @@
 
 /* The Fixed-Size Modal Card */
 .variantManagerModalCard {
-  background-color: var(--dev-bg, #161622);
+  background-color: var(--dev-nav-bg, #161622);
   border: 1px solid var(--dev-text-muted, #4a5568);
   border-radius: 8px;
   width: 100%;
@@ -92,7 +92,7 @@
 .variantManagerModalTextarea {
   flex: 1;
   width: 100%;
-  background-color: var(--dev-bg, #1a202c);
+  background-color: var(--dev-nav-bg, #1a202c);
   color: var(--dev-text, #fff);
   border: 1px solid var(--dev-text-muted, #4a5568);
   border-radius: 4px;
