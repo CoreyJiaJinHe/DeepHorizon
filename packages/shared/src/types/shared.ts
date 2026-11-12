@@ -232,3 +232,15 @@ export const RARITY_GRADES: Record<number, string> = {
 };
 
 export const getRarityGrade = (rarity: number): string => RARITY_GRADES[rarity] || 'N/A';
+
+export interface SchemaConfig {
+    shipTypes: string[];
+    nationalities: string[];
+    speeds: string[];
+    ranges: string[];
+    equipBehaviorKeyTypes: string[];
+    equipmentTypes: string[];
+    equipmentTemplates: { code: string; type: string; name?: string }[];
+    resourceTypes: string[];
+    worldTemplates: any;
+}

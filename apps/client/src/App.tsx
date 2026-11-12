@@ -266,7 +266,9 @@ function App() {
           <div className="game-frame-placeholder" style={{
             position: 'fixed', left: 0, right: 0, bottom: 0, top: '60px', width: '100vw', zIndex: 10
           }}>
-            <DeveloperFrame apiUrl={API_URL} onClose={() => setIsDevMode(false)} />
+            <QueryClientProvider client={queryClient}>
+              <DeveloperFrame apiUrl={API_URL} onClose={() => setIsDevMode(false)} />
+            </QueryClientProvider>
           </div>
         ) : isPlaying ? (
           // --- MAIN GAME FRAME WORKSPACE ---

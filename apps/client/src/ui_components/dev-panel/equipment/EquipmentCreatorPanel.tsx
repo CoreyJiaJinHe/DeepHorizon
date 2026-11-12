@@ -8,9 +8,9 @@ import {
     type EvolutionLink,
 } from "@deephorizon/shared"
 import styles from './EquipmentCreatorPanel.module.css';
-import {
-    type SchemaConfig
-} from '../types';
+
+import { useDevMetadata } from '../../../hooks/useDevMetadata';
+import { useQuery } from '@tanstack/react-query';
 
 interface EquipmentCreatorPanelProps {
     apiUrl: string;
@@ -18,20 +18,23 @@ interface EquipmentCreatorPanelProps {
 
 export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
 
+
     const [statusMsg, setStatusMsg] = useState('');
     const [equipmentFamilyList, setEquipmentFamilyList] = useState<EquipmentFamilyData[]>([]);
     const [localDrafts, setLocalDrafts] = useState<EquipmentFamilyData[]>([]);
-
-    const [schema, setSchema] = useState<SchemaConfig>({
-        shipTypes: [],
-        nationalities: [],
-        speeds: [],
-        ranges: [],
-        equipBehaviorKeyTypes: [],
-        equipmentTypes: [],
-        equipmentTemplates: [],
-        resourceTypes: []
-    });
+    
+    const { data: schema } = useDevMetadata(apiUrl);
+    
+    // const [schema, setSchema] = useState<SchemaConfig>({
+    //     shipTypes: [],
+    //     nationalities: [],
+    //     speeds: [],
+    //     ranges: [],
+    //     equipBehaviorKeyTypes: [],
+    //     equipmentTypes: [],
+    //     equipmentTemplates: [],
+    //     resourceTypes: []
+    // });
 
     const [equipmentData, setEquipmentData] = useState<EquipmentFamilyData>({
         groupCode: '',
@@ -64,59 +67,44 @@ export function EquipmentCreatorPanel({ apiUrl }: EquipmentCreatorPanelProps) {
         setStatusMsg('Initialized new in-memory workspace draft.');
     };
 
+    // 2. Sync default values when metadata arrives
     useEffect(() => {
-        const fetchSchemaData = async () => {
-            try {
-                const res = await fetch(`${apiUrl}/dev/api/dev-metadata`);
-                if (res.ok) {
-                    const data = await res.json();
-                    setSchema(data);
-                    console.log(schema)
-                    setEquipmentData((prev: any) => ({
-                        ...prev,
-                        type: data.equipmentTypes[0] || '',
-                        nationality: data.nationalities[0] || '',
-                        range: data.ranges[0] || ''
-                    }));
-                    // console.log("Behavior Keys")
-                    // console.log(schema.equipBehaviorKeyTypes)
-                }
-            } catch (err) {
-                console.error("Critical failure compiling base developer schema registry hooks", err);
-            }
-        };
-        fetchSchemaData();
-    }, [apiUrl]);
+        if (schema) {
+            setEquipmentData((prev: any) => ({
+                ...prev,
+                type: prev.type || schema.equipmentTypes[0] || '',
+                nationality: prev.nationality || schema.nationalities[0] || '',
+                range: prev.range || schema.ranges[0] || ''
+            }));
+        }
+    }, [schema]);
 
+    // 3. Equipment query replacing the second useEffect
+    const { data: equipmentFamilyListData = [] } = useQuery({
+        queryKey: ['dev-equipment-family', apiUrl, equipmentData.type],
+        queryFn: async () => {
+            const res = await fetch(`${apiUrl}/dev/api/get-equipment?type=${encodeURIComponent(equipmentData.type)}`);
+            if (!res.ok) throw new Error("Failed to fetch equipment");
+            const data = await res.json();
+            
+            if (data.success && Array.isArray(data.equipment)) {
+                return data.equipment;
+            } else if (Array.isArray(data)) {
+                return data;
+            }
+            return [];
+        },
+        enabled: Boolean(equipmentData.type),
+        staleTime: Infinity,
+        refetchOnWindowFocus: false,
+        refetchOnMount: false,
+    });
 
     useEffect(() => {
-        if (!equipmentData.type) return;
-
-        const fetchEquipment = async () => {
-            try {
-                const res = await fetch(`${apiUrl}/dev/api/get-equipment?type=${encodeURIComponent(equipmentData.type)}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    // Assuming your grabShipJsonSeed response envelope houses the payload array inside data or success property structures
-                    console.log(data)
-                    if (data.success && Array.isArray(data.equipment)) {
-                        setEquipmentFamilyList(data.equipment);
-                    } else if (Array.isArray(data)) {
-                        setEquipmentFamilyList(data);
-                    } else {
-                        setEquipmentFamilyList([]);
-                    }
-                } else {
-                    setEquipmentFamilyList([]);
-                }
-            } catch (err) {
-                console.error("Failed downloading live equipment configuration registry items", err);
-                setEquipmentFamilyList([]);
-            }
-            console.log(equipmentFamilyList);
-        };
-        fetchEquipment();
-    }, [apiUrl, equipmentData.type]);
+        if (equipmentFamilyListData) {
+            setEquipmentFamilyList(equipmentFamilyListData);
+        }
+    }, [equipmentFamilyListData]);
 
     const handleLoadEquipmentToWorkspace = (family: EquipmentFamilyData) => {
         // Rehydrate state + restore transient UI block flags for nested equipment items

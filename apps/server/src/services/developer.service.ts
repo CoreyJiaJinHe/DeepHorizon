@@ -22,7 +22,7 @@ import { db } from '../db/client';
 
 import fs from 'fs/promises';
 import path from 'path';
-import { BaseStatKey, JsonEnemyVariant, JsonSlotAssignment, Nationality, SHIP_TYPE, ShipRange, ShipSpeed, ShipType, STAT_CAP_KEYS, UnifiedJsonEnemyClass, EquipmentFamilyData as UnifiedJsonEquipmentGroup, UnifiedShipJsonClass } from '@deephorizon/shared'
+import { BaseStatKey, JsonEnemyVariant, JsonSlotAssignment, Nationality, SchemaConfig, SHIP_TYPE, ShipRange, ShipSpeed, ShipType, STAT_CAP_KEYS, UnifiedJsonEnemyClass, EquipmentFamilyData as UnifiedJsonEquipmentGroup, UnifiedShipJsonClass } from '@deephorizon/shared'
 import {BASE_STAT_KEYS, CAP_STAT_KEYS } from '@deephorizon/shared'
 import { max, and, eq, lt, sql } from 'drizzle-orm';
 import { syncColumnsOnConflict } from '../db/init-seed/utils';
@@ -85,7 +85,7 @@ const mapSlots = (slots: any, maxSlots: number) => {
 };
 
 
-export async function getMetaData() {
+export async function getMetaData() : Promise<SchemaConfig>{
     const shipTypes = (shipTypeEnum as any).enumValues || [];
     const nationalities = (nationalityEnum as any).enumValues || [];
     const speeds = (shipSpeedEnum as any).enumValues || [];
@@ -104,6 +104,15 @@ export async function getMetaData() {
         type: item.type,
         name: item.name
     }));
+    const worldTemplates = await db.query.worldTemplates.findMany({
+        with: {
+            stages: {
+                orderBy: (stages, { asc }) => [asc(stages.id)],
+            },
+        },
+        orderBy: (templates, { asc }) => [asc(templates.id)],
+    });
+
     return {
         shipTypes,
         nationalities,
@@ -112,7 +121,8 @@ export async function getMetaData() {
         equipmentTypes,
         equipBehaviorKeyTypes,
         equipmentTemplates: availableTemplates,
-        resourceTypes: resourceValues
+        resourceTypes: resourceValues,
+        worldTemplates: worldTemplates
     };
 }
 

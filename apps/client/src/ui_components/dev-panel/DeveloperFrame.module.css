@@ -37,8 +37,8 @@
   --btn-secondary-text: #2d3748;
 
   /* --- Badges --- */
-  --boss-tag-bg: #fef2f2;
-  --boss-tag-text: #dc2626;
+  --boss-tag-bg:#fca5a5; 
+  --boss-tag-text: #7f1d1d;
 
   /* --- Playable / Enemy Special Panel --- */
   --playable-panel-bg: #fef2f2;
@@ -54,6 +54,8 @@
   --stat-down-bg: #dc2626;
   --stat-down-border: #991b1b;
   --stat-down-text: #ffffff;
+
+  --dev-solid-border: black;
 }
 
 /* Option 2: Dev Dark Wallpaper */
@@ -110,6 +112,8 @@
   --stat-down-bg: #ef4444;
   --stat-down-border: #991b1b;
   --stat-down-text: #ffffff;
+
+  --dev-solid-border: white;
 }
 
 /* =========================================================

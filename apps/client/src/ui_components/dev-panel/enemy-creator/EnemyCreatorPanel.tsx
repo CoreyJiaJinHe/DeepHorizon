@@ -6,7 +6,6 @@ import React, { useState, useEffect, useReducer, useMemo, useCallback } from 're
 // --- Types & Interfaces ---
 
 import { determineHPCap, type JsonEnemyVariant, type ShipType, type UnifiedJsonEnemyClass } from '@deephorizon/shared'
-import type { SchemaConfig } from '../types';
 import styles from './EnemyCreatorPanel.module.css'
 import { EnemySidebarCodex } from './EnemySidebarCodex';
 import { VariantEditorItem } from './EnemyVariantEditorItem';
@@ -15,6 +14,8 @@ import { EnemyGeneralInfoSection } from './EnemyGeneralInfoSection';
 import { EquipmentTemplateBrowser } from '../../shared_components/EquipmentTemplateBrowser';
 import { EnemyOperationalCapabilitiesForm } from './EnemyOperationalCapabilitiesForm';
 import { EnemyStatMatrix } from './EnemyStatMatrix';
+import { useQuery } from '@tanstack/react-query';
+import { useDevMetadata } from '../../../hooks/useDevMetadata';
 
 
 // --- Mock Data ---
@@ -280,42 +281,34 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
     const [filterType, setFilterType] = useState<string>("all");
     // const [formData, setFormData] = useState<UnifiedJsonEnemyClass>(emptyFormState);
     const [selectedEntityIndex, setSelectedEntityIndex] = useState<number | null>(null);
-    const [schema, setSchema] = useState<SchemaConfig>({
-        shipTypes: [], nationalities: [], speeds: [], ranges: [], equipBehaviorKeyTypes: [], equipmentTypes: [], equipmentTemplates: [], resourceTypes: []
-    });
+    // const [schema, setSchema] = useState<SchemaConfig>({
+    //     shipTypes: [], nationalities: [], speeds: [], ranges: [], equipBehaviorKeyTypes: [], equipmentTypes: [], equipmentTemplates: [], resourceTypes: []
+    // });
     // --- New States for Equipment Browser ---
     const [equipmentBrowserOpen, setEquipmentBrowserOpen] = useState(false);
     const [activeSlotIndex, setActiveSlotIndex] = useState<number | null>(null);
     // Form Reducer Core
     const [formData, dispatch] = useReducer(enemyFormReducer, emptyFormState);
+    
+    const { data: schema } = useDevMetadata(apiUrl);
+    
+
+    const { data: enemiesData } = useQuery({
+        queryKey: ['dev-enemies', apiUrl],
+        queryFn: async () => {
+            const res = await fetch(`${apiUrl}/dev/api/get-enemies`);
+            if (!res.ok) throw new Error("Failed to fetch enemies");
+            const data = await res.json();
+            return data.enemies;
+        },
+        staleTime: Infinity,
+        refetchOnWindowFocus: false,
+        refetchOnMount: false,
+    });
 
     useEffect(() => {
-        const fetchSchemaData = async () => {
-            try {
-                const res = await fetch(`${apiUrl}/dev/api/dev-metadata`);
-                if (res.ok) {
-                    const data = await res.json();
-                    setSchema(data);
-                }
-            } catch (err) {
-                console.error("Critical failure compiling base developer schema registry hooks", err);
-            }
-        };
-        fetchSchemaData();
-
-        const fetchEnemyData = async () => {
-            try {
-                const res = await fetch(`${apiUrl}/dev/api/get-enemies`);
-                if (res.ok) {
-                    const data = await res.json();
-                    setExistingEntities(data.enemies);
-                }
-            } catch (err) {
-                console.error("Critical failure compiling base developer schema registry hooks", err);
-            }
-        };
-        fetchEnemyData();
-    }, [apiUrl]);
+        if (enemiesData) setExistingEntities(enemiesData);
+    }, [enemiesData]);
 
     // useEffect(() => {
     //     setExistingEntities(mockExistingData);

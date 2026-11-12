@@ -6,10 +6,12 @@ import { AllowedEquipmentManager } from './AllowedEquipmentManager';
 import { ProgressionTierManager } from './ProgressionTierManager';
 import { VariantManager } from './VariantManager';
 import { CustomEvolutionManager } from './CustomEvolutionManager';
-import { type VariantProps, type SchemaConfig } from '../types';
-import { type JsonSlotAssignment, type ClassTierDefinition, type ShipType, type JsonEvolutionCost, determineHPCap } from "@deephorizon/shared";
+import { type VariantProps } from '../types';
+import { type JsonSlotAssignment, type ClassTierDefinition, type ShipType, type JsonEvolutionCost, determineHPCap, type SchemaConfig } from "@deephorizon/shared";
 
 import styles from './ShipClassCreatorPanel.module.css';
+import { useQuery } from '@tanstack/react-query';
+import { useDevMetadata } from '../../../hooks/useDevMetadata';
 interface ShipClassCreatorPanelProps {
   apiUrl: string;
 }
@@ -91,68 +93,57 @@ const createDefaultShipData = (schema?: SchemaConfig, targetShipType?: string) =
 
 export function ShipClassCreatorPanel({ apiUrl }: ShipClassCreatorPanelProps) {
   const [statusMsg, setStatusMsg] = useState('');
-  const [shipsList, setShipsList] = useState<any[]>([]);
 
-  const [schema, setSchema] = useState<SchemaConfig>({
-    shipTypes: [],
-    nationalities: [],
-    speeds: [],
-    ranges: [],
-    equipBehaviorKeyTypes: [],
-    equipmentTypes: [],
-    equipmentTemplates: [],
-    resourceTypes: []
-  });
+  // const [schema, setSchema] = useState<SchemaConfig>({
+  //   shipTypes: [],
+  //   nationalities: [],
+  //   speeds: [],
+  //   ranges: [],
+  //   equipBehaviorKeyTypes: [],
+  //   equipmentTypes: [],
+  //   equipmentTemplates: [],
+  //   resourceTypes: []
+  // });
 
   const [shipData, setShipData] = useState<any>(createDefaultShipData());
 
-  // Consolidated master retrieval function: Queries all categories at once using 'any'
-  const fetchAllShips = useCallback(async () => {
-    try {
-      const res = await fetch(`${apiUrl}/dev/api/get-ships?type=any`);
-      if (res.ok) {
-        const data = await res.json();
-        console.log(data)
-        if (data.success && Array.isArray(data.ships)) {
-          setShipsList(data.ships);
-          if (data.missingOrMalformedFiles?.length > 0) {
-            console.warn("[Registry Warning] Some category seed files were missing or skipped:", data.missingOrMalformedFiles);
-          }
-        } else if (Array.isArray(data)) {
-          setShipsList(data);
-        } else {
-          setShipsList([]);
-        }
-      } else {
-        setShipsList([]);
-      }
-    } catch (err) {
-      console.error("Failed downloading live ship configuration registry items", err);
-      setShipsList([]);
-    }
-  }, [apiUrl]);
-  // Effect 1: Initial load of metadata schema and entire seed database
+  const { data: schema } = useDevMetadata(apiUrl);
+
   useEffect(() => {
-    const fetchSchemaDataAndSeeds = async () => {
-      try {
-        const res = await fetch(`${apiUrl}/dev/api/dev-metadata`);
-        if (res.ok) {
-          const data: SchemaConfig = await res.json();
-          setSchema(data);
+    if (schema) {
+      setShipData(createDefaultShipData(schema));
+    }
+  }, [schema]);
 
-          // Initialize baseline form with dynamic schema defaults
-          setShipData(createDefaultShipData(data));
+  // Consolidated master retrieval function: Queries all categories at once using 'any'
+  const { data: shipsListData = [] } = useQuery({
+    queryKey: ['dev-ships', apiUrl],
+    queryFn: async () => {
+      const res = await fetch(`${apiUrl}/dev/api/get-ships?type=any`);
+      if (!res.ok) throw new Error("Failed to fetch ships");
+      const data = await res.json();
+
+      if (data.success && Array.isArray(data.ships)) {
+        if (data.missingOrMalformedFiles?.length > 0) {
+          console.warn("[Registry Warning] Some category seed files were missing or skipped:", data.missingOrMalformedFiles);
         }
-      } catch (err) {
-        console.error("Critical failure compiling base developer schema registry hooks", err);
+        return data.ships;
+      } else if (Array.isArray(data)) {
+        return data;
       }
+      return [];
+    },
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+  });
 
-      // Fetch all ship seeds in memory once
-      await fetchAllShips();
-    };
-
-    fetchSchemaDataAndSeeds();
-  }, [apiUrl, fetchAllShips]);
+  const [shipsList, setShipsList] = useState<any[]>([]);
+  useEffect(() => {
+    if (shipsListData) {
+      setShipsList(shipsListData);
+    }
+  }, [shipsListData]);
 
   // Handler: Instantiates a pristine new class draft in memory
   const handleCreateNewClass = () => {
