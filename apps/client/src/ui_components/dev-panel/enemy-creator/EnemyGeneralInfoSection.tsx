@@ -1,5 +1,4 @@
-import type { UnifiedJsonEnemyClass } from "@deephorizon/shared/index";
-import type { SchemaConfig } from "../types";
+import type { SchemaConfig, UnifiedJsonEnemyClass } from "@deephorizon/shared/index";
 import moduleStyles from './EnemyCreatorPanel.module.css'
 import type { CSSProperties } from "react";
 
@@ -8,35 +7,26 @@ interface EnemyGeneralInfoSectionProps {
     schema: SchemaConfig;
     dispatch: React.Dispatch<any>;
 }
-//TODO: Figure out how to do the styles.
+
 const styles = {
     EnemyCreatorPanelLabel: moduleStyles.EnemyCreatorPanelLabel,
-    EnemyGeneralInfoSectionRoot:{
-                        fontWeight: 'bold',
-
+    EnemyCreatorPanelHeading3: moduleStyles.EnemyCreatorPanelHeading3,
+    EnemyCreatorPanelInput: moduleStyles.EnemyCreatorPanelInput,
+    EnemyGeneralInfoSectionGrid:{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(2, 1fr)',
+        gap: '1rem'
     },
-
 }
 
 
 export function EnemyGeneralInfoSection({ formData, schema, dispatch }: EnemyGeneralInfoSectionProps) {
     return (
         <div>
-            <h3 style={{
-                fontSize: '1.125rem',
-                fontWeight: 'bold',
-                color: 'var(--dev-text-heading, #d1d5db)',
-                borderBottom: '1px solid var(--dev-border, #374151)',
-                paddingBottom: '0.25rem',
-                marginBottom: '1rem'
-            }}>
+            <h3 className={styles.EnemyCreatorPanelHeading3}>
                 General Info
             </h3>
-            <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(2, 1fr)',
-                gap: '1rem'
-            }}>
+            <div style={styles.EnemyGeneralInfoSectionGrid}>
                 <div>
                     <label className={styles.EnemyCreatorPanelLabel}>
                         Ship Class Name<span style={{ color: 'var(--boss-tag-text, #ef4444)' }}>*</span>
@@ -45,15 +35,9 @@ export function EnemyGeneralInfoSection({ formData, schema, dispatch }: EnemyGen
                         type="text"
                         value={formData.shipClass}
                         onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'shipClass', value: e.target.value })}
+                        className={styles.EnemyCreatorPanelInput}
                         style={{
-                            width: '100%',
-                            padding: '0.5rem',
-                            backgroundColor: 'var(--input-bg, #111827)',
-                            border: '1px solid var(--input-border, #4b5563)',
-                            borderRadius: '0.25rem',
                             fontSize: '0.875rem',
-                            color: 'var(--input-text, #fff)',
-                            boxSizing: 'border-box'
                         }}
                         required
                         placeholder="Abyssal XXX"
@@ -66,15 +50,9 @@ export function EnemyGeneralInfoSection({ formData, schema, dispatch }: EnemyGen
                     <select
                         value={formData.shipType}
                         onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'shipType', value: e.target.value })}
+                        className={styles.EnemyCreatorPanelInput}
                         style={{
-                            width: '100%',
-                            padding: '0.5rem',
-                            backgroundColor: 'var(--input-bg, #111827)',
-                            border: '1px solid var(--input-border, #4b5563)',
-                            borderRadius: '0.25rem',
                             fontSize: '0.875rem',
-                            color: 'var(--input-text, #fff)',
-                            boxSizing: 'border-box'
                         }}
                         required
                     >
@@ -90,15 +68,9 @@ export function EnemyGeneralInfoSection({ formData, schema, dispatch }: EnemyGen
                         type="text"
                         value="Abyssal"
                         readOnly
+                        className={styles.EnemyCreatorPanelInput}
                         style={{
-                            width: '100%',
-                            padding: '0.5rem',
-                            backgroundColor: 'var(--input-bg, #111827)',
-                            border: '1px solid var(--input-border, #4b5563)',
-                            borderRadius: '0.25rem',
                             fontSize: '0.875rem',
-                            color: 'var(--dev-text-muted, #9ca3af)',
-                            boxSizing: 'border-box',
                             cursor: 'not-allowed'
                         }}
                     />
@@ -111,15 +83,9 @@ export function EnemyGeneralInfoSection({ formData, schema, dispatch }: EnemyGen
                         type="number"
                         value={formData.baseExpWorth}
                         onChange={(e) => dispatch({ type: 'UPDATE_FIELD', field: 'baseExpWorth', value: parseInt(e.target.value) || 0 })}
+                        className={styles.EnemyCreatorPanelInput}
                         style={{
-                            width: '100%',
-                            padding: '0.5rem',
-                            backgroundColor: 'var(--input-bg, #111827)',
-                            border: '1px solid var(--input-border, #4b5563)',
-                            borderRadius: '0.25rem',
-                            fontSize: '0.875rem',
-                            color: 'var(--input-text, #fff)',
-                            boxSizing: 'border-box'
+                            fontSize: '0.875rem'
                         }}
                     />
                 </div>

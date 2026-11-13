@@ -1,5 +1,16 @@
 import { EnemyStatMatrix } from "./EnemyStatMatrix";
-import styles from './EnemyCreatorPanel.module.css'
+import moduleStyles from './EnemyCreatorPanel.module.css'
+
+const styles = {
+    EnemyCreatorPanelLabel: moduleStyles.EnemyCreatorPanelLabel,
+    EnemyCreatorPanelHeading3: moduleStyles.EnemyCreatorPanelHeading3,
+    EnemyCreatorPanelInput: moduleStyles.EnemyCreatorPanelInput,
+    EnemyGeneralInfoSectionGrid:{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(2, 1fr)',
+        gap: '1rem'
+    },
+}
 
 interface PlayableConfigPanelProps {
     title?: string;
@@ -30,6 +41,7 @@ export function PlayableConfigPanel({
 
     return (
         <div style={{ marginTop: '1.5rem' }}>
+            {/* Must be a label or the span is not clickable. */}
             <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginBottom: '1rem' }} title="This will generate playableStats array on the base class to be inherited by Variants">
                 <input
                     type="checkbox"
@@ -44,18 +56,18 @@ export function PlayableConfigPanel({
 
             {isPlayable && playableStats && (
                 <div style={{ padding: '1rem', backgroundColor: 'var(--playable-panel-bg, #111827)', border: '1px solid var(--playable-panel-border, #374151)', borderRadius: '0.25rem' }}>
-                    <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: 'var(-dev-text-muted, #fca5a5)', marginTop: 0, marginBottom: '1rem' }}>
-                        {title}
+                    <h3 className={styles.EnemyCreatorPanelHeading3}>
+                            {title}
                     </h3>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginBottom: '1rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem'}}>
                         <div>
                             <label className={styles.EnemyCreatorPanelLabel}>Total Fuel</label>
                             <input
                                 type="number"
                                 value={fuel ?? 0}
                                 onChange={(e) => onFieldChange('totalFuel', parseInt(e.target.value) || 0)}
-                                style={{ width: '100%', padding: '0.5rem', backgroundColor: 'var(--input-bg, #1f2937)', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.25rem', color: 'var(--input-text, #ffffff)', boxSizing: 'border-box' }}
+                                className={styles.EnemyCreatorPanelInput}
                             />
                         </div>
                         <div>
@@ -64,7 +76,7 @@ export function PlayableConfigPanel({
                                 type="number"
                                 value={ammo ?? 0}
                                 onChange={(e) => onFieldChange('totalAmmo', parseInt(e.target.value) || 0)}
-                                style={{ width: '100%', padding: '0.5rem', backgroundColor: 'var(--input-bg, #1f2937)', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.25rem', color: 'var(--input-text, #ffffff)', boxSizing: 'border-box' }}
+                                className={styles.EnemyCreatorPanelInput}
                             />
                         </div>
                         <div>
@@ -73,7 +85,7 @@ export function PlayableConfigPanel({
                                 type="number"
                                 value={weight ?? 0}
                                 onChange={(e) => onFieldChange('weight', parseInt(e.target.value) || 0)}
-                                style={{ width: '100%', padding: '0.5rem', backgroundColor: 'var(--input-bg, #1f2937)', border: '1px solid var(--input-border, #4b5563)', borderRadius: '0.25rem', color: 'var(--input-text, #ffffff)', boxSizing: 'border-box' }}
+                                className={styles.EnemyCreatorPanelInput}
                             />
                         </div>
                     </div>

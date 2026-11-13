@@ -279,11 +279,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
     const [existingEntities, setExistingEntities] = useState<UnifiedJsonEnemyClass[]>([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [filterType, setFilterType] = useState<string>("all");
-    // const [formData, setFormData] = useState<UnifiedJsonEnemyClass>(emptyFormState);
     const [selectedEntityIndex, setSelectedEntityIndex] = useState<number | null>(null);
-    // const [schema, setSchema] = useState<SchemaConfig>({
-    //     shipTypes: [], nationalities: [], speeds: [], ranges: [], equipBehaviorKeyTypes: [], equipmentTypes: [], equipmentTemplates: [], resourceTypes: []
-    // });
     // --- New States for Equipment Browser ---
     const [equipmentBrowserOpen, setEquipmentBrowserOpen] = useState(false);
     const [activeSlotIndex, setActiveSlotIndex] = useState<number | null>(null);
@@ -309,10 +305,6 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
     useEffect(() => {
         if (enemiesData) setExistingEntities(enemiesData);
     }, [enemiesData]);
-
-    // useEffect(() => {
-    //     setExistingEntities(mockExistingData);
-    // }, []);
 
     const filteredEntities = useMemo(() => {
         return existingEntities.filter(e => {
@@ -486,7 +478,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
 
                 {/* Specialized Enemy Operational Capabilities Section */}
                 <div>
-                    <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: 'var(--dev-text-heading, #d1d5db)', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '0.25rem', marginBottom: '1rem' }}>Operational Capabilities</h3>
+                    <h3 className={styles.EnemyCreatorPanelHeading3}>Operational Capabilities</h3>
                     <EnemyOperationalCapabilitiesForm
                         values={{
                             rarity: formData.rarity,
@@ -528,7 +520,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                 {/* Variants Section */}
                 <div style={{ marginTop: '1rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
-                        <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: 'var(--dev-text-heading, #d1d5db)', margin: 0 }}>Hostile Variants</h3>
+                        <h3 className={`${styles.EnemyCreatorPanelHeading3} ${styles.borderless}`}>Hostile Variants</h3>
                         <button type="button" onClick={() => dispatch({ type: 'ADD_VARIANT' })} style={{ backgroundColor: 'var(--btn-secondary-bg, #374151)', color: 'var(--btn-secondary-text, #fff)', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', border: 'none', cursor: 'pointer' }}>Add Variant</button>
                     </div>
 

@@ -1,3 +1,33 @@
+import moduleStyles from './EnemyCreatorPanel.module.css'
+
+const styles = {
+    EnemyCreatorPanelLabel: moduleStyles.EnemyCreatorPanelLabel,
+    EnemyCreatorPanelHeading3: moduleStyles.EnemyCreatorPanelHeading3,
+    EnemyCreatorPanelInput: moduleStyles.EnemyCreatorPanelInput,
+    EnemyOperationalCapabilitiesRow:{
+        display: 'flex', 
+        flexDirection: 'column' as const,
+        gap: '6px', color: 'var(--dev-text, inherit)', whiteSpace: 'nowrap', minWidth: '180px'
+    },
+    EnemyOperationalCapabilitiesSelect:{
+        width: '100%',
+        padding: '6px',
+        backgroundColor: 'var(--input-bg, #111827)',
+        color: 'var(--input-text, #ffffff)',
+        border: '1px solid var(--input-border, #4b5563)',
+        boxSizing: 'border-box' as const,
+        height: '31px',
+        borderRadius: '4px'
+    },
+    EnemyOperationalCapabilitiesGrid:{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(4, max-content)',
+        gap: '20px 24px',
+        marginTop: '15px'
+    }
+}
+
+
 interface EnemyOperationalCapabilitiesFormProps {
     values: {
         rarity: number;
@@ -17,66 +47,59 @@ interface EnemyOperationalCapabilitiesFormProps {
 }
 export function EnemyOperationalCapabilitiesForm({ values, schema, onChange }: EnemyOperationalCapabilitiesFormProps) {
     return (
-        <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, max-content)',
-            gap: '20px 24px',
-            marginTop: '15px'
-        }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: 'var(--dev-text, inherit)', whiteSpace: 'nowrap', minWidth: '180px' }}>
-
+        <div style={styles.EnemyOperationalCapabilitiesGrid}>
+            <div style={styles.EnemyOperationalCapabilitiesRow}>
                 <span>Rarity Tier:</span>
                 <select
                     value={values.rarity}
                     onChange={(e) => onChange('rarity', Number(e.target.value))}
-                    style={{ width: '100%', padding: '6px', backgroundColor: 'var(--input-bg, #111827)', color: 'var(--input-text, #ffffff)', border: '1px solid var(--input-border, #4b5563)', boxSizing: 'border-box', height: '31px', borderRadius: '4px' }}
-
+                    style={styles.EnemyOperationalCapabilitiesSelect}
                 >
                     {[1, 2, 3, 4, 5, 6].map(v => <option key={v} value={v}>★ {v}</option>)}
                 </select>
-            </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: 'var(--dev-text, inherit)', whiteSpace: 'nowrap', minWidth: '180px' }}>
+            </div>
+            <div style={styles.EnemyOperationalCapabilitiesRow}>
                 <span>Hardpoint Count:</span>
                 <select
                     value={values.slotCount}
                     onChange={(e) => onChange('slotCount', Number(e.target.value))}
-                    style={{ width: '100%', padding: '6px', backgroundColor: 'var(--input-bg, #111827)', color: 'var(--input-text, #ffffff)', border: '1px solid var(--input-border, #4b5563)', boxSizing: 'border-box', height: '31px', borderRadius: '4px' }}
+                    style={styles.EnemyOperationalCapabilitiesSelect}
                 >
                     {[1, 2, 3, 4, 5, 6].map(v => <option key={v} value={v}>{v} Fitting Slots</option>)}
                 </select>
-            </label>
+            </div>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: 'var(--dev-text, inherit)', whiteSpace: 'nowrap', minWidth: '180px' }}>
+            <div style={styles.EnemyOperationalCapabilitiesRow}>
                 <span>Aircraft Count:</span>
                 <input
                     type="number"
                     value={values.aircraftCount}
                     onChange={(e) => onChange('aircraftCount', Number(e.target.value))}
-                    style={{ width: '100%', padding: '6px', backgroundColor: 'var(--input-bg, #111827)', color: 'var(--input-text, #ffffff)', border: '1px solid var(--input-border, #4b5563)', boxSizing: 'border-box', borderRadius: '4px' }}
-                />
-            </label>
+                    style={styles.EnemyOperationalCapabilitiesSelect}
+                    />
+            </div>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: 'var(--dev-text, inherit)', whiteSpace: 'nowrap', minWidth: '180px' }}>
+            <div style={styles.EnemyOperationalCapabilitiesRow}>
                 <span>Speed Profile:</span>
                 <select
                     value={values.speed}
                     onChange={(e) => onChange('speed', e.target.value)}
-                    style={{ width: '100%', padding: '6px', backgroundColor: 'var(--input-bg, #111827)', color: 'var(--input-text, #ffffff)', border: '1px solid var(--input-border, #4b5563)', boxSizing: 'border-box', height: '31px', borderRadius: '4px' }}
-                >
+                    style={styles.EnemyOperationalCapabilitiesSelect}
+                    >
                     {schema.speeds.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
-            </label>
+            </div>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: 'var(--dev-text, inherit)', whiteSpace: 'nowrap', minWidth: '180px' }}>
+            <div style={styles.EnemyOperationalCapabilitiesRow}>
                 <span>Fire Range Profile:</span>
                 <select
                     value={values.range}
                     onChange={(e) => onChange('range', e.target.value)}
-                    style={{ width: '100%', padding: '6px', backgroundColor: 'var(--input-bg, #111827)', color: 'var(--input-text, #ffffff)', border: '1px solid var(--input-border, #4b5563)', boxSizing: 'border-box', height: '31px', borderRadius: '4px' }}
-                >
+                    style={styles.EnemyOperationalCapabilitiesSelect}
+                    >
                     {schema.ranges.map(r => <option key={r} value={r}>{r}</option>)}
                 </select>
-            </label>
+            </div>
         </div>
     );
 }

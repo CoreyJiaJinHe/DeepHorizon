@@ -1,24 +1,40 @@
 
+.EnemyCreatorPanelHeading2{
+    margin-bottom:  1rem;
+    font-size:  1.25rem;
+    color:  var(--dev-text-heading, #f3f4f6);
+    font-weight: bold;
+}
 
+.EnemyCreatorPanelHeading3 {
+    /* Inherits everything from Heading2 */
+    composes: EnemyCreatorPanelHeading2; 
 
+    /* Override or add only what's different */
+    color: var(--dev-text-heading, #d1d5db);
+    border-bottom: 1px solid var(--dev-border, #374151);
+    padding-bottom: 0.5rem;
+}
 
-
-
-
-
-
-
-
-
-
-
-
-
+.borderless {
+    border-bottom: none;
+}
 
 
 .EnemyCreatorPanelLabel {
     display: block;
-    font-size: 0.75rem; 
+    font-size: 0.75rem;
     color: var(--dev-text-muted, #9ca3af);
     margin-bottom: 0.25rem;
+}
+
+.EnemyCreatorPanelInput{
+    width: 100%;
+    padding: 0.5rem;
+    background-color: var(--input-bg, #111827);
+    border: 1px solid var(--input-border, #4b5563);
+    border-radius: 0.25rem;
+    
+    color: var(--input-text, #fff);
+    box-sizing: border-box;
 }
