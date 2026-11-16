@@ -11,6 +11,7 @@ export * from './types/roster'
 export * from './types/shared'
 export * from './types/ships'
 export * from './types/gameplay'
+export * from './types/world'
 
 export * from './utils/calculateAircraftResupplyCosts'
 export * from './utils/useEffectiveStats'

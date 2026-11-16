@@ -1,0 +1,914 @@
+import { useRef, useState } from "react";
+import { useDevMetadata } from "../../hooks/useDevMetadata";
+import { WORLD_NODE_TYPES, type SchemaConfig } from "@deephorizon/shared";
+
+
+interface WorldCreatorPanelProps{
+    apiUrl: string
+}
+export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
+    const { data: schema } = useDevMetadata(apiUrl);
+
+    const [currentWorldIndex, setCurrentWorldIndex] = useState<number>(1);
+    const [worldDrafts, setWorldDrafts] = useState<Record<number, any>>({});
+
+    // Ensure schema.worldTemplates exists and sort by id
+    const sortedWorlds = schema?.worldTemplates ? [...schema.worldTemplates].sort((a, b) => a.id - b.id) : [];
+
+    const currentWorld = worldDrafts[currentWorldIndex] || sortedWorlds.find(w => w.id === currentWorldIndex) || {
+        id: currentWorldIndex,
+        name: '',
+        description: '',
+        stages: []
+    };
+
+    const handleUpdateField = (field: string, value: any) => {
+        setWorldDrafts(prev => ({
+            ...prev,
+            [currentWorldIndex]: {
+                ...currentWorld,
+                [field]: value
+            }
+        }));
+    };
+
+    const handleCreateNewWorld = () => {
+        const nextId = sortedWorlds.length > 0 ? Math.max(...sortedWorlds.map(w => w.id), ...Object.keys(worldDrafts).map(Number)) + 1 : 1;
+        setCurrentWorldIndex(nextId);
+        setWorldDrafts(prev => ({
+            ...prev,
+            [nextId]: {
+                id: nextId,
+                name: '',
+                description: '',
+                stages: []
+            }
+        }));
+    };
+
+    const handleAddStage = () => {
+        const newStages = [
+            ...(currentWorld.stages || []),
+            {
+                name: '',
+                description: '',
+                stageType: 'normal',
+                clearsRequired: 1,
+                hasBossHealthBar: false,
+                nodes: [],       // <--- Initialize explicitly
+                bridges: []      // <--- Initialize explicitly
+            }
+        ];
+        handleUpdateField('stages', newStages);
+    };
+
+    const handleUpdateStage = (index: number, field: string, value: any) => {
+        const updatedStages = [...currentWorld.stages];
+        updatedStages[index] = {
+            ...updatedStages[index],
+            [field]: value
+        };
+        handleUpdateField('stages', updatedStages);
+    };
+    const handleUpdateStageMap = (index: number, nodes: any[], bridges: any[]) => {
+        const updatedStages = [...currentWorld.stages];
+        updatedStages[index] = {
+            ...updatedStages[index],
+            nodes,
+            bridges
+        };
+        handleUpdateField('stages', updatedStages);
+    };
+
+    const handleRemoveStage = (index: number) => {
+        const updatedStages = currentWorld.stages.filter((_: any, i: number) => i !== index);
+        handleUpdateField('stages', updatedStages);
+    };
+
+    return (
+        <div style={{ display: 'flex', gap: '2rem', width: '100%', boxSizing: 'border-box' }}>
+            <WorldSidebarNavigator
+                worlds={sortedWorlds}
+                worldDrafts={worldDrafts}
+                currentWorldIndex={currentWorldIndex}
+                handleSelectWorld={setCurrentWorldIndex}
+                handleCreateNewWorld={handleCreateNewWorld}
+            />
+
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '1.5rem', paddingBottom: '2rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--dev-panel-bg, #1f2937)', border: '1px solid var(--dev-border, #374151)', padding: '1.25rem', borderRadius: '6px' }}>
+                    <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--dev-text, #f3f4f6)' }}>
+                        World #{currentWorldIndex} Configuration
+                    </h3>
+                    <div>
+                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '4px' }}>
+                            World Name
+                        </label>
+                        <input
+                            type="text"
+                            value={currentWorld.name || ''}
+                            onChange={(e) => handleUpdateField('name', e.target.value)}
+                            placeholder="Enter world name..."
+                            style={{
+                                width: '100%',
+                                background: 'var(--input-bg, #111827)',
+                                color: 'var(--input-text, #f3f4f6)',
+                                border: '1px solid var(--input-border, #4b5563)',
+                                padding: '6px 8px',
+                                borderRadius: '4px',
+                                fontSize: '13px',
+                                boxSizing: 'border-box'
+                            }}
+                        />
+                    </div>
+                    <div>
+                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '4px' }}>
+                            Description
+                        </label>
+                        <textarea
+                            value={currentWorld.description || ''}
+                            onChange={(e) => handleUpdateField('description', e.target.value)}
+                            placeholder="Enter world description..."
+                            rows={2}
+                            style={{
+                                width: '100%',
+                                background: 'var(--input-bg, #111827)',
+                                color: 'var(--input-text, #f3f4f6)',
+                                border: '1px solid var(--input-border, #4b5563)',
+                                padding: '6px 8px',
+                                borderRadius: '4px',
+                                fontSize: '13px',
+                                boxSizing: 'border-box',
+                                resize: 'vertical'
+                            }}
+                        />
+                    </div>
+                </div>
+
+                {/* Stages Section */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <h4 style={{ margin: 0, fontSize: '0.95rem', color: 'var(--dev-text, #f3f4f6)' }}>
+                            Stages ({currentWorld.stages?.length || 0})
+                        </h4>
+                        <button
+                            type="button"
+                            onClick={handleAddStage}
+                            style={{
+                                background: 'var(--btn-primary-bg, #2563eb)',
+                                color: 'var(--btn-primary-text, #ffffff)',
+                                border: 'none',
+                                padding: '6px 12px',
+                                borderRadius: '4px',
+                                fontSize: '12px',
+                                fontWeight: 'bold',
+                                cursor: 'pointer'
+                            }}
+                        >
+                            + Add Stage
+                        </button>
+                    </div>
+
+                    {currentWorld.stages?.map((stage: any, sIndex: number) => (
+                        <div
+                            key={sIndex}
+                            style={{
+                                background: 'var(--dev-card-bg, #111827)',
+                                border: '1px solid var(--dev-border, #374151)',
+                                borderRadius: '6px',
+                                padding: '1rem',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '1rem'
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span style={{ fontSize: '0.8rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)' }}>
+                                    Stage #{sIndex + 1}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => handleRemoveStage(sIndex)}
+                                    style={{
+                                        background: 'var(--stat-down-bg, #dc2626)',
+                                        color: 'var(--stat-down-text, #ffffff)',
+                                        border: 'none',
+                                        padding: '4px 8px',
+                                        fontSize: '11px',
+                                        borderRadius: '3px',
+                                        cursor: 'pointer',
+                                        fontWeight: 'bold'
+                                    }}
+                                >
+                                    Delete Stage
+                                </button>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '4px' }}>
+                                        Stage Name
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={stage.name || ''}
+                                        onChange={(e) => handleUpdateStage(sIndex, 'name', e.target.value)}
+                                        placeholder="Stage name..."
+                                        style={{
+                                            width: '100%',
+                                            background: 'var(--input-bg, #1f2937)',
+                                            color: 'var(--input-text, #f3f4f6)',
+                                            border: '1px solid var(--input-border, #4b5563)',
+                                            padding: '6px 8px',
+                                            borderRadius: '4px',
+                                            fontSize: '13px',
+                                            boxSizing: 'border-box'
+                                        }}
+                                    />
+                                </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '4px' }}>
+                                        Stage Type
+                                    </label>
+                                    <select
+                                        value={stage.stageType || 'normal'}
+                                        onChange={(e) => handleUpdateStage(sIndex, 'stageType', e.target.value)}
+                                        style={{
+                                            width: '100%',
+                                            background: 'var(--input-bg, #1f2937)',
+                                            color: 'var(--input-text, #f3f4f6)',
+                                            border: '1px solid var(--input-border, #4b5563)',
+                                            padding: '6px 8px',
+                                            borderRadius: '4px',
+                                            fontSize: '13px',
+                                            boxSizing: 'border-box'
+                                        }}
+                                    >
+                                        <option value="normal">Normal</option>
+                                        <option value="boss">Boss</option>
+                                        <option value="resource">Resource</option>
+                                        <option value="event">Event</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '4px' }}>
+                                    Description
+                                </label>
+                                <input
+                                    type="text"
+                                    value={stage.description || ''}
+                                    onChange={(e) => handleUpdateStage(sIndex, 'description', e.target.value)}
+                                    placeholder="Stage description..."
+                                    style={{
+                                        width: '100%',
+                                        background: 'var(--input-bg, #1f2937)',
+                                        color: 'var(--input-text, #f3f4f6)',
+                                        border: '1px solid var(--input-border, #4b5563)',
+                                        padding: '6px 8px',
+                                        borderRadius: '4px',
+                                        fontSize: '13px',
+                                        boxSizing: 'border-box'
+                                    }}
+                                />
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '2rem', alignItems: 'center' }}>
+                                <div style={{ flex: 1 }}>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '4px' }}>
+                                        Clears Required
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        value={stage.clearsRequired ?? 1}
+                                        onChange={(e) => handleUpdateStage(sIndex, 'clearsRequired', parseInt(e.target.value) || 1)}
+                                        style={{
+                                            width: '100%',
+                                            background: 'var(--input-bg, #1f2937)',
+                                            color: 'var(--input-text, #f3f4f6)',
+                                            border: '1px solid var(--input-border, #4b5563)',
+                                            padding: '6px 8px',
+                                            borderRadius: '4px',
+                                            fontSize: '13px',
+                                            boxSizing: 'border-box'
+                                        }}
+                                    />
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '18px' }}>
+                                    <input
+                                        type="checkbox"
+                                        id={`boss-hp-${sIndex}`}
+                                        checked={stage.hasBossHealthBar || false}
+                                        onChange={(e) => handleUpdateStage(sIndex, 'hasBossHealthBar', e.target.checked)}
+                                        style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                                    />
+                                    <label htmlFor={`boss-hp-${sIndex}`} style={{ fontSize: '0.8125rem', color: 'var(--dev-text, #f3f4f6)', cursor: 'pointer' }}>
+                                        Has Boss Health Bar
+                                    </label>
+                                </div>
+                                
+                            </div>
+                            {/* Integrated Stage Map Graph Editor */}
+                                <StageMapEditor
+                                    nodes={stage.nodes || []}
+                                    bridges={stage.bridges || []}
+                                    onChange={(newNodes, newBridges) => {
+                                        handleUpdateStageMap(sIndex, newNodes, newBridges);
+                                    }}
+                                />
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+interface WorldSideBarNavigatorProps {
+    worlds: any[];
+    worldDrafts: Record<number, any>;
+    currentWorldIndex: number | null;
+    handleSelectWorld: (index: number) => void;
+    handleCreateNewWorld: () => void;
+}
+
+export function WorldSidebarNavigator({ worlds, worldDrafts, currentWorldIndex, handleSelectWorld, handleCreateNewWorld }: WorldSideBarNavigatorProps) {
+    const [searchTerm, setSearchTerm] = useState('');
+
+    const allWorldMap = new Map();
+    worlds.forEach(w => allWorldMap.set(w.id, w));
+    Object.values(worldDrafts).forEach(w => allWorldMap.set(w.id, w));
+
+    const combinedWorlds = Array.from(allWorldMap.values()).sort((a, b) => a.id - b.id);
+    const filteredWorlds = combinedWorlds.filter(w => 
+        w.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+        String(w.id).includes(searchTerm)
+    );
+
+    return (
+        <div style={{
+            width: '240px',
+            minWidth: '240px',
+            background: 'var(--dev-panel-bg, #1f2937)',
+            border: '1px solid var(--dev-border, #374151)',
+            borderRadius: '6px',
+            padding: '1rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '1rem',
+            height: 'fit-content'
+        }}>
+            <h2 style={{ margin: 0, fontSize: '1rem', color: 'var(--dev-text, #f3f4f6)' }}>
+                World Database
+            </h2>
+
+            {/* Search & Filters */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <input
+                    type="text"
+                    placeholder="Search world..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    style={{
+                        width: '100%',
+                        background: 'var(--input-bg, #111827)',
+                        color: 'var(--input-text, #f3f4f6)',
+                        border: '1px solid var(--input-border, #4b5563)',
+                        padding: '6px 8px',
+                        borderRadius: '4px',
+                        fontSize: '0.875rem',
+                        boxSizing: 'border-box'
+                    }}
+                />
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button
+                        type="button"
+                        onClick={handleCreateNewWorld}
+                        style={{
+                            width: '100%',
+                            background: 'var(--btn-secondary-bg, #374151)',
+                            color: 'var(--btn-secondary-text, #ffffff)',
+                            border: '1px solid var(--dev-border, #4b5563)',
+                            padding: '6px',
+                            borderRadius: '4px',
+                            fontSize: '12px',
+                            fontWeight: 'bold',
+                            cursor: 'pointer'
+                        }}
+                    >
+                        + New World
+                    </button>
+                </div>
+            </div>
+
+            {/* World Cards List */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '600px', overflowY: 'auto' }}>
+                {filteredWorlds.map((world) => {
+                    const isSelected = currentWorldIndex === world.id;
+                    const isDraft = !worlds.some(w => w.id === world.id);
+                    return (
+                        <div
+                            key={world.id}
+                            onClick={() => handleSelectWorld(world.id)}
+                            style={{
+                                background: isSelected ? 'var(--dev-accent-bg, #2563eb)' : 'var(--dev-card-bg, #111827)',
+                                border: `1px solid ${isSelected ? 'var(--dev-accent-border, #3b82f6)' : 'var(--dev-border, #374151)'}`,
+                                padding: '8px 10px',
+                                borderRadius: '4px',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '2px',
+                                transition: 'background 0.15s ease'
+                            }}
+                        >
+                            <span style={{ fontSize: '0.8125rem', fontWeight: 'bold', color: isSelected ? '#ffffff' : 'var(--dev-text, #f3f4f6)' }}>
+                                World #{world.id} {world.name ? `- ${world.name}` : ''}
+                            </span>
+                            <span style={{ fontSize: '0.7rem', color: isSelected ? '#e5e7eb' : 'var(--dev-text-muted, #9ca3af)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {world.stages?.length || 0} Stages
+                            </span>
+                            {isDraft && (
+                                <span style={{
+                                    fontSize: '0.65rem',
+                                    fontWeight: 'bold',
+                                    color: 'var(--boss-tag-text, #ef4444)',
+                                    background: 'rgba(239, 68, 68, 0.1)',
+                                    padding: '1px 6px',
+                                    borderRadius: '3px',
+                                    width: 'fit-content',
+                                    marginTop: '2px'
+                                }}>
+                                    Draft
+                                </span>
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+export interface MapNode {
+    id: string;
+    nodeCode: string;    // Fully editable custom or auto code
+    nodeType: 'start' | 'routing' | 'resource' | 'normal' | 'boss' | 'dead_end';
+    routeMode?: 'auto' | 'manual';
+    encounterPool?: string;
+    nodeIndex: number;
+    isStart?: boolean;
+    x: number;
+    y: number;
+}
+
+export interface MapBridge {
+    from: string; // node id
+    to: string;   // node id
+}
+
+interface StageMapEditorProps {
+    nodes?: MapNode[];
+    bridges?: MapBridge[];
+    onChange: (nodes: MapNode[], bridges: MapBridge[]) => void;
+}
+
+// Helper to convert index 1 -> "A", 2 -> "B", etc.
+function getAlphabetCode(index: number): string {
+    let code = '';
+    let num = index;
+    while (num > 0) {
+        let modulo = (num - 1) % 26;
+        code = String.fromCharCode(65 + modulo) + code;
+        num = Math.floor((num - modulo) / 26);
+    }
+    return code || 'A';
+}
+
+export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapEditorProps) {
+    const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+    const [connectingFromId, setConnectingFromId] = useState<string | null>(null);
+    const [draggingId, setDraggingId] = useState<string | null>(null);
+    const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+    
+    const canvasRef = useRef<HTMLDivElement>(null);
+
+    const handleAddNode = () => {
+        const safeNodes = Array.isArray(nodes) ? nodes : [];
+        const nextIdNum = safeNodes.length > 0 ? Math.max(...safeNodes.map(n => parseInt(n.id) || 0)) + 1 : 1;
+        const nextIndex = safeNodes.length > 0 ? Math.max(...safeNodes.map(n => n.nodeIndex || 0)) + 1 : 1;
+        const idStr = String(nextIdNum);
+        const alphaCode = getAlphabetCode(nextIndex);
+        
+        const newNode: MapNode = {
+            id: idStr,
+            nodeCode: alphaCode,
+            nodeType: 'normal',
+            routeMode: 'auto',
+            encounterPool: '',
+            nodeIndex: nextIndex,
+            isStart: safeNodes.length === 0,
+            x: 60 + (safeNodes.length * 40) % 300,
+            y: 60 + (safeNodes.length * 30) % 180
+        };
+        onChange([...safeNodes, newNode], bridges || []);
+        setSelectedNodeId(idStr);
+    };
+
+    const handleDeleteNode = (id: string) => {
+        const safeNodes = Array.isArray(nodes) ? nodes : [];
+        const safeBridges = Array.isArray(bridges) ? bridges : [];
+        
+        const updatedNodes = safeNodes.filter(n => n.id !== id);
+        const updatedBridges = safeBridges.filter(b => b.from !== id && b.to !== id);
+        onChange(updatedNodes, updatedBridges);
+        if (selectedNodeId === id) setSelectedNodeId(null);
+        if (connectingFromId === id) setConnectingFromId(null);
+    };
+
+    const handleUpdateNodeField = (id: string, field: keyof MapNode, value: any) => {
+        const safeNodes = Array.isArray(nodes) ? nodes : [];
+        const safeBridges = Array.isArray(bridges) ? bridges : [];
+
+        // Enforce strict index uniqueness
+        if (field === 'nodeIndex') {
+            const requestedIndex = parseInt(value) || 1;
+            const exists = safeNodes.some(n => n.id !== id && n.nodeIndex === requestedIndex);
+            if (exists) return;
+        }
+
+        const updatedNodes = safeNodes.map(n => {
+            if (n.id === id) {
+                const updated = { ...n, [field]: value };
+                
+                // If index changes and code wasn't manually overridden or you want smart sync, 
+                // but since code is fully editable, we only auto-set code on creation or let user edit freely.
+                if (field === 'nodeIndex' && !updated.nodeCode) {
+                    updated.nodeCode = getAlphabetCode(value);
+                }
+
+                if (field === 'nodeType') {
+                    if (value !== 'routing') {
+                        delete updated.routeMode;
+                    } else if (!updated.routeMode) {
+                        updated.routeMode = 'auto';
+                    }
+
+                    // Clear encounterPool if node type is neither normal nor boss
+                    if (value !== 'normal' && value !== 'boss') {
+                        delete updated.encounterPool;
+                    } else if (!updated.encounterPool) {
+                        updated.encounterPool = '';
+                    }
+                }
+                return updated;
+            }
+            if (field === 'isStart' && value === true) {
+                return { ...n, isStart: false };
+            }
+            return n;
+        });
+        onChange(updatedNodes, safeBridges);
+    };
+
+    const handleNodeInteract = (node: MapNode, e: React.PointerEvent) => {
+        e.stopPropagation();
+        const safeNodes = Array.isArray(nodes) ? nodes : [];
+        const safeBridges = Array.isArray(bridges) ? bridges : [];
+
+        if (connectingFromId) {
+            if (connectingFromId !== node.id) {
+                const exists = safeBridges.some(b => b.from === connectingFromId && b.to === node.id);
+                if (!exists) {
+                    const newBridge: MapBridge = { from: connectingFromId, to: node.id };
+                    onChange(safeNodes, [...safeBridges, newBridge]);
+                }
+            }
+            setConnectingFromId(null);
+            setSelectedNodeId(node.id);
+            return;
+        }
+
+        if (!canvasRef.current) return;
+        const rect = canvasRef.current.getBoundingClientRect();
+        setDraggingId(node.id);
+        setSelectedNodeId(node.id);
+        setDragOffset({
+            x: (e.clientX - rect.left) - node.x,
+            y: (e.clientY - rect.top) - node.y
+        });
+    };
+
+    const handlePointerMove = (e: React.PointerEvent) => {
+        if (!draggingId || !canvasRef.current) return;
+        const safeNodes = Array.isArray(nodes) ? nodes : [];
+        const safeBridges = Array.isArray(bridges) ? bridges : [];
+
+        const rect = canvasRef.current.getBoundingClientRect();
+        const newX = Math.max(30, Math.min(rect.width - 30, (e.clientX - rect.left) - dragOffset.x));
+        const newY = Math.max(30, Math.min(rect.height - 30, (e.clientY - rect.top) - dragOffset.y));
+
+        const updatedNodes = safeNodes.map(n => n.id === draggingId ? { ...n, x: newX, y: newY } : n);
+        onChange(updatedNodes, safeBridges);
+    };
+
+    const handlePointerUp = () => {
+        setDraggingId(null);
+    };
+
+    const handleRemoveBridge = (from: string, to: string) => {
+        const safeNodes = Array.isArray(nodes) ? nodes : [];
+        const safeBridges = Array.isArray(bridges) ? bridges : [];
+        const updatedBridges = safeBridges.filter(b => !(b.from === from && b.to === to));
+        onChange(safeNodes, updatedBridges);
+    };
+
+    const handleReverseBridge = (from: string, to: string) => {
+        const safeNodes = Array.isArray(nodes) ? nodes : [];
+        const safeBridges = Array.isArray(bridges) ? bridges : [];
+        
+        const reverseExists = safeBridges.some(b => b.from === to && b.to === from);
+        const updatedBridges = safeBridges.map(b => {
+            if (b.from === from && b.to === to) {
+                return reverseExists ? null : { from: to, to: from };
+            }
+            return b;
+        }).filter(Boolean) as MapBridge[];
+
+        onChange(safeNodes, updatedBridges);
+    };
+
+    const safeNodes = Array.isArray(nodes) ? nodes : [];
+    const safeBridges = Array.isArray(bridges) ? bridges : [];
+    const selectedNode = safeNodes.find(n => n.id === selectedNodeId);
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--dev-panel-bg, #1f2937)', border: '1px solid var(--dev-border, #374151)', borderRadius: '6px', padding: '1rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h5 style={{ margin: 0, fontSize: '0.875rem', color: 'var(--dev-text, #f3f4f6)' }}>Stage Map Graph Editor</h5>
+                <button
+                    type="button"
+                    onClick={handleAddNode}
+                    style={{ background: 'var(--btn-primary-bg, #2563eb)', color: '#ffffff', border: 'none', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                >
+                    + Add Node
+                </button>
+            </div>
+
+            {/* Interactive Graph Canvas */}
+            <div
+                ref={canvasRef}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                style={{
+                    position: 'relative',
+                    width: '100%',
+                    height: '300px',
+                    backgroundColor: 'var(--input-bg, #111827)',
+                    border: '1px solid var(--input-border, #4b5563)',
+                    borderRadius: '4px',
+                    overflow: 'hidden',
+                    cursor: draggingId ? 'grabbing' : 'default'
+                }}
+            >
+                <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'auto' }}>
+                    <defs>
+                        <marker
+                            id="arrow"
+                            viewBox="0 0 10 10"
+                            refX="20"      // Distance from the tip where it anchors to the line end
+                            refY="5"       // Centers the arrowhead vertically
+                            markerWidth="6"  // Increased width (was 6)
+                            markerHeight="6" // Increased height (was 6)
+                            orient="auto-start-reverse"
+                        >
+                            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--dev-border, #4b5563)" />
+                        </marker>
+                    </defs>
+                    {safeBridges.map((bridge, idx) => {
+                        const fromNode = safeNodes.find(n => n.id === bridge.from);
+                        const toNode = safeNodes.find(n => n.id === bridge.to);
+                        if (!fromNode || !toNode) return null;
+
+                        return (
+                            <g key={idx}>
+                                {/* Invisible wider hit-box line for easy clicking */}
+                                <line
+                                    x1={fromNode.x}
+                                    y1={fromNode.y}
+                                    x2={toNode.x}
+                                    y2={toNode.y}
+                                    stroke="transparent"
+                                    strokeWidth="16"
+                                    style={{ cursor: 'pointer' }}
+                                    onClick={() => handleRemoveBridge(bridge.from, bridge.to)}
+                                /><title>{`Remove bridge ${fromNode.nodeCode} -> ${toNode.nodeCode}`}</title>
+                                <line/>
+                                {/* Visible bridge line with larger arrowhead marker */}
+                                <line
+                                    x1={fromNode.x}
+                                    y1={fromNode.y}
+                                    x2={toNode.x}
+                                    y2={toNode.y}
+                                    stroke="var(--dev-border, #9ca3af)"
+                                    strokeWidth="3"
+                                    markerEnd="url(#arrow)"
+                                    style={{ pointerEvents: 'none' }}
+                                />
+                            </g>
+                        );
+                    })}
+                </svg>
+
+                {safeNodes.map(node => {
+                    const isSelected = selectedNodeId === node.id;
+                    const isConnecting = connectingFromId === node.id;
+
+                    return (
+                        <div
+                            key={node.id}
+                            onPointerDown={(e) => handleNodeInteract(node, e)}
+                            onContextMenu={(e) => {
+                                e.preventDefault();
+                                handleDeleteNode(node.id);
+                            }}
+                            style={{
+                                position: 'absolute',
+                                left: `${node.x - 24}px`,
+                                top: `${node.y - 24}px`,
+                                width: '48px',
+                                height: '48px',
+                                borderRadius: '50%',
+                                background: node.isStart ? 'var(--dev-accent-bg, #2563eb)' : 'var(--dev-card-bg, #374151)',
+                                border: `2px solid ${isConnecting ? '#f59e0b' : isSelected ? '#3b82f6' : 'var(--dev-border, #4b5563)'}`,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: '#ffffff',
+                                fontSize: '12px',
+                                fontWeight: 'bold',
+                                cursor: connectingFromId ? 'crosshair' : 'grab',
+                                userSelect: 'none',
+                                zIndex: 10,
+                                boxShadow: isSelected ? '0 0 0 2px rgba(59, 130, 246, 0.4)' : 'none'
+                            }}
+                            title={`Node ${node.nodeCode} (Index #${node.nodeIndex}) - Type: ${node.nodeType}`}
+                        >
+                            {node.nodeCode || '?'}
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* Selected Node Properties Inspector */}
+            {selectedNode ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--dev-card-bg, #111827)', padding: '0.75rem', borderRadius: '4px', border: '1px solid var(--dev-border, #374151)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)' }}>
+                            Editing Node {selectedNode.nodeCode} {connectingFromId === selectedNode.id ? '(Click target node for bridge)' : ''}
+                        </span>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                                type="button"
+                                onClick={() => setConnectingFromId(connectingFromId === selectedNode.id ? null : selectedNode.id)}
+                                style={{ background: connectingFromId === selectedNode.id ? '#f59e0b' : 'var(--btn-secondary-bg, #374151)', color: '#ffffff', border: 'none', padding: '2px 6px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
+                            >
+                                {connectingFromId === selectedNode.id ? 'Cancel Bridge' : 'Connect Bridge'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleDeleteNode(selectedNode.id)}
+                                style={{ background: 'var(--stat-down-bg, #dc2626)', color: '#ffffff', border: 'none', padding: '2px 6px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
+                            >
+                                Delete Node
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Node Code</label>
+                            <input
+                                type="text"
+                                value={selectedNode.nodeCode}
+                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'nodeCode', e.target.value)}
+                                style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
+                            />
+                        </div>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Node Type</label>
+                            <select
+                                value={selectedNode.nodeType}
+                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'nodeType', e.target.value)}
+                                style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
+                            >
+                                {WORLD_NODE_TYPES.map((type) => (
+                                    <option key={type} value={type}>
+                                        {type}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Index (Unique)</label>
+                            <input
+                                type="number"
+                                min={1}
+                                value={selectedNode.nodeIndex}
+                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'nodeIndex', parseInt(e.target.value) || 1)}
+                                style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
+                            />
+                        </div>
+                    </div>
+
+                    {selectedNode.nodeType === 'routing' && (
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '4px' }}>Route Mode</label>
+                            <select
+                                value={selectedNode.routeMode || 'auto'}
+                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'routeMode', e.target.value)}
+                                style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
+                            >
+                                <option value="auto">Auto (Default)</option>
+                                <option value="manual">Manual</option>
+                            </select>
+                        </div>
+                    )}
+
+                   {/* Encounter Pool Field (Only shown for 'normal' and 'boss' node types) */}
+                    {(selectedNode.nodeType === 'normal' || selectedNode.nodeType === 'boss') && (
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Encounter Pool</label>
+                            <input
+                                type="text"
+                                value={selectedNode.encounterPool || ''}
+                                placeholder="Stage_1_1_Normal_Node_A"
+                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'encounterPool', e.target.value)}
+                                style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
+                            />
+                        </div>
+                    )}
+
+                    {/* Bridges Direction & Reversal */}
+                    <div style={{ borderTop: '1px solid var(--dev-border, #374151)', paddingTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <span style={{ fontSize: '0.7rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)' }}>Bridges (To/From Direction)</span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', maxHeight: '100px', overflowY: 'auto' }}>
+                            {safeBridges.filter(b => b.from === selectedNode.id || b.to === selectedNode.id).length === 0 ? (
+                                <span style={{ fontSize: '0.65rem', color: '#6b7280', fontStyle: 'italic' }}>No bridges connected to this node.</span>
+                            ) : (
+                                safeBridges
+                                    .filter(b => b.from === selectedNode.id || b.to === selectedNode.id)
+                                    .map((b, bIdx) => {
+                                        const isOutgoing = b.from === selectedNode.id;
+                                        const targetId = isOutgoing ? b.to : b.from;
+                                        const targetNode = safeNodes.find(n => n.id === targetId);
+                                        return (
+                                            <div key={bIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--input-bg, #111827)', padding: '3px 6px', borderRadius: '3px', fontSize: '10px' }}>
+                                                <span style={{ color: '#f3f4f6' }}>
+                                                    {isOutgoing ? `-> Out to Node ${targetNode?.nodeCode || targetId}` : `<- In from Node ${targetNode?.nodeCode || targetId}`}
+                                                </span>
+                                                <div style={{ display: 'flex', gap: '4px' }}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleReverseBridge(b.from, b.to)}
+                                                        style={{ background: '#2563eb', color: '#ffffff', border: 'none', padding: '1px 4px', fontSize: '9px', borderRadius: '2px', cursor: 'pointer' }}
+                                                        title="Reverse bridge direction"
+                                                    >
+                                                        Reverse
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRemoveBridge(b.from, b.to)}
+                                                        style={{ background: '#dc2626', color: '#ffffff', border: 'none', padding: '1px 4px', fontSize: '9px', borderRadius: '2px', cursor: 'pointer' }}
+                                                    >
+                                                        Remove
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                            )}
+                        </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <input
+                            type="checkbox"
+                            id={`is-start-${selectedNode.id}`}
+                            checked={!!selectedNode.isStart}
+                            onChange={(e) => handleUpdateNodeField(selectedNode.id, 'isStart', e.target.checked)}
+                        />
+                        <label htmlFor={`is-start-${selectedNode.id}`} style={{ fontSize: '0.75rem', color: 'var(--dev-text, #f3f4f6)', cursor: 'pointer' }}>
+                            Set as Start Node
+                        </label>
+                    </div>
+                </div>
+            ) : (
+                <div style={{ fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', textAlign: 'center', padding: '0.5rem' }}>
+                    Click a node to configure codes, types, encounter pools, and directed bridges, or right-click to delete.
+                </div>
+            )}
+        </div>
+    );
+}

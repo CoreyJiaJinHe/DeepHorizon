@@ -4,9 +4,10 @@ import { ShipClassCreatorPanel } from './ship-class/ShipClassCreatorPanel';
 import { EquipmentCreatorPanel } from './equipment/EquipmentCreatorPanel'
 import styles from './DeveloperFrame.module.css';
 import EnemyCreatorPanel from './enemy-creator/EnemyCreatorPanel';
+import WorldCreatorPanel from './WorldCreatorPanel'
 
 // 1. Explicitly list our supported workspaces
-export type WorkspaceTab = 'ship-class' | 'expedition' | 'equipment' | 'enemies' | 'idle';
+export type WorkspaceTab = 'ship-class' | 'expedition' | 'equipment' | 'enemies' | 'world'| 'idle';
 
 // 2. Define the structural UI state
 interface DeveloperUiState {
@@ -126,6 +127,12 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
           >
             Enemies
           </li>
+          <li
+            onClick={() => handleTabSwitch('world')}
+            className={`${styles.developerFrameNavItem} ${uiState.activeTab === 'world' ? styles.developerFrameNavItemActive : ''}`}
+          >
+            World
+          </li>
         </ul>
 
         <div className={styles.developerFrameExitWrapper}>
@@ -163,7 +170,10 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
             return (
               <EnemyCreatorPanel apiUrl={apiUrl}/>
             );
-
+          case 'world':
+            return(
+              <WorldCreatorPanel apiUrl={apiUrl}/>
+            );
           case 'idle':
           default:
             return (
