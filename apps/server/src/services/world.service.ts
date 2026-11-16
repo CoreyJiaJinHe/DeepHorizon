@@ -7,7 +7,7 @@ import {
 } from '../db/schema';
 import { eq, max, and, asc, sql, inArray, notInArray, isNull } from 'drizzle-orm';
 import { db } from '../db/client'; 
-
+import {WorldStageType} from '@deephorizon/shared'
 
 export interface PlayerProgressDto {
     clearCount: number;
@@ -18,7 +18,7 @@ export interface PlayerProgressDto {
 
 export interface WorldStageDto {
     id: number;
-    stageType: 'normal' | 'special';
+    stageType: WorldStageType;
     name: string;
     description: string | null;
     clearsRequired: number;
@@ -68,7 +68,7 @@ export class WorldService {
             .where(
                 and(
                     eq(playerWorldProgression.userId, userId),
-                    eq(worldStages.stageType, 'special'),
+                    eq(worldStages.stageType, 'monthly'),
                     eq(playerWorldProgression.isCleared, true)
                 )
             );

@@ -65,3 +65,7 @@ import {FACILITY_TYPE_KEY} from '@deephorizon/shared'
 
 export const facilityTypeEnum= pgEnum("facility_type", FACILITY_TYPE_KEY)
 
+import {WORLD_NODE_TYPES, WORLD_STAGE_TYPES, WORLD_ROUTE_CONDITION_TYPES} from '@deephorizon/shared'
+export const worldNodeType = pgEnum("world_node_type", WORLD_NODE_TYPES);
+export const worldStageType = pgEnum("world_stage_type", WORLD_STAGE_TYPES);
+export const worldRouteConditionType = pgEnum("world_route_condition_type", WORLD_ROUTE_CONDITION_TYPES);

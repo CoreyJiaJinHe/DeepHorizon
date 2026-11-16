@@ -38,6 +38,7 @@ const ENUMS = ["speed", "range", "nationality"] as const;
 
 // -----------------------------------------------------------------------------
 // Utility Helpers
+
 // -----------------------------------------------------------------------------
 /** Guard to verify a value exists and is not an empty string */
 const hasValue = (val: any): boolean =>
@@ -67,23 +68,63 @@ const extract = <T>(source: any, keys: readonly string[], parser: (val: any) => 
 };
 
 const mapCosts = (costs: any) => {
-    if (!costs || !Array.isArray(costs) || costs.length === 0) return undefined;
-    return costs.map((cost: any) => ({
-        resourceType: cost.resourceType as ResourceTypeEnum,
-        amount: Number(cost.amount),
-    }));
-};
+        if (!costs) return undefined;
 
-const mapSlots = (slots: any, maxSlots: number) => {
-    if (!slots || !Array.isArray(slots) || slots.length === 0) return undefined;
-    return slots
-        .filter((slot: any) => Number(slot.slotIndex) < maxSlots)
+        if (Array.isArray(costs)) {
+            if (costs.length === 0) return undefined;
+            const res = costs
+                .filter((cost: any) => cost && hasValue(cost.resourceType) && hasValue(cost.amount))
+                .map((cost: any) => ({
+                    resourceType: cost.resourceType as ResourceTypeEnum,
+                    amount: Number(cost.amount),
+                }));
+            return res.length > 0 ? res : undefined;
+        }
+
+        if (typeof costs === "object") {
+            const entries = Object.entries(costs);
+            if (entries.length === 0) return undefined;
+
+            const res: Array<{ resourceType: ResourceTypeEnum; amount: number }> = [];
+
+            for (const [key, val] of entries) {
+                if (val && typeof val === "object" && "resourceType" in val && "amount" in val) {
+                    res.push({
+                        resourceType: (val as any).resourceType as ResourceTypeEnum,
+                        amount: Number((val as any).amount),
+                    });
+                } else if (val !== undefined && val !== null && !isNaN(Number(val))) {
+                    res.push({
+                        resourceType: key as ResourceTypeEnum,
+                        amount: Number(val),
+                    });
+                }
+            }
+
+            return res.length > 0 ? res : undefined;
+        }
+
+        return undefined;
+    };
+
+const mapSlots = (slots: any, maxSlots: number): JsonSlotAssignment[] => {
+    if (!slots) return [];
+    
+    const list = Array.isArray(slots)
+        ? slots
+        : typeof slots === "object"
+        ? Object.values(slots)
+        : [];
+
+    if (list.length === 0) return [];
+
+    return list
+        .filter((slot: any) => slot && Number(slot.slotIndex) < maxSlots)
         .map((slot: any) => ({
             slotIndex: Number(slot.slotIndex),
-            equipmentCode: String(slot.equipmentCode),
+            equipmentCode: String(slot.equipmentCode || ''),
         }));
 };
-
 
 export async function getMetaData() : Promise<SchemaConfig>{
     const shipTypes = (shipTypeEnum as any).enumValues || [];
@@ -261,63 +302,63 @@ export async function appendShipJsonSeed(
     // -------------------------------------------------------------------------
     const tiersExist = rawTiers.some((t: any) => Number(t.tierIndex) === 1);
 
-    const mapCosts = (costs: any) => {
-        if (!costs) return undefined;
+    // const mapCosts = (costs: any) => {
+    //     if (!costs) return undefined;
 
-        if (Array.isArray(costs)) {
-            if (costs.length === 0) return undefined;
-            const res = costs
-                .filter((cost: any) => cost && hasValue(cost.resourceType) && hasValue(cost.amount))
-                .map((cost: any) => ({
-                    resourceType: cost.resourceType as ResourceTypeEnum,
-                    amount: Number(cost.amount),
-                }));
-            return res.length > 0 ? res : undefined;
-        }
+    //     if (Array.isArray(costs)) {
+    //         if (costs.length === 0) return undefined;
+    //         const res = costs
+    //             .filter((cost: any) => cost && hasValue(cost.resourceType) && hasValue(cost.amount))
+    //             .map((cost: any) => ({
+    //                 resourceType: cost.resourceType as ResourceTypeEnum,
+    //                 amount: Number(cost.amount),
+    //             }));
+    //         return res.length > 0 ? res : undefined;
+    //     }
 
-        if (typeof costs === "object") {
-            const entries = Object.entries(costs);
-            if (entries.length === 0) return undefined;
+    //     if (typeof costs === "object") {
+    //         const entries = Object.entries(costs);
+    //         if (entries.length === 0) return undefined;
 
-            const res: Array<{ resourceType: ResourceTypeEnum; amount: number }> = [];
+    //         const res: Array<{ resourceType: ResourceTypeEnum; amount: number }> = [];
 
-            for (const [key, val] of entries) {
-                if (val && typeof val === "object" && "resourceType" in val && "amount" in val) {
-                    res.push({
-                        resourceType: (val as any).resourceType as ResourceTypeEnum,
-                        amount: Number((val as any).amount),
-                    });
-                } else if (val !== undefined && val !== null && !isNaN(Number(val))) {
-                    res.push({
-                        resourceType: key as ResourceTypeEnum,
-                        amount: Number(val),
-                    });
-                }
-            }
+    //         for (const [key, val] of entries) {
+    //             if (val && typeof val === "object" && "resourceType" in val && "amount" in val) {
+    //                 res.push({
+    //                     resourceType: (val as any).resourceType as ResourceTypeEnum,
+    //                     amount: Number((val as any).amount),
+    //                 });
+    //             } else if (val !== undefined && val !== null && !isNaN(Number(val))) {
+    //                 res.push({
+    //                     resourceType: key as ResourceTypeEnum,
+    //                     amount: Number(val),
+    //                 });
+    //             }
+    //         }
 
-            return res.length > 0 ? res : undefined;
-        }
+    //         return res.length > 0 ? res : undefined;
+    //     }
 
-        return undefined;
-    };
+    //     return undefined;
+    // };
 
-    const mapSlots = (slots: any, maxSlots: number) => {
-        if (!slots) return undefined;
-        const list = Array.isArray(slots)
-            ? slots
-            : typeof slots === "object"
-            ? Object.values(slots)
-            : [];
+    // const mapSlots = (slots: any, maxSlots: number) => {
+    //     if (!slots) return undefined;
+    //     const list = Array.isArray(slots)
+    //         ? slots
+    //         : typeof slots === "object"
+    //         ? Object.values(slots)
+    //         : [];
 
-        if (list.length === 0) return undefined;
+    //     if (list.length === 0) return undefined;
 
-        return list
-            .filter((slot: any) => Number(slot.slotIndex) < maxSlots)
-            .map((slot: any) => ({
-                slotIndex: Number(slot.slotIndex),
-                equipmentCode: String(slot.equipmentCode),
-            }));
-    };
+    //     return list
+    //         .filter((slot: any) => Number(slot.slotIndex) < maxSlots)
+    //         .map((slot: any) => ({
+    //             slotIndex: Number(slot.slotIndex),
+    //             equipmentCode: String(slot.equipmentCode),
+    //         }));
+    // };
 
     const unifiedClassPayload: UnifiedShipJsonClass = {
         shipClass: String(formData.shipClass),
@@ -729,15 +770,16 @@ export async function appendEnemyJsonSeed(
     // -------------------------------------------------------------------------
     // 2. Mappers
     // -------------------------------------------------------------------------
-    const mapSlots = (slots: any, maxSlots: number): JsonSlotAssignment[] => {
-        if (!slots || !Array.isArray(slots) || slots.length === 0) return [];
-        return slots
-            .filter((slot: any) => Number(slot.slotIndex) < maxSlots)
-            .map((slot: any) => ({
-                slotIndex: Number(slot.slotIndex),
-                equipmentCode: String(slot.equipmentCode),
-            }));
-    };
+    // const mapSlots = (slots: any, maxSlots: number): JsonSlotAssignment[] => {
+    //     if (!slots || !Array.isArray(slots) || slots.length === 0) return [];
+    //     return slots
+    //         .filter((slot: any) => Number(slot.slotIndex) < maxSlots)
+    //         .map((slot: any) => ({
+    //             slotIndex: Number(slot.slotIndex),
+    //             equipmentCode: String(slot.equipmentCode),
+    //         }));
+    // };
+
     const hasValue = (val: any): boolean => 
         val !== undefined && val !== null && String(val).trim() !== "" && !Number.isNaN(Number(val));
 
@@ -828,6 +870,144 @@ export async function appendEnemyJsonSeed(
 
     return { success: true, filePath: targetFilePath };
 }
+export async function grabWorldJsonSeed(rawInput: any): Promise<{ 
+    success: boolean;
+    worlds?: any;
+    error?: string;
+    missingOrMalformedFiles?: string[];
+}> {
+    console.log(`[Retrieval Trace] Raw Input received:`, rawInput);
+
+    // Toggle flag: false = single combined file, true = split individual world files
+    const USE_SPLIT_WORLD_FILES = false;
+    const VALID_WORLD_IDS = ['1', '2', '3', '4', '5', '6', '7'];
+
+    // 1. Runtime Validation & Normalization of Input
+    // Handles strings, numbers, arrays, or objects like { ids: [...] } or { worldId: ... }
+    const inputVal = typeof rawInput === 'object' && rawInput !== null 
+        ? (rawInput.ids || rawInput.worldId || rawInput.type || 'any')
+        : rawInput;
+
+    const isAny = inputVal === 'any' || inputVal === undefined || inputVal === null;
+    const requestedIds: string[] = isAny 
+        ? VALID_WORLD_IDS 
+        : Array.isArray(inputVal) 
+            ? inputVal.map(String) 
+            : [String(inputVal)];
+
+    // Validate that all requested world IDs are within bounds (1-7)
+    for (const id of requestedIds) {
+        if (!VALID_WORLD_IDS.includes(id)) {
+            return {
+                success: false,
+                error: `[Validation Failure] Invalid world ID: "${id}". Allowed IDs: 1-7, any`
+            };
+        }
+    }
+
+    // 2. Environment Path Verification
+    const envPath = process.env.WORLD_DATA_PATH;
+    if (!envPath) {
+        console.error('[Configuration Failure] WORLD_DATA_PATH environment variable is missing.');
+        return {
+            success: false,
+            error: `[System Error] Severe backend misconfiguration: Data directory path is not set.`
+        };
+    }
+
+    const folderPath = path.resolve(envPath);
+    const missingOrMalformedFiles: string[] = [];
+
+    // 3. File I/O Logic (Single File vs Split Files Toggle)
+    if (!USE_SPLIT_WORLD_FILES) {
+        // --- MODE A: Single Combined File (Current Setup) ---
+        const combinedFileName = 'worlds.json';
+        const filePath = path.join(folderPath, combinedFileName);
+
+        console.log(`[Retrieval] Attempting to retrieve all world data from combined file: ${filePath}`);
+
+        let fileContent: string;
+        try {
+            fileContent = await fs.readFile(filePath, 'utf8');
+        } catch (ioError: any) {
+            console.error(`[File System Error] Failed to read combined world file "${combinedFileName}": ${ioError.message}`);
+            return {
+                success: false,
+                error: `[File System Error] Missing or unreadable combined world file: ${combinedFileName}`,
+                missingOrMalformedFiles: [combinedFileName]
+            };
+        }
+
+        try {
+            const parsedData = JSON.parse(fileContent);
+            const worldsArray = Array.isArray(parsedData) ? parsedData : (parsedData.worlds || [parsedData]);
+
+            // Filter down to only the requested world IDs
+            const filteredWorlds = worldsArray.filter((w: any) => requestedIds.includes(String(w.id)));
+
+            return {
+                success: true,
+                worlds: filteredWorlds
+            };
+        } catch (parseError: any) {
+            console.error(`[Malformed JSON Error] Corrupt JSON structure in "${combinedFileName}": ${parseError.message}`);
+            return {
+                success: false,
+                error: `[Malformed JSON Error] File "${combinedFileName}" has invalid JSON.`,
+                missingOrMalformedFiles: [combinedFileName]
+            };
+        }
+
+    } else {
+        // --- MODE B: Split Files (Toggle = true) ---
+        const aggregatedWorlds: any[] = [];
+
+        for (const idStr of requestedIds) {
+            const specifiedFile = `world-${idStr}.json`;
+            const filePath = path.join(folderPath, specifiedFile);
+
+            console.log(`[Retrieval] Attempting to retrieve world data from: ${filePath}`);
+
+            let fileContent: string;
+            try {
+                fileContent = await fs.readFile(filePath, 'utf8');
+            } catch (ioError: any) {
+                console.warn(`[File System Warning] Skipping missing or unreadable file "${specifiedFile}": ${ioError.message}`);
+                missingOrMalformedFiles.push(specifiedFile);
+                continue;
+            }
+
+            try {
+                const parsedObj = JSON.parse(fileContent);
+                if (Array.isArray(parsedObj)) {
+                    aggregatedWorlds.push(...parsedObj);
+                } else {
+                    aggregatedWorlds.push(parsedObj);
+                }
+            } catch (parseError: any) {
+                console.warn(`[Malformed JSON Warning] Skipping file with corrupt JSON structure "${specifiedFile}": ${parseError.message}`);
+                missingOrMalformedFiles.push(specifiedFile);
+                continue;
+            }
+        }
+
+        return {
+            success: true,
+            worlds: aggregatedWorlds,
+            missingOrMalformedFiles: missingOrMalformedFiles.length > 0 ? missingOrMalformedFiles : undefined
+        };
+    }
+}
+
+export async function appendWorldJsonSeed(formData: any
+): Promise<{ success: boolean; error?: string }>
+{
+
+
+
+return {success: true};
+}
+
 
 /**
 * DEV/ADMIN ONLY: Backfills and synchronizes the `nextShipId` counter 

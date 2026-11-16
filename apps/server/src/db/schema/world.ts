@@ -15,10 +15,13 @@ import {
 import { sql, relations } from "drizzle-orm";
 import {enemyEncounterPools} from "./enemyEncounter";
 import {dropPools} from "./ships-drop-pool";
-
-export const worldStageType = pgEnum("world_stage_type", ["normal", "special"]);
-export const worldNodeType = pgEnum("world_node_type", ["start", "routing", "resource", "normal", "boss", "dead_end"]);
-export const worldRouteConditionType = pgEnum("world_route_condition_type", ["composition", "line_of_sight"]);
+import {
+    worldStageType,
+    worldNodeType,
+    worldRouteConditionType
+} from './enums'
+// export const worldStageType = pgEnum("world_stage_type", ["normal", "special"]);
+// export const worldNodeType = pgEnum("world_node_type", ["start", "routing", "resource", "normal", "boss", "dead_end"]);
 export const worldRouteModeType = pgEnum("world_route_mode_type", ["auto", "manual"]);
 
 export const worldTemplates = pgTable(
@@ -36,7 +39,7 @@ export const worldStages = pgTable(
     "world_stages",
     {
         worldTemplateId: integer("world_template_id").notNull().references(() => worldTemplates.id, { onDelete: "cascade" }),
-        id: integer("id").notNull(), // Resets! Can be '1' in World 1, and '1' in World 2
+        id: integer("id").notNull().default(1), // Resets! Can be '1' in World 1, and '1' in World 2
         
         // stageNumber: integer("stage_number").notNull(),
         stageType: worldStageType("stage_type").notNull(),
@@ -83,6 +86,9 @@ export const worldStageNodes = pgTable(
         // NEW FEATURE: Phase Tracking for Map Splitting
         phase: integer("phase").notNull().default(1),
 
+        positionX: integer("position_x").notNull().default(0),
+        positionY: integer ("position_y").notNull().default(0),
+
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
@@ -110,6 +116,56 @@ export const worldStageNodes = pgTable(
                 (${t.nodeType} = 'start' and ${t.enemyEncounterPoolName} is null) or 
                 (${t.nodeType} not in ('boss', 'start'))`
         ),
+    ]
+);
+
+export const worldStageRouteBranches = pgTable(
+    "world_stage_route_branches",
+    {
+        id: serial("id").primaryKey(),
+        worldTemplateId: integer("world_template_id").notNull(),
+        worldStageId: integer("world_stage_id").notNull(),
+        
+        // Where the fleet is leaving from
+        fromNodeId: integer("from_node_id").notNull(),
+        // Where the fleet could potentially go
+        toNodeId: integer("to_node_id").notNull(),
+        
+        // Sequence processing priority (1 is evaluated first, then 2, etc.)
+        priority: integer("priority").notNull().default(1),
+        
+        // Mode controls if selection is automated or manual choice
+        routeMode: worldRouteModeType("route_mode").notNull().default("auto"),
+        
+        // Condition logic expression. If null, this acts as the "else / fallback" branch!
+        ruleExpression: text("rule_expression") || worldRouteConditionType("rule_expression"),
+
+        // NEW FEATURE: Route only reveals if stage has advanced to this phase
+        phase: integer("phase").notNull().default(1),
+        createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    },
+    (t) => [
+        index("world_stage_route_branches_stage_context_idx").on(t.worldTemplateId, t.worldStageId),
+        index("world_stage_route_branches_from_node_idx").on(t.worldTemplateId, t.worldStageId, t.fromNodeId),
+
+        // Safeguard lineage: Force fromNode and toNode to stay within the exact same world stage
+        foreignKey({
+            columns: [t.worldTemplateId, t.worldStageId, t.fromNodeId],
+            foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+        }).onDelete("cascade"),
+        
+        foreignKey({
+            columns: [t.worldTemplateId, t.worldStageId, t.toNodeId],
+            foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
+        }).onDelete("cascade"),
+
+        // Prevent identical priority clashes out of the same node
+        uniqueIndex("world_stage_route_branches_priority_unique_idx").on(t.worldTemplateId, t.worldStageId, t.fromNodeId, t.priority),
+        
+        // Guardrail: Avoid immediate self-loops
+        check("world_stage_route_branches_no_self_loops_chk", sql`${t.fromNodeId} <> ${t.toNodeId}`),
+        check("world_stage_route_branches_priority_positive_chk", sql`${t.priority} >= 1`),
     ]
 );
 
@@ -143,56 +199,6 @@ export const worldStageNodeDrops = pgTable(
         // Prevent configuring the exact same rank threshold twice for a single node
         uniqueIndex("world_stage_node_drops_rank_unique_idx")
             .on(t.worldTemplateId, t.worldStageId, t.worldStageNodeId, t.minRank),
-    ]
-);
-
-export const worldStageRouteBranches = pgTable(
-    "world_stage_route_branches",
-    {
-        id: serial("id").primaryKey(),
-        worldTemplateId: integer("world_template_id").notNull(),
-        worldStageId: integer("world_stage_id").notNull(),
-        
-        // Where the fleet is leaving from
-        fromNodeId: integer("from_node_id").notNull(),
-        // Where the fleet could potentially go
-        toNodeId: integer("to_node_id").notNull(),
-        
-        // Sequence processing priority (1 is evaluated first, then 2, etc.)
-        priority: integer("priority").notNull().default(1),
-        
-        // Mode controls if selection is automated or manual choice
-        routeMode: worldRouteModeType("route_mode").notNull().default("auto"),
-        
-        // Condition logic expression. If null, this acts as the "else / fallback" branch!
-        ruleExpression: text("rule_expression"),
-
-        // NEW FEATURE: Route only reveals if stage has advanced to this phase
-        phase: integer("phase").notNull().default(1),
-        createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-    },
-    (t) => [
-        index("world_stage_route_branches_stage_context_idx").on(t.worldTemplateId, t.worldStageId),
-        index("world_stage_route_branches_from_node_idx").on(t.worldTemplateId, t.worldStageId, t.fromNodeId),
-
-        // Safeguard lineage: Force fromNode and toNode to stay within the exact same world stage
-        foreignKey({
-            columns: [t.worldTemplateId, t.worldStageId, t.fromNodeId],
-            foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-        }).onDelete("cascade"),
-        
-        foreignKey({
-            columns: [t.worldTemplateId, t.worldStageId, t.toNodeId],
-            foreignColumns: [worldStageNodes.worldTemplateId, worldStageNodes.worldStageId, worldStageNodes.id],
-        }).onDelete("cascade"),
-
-        // Prevent identical priority clashes out of the same node
-        uniqueIndex("world_stage_route_branches_priority_unique_idx").on(t.worldTemplateId, t.worldStageId, t.fromNodeId, t.priority),
-        
-        // Guardrail: Avoid immediate self-loops
-        check("world_stage_route_branches_no_self_loops_chk", sql`${t.fromNodeId} <> ${t.toNodeId}`),
-        check("world_stage_route_branches_priority_positive_chk", sql`${t.priority} >= 1`),
     ]
 );
 

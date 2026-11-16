@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import '@fastify/sensible';
-import { getMetaData, appendShipJsonSeed, grabShipJsonSeed, appendEquipmentJsonSeed, grabEquipmentJsonSeed, grabEnemyJsonSeed, appendEnemyJsonSeed } from '../services/developer.service'
+import { getMetaData, appendShipJsonSeed, grabShipJsonSeed, appendEquipmentJsonSeed, grabEquipmentJsonSeed, grabEnemyJsonSeed, appendEnemyJsonSeed, appendWorldJsonSeed } from '../services/developer.service'
 interface DevSeedQuery {
   type?: string;
 }
@@ -258,7 +258,7 @@ export async function devRoutes(fastify: FastifyInstance) {
         console.log(`[Get Enemies Route] Requesting category: "${type}"`);
 
         const result = await grabEnemyJsonSeed(type);
-
+        console.log(result)
         if (!result.success) {
           // Return 400 for user input validation errors, 500 for missing files/IO errors
           const isValidationError = result.error?.includes('[Validation Failure]');
@@ -306,5 +306,39 @@ export async function devRoutes(fastify: FastifyInstance) {
         });
       }
     });
+
+    fastify.post(
+    '/dev/api/write-worlds-and-stages',
+    {
+      schema: {
+        tags: ['dev'],
+        summary: 'Append world seed data',
+        description: 'Appends new world records directly to target seed matrix files.',
+        response: {
+          201: {
+            description: 'World seed data created/updated successfully',
+            type: 'object',
+            additionalProperties: true
+          },
+          ...standardErrorResponses
+        }
+      }
+    },
+    async (request, reply) => {
+      try {
+        const result = await appendWorldJsonSeed(request.body);
+        return reply.status(201).send(result);
+      } catch (error: any) {
+        fastify.log.error(error);
+        return reply.status(500).send({
+          error: 'Failed to write unified configuration entity record onto seed matrix data paths.',
+          details: error.message
+        });
+      }
+    });
+
+
+    
+
 
 }

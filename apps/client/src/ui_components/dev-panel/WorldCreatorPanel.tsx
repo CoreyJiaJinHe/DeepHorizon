@@ -1,17 +1,20 @@
 import { useRef, useState } from "react";
 import { useDevMetadata } from "../../hooks/useDevMetadata";
-import { WORLD_NODE_TYPES, type SchemaConfig } from "@deephorizon/shared";
+import { WORLD_NODE_TYPES, type SchemaConfig, type WorldNodeType } from "@deephorizon/shared";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 
 interface WorldCreatorPanelProps{
     apiUrl: string
 }
 export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
+    const queryClient = useQueryClient();
     const { data: schema } = useDevMetadata(apiUrl);
 
     const [currentWorldIndex, setCurrentWorldIndex] = useState<number>(1);
     const [worldDrafts, setWorldDrafts] = useState<Record<number, any>>({});
-
+    const [statusMsg, setStatusMsg] = useState<string>('')
+    
     // Ensure schema.worldTemplates exists and sort by id
     const sortedWorlds = schema?.worldTemplates ? [...schema.worldTemplates].sort((a, b) => a.id - b.id) : [];
 
@@ -84,6 +87,91 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
         const updatedStages = currentWorld.stages.filter((_: any, i: number) => i !== index);
         handleUpdateField('stages', updatedStages);
     };
+    const validateWorld = (): string | null => {
+        if (!currentWorld.name || !currentWorld.name.trim()) {
+            return 'World Name is required.';
+        }
+        return null;
+    };
+    const saveWorldMutation = useMutation({
+        mutationFn: async (payload: any) => {
+            const response = await fetch(`${apiUrl}/dev/api/write-worlds-and-stages`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok) {
+                const errText = await response.text().catch(() => '');
+                throw new Error(errText || 'Host pipeline rejected world configuration.');
+            }
+            return response.json();
+        },
+        onSuccess: (_data, savedPayload) => {
+            setStatusMsg('✅ World configuration saved successfully.');
+
+            // Clear the local draft for this world so it pulls from the updated schema cache
+            setWorldDrafts(prev => {
+                const next = { ...prev };
+                delete next[savedPayload.id];
+                return next;
+            });
+
+            // Refetch metadata so schema.worldTemplates updates with the persisted world
+            queryClient.invalidateQueries({ queryKey: ['dev-metadata', apiUrl] });
+        },
+        onError: (err: Error) => {
+            setStatusMsg(`❌ ${err.message || 'Local connection failure.'}`);
+        },
+    });
+
+   const handleSaveWorld = (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
+
+        const errorMsg = validateWorld();
+        if (errorMsg) {
+            setStatusMsg(`❌ ${errorMsg}`);
+            return;
+        }
+        console.log(currentWorld)
+        setStatusMsg('');
+
+        // Process stages and nodes to clean up routeMode accurately
+    const processedStages = (currentWorld.stages || []).map((stage: any) => {
+        const nodes = stage.nodes || [];
+        const bridges = stage.bridges || [];
+
+        const processedNodes = nodes.map((node: any) => {
+            const outgoingBridgesCount = bridges.filter((b: any) => b.from === node.id).length;
+
+            // routeMode should ONLY exist if nodeType is 'routing' AND it has multiple outgoing paths
+            if (node.nodeType === 'routing' && outgoingBridgesCount > 1) {
+                return {
+                    ...node,
+                    routeMode: node.routeMode || 'auto'
+                };
+            } else {
+                // Strip out routeMode for all other cases (normal, boss, single-path routing, etc.)
+                const { routeMode, ...restOfNode } = node;
+                return restOfNode;
+            }
+        });
+
+        return {
+            ...stage,
+            nodes: processedNodes
+        };
+    });
+
+    const payload = {
+        ...currentWorld,
+        stages: processedStages
+    };
+        console.log(payload)
+
+        //saveWorldMutation.mutate({ payload });
+    };
+    const isSaving = saveWorldMutation.isPending;
 
     return (
         <div style={{ display: 'flex', gap: '2rem', width: '100%', boxSizing: 'border-box' }}>
@@ -91,15 +179,54 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                 worlds={sortedWorlds}
                 worldDrafts={worldDrafts}
                 currentWorldIndex={currentWorldIndex}
-                handleSelectWorld={setCurrentWorldIndex}
+                handleSelectWorld={(id: number) => {
+                    setCurrentWorldIndex(id);
+                    setStatusMsg('');
+                }}
                 handleCreateNewWorld={handleCreateNewWorld}
             />
 
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '1.5rem', paddingBottom: '2rem' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--dev-panel-bg, #1f2937)', border: '1px solid var(--dev-border, #374151)', padding: '1.25rem', borderRadius: '6px' }}>
-                    <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--dev-text, #f3f4f6)' }}>
-                        World #{currentWorldIndex} Configuration
-                    </h3>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--dev-text, #f3f4f6)' }}>
+                            World #{currentWorldIndex} Configuration
+                        </h3>
+                        <button
+                            type="button"
+                            onClick={handleSaveWorld}
+                            disabled={isSaving}
+                            style={{
+                                background: isSaving ? '#4b5563' : 'var(--stat-up-bg, #16a34a)',
+                                color: '#ffffff',
+                                border: 'none',
+                                padding: '6px 14px',
+                                borderRadius: '4px',
+                                fontSize: '12px',
+                                fontWeight: 'bold',
+                                cursor: isSaving ? 'not-allowed' : 'pointer'
+                            }}
+                        >
+                            {isSaving ? 'Saving...' : 'Save World'}
+                        </button>
+                    </div>
+
+                    {statusMsg && (
+                        <div
+                            style={{
+                                padding: '8px 10px',
+                                borderRadius: '4px',
+                                fontSize: '12px',
+                                fontWeight: 'bold',
+                                background: statusMsg.startsWith('✅') ? 'rgba(22, 163, 74, 0.15)' : 'rgba(220, 38, 38, 0.15)',
+                                border: `1px solid ${statusMsg.startsWith('✅') ? '#16a34a' : '#dc2626'}`,
+                                color: statusMsg.startsWith('✅') ? '#4ade80' : '#f87171'
+                            }}
+                        >
+                            {statusMsg}
+                        </div>
+                    )}
+
                     <div>
                         <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '4px' }}>
                             World Name
@@ -308,16 +435,16 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                         Has Boss Health Bar
                                     </label>
                                 </div>
-                                
                             </div>
+
                             {/* Integrated Stage Map Graph Editor */}
-                                <StageMapEditor
-                                    nodes={stage.nodes || []}
-                                    bridges={stage.bridges || []}
-                                    onChange={(newNodes, newBridges) => {
-                                        handleUpdateStageMap(sIndex, newNodes, newBridges);
-                                    }}
-                                />
+                            <StageMapEditor
+                                nodes={stage.nodes || []}
+                                bridges={stage.bridges || []}
+                                onChange={(newNodes, newBridges) => {
+                                    handleUpdateStageMap(sIndex, newNodes, newBridges);
+                                }}
+                            />
                         </div>
                     ))}
                 </div>
@@ -454,18 +581,20 @@ export function WorldSidebarNavigator({ worlds, worldDrafts, currentWorldIndex, 
 export interface MapNode {
     id: string;
     nodeCode: string;    // Fully editable custom or auto code
-    nodeType: 'start' | 'routing' | 'resource' | 'normal' | 'boss' | 'dead_end';
+    nodeType: WorldNodeType;
     routeMode?: 'auto' | 'manual';
-    encounterPool?: string;
+    encounterPool?: string | null;
     nodeIndex: number;
     isStart?: boolean;
     x: number;
     y: number;
 }
 
+
 export interface MapBridge {
     from: string; // node id
     to: string;   // node id
+    condition?: string | null; // Routing condition string (present when node has >1 outgoing bridges)
 }
 
 interface StageMapEditorProps {
@@ -500,11 +629,12 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
         const nextIndex = safeNodes.length > 0 ? Math.max(...safeNodes.map(n => n.nodeIndex || 0)) + 1 : 1;
         const idStr = String(nextIdNum);
         const alphaCode = getAlphabetCode(nextIndex);
-        
+        const isFirstNode = safeNodes.length === 0;
+    
         const newNode: MapNode = {
             id: idStr,
             nodeCode: alphaCode,
-            nodeType: 'normal',
+            nodeType: isFirstNode ? 'start' : 'normal',
             routeMode: 'auto',
             encounterPool: '',
             nodeIndex: nextIndex,
@@ -572,6 +702,18 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
         onChange(updatedNodes, safeBridges);
     };
 
+    // Helper to update individual bridge condition fields
+    const handleUpdateBridgeCondition = (fromId: string, toId: string, newCondition: string) => {
+        const safeBridges = Array.isArray(bridges) ? bridges : [];
+        const updatedBridges = safeBridges.map(b => {
+            if (b.from === fromId && b.to === toId) {
+                return { ...b, condition: newCondition };
+            }
+            return b;
+        });
+        onChange(nodes || [], updatedBridges);
+    };
+
     const handleNodeInteract = (node: MapNode, e: React.PointerEvent) => {
         e.stopPropagation();
         const safeNodes = Array.isArray(nodes) ? nodes : [];
@@ -581,7 +723,15 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
             if (connectingFromId !== node.id) {
                 const exists = safeBridges.some(b => b.from === connectingFromId && b.to === node.id);
                 if (!exists) {
-                    const newBridge: MapBridge = { from: connectingFromId, to: node.id };
+                    // Check how many outgoing bridges this source node already has
+                    const existingOutgoingCount = safeBridges.filter(b => b.from === connectingFromId).length;
+                    
+                    // If this will be the 2nd (or more) outgoing bridge, default its condition label
+                    const newBridge: MapBridge = { 
+                        from: connectingFromId, 
+                        to: node.id,
+                        condition: existingOutgoingCount >= 1 ? 'condition' : undefined
+                    };
                     onChange(safeNodes, [...safeBridges, newBridge]);
                 }
             }
@@ -631,7 +781,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
         const reverseExists = safeBridges.some(b => b.from === to && b.to === from);
         const updatedBridges = safeBridges.map(b => {
             if (b.from === from && b.to === to) {
-                return reverseExists ? null : { from: to, to: from };
+                return reverseExists ? null : { from: to, to: from, condition: b.condition };
             }
             return b;
         }).filter(Boolean) as MapBridge[];
@@ -642,6 +792,10 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
     const safeNodes = Array.isArray(nodes) ? nodes : [];
     const safeBridges = Array.isArray(bridges) ? bridges : [];
     const selectedNode = safeNodes.find(n => n.id === selectedNodeId);
+
+    // Count how many outgoing bridges the selected node has
+    const selectedOutgoingBridges = selectedNode ? safeBridges.filter(b => b.from === selectedNode.id) : [];
+    const hasMultipleOutgoing = selectedOutgoingBridges.length > 1;
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--dev-panel-bg, #1f2937)', border: '1px solid var(--dev-border, #374151)', borderRadius: '6px', padding: '1rem' }}>
@@ -664,23 +818,26 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                 style={{
                     position: 'relative',
                     width: '100%',
-                    height: '300px',
+                    height: '400px',
+                    minHeight: '300px',
+                    maxHeight: '1200px',
+                    resize: 'vertical',
                     backgroundColor: 'var(--input-bg, #111827)',
                     border: '1px solid var(--input-border, #4b5563)',
                     borderRadius: '4px',
-                    overflow: 'hidden',
+                    overflow: 'auto',
                     cursor: draggingId ? 'grabbing' : 'default'
                 }}
             >
-                <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'auto' }}>
+                <svg style={{ position: 'absolute', top: 0, left: 0, width: '1000px', height: '1000px', pointerEvents: 'auto' }}>
                     <defs>
                         <marker
                             id="arrow"
                             viewBox="0 0 10 10"
-                            refX="20"      // Distance from the tip where it anchors to the line end
-                            refY="5"       // Centers the arrowhead vertically
-                            markerWidth="6"  // Increased width (was 6)
-                            markerHeight="6" // Increased height (was 6)
+                            refX="20"
+                            refY="5"
+                            markerWidth="6"
+                            markerHeight="6"
                             orient="auto-start-reverse"
                         >
                             <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--dev-border, #4b5563)" />
@@ -703,9 +860,10 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                                     strokeWidth="16"
                                     style={{ cursor: 'pointer' }}
                                     onClick={() => handleRemoveBridge(bridge.from, bridge.to)}
-                                /><title>{`Remove bridge ${fromNode.nodeCode} -> ${toNode.nodeCode}`}</title>
-                                <line/>
+                                >
                                 {/* Visible bridge line with larger arrowhead marker */}
+                                    <title>{`Remove bridge ${fromNode.nodeCode} -> ${toNode.nodeCode}`}</title>
+                                </line>
                                 <line
                                     x1={fromNode.x}
                                     y1={fromNode.y}
@@ -850,10 +1008,10 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                         </div>
                     )}
 
-                    {/* Bridges Direction & Reversal */}
+                    {/* Bridges Direction & Routing Conditions */}
                     <div style={{ borderTop: '1px solid var(--dev-border, #374151)', paddingTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         <span style={{ fontSize: '0.7rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)' }}>Bridges (To/From Direction)</span>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', maxHeight: '100px', overflowY: 'auto' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '150px', overflowY: 'auto' }}>
                             {safeBridges.filter(b => b.from === selectedNode.id || b.to === selectedNode.id).length === 0 ? (
                                 <span style={{ fontSize: '0.65rem', color: '#6b7280', fontStyle: 'italic' }}>No bridges connected to this node.</span>
                             ) : (
@@ -863,28 +1021,49 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                                         const isOutgoing = b.from === selectedNode.id;
                                         const targetId = isOutgoing ? b.to : b.from;
                                         const targetNode = safeNodes.find(n => n.id === targetId);
+
+                                        // Check if this outgoing bridge is part of a node with >1 outgoing bridges
+                                        const isMultiOutgoing = isOutgoing && hasMultipleOutgoing;
+
                                         return (
-                                            <div key={bIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--input-bg, #111827)', padding: '3px 6px', borderRadius: '3px', fontSize: '10px' }}>
-                                                <span style={{ color: '#f3f4f6' }}>
-                                                    {isOutgoing ? `-> Out to Node ${targetNode?.nodeCode || targetId}` : `<- In from Node ${targetNode?.nodeCode || targetId}`}
-                                                </span>
-                                                <div style={{ display: 'flex', gap: '4px' }}>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleReverseBridge(b.from, b.to)}
-                                                        style={{ background: '#2563eb', color: '#ffffff', border: 'none', padding: '1px 4px', fontSize: '9px', borderRadius: '2px', cursor: 'pointer' }}
-                                                        title="Reverse bridge direction"
-                                                    >
-                                                        Reverse
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleRemoveBridge(b.from, b.to)}
-                                                        style={{ background: '#dc2626', color: '#ffffff', border: 'none', padding: '1px 4px', fontSize: '9px', borderRadius: '2px', cursor: 'pointer' }}
-                                                    >
-                                                        Remove
-                                                    </button>
+                                            <div key={bIdx} style={{ display: 'flex', flexDirection: 'column', gap: '4px', background: 'var(--input-bg, #111827)', padding: '6px', borderRadius: '4px', fontSize: '10px' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                    <span style={{ color: '#f3f4f6', fontWeight: 'bold' }}>
+                                                        {isOutgoing ? `-> Out to Node ${targetNode?.nodeCode || targetId}` : `<- In from Node ${targetNode?.nodeCode || targetId}`}
+                                                    </span>
+                                                    {/* Routing Condition input shown ONLY for outgoing bridges when node has >1 outgoing */}
+                                                    {isMultiOutgoing && (
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
+                                                            <span style={{ fontSize: '0.65rem', color: '#9ca3af', minWidth: '55px' }}>Condition:</span>
+                                                            <input
+                                                                type="text"
+                                                                value={b.condition ?? (selectedOutgoingBridges.indexOf(b) === 0 ? 'default' : 'condition')}
+                                                                onChange={(e) => handleUpdateBridgeCondition(b.from, b.to, e.target.value)}
+                                                                placeholder="e.g. flagship_cv or default"
+                                                                style={{ flex: 1, background: '#1f2937', color: '#f3f4f6', border: '1px solid #4b5563', padding: '2px 4px', fontSize: '10px', borderRadius: '3px' }}
+                                                            />
+                                                        </div>
+                                                    )}
+                                                    <div style={{ display: 'flex', gap: '4px' }}>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleReverseBridge(b.from, b.to)}
+                                                            style={{ background: '#2563eb', color: '#ffffff', border: 'none', padding: '1px 4px', fontSize: '9px', borderRadius: '2px', cursor: 'pointer' }}
+                                                            title="Reverse bridge direction"
+                                                        >
+                                                            Reverse
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleRemoveBridge(b.from, b.to)}
+                                                            style={{ background: '#dc2626', color: '#ffffff', border: 'none', padding: '1px 4px', fontSize: '9px', borderRadius: '2px', cursor: 'pointer' }}
+                                                        >
+                                                            Remove
+                                                        </button>
+                                                    </div>
                                                 </div>
+
+                                                
                                             </div>
                                         );
                                     })
