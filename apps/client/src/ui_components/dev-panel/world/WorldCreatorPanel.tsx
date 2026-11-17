@@ -1,100 +1,129 @@
-import { useRef, useState } from "react";
-import { useDevMetadata } from "../../hooks/useDevMetadata";
-import { WORLD_NODE_TYPES, type SchemaConfig, type WorldNodeType } from "@deephorizon/shared";
+import { useMemo, useRef, useState } from "react";
+import { useDevMetadata } from "../../../hooks/useDevMetadata";
+import { WORLD_NODE_TYPES, WORLD_STAGE_TYPES, type SchemaConfig, type WorldNodeType, type MapNode, type MapBridge, type WorldStageData, type WorldTemplateData, type WorldStageType } from "@deephorizon/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-
-interface WorldCreatorPanelProps{
+interface WorldCreatorPanelProps {
     apiUrl: string
 }
+
 export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
     const queryClient = useQueryClient();
     const { data: schema } = useDevMetadata(apiUrl);
 
     const [currentWorldIndex, setCurrentWorldIndex] = useState<number>(1);
-    const [worldDrafts, setWorldDrafts] = useState<Record<number, any>>({});
-    const [statusMsg, setStatusMsg] = useState<string>('')
-    
+    const [worldDrafts, setWorldDrafts] = useState<Record<number, WorldTemplateData>>({});
+    const [statusMsg, setStatusMsg] = useState<string>('');
+
     // Ensure schema.worldTemplates exists and sort by id
-    const sortedWorlds = schema?.worldTemplates ? [...schema.worldTemplates].sort((a, b) => a.id - b.id) : [];
+    const sortedWorlds: WorldTemplateData[] = schema?.worldTemplates
+        ? [...schema.worldTemplates].sort((a, b) => a.id - b.id)
+        : [];
 
-    const currentWorld = worldDrafts[currentWorldIndex] || sortedWorlds.find(w => w.id === currentWorldIndex) || {
-        id: currentWorldIndex,
-        name: '',
-        description: '',
-        stages: []
-    };
+    const currentWorld: WorldTemplateData =
+        worldDrafts[currentWorldIndex] ||
+        sortedWorlds.find((w) => w.id === currentWorldIndex) || {
+            id: currentWorldIndex,
+            name: '',
+            description: '',
+            stages: [],
+        };
 
-    const handleUpdateField = (field: string, value: any) => {
-        setWorldDrafts(prev => ({
+    const handleUpdateField = <K extends keyof WorldTemplateData>(
+        field: K,
+        value: WorldTemplateData[K]
+    ) => {
+        setWorldDrafts((prev) => ({
             ...prev,
             [currentWorldIndex]: {
                 ...currentWorld,
-                [field]: value
-            }
+                [field]: value,
+            },
         }));
     };
 
     const handleCreateNewWorld = () => {
-        const nextId = sortedWorlds.length > 0 ? Math.max(...sortedWorlds.map(w => w.id), ...Object.keys(worldDrafts).map(Number)) + 1 : 1;
+        const existingIds = [
+            ...sortedWorlds.map((w) => w.id),
+            ...Object.keys(worldDrafts).map(Number),
+        ];
+        const nextId = existingIds.length > 0 ? Math.max(...existingIds) + 1 : 1;
+
         setCurrentWorldIndex(nextId);
-        setWorldDrafts(prev => ({
+        setStatusMsg('');
+        setWorldDrafts((prev) => ({
             ...prev,
             [nextId]: {
                 id: nextId,
                 name: '',
                 description: '',
-                stages: []
-            }
+                stages: [],
+            },
         }));
     };
 
     const handleAddStage = () => {
-        const newStages = [
-            ...(currentWorld.stages || []),
-            {
-                name: '',
-                description: '',
-                stageType: 'normal',
-                clearsRequired: 1,
-                hasBossHealthBar: false,
-                nodes: [],       // <--- Initialize explicitly
-                bridges: []      // <--- Initialize explicitly
-            }
-        ];
-        handleUpdateField('stages', newStages);
+        const existingStages = currentWorld.stages || [];
+        const nextStageId =
+            existingStages.length > 0
+                ? Math.max(...existingStages.map((s) => s.id || 0)) + 1
+                : 1;
+
+        const newStage: WorldStageData = {
+            id: nextStageId,
+            name: '',
+            description: '',
+            stageType: 'normal',
+            clearsRequired: 1,
+            hasBossHealthBar: false,
+            nodes: [],
+            bridges: [],
+        };
+
+        handleUpdateField('stages', [...existingStages, newStage]);
     };
 
-    const handleUpdateStage = (index: number, field: string, value: any) => {
+    const handleUpdateStage = <K extends keyof WorldStageData>(
+        index: number,
+        field: K,
+        value: WorldStageData[K]
+    ) => {
         const updatedStages = [...currentWorld.stages];
         updatedStages[index] = {
             ...updatedStages[index],
-            [field]: value
+            [field]: value,
         };
         handleUpdateField('stages', updatedStages);
     };
-    const handleUpdateStageMap = (index: number, nodes: any[], bridges: any[]) => {
+
+    const handleUpdateStageMap = (
+        index: number,
+        nodes: MapNode[],
+        bridges: MapBridge[]
+    ) => {
         const updatedStages = [...currentWorld.stages];
         updatedStages[index] = {
             ...updatedStages[index],
             nodes,
-            bridges
+            bridges,
         };
         handleUpdateField('stages', updatedStages);
     };
 
     const handleRemoveStage = (index: number) => {
-        const updatedStages = currentWorld.stages.filter((_: any, i: number) => i !== index);
+        const updatedStages = currentWorld.stages.filter((_, i) => i !== index);
         handleUpdateField('stages', updatedStages);
     };
+
     const validateWorld = (): string | null => {
         if (!currentWorld.name || !currentWorld.name.trim()) {
             return 'World Name is required.';
         }
         return null;
     };
-    const saveWorldMutation = useMutation({
-        mutationFn: async (payload: any) => {
+
+    const saveWorldMutation = useMutation<unknown, Error, WorldTemplateData>({
+        mutationFn: async (payload: WorldTemplateData) => {
             const response = await fetch(`${apiUrl}/dev/api/write-worlds-and-stages`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -111,7 +140,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
             setStatusMsg('✅ World configuration saved successfully.');
 
             // Clear the local draft for this world so it pulls from the updated schema cache
-            setWorldDrafts(prev => {
+            setWorldDrafts((prev) => {
                 const next = { ...prev };
                 delete next[savedPayload.id];
                 return next;
@@ -125,7 +154,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
         },
     });
 
-   const handleSaveWorld = (e?: React.FormEvent) => {
+    const handleSaveWorld = (e?: React.FormEvent) => {
         if (e) e.preventDefault();
 
         const errorMsg = validateWorld();
@@ -133,44 +162,44 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
             setStatusMsg(`❌ ${errorMsg}`);
             return;
         }
-        console.log(currentWorld)
+
         setStatusMsg('');
 
         // Process stages and nodes to clean up routeMode accurately
-    const processedStages = (currentWorld.stages || []).map((stage: any) => {
-        const nodes = stage.nodes || [];
-        const bridges = stage.bridges || [];
+        const processedStages: WorldStageData[] = (currentWorld.stages || []).map((stage) => {
+            const nodes = stage.nodes || [];
+            const bridges = stage.bridges || [];
 
-        const processedNodes = nodes.map((node: any) => {
-            const outgoingBridgesCount = bridges.filter((b: any) => b.from === node.id).length;
+            const processedNodes: MapNode[] = nodes.map((node) => {
+                const outgoingBridgesCount = bridges.filter((b) => b.from === node.id).length;
 
-            // routeMode should ONLY exist if nodeType is 'routing' AND it has multiple outgoing paths
-            if (node.nodeType === 'routing' && outgoingBridgesCount > 1) {
-                return {
-                    ...node,
-                    routeMode: node.routeMode || 'auto'
-                };
-            } else {
-                // Strip out routeMode for all other cases (normal, boss, single-path routing, etc.)
-                const { routeMode, ...restOfNode } = node;
-                return restOfNode;
-            }
+                // routeMode should ONLY exist if nodeType is 'routing' AND it has multiple outgoing paths
+                if (node.nodeType === 'routing' && outgoingBridgesCount > 1) {
+                    return {
+                        ...node,
+                        routeMode: node.routeMode || 'auto',
+                    };
+                } else {
+                    const { routeMode: _removed, ...restOfNode } = node;
+                    return restOfNode;
+                }
+            });
+
+            return {
+                ...stage,
+                nodeCount: processedNodes.length,
+                nodes: processedNodes,
+            };
         });
 
-        return {
-            ...stage,
-            nodes: processedNodes
+        const payload: WorldTemplateData = {
+            ...currentWorld,
+            stages: processedStages,
         };
-    });
-
-    const payload = {
-        ...currentWorld,
-        stages: processedStages
-    };
         console.log(payload)
-
-        //saveWorldMutation.mutate({ payload });
+        //saveWorldMutation.mutate(payload);
     };
+
     const isSaving = saveWorldMutation.isPending;
 
     return (
@@ -204,7 +233,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                 borderRadius: '4px',
                                 fontSize: '12px',
                                 fontWeight: 'bold',
-                                cursor: isSaving ? 'not-allowed' : 'pointer'
+                                cursor: isSaving ? 'not-allowed' : 'pointer',
                             }}
                         >
                             {isSaving ? 'Saving...' : 'Save World'}
@@ -220,7 +249,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                 fontWeight: 'bold',
                                 background: statusMsg.startsWith('✅') ? 'rgba(22, 163, 74, 0.15)' : 'rgba(220, 38, 38, 0.15)',
                                 border: `1px solid ${statusMsg.startsWith('✅') ? '#16a34a' : '#dc2626'}`,
-                                color: statusMsg.startsWith('✅') ? '#4ade80' : '#f87171'
+                                color: statusMsg.startsWith('✅') ? '#4ade80' : '#f87171',
                             }}
                         >
                             {statusMsg}
@@ -244,7 +273,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                 padding: '6px 8px',
                                 borderRadius: '4px',
                                 fontSize: '13px',
-                                boxSizing: 'border-box'
+                                boxSizing: 'border-box',
                             }}
                         />
                     </div>
@@ -266,7 +295,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                 borderRadius: '4px',
                                 fontSize: '13px',
                                 boxSizing: 'border-box',
-                                resize: 'vertical'
+                                resize: 'vertical',
                             }}
                         />
                     </div>
@@ -289,16 +318,16 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                 borderRadius: '4px',
                                 fontSize: '12px',
                                 fontWeight: 'bold',
-                                cursor: 'pointer'
+                                cursor: 'pointer',
                             }}
                         >
                             + Add Stage
                         </button>
                     </div>
 
-                    {currentWorld.stages?.map((stage: any, sIndex: number) => (
+                    {currentWorld.stages?.map((stage: WorldStageData, sIndex: number) => (
                         <div
-                            key={sIndex}
+                            key={stage.id ?? sIndex}
                             style={{
                                 background: 'var(--dev-card-bg, #111827)',
                                 border: '1px solid var(--dev-border, #374151)',
@@ -306,7 +335,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                 padding: '1rem',
                                 display: 'flex',
                                 flexDirection: 'column',
-                                gap: '1rem'
+                                gap: '1rem',
                             }}
                         >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -324,7 +353,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                         fontSize: '11px',
                                         borderRadius: '3px',
                                         cursor: 'pointer',
-                                        fontWeight: 'bold'
+                                        fontWeight: 'bold',
                                     }}
                                 >
                                     Delete Stage
@@ -349,7 +378,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                             padding: '6px 8px',
                                             borderRadius: '4px',
                                             fontSize: '13px',
-                                            boxSizing: 'border-box'
+                                            boxSizing: 'border-box',
                                         }}
                                     />
                                 </div>
@@ -359,7 +388,9 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                     </label>
                                     <select
                                         value={stage.stageType || 'normal'}
-                                        onChange={(e) => handleUpdateStage(sIndex, 'stageType', e.target.value)}
+                                        onChange={(e) =>
+                                            handleUpdateStage(sIndex, 'stageType', e.target.value as WorldStageType)
+                                        }
                                         style={{
                                             width: '100%',
                                             background: 'var(--input-bg, #1f2937)',
@@ -368,13 +399,14 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                             padding: '6px 8px',
                                             borderRadius: '4px',
                                             fontSize: '13px',
-                                            boxSizing: 'border-box'
+                                            boxSizing: 'border-box',
                                         }}
                                     >
-                                        <option value="normal">Normal</option>
-                                        <option value="boss">Boss</option>
-                                        <option value="resource">Resource</option>
-                                        <option value="event">Event</option>
+                                        {WORLD_STAGE_TYPES.map((type) => (
+                                            <option key={type} value={type}>
+                                                {type.charAt(0).toUpperCase() + type.slice(1)}
+                                            </option>
+                                        ))}
                                     </select>
                                 </div>
                             </div>
@@ -396,7 +428,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                         padding: '6px 8px',
                                         borderRadius: '4px',
                                         fontSize: '13px',
-                                        boxSizing: 'border-box'
+                                        boxSizing: 'border-box',
                                     }}
                                 />
                             </div>
@@ -410,7 +442,9 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                         type="number"
                                         min={1}
                                         value={stage.clearsRequired ?? 1}
-                                        onChange={(e) => handleUpdateStage(sIndex, 'clearsRequired', parseInt(e.target.value) || 1)}
+                                        onChange={(e) =>
+                                            handleUpdateStage(sIndex, 'clearsRequired', parseInt(e.target.value, 10) || 1)
+                                        }
                                         style={{
                                             width: '100%',
                                             background: 'var(--input-bg, #1f2937)',
@@ -419,7 +453,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                             padding: '6px 8px',
                                             borderRadius: '4px',
                                             fontSize: '13px',
-                                            boxSizing: 'border-box'
+                                            boxSizing: 'border-box',
                                         }}
                                     />
                                 </div>
@@ -452,41 +486,55 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
         </div>
     );
 }
-
-interface WorldSideBarNavigatorProps {
-    worlds: any[];
-    worldDrafts: Record<number, any>;
-    currentWorldIndex: number | null;
-    handleSelectWorld: (index: number) => void;
+interface WorldSidebarNavigatorProps {
+    worlds: WorldTemplateData[];
+    worldDrafts: Record<number, WorldTemplateData>;
+    currentWorldIndex: number;
+    handleSelectWorld: (id: number) => void;
     handleCreateNewWorld: () => void;
 }
 
-export function WorldSidebarNavigator({ worlds, worldDrafts, currentWorldIndex, handleSelectWorld, handleCreateNewWorld }: WorldSideBarNavigatorProps) {
+export function WorldSidebarNavigator({
+    worlds,
+    worldDrafts,
+    currentWorldIndex,
+    handleSelectWorld,
+    handleCreateNewWorld,
+}: WorldSidebarNavigatorProps) {
     const [searchTerm, setSearchTerm] = useState('');
 
-    const allWorldMap = new Map();
-    worlds.forEach(w => allWorldMap.set(w.id, w));
-    Object.values(worldDrafts).forEach(w => allWorldMap.set(w.id, w));
+    const filteredWorlds = useMemo(() => {
+        const allWorldMap = new Map<number, WorldTemplateData>();
+        worlds.forEach((w) => allWorldMap.set(w.id, w));
+        Object.values(worldDrafts).forEach((w) => allWorldMap.set(w.id, w));
 
-    const combinedWorlds = Array.from(allWorldMap.values()).sort((a, b) => a.id - b.id);
-    const filteredWorlds = combinedWorlds.filter(w => 
-        w.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        String(w.id).includes(searchTerm)
-    );
+        const normalizedQuery = searchTerm.trim().toLowerCase();
+
+        return Array.from(allWorldMap.values())
+            .sort((a, b) => a.id - b.id)
+            .filter(
+                (w) =>
+                    !normalizedQuery ||
+                    w.name?.toLowerCase().includes(normalizedQuery) ||
+                    String(w.id).includes(normalizedQuery)
+            );
+    }, [worlds, worldDrafts, searchTerm]);
 
     return (
-        <div style={{
-            width: '240px',
-            minWidth: '240px',
-            background: 'var(--dev-panel-bg, #1f2937)',
-            border: '1px solid var(--dev-border, #374151)',
-            borderRadius: '6px',
-            padding: '1rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem',
-            height: 'fit-content'
-        }}>
+        <div
+            style={{
+                width: '240px',
+                minWidth: '240px',
+                background: 'var(--dev-panel-bg, #1f2937)',
+                border: '1px solid var(--dev-border, #374151)',
+                borderRadius: '6px',
+                padding: '1rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '1rem',
+                height: 'fit-content',
+            }}
+        >
             <h2 style={{ margin: 0, fontSize: '1rem', color: 'var(--dev-text, #f3f4f6)' }}>
                 World Database
             </h2>
@@ -506,95 +554,98 @@ export function WorldSidebarNavigator({ worlds, worldDrafts, currentWorldIndex, 
                         padding: '6px 8px',
                         borderRadius: '4px',
                         fontSize: '0.875rem',
-                        boxSizing: 'border-box'
+                        boxSizing: 'border-box',
                     }}
                 />
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <button
-                        type="button"
-                        onClick={handleCreateNewWorld}
-                        style={{
-                            width: '100%',
-                            background: 'var(--btn-secondary-bg, #374151)',
-                            color: 'var(--btn-secondary-text, #ffffff)',
-                            border: '1px solid var(--dev-border, #4b5563)',
-                            padding: '6px',
-                            borderRadius: '4px',
-                            fontSize: '12px',
-                            fontWeight: 'bold',
-                            cursor: 'pointer'
-                        }}
-                    >
-                        + New World
-                    </button>
-                </div>
+                <button
+                    type="button"
+                    onClick={handleCreateNewWorld}
+                    style={{
+                        width: '100%',
+                        background: 'var(--btn-secondary-bg, #374151)',
+                        color: 'var(--btn-secondary-text, #ffffff)',
+                        border: '1px solid var(--dev-border, #4b5563)',
+                        padding: '6px',
+                        borderRadius: '4px',
+                        fontSize: '12px',
+                        fontWeight: 'bold',
+                        cursor: 'pointer',
+                    }}
+                >
+                    + New World
+                </button>
             </div>
 
             {/* World Cards List */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '600px', overflowY: 'auto' }}>
-                {filteredWorlds.map((world) => {
-                    const isSelected = currentWorldIndex === world.id;
-                    const isDraft = !worlds.some(w => w.id === world.id);
-                    return (
-                        <div
-                            key={world.id}
-                            onClick={() => handleSelectWorld(world.id)}
-                            style={{
-                                background: isSelected ? 'var(--dev-accent-bg, #2563eb)' : 'var(--dev-card-bg, #111827)',
-                                border: `1px solid ${isSelected ? 'var(--dev-accent-border, #3b82f6)' : 'var(--dev-border, #374151)'}`,
-                                padding: '8px 10px',
-                                borderRadius: '4px',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '2px',
-                                transition: 'background 0.15s ease'
-                            }}
-                        >
-                            <span style={{ fontSize: '0.8125rem', fontWeight: 'bold', color: isSelected ? '#ffffff' : 'var(--dev-text, #f3f4f6)' }}>
-                                World #{world.id} {world.name ? `- ${world.name}` : ''}
-                            </span>
-                            <span style={{ fontSize: '0.7rem', color: isSelected ? '#e5e7eb' : 'var(--dev-text-muted, #9ca3af)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {world.stages?.length || 0} Stages
-                            </span>
-                            {isDraft && (
-                                <span style={{
-                                    fontSize: '0.65rem',
-                                    fontWeight: 'bold',
-                                    color: 'var(--boss-tag-text, #ef4444)',
-                                    background: 'rgba(239, 68, 68, 0.1)',
-                                    padding: '1px 6px',
-                                    borderRadius: '3px',
-                                    width: 'fit-content',
-                                    marginTop: '2px'
-                                }}>
-                                    Draft
+                {filteredWorlds.length === 0 ? (
+                    <span style={{ fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', textAlign: 'center', padding: '0.75rem 0' }}>
+                        No matching worlds found.
+                    </span>
+                ) : (
+                    filteredWorlds.map((world) => {
+                        const isSelected = currentWorldIndex === world.id;
+                        const hasUnsavedDraft = Boolean(worldDrafts[world.id]);
+
+                        return (
+                            <div
+                                key={world.id}
+                                onClick={() => handleSelectWorld(world.id)}
+                                style={{
+                                    background: isSelected ? 'var(--dev-accent-bg, #2563eb)' : 'var(--dev-card-bg, #111827)',
+                                    border: `1px solid ${isSelected ? 'var(--dev-accent-border, #3b82f6)' : 'var(--dev-border, #374151)'}`,
+                                    padding: '8px 10px',
+                                    borderRadius: '4px',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '2px',
+                                    transition: 'background 0.15s ease',
+                                }}
+                            >
+                                <span
+                                    style={{
+                                        fontSize: '0.8125rem',
+                                        fontWeight: 'bold',
+                                        color: isSelected ? '#ffffff' : 'var(--dev-text, #f3f4f6)',
+                                    }}
+                                >
+                                    World #{world.id} {world.name ? `- ${world.name}` : ''}
                                 </span>
-                            )}
-                        </div>
-                    );
-                })}
+                                <span
+                                    style={{
+                                        fontSize: '0.7rem',
+                                        color: isSelected ? '#e5e7eb' : 'var(--dev-text-muted, #9ca3af)',
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                    }}
+                                >
+                                    {world.stages?.length || 0} Stages
+                                </span>
+                                {hasUnsavedDraft && (
+                                    <span
+                                        style={{
+                                            fontSize: '0.65rem',
+                                            fontWeight: 'bold',
+                                            color: isSelected ? '#fef2f2' : 'var(--boss-tag-text, #ef4444)',
+                                            background: isSelected ? 'rgba(0, 0, 0, 0.25)' : 'rgba(239, 68, 68, 0.1)',
+                                            padding: '1px 6px',
+                                            borderRadius: '3px',
+                                            width: 'fit-content',
+                                            marginTop: '2px',
+                                        }}
+                                    >
+                                        Draft
+                                    </span>
+                                )}
+                            </div>
+                        );
+                    })
+                )}
             </div>
         </div>
     );
-}
-export interface MapNode {
-    id: string;
-    nodeCode: string;    // Fully editable custom or auto code
-    nodeType: WorldNodeType;
-    routeMode?: 'auto' | 'manual';
-    encounterPool?: string | null;
-    nodeIndex: number;
-    isStart?: boolean;
-    x: number;
-    y: number;
-}
-
-
-export interface MapBridge {
-    from: string; // node id
-    to: string;   // node id
-    condition?: string | null; // Routing condition string (present when node has >1 outgoing bridges)
 }
 
 interface StageMapEditorProps {
@@ -625,7 +676,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
 
     const handleAddNode = () => {
         const safeNodes = Array.isArray(nodes) ? nodes : [];
-        const nextIdNum = safeNodes.length > 0 ? Math.max(...safeNodes.map(n => parseInt(n.id) || 0)) + 1 : 1;
+        const nextIdNum = safeNodes.length > 0 ? Math.max(...safeNodes.map(n => parseInt(n.id, 10) || 0)) + 1 : 1;
         const nextIndex = safeNodes.length > 0 ? Math.max(...safeNodes.map(n => n.nodeIndex || 0)) + 1 : 1;
         const idStr = String(nextIdNum);
         const alphaCode = getAlphabetCode(nextIndex);
@@ -635,10 +686,9 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
             id: idStr,
             nodeCode: alphaCode,
             nodeType: isFirstNode ? 'start' : 'normal',
-            routeMode: 'auto',
-            encounterPool: '',
+            ...(isFirstNode ? {} : { encounterPool: '' }),
             nodeIndex: nextIndex,
-            isStart: safeNodes.length === 0,
+            isStart: isFirstNode,
             x: 60 + (safeNodes.length * 40) % 300,
             y: 60 + (safeNodes.length * 30) % 180
         };
@@ -657,13 +707,17 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
         if (connectingFromId === id) setConnectingFromId(null);
     };
 
-    const handleUpdateNodeField = (id: string, field: keyof MapNode, value: any) => {
+    const handleUpdateNodeField = <K extends keyof MapNode>(
+        id: string,
+        field: K,
+        value: MapNode[K]
+    ) => {
         const safeNodes = Array.isArray(nodes) ? nodes : [];
         const safeBridges = Array.isArray(bridges) ? bridges : [];
 
         // Enforce strict index uniqueness
         if (field === 'nodeIndex') {
-            const requestedIndex = parseInt(value) || 1;
+            const requestedIndex = Number(value) || 1;
             const exists = safeNodes.some(n => n.id !== id && n.nodeIndex === requestedIndex);
             if (exists) return;
         }
@@ -675,7 +729,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                 // If index changes and code wasn't manually overridden or you want smart sync, 
                 // but since code is fully editable, we only auto-set code on creation or let user edit freely.
                 if (field === 'nodeIndex' && !updated.nodeCode) {
-                    updated.nodeCode = getAlphabetCode(value);
+                    updated.nodeCode = getAlphabetCode(Number(value) || 1);
                 }
 
                 if (field === 'nodeType') {
@@ -958,7 +1012,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                             <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Node Type</label>
                             <select
                                 value={selectedNode.nodeType}
-                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'nodeType', e.target.value)}
+                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'nodeType', e.target.value as WorldNodeType)}
                                 style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
                             >
                                 {WORLD_NODE_TYPES.map((type) => (
@@ -985,7 +1039,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                             <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '4px' }}>Route Mode</label>
                             <select
                                 value={selectedNode.routeMode || 'auto'}
-                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'routeMode', e.target.value)}
+                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'routeMode', e.target.value as 'auto' | 'manual')}
                                 style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
                             >
                                 <option value="auto">Auto (Default)</option>
