@@ -173,11 +173,17 @@ export function EnemySidebarCodex({
             <div style={styles.EnemySidebarCodexListContainer}>
                 {filteredEntities.map((entity, idx) => {
                     const isSelected = selectedEntityIndex === idx;
+                    // Determine if it's a draft (e.g., lacks an ID or has our draft flag)
+                    const isDraft = (entity as any)._isDraft || !entity.shipClass || entity.shipClass === "New Unnamed Class";
+
                     return (
                         <div
                             key={idx}
                             onClick={() => handleSelectEntity(idx)}
-                            style={isSelected ? styles.EnemySidebarCodexCardSelected : styles.EnemySidebarCodexCardDefault}
+                            style={{
+                                ...(isSelected ? styles.EnemySidebarCodexCardSelected : styles.EnemySidebarCodexCardDefault),
+                                borderLeft: isDraft ? '4px solid #f59e0b' : undefined // Visual indicator border for drafts
+                            }}
                         >
                             <div style={styles.EnemySidebarCodexCardHeaderRow}>
                                 <div>
@@ -188,23 +194,25 @@ export function EnemySidebarCodex({
                                         {entity.nationality} {entity.shipType || "Unknown"}
                                     </p>
                                 </div>
-                                {Boolean(entity.playableStats) && (
-                                    <span style={styles.EnemySidebarCodexBossTag}>
-                                        BOSS
-                                    </span>
-                                )}
+                                <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                                    {isDraft && (
+                                        <span style={{ background: 'rgba(245, 158, 11, 0.2)', color: '#f59e0b', fontSize: '9px', fontWeight: 'bold', padding: '2px 5px', borderRadius: '4px', border: '1px solid #f59e0b' }}>
+                                            DRAFT
+                                        </span>
+                                    )}
+                                    {Boolean(entity.playableStats) && (
+                                        <span style={styles.EnemySidebarCodexBossTag}>
+                                            BOSS
+                                        </span>
+                                    )}
+                                </div>
                             </div>
                             <div style={styles.EnemySidebarCodexCardVariantCount}>
-                                {entity.variants.length} Variant(s)
+                                {entity.variants?.length || 0} Variant(s)
                             </div>
                         </div>
                     );
                 })}
-                {filteredEntities.length === 0 && (
-                    <div style={styles.EnemySidebarCodexEmptyState}>
-                        No enemies found.
-                    </div>
-                )}
             </div>
         </div>
     );

@@ -19,7 +19,7 @@ import { dropPools } from "./ships-drop-pool"
 import { shipPoolAssignments, shipCraftingBiases } from "./ships-crafting"
 import { playerDiscoveredEquipment, playerEquipment, rosterEquipmentAssignments} from "./player-equipment";
 import { playerRepairDocks } from "./repair";
-import { operationClearLogs, playerProfiles, playerWorldProgression } from "../schema";
+import { expeditionEquipmentRequirements, expeditionPrerequisites, expeditionRewardModifiers, expeditionRewards, expeditionShipTypeRequirements, expeditionStatRequirements, expeditionTemplates, operationClearLogs, playerExpeditionProgression, playerExpeditionRunRewards, playerExpeditionRuns, playerProfiles, playerWorldProgression } from "../schema";
 
 
 
@@ -296,5 +296,96 @@ export const shipCraftingBiasesRelations = relations(shipCraftingBiases, ({ one 
     assignment: one(shipPoolAssignments, {
         fields: [shipCraftingBiases.shipTemplateCode],
         references: [shipPoolAssignments.shipTemplateCode],
+    }),
+}));
+
+// Expedition Relations
+
+export const expeditionTemplatesRelations = relations(expeditionTemplates, ({ many }) => ({
+    rewards: many(expeditionRewards),
+    shipTypeRequirements: many(expeditionShipTypeRequirements),
+    statRequirements: many(expeditionStatRequirements),
+    equipmentRequirements: many(expeditionEquipmentRequirements),
+    rewardModifiers: many(expeditionRewardModifiers),
+    runs: many(playerExpeditionRuns),
+    progressions: many(playerExpeditionProgression),
+    // Prerequisites where this expedition is the target/dependent
+    prerequisites: many(expeditionPrerequisites, { relationName: "expeditionPrerequisites" }),
+    // Prerequisites where this expedition acts as the required condition for other expeditions
+    requiredFor: many(expeditionPrerequisites, { relationName: "requiredExpeditionPrerequisites" }),
+}));
+
+export const expeditionRewardsRelations = relations(expeditionRewards, ({ one }) => ({
+    template: one(expeditionTemplates, {
+        fields: [expeditionRewards.expeditionTemplateId],
+        references: [expeditionTemplates.id],
+    }),
+}));
+
+export const expeditionShipTypeRequirementsRelations = relations(expeditionShipTypeRequirements, ({ one }) => ({
+    template: one(expeditionTemplates, {
+        fields: [expeditionShipTypeRequirements.expeditionTemplateId],
+        references: [expeditionTemplates.id],
+    }),
+}));
+
+export const expeditionStatRequirementsRelations = relations(expeditionStatRequirements, ({ one }) => ({
+    template: one(expeditionTemplates, {
+        fields: [expeditionStatRequirements.expeditionTemplateId],
+        references: [expeditionTemplates.id],
+    }),
+}));
+
+export const expeditionEquipmentRequirementsRelations = relations(expeditionEquipmentRequirements, ({ one }) => ({
+    template: one(expeditionTemplates, {
+        fields: [expeditionEquipmentRequirements.expeditionTemplateId],
+        references: [expeditionTemplates.id],
+    }),
+}));
+
+export const expeditionRewardModifiersRelations = relations(expeditionRewardModifiers, ({ one }) => ({
+    template: one(expeditionTemplates, {
+        fields: [expeditionRewardModifiers.expeditionTemplateId],
+        references: [expeditionTemplates.id],
+    }),
+}));
+
+export const playerExpeditionRunsRelations = relations(playerExpeditionRuns, ({ one, many }) => ({
+    user: one(users, {
+        fields: [playerExpeditionRuns.userId],
+        references: [users.id],
+    }),
+    fleet: one(fleets, {
+        fields: [playerExpeditionRuns.fleetId],
+        references: [fleets.id],
+    }),
+    template: one(expeditionTemplates, {
+        fields: [playerExpeditionRuns.expeditionTemplateId],
+        references: [expeditionTemplates.id],
+    }),
+    rewards: many(playerExpeditionRunRewards),
+}));
+
+export const playerExpeditionRunRewardsRelations = relations(playerExpeditionRunRewards, ({ one }) => ({
+    run: one(playerExpeditionRuns, {
+        fields: [playerExpeditionRunRewards.playerExpeditionRunId],
+        references: [playerExpeditionRuns.id],
+    }),
+}));
+
+export const expeditionPrerequisitesRelations = relations(expeditionPrerequisites, ({ one }) => ({
+    expedition: one(expeditionTemplates, {
+        fields: [expeditionPrerequisites.expeditionTemplateId],
+        references: [expeditionTemplates.id],
+        relationName: "expeditionPrerequisites",
+    }),
+    requiredExpedition: one(expeditionTemplates, {
+        fields: [expeditionPrerequisites.requiredExpeditionTemplateId],
+        references: [expeditionTemplates.id],
+        relationName: "requiredExpeditionPrerequisites",
+    }),
+    requiredWorld: one(worldTemplates, {
+        fields: [expeditionPrerequisites.requiredWorldTemplateId],
+        references: [worldTemplates.id],
     }),
 }));

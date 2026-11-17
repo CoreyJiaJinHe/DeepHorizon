@@ -1,6 +1,5 @@
 import type { SchemaConfig, UnifiedJsonEnemyClass } from "@deephorizon/shared/index";
 import moduleStyles from './EnemyCreatorPanel.module.css'
-import type { CSSProperties } from "react";
 
 interface EnemyGeneralInfoSectionProps {
     formData: UnifiedJsonEnemyClass;

@@ -16,6 +16,7 @@ import { fleets } from "./fleets";
 import { allResourceTypes as ResourceTypes } from "./enums";
 import { users } from "./users";
 import {shipTypeEnum, equipmentTagEnum, shipStatEnum as expeditionStatKeyEnum } from './enums'
+import { worldTemplates } from "./world";
 
 
 export const expeditionRunStatusEnum = pgEnum("expedition_run_status", [
@@ -245,5 +246,40 @@ export const playerExpeditionRunRewards = pgTable(
             "player_expedition_run_rewards_total_formula_floor_chk",
             sql`${t.totalAmount} >= ${t.baseAmount} + ${t.bonusAmount}`
         ),
+    })
+);
+export const expeditionPrerequisites = pgTable(
+    "expedition_prerequisites",
+    {
+        id: serial("id").primaryKey(),
+        expeditionTemplateId: integer("expedition_template_id")
+            .notNull()
+            .references(() => expeditionTemplates.id, { onDelete: "cascade" }),
+        // Can require a preceding expedition...
+        requiredExpeditionTemplateId: integer("required_expedition_template_id")
+            .references(() => expeditionTemplates.id, { onDelete: "cascade" }),
+        // ...or require a world to be unlocked
+        requiredWorldTemplateId: integer("required_world_template_id")
+            .references(() => worldTemplates.id, { onDelete: "cascade" }),
+        // How many times the prerequisite must be cleared (default 1)
+        requiredClears: integer("required_clears").notNull().default(1),
+    },
+    (t) => ({
+        expeditionRefIdx: index("exp_prereq_target_idx").on(t.expeditionTemplateId),
+    })
+);
+
+export const playerExpeditionProgression = pgTable(
+    "player_expedition_progression",
+    {
+        userId: integer("user_id").notNull(),
+        expeditionTemplateId: integer("expedition_template_id").notNull(),
+        clearCount: integer("clear_count").notNull().default(0),
+        isUnlocked: boolean("is_unlocked").notNull().default(false),
+        // For special expeditions: tracks the "YYYY-MM" string of the last clear
+        lastClearedMonth: text("last_cleared_month"), 
+    },
+    (t) => ({
+        pk: primaryKey({ columns: [t.userId, t.expeditionTemplateId] }),
     })
 );

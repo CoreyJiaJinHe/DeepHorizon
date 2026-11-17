@@ -324,20 +324,28 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
         // Default to "ironclad" if 'all' is selected, otherwise default to the current active filter type
         const activeShipType = (filterType === "all" ? "ironclad" : filterType) as any; // Explicit cast since ShipType could be strictly typed
 
-        dispatch({
-            type: 'SET_FORM',
-            payload: {
-                ...emptyFormState,
-                shipType: activeShipType,
-                variants: [
-                    {
-                        code: "E_NEW_VARIANT_01",
-                        name: "New Enemy Variant 1",
-                        description: "Auto-generated variant descriptor."
-                    }
-                ]
-            }
+        const newDraftEntity: UnifiedJsonEnemyClass = {
+            ...emptyFormState,
+            shipClass: "New Unnamed Class",
+            shipType: activeShipType,
+            variants: [
+                {
+                    code: "E_NEW_VARIANT_01",
+                    name: "New Enemy Variant 1",
+                    description: "Auto-generated variant descriptor."
+                }
+            ],
+            _isDraft: true // Optional internal flag to explicitly track drafts
+        } as any;
+
+        setExistingEntities(prev => {
+            const next = [newDraftEntity, ...prev];
+            return next;
         });
+
+        // Select the newly prepended draft at index 0
+        setSelectedEntityIndex(0);
+        dispatch({ type: 'SET_FORM', payload: JSON.parse(JSON.stringify(newDraftEntity)) });
     }, [filterType]);
 
     const validateForm = (): string | null => {
@@ -449,7 +457,7 @@ export default function EnemyCreatorPanel({ apiUrl }: EnemyCreatorPanelProps) {
                         </button>
                     </div>
                 )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '1rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--dev-border, #374151)', paddingBottom: '1rem' }}>
                     <h2 style={{ margin: 0, fontSize: '1.5rem', color: 'var(--dev-text-heading)'}}>
                         {formData.shipClass ? `Editing: ${formData.shipClass}` : "Create New Enemy Class"}
                     </h2>
