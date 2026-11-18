@@ -1,24 +1,66 @@
 import { useMemo, useRef, useState } from "react";
 import { useDevMetadata } from "../../../hooks/useDevMetadata";
 import { WORLD_NODE_TYPES, WORLD_STAGE_TYPES, type SchemaConfig, type WorldNodeType, type MapNode, type MapBridge, type WorldStageData, type WorldTemplateData, type WorldStageType } from "@deephorizon/shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 interface WorldCreatorPanelProps {
     apiUrl: string
+}
+
+interface GetWorldsJsonResponse {
+    success: boolean;
+    worlds?: WorldTemplateData[];
+    error?: string;
+    missingOrMalformedFiles?: string[];
 }
 
 export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
     const queryClient = useQueryClient();
     const { data: schema } = useDevMetadata(apiUrl);
 
+    // 1. Attempt to fetch world definitions from the JSON seed endpoint first
+    const { data: jsonSeedData } = useQuery<GetWorldsJsonResponse>({
+        queryKey: ['dev-worlds-json', apiUrl],
+        queryFn: async () => {
+            const response = await fetch(`${apiUrl}/dev/api/get-worlds-and-stages?ids=any`);
+            if (!response.ok) {
+                throw new Error('Failed to fetch worlds JSON seed.');
+            }
+            return response.json();
+        },
+        retry: false,
+    });
+
     const [currentWorldIndex, setCurrentWorldIndex] = useState<number>(1);
     const [worldDrafts, setWorldDrafts] = useState<Record<number, WorldTemplateData>>({});
     const [statusMsg, setStatusMsg] = useState<string>('');
 
-    // Ensure schema.worldTemplates exists and sort by id
-    const sortedWorlds: WorldTemplateData[] = schema?.worldTemplates
-        ? [...schema.worldTemplates].sort((a, b) => a.id - b.id)
-        : [];
+    // 2. Prioritize JSON seed worlds if non-empty; otherwise fall back to DB schema.worldTemplates
+    const sortedWorlds: WorldTemplateData[] = useMemo(() => {
+        const jsonWorlds = jsonSeedData?.success && Array.isArray(jsonSeedData.worlds)
+            ? jsonSeedData.worlds
+            : [];
+
+        const sourceWorlds: WorldTemplateData[] = []
+            jsonWorlds.length > 0
+                ? jsonWorlds
+                : (schema?.worldTemplates ?? []);
+
+        return [...sourceWorlds].sort((a, b) => a.id - b.id);
+    }, [jsonSeedData, schema?.worldTemplates]);
+
+    //THIS VERSION MERGES THE JSON VERSION WITH THE DB VERSION. IT WILL OVERRIDE THE DB VERSION WITH THE JSON VERSION.
+    //DO NOT REMOVE
+    //     const sortedWorlds: WorldTemplateData[] = useMemo(() => {
+    //     const merged = new Map<number, WorldTemplateData>();
+    //     (schema?.worldTemplates ?? []).forEach((w) => merged.set(w.id, w));
+
+    //     if (jsonSeedData?.success && Array.isArray(jsonSeedData.worlds)) {
+    //         jsonSeedData.worlds.forEach((w) => merged.set(w.id, w));
+    //     }
+
+    //     return Array.from(merged.values()).sort((a, b) => a.id - b.id);
+    // }, [jsonSeedData, schema?.worldTemplates]);
 
     const currentWorld: WorldTemplateData =
         worldDrafts[currentWorldIndex] ||
@@ -140,14 +182,15 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
             setStatusMsg('✅ World configuration saved successfully.');
 
             // Clear the local draft for this world so it pulls from the updated schema cache
-            setWorldDrafts((prev) => {
-                const next = { ...prev };
-                delete next[savedPayload.id];
-                return next;
-            });
+            // setWorldDrafts((prev) => {
+            //     const next = { ...prev };
+            //     delete next[savedPayload.id];
+            //     return next;
+            // });
 
             // Refetch metadata so schema.worldTemplates updates with the persisted world
-            queryClient.invalidateQueries({ queryKey: ['dev-metadata', apiUrl] });
+            //queryClient.invalidateQueries({ queryKey: ['dev-worlds-json', apiUrl] });
+            //queryClient.invalidateQueries({ queryKey: ['dev-metadata', apiUrl] });
         },
         onError: (err: Error) => {
             setStatusMsg(`❌ ${err.message || 'Local connection failure.'}`);
@@ -197,7 +240,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
             stages: processedStages,
         };
         console.log(payload)
-        //saveWorldMutation.mutate(payload);
+        saveWorldMutation.mutate(payload);
     };
 
     const isSaving = saveWorldMutation.isPending;
@@ -784,7 +827,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                     const newBridge: MapBridge = { 
                         from: connectingFromId, 
                         to: node.id,
-                        condition: existingOutgoingCount >= 1 ? 'condition' : undefined
+                        condition: existingOutgoingCount >= 1 ? 'condition' : 'default'
                     };
                     onChange(safeNodes, [...safeBridges, newBridge]);
                 }

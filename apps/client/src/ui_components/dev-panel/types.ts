@@ -4,17 +4,6 @@ export interface DeveloperFrameProps {
   onClose: () => void;
 }
 
-// export interface SchemaConfig {
-//     shipTypes: string[];
-//     nationalities: string[];
-//     speeds: string[];
-//     ranges: string[];
-//     equipBehaviorKeyTypes: string[];
-//     equipmentTypes: string[];
-//     equipmentTemplates: { code: string; type: string; name?: string }[];
-//     resourceTypes: string[];
-// }
-
 import {type VariantDefinition, type CustomEvolutionDefinition} from '@deephorizon/shared'
 
 export interface VariantProps extends VariantDefinition {

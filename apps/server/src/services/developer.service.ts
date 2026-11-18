@@ -18,12 +18,12 @@ import {
     playerEquipment,
     rosterEquipmentAssignments
 } from '../db/schema';
-import { db } from '../db/client'; 
+import { db } from '../db/client';
 
 import fs from 'fs/promises';
 import path from 'path';
-import { BaseStatKey, JsonEnemyVariant, JsonSlotAssignment, Nationality, SchemaConfig, SHIP_TYPE, ShipRange, ShipSpeed, ShipType, STAT_CAP_KEYS, UnifiedJsonEnemyClass, EquipmentFamilyData as UnifiedJsonEquipmentGroup, UnifiedShipJsonClass } from '@deephorizon/shared'
-import {BASE_STAT_KEYS, CAP_STAT_KEYS } from '@deephorizon/shared'
+import { BaseStatKey, JsonEnemyVariant, JsonSlotAssignment, MapBridge, MapNode, Nationality, SchemaConfig, SHIP_TYPE, ShipRange, ShipSpeed, ShipType, STAT_CAP_KEYS, UnifiedJsonEnemyClass, EquipmentFamilyData as UnifiedJsonEquipmentGroup, UnifiedShipJsonClass, WORLD_STAGE_TYPES, WorldNodeType, WorldStageData, WorldStageType, WorldTemplateData } from '@deephorizon/shared'
+import { BASE_STAT_KEYS, CAP_STAT_KEYS } from '@deephorizon/shared'
 import { max, and, eq, lt, sql } from 'drizzle-orm';
 import { syncColumnsOnConflict } from '../db/init-seed/utils';
 import { fileURLToPath } from 'url';
@@ -68,53 +68,53 @@ const extract = <T>(source: any, keys: readonly string[], parser: (val: any) => 
 };
 
 const mapCosts = (costs: any) => {
-        if (!costs) return undefined;
+    if (!costs) return undefined;
 
-        if (Array.isArray(costs)) {
-            if (costs.length === 0) return undefined;
-            const res = costs
-                .filter((cost: any) => cost && hasValue(cost.resourceType) && hasValue(cost.amount))
-                .map((cost: any) => ({
-                    resourceType: cost.resourceType as ResourceTypeEnum,
-                    amount: Number(cost.amount),
-                }));
-            return res.length > 0 ? res : undefined;
-        }
+    if (Array.isArray(costs)) {
+        if (costs.length === 0) return undefined;
+        const res = costs
+            .filter((cost: any) => cost && hasValue(cost.resourceType) && hasValue(cost.amount))
+            .map((cost: any) => ({
+                resourceType: cost.resourceType as ResourceTypeEnum,
+                amount: Number(cost.amount),
+            }));
+        return res.length > 0 ? res : undefined;
+    }
 
-        if (typeof costs === "object") {
-            const entries = Object.entries(costs);
-            if (entries.length === 0) return undefined;
+    if (typeof costs === "object") {
+        const entries = Object.entries(costs);
+        if (entries.length === 0) return undefined;
 
-            const res: Array<{ resourceType: ResourceTypeEnum; amount: number }> = [];
+        const res: Array<{ resourceType: ResourceTypeEnum; amount: number }> = [];
 
-            for (const [key, val] of entries) {
-                if (val && typeof val === "object" && "resourceType" in val && "amount" in val) {
-                    res.push({
-                        resourceType: (val as any).resourceType as ResourceTypeEnum,
-                        amount: Number((val as any).amount),
-                    });
-                } else if (val !== undefined && val !== null && !isNaN(Number(val))) {
-                    res.push({
-                        resourceType: key as ResourceTypeEnum,
-                        amount: Number(val),
-                    });
-                }
+        for (const [key, val] of entries) {
+            if (val && typeof val === "object" && "resourceType" in val && "amount" in val) {
+                res.push({
+                    resourceType: (val as any).resourceType as ResourceTypeEnum,
+                    amount: Number((val as any).amount),
+                });
+            } else if (val !== undefined && val !== null && !isNaN(Number(val))) {
+                res.push({
+                    resourceType: key as ResourceTypeEnum,
+                    amount: Number(val),
+                });
             }
-
-            return res.length > 0 ? res : undefined;
         }
 
-        return undefined;
-    };
+        return res.length > 0 ? res : undefined;
+    }
+
+    return undefined;
+};
 
 const mapSlots = (slots: any, maxSlots: number): JsonSlotAssignment[] => {
     if (!slots) return [];
-    
+
     const list = Array.isArray(slots)
         ? slots
         : typeof slots === "object"
-        ? Object.values(slots)
-        : [];
+            ? Object.values(slots)
+            : [];
 
     if (list.length === 0) return [];
 
@@ -126,7 +126,7 @@ const mapSlots = (slots: any, maxSlots: number): JsonSlotAssignment[] => {
         }));
 };
 
-export async function getMetaData() : Promise<SchemaConfig>{
+export async function getMetaData(): Promise<SchemaConfig> {
     const shipTypes = (shipTypeEnum as any).enumValues || [];
     const nationalities = (nationalityEnum as any).enumValues || [];
     const speeds = (shipSpeedEnum as any).enumValues || [];
@@ -145,6 +145,9 @@ export async function getMetaData() : Promise<SchemaConfig>{
         type: item.type,
         name: item.name
     }));
+
+
+
     const worldTemplates = await db.query.worldTemplates.findMany({
         with: {
             stages: {
@@ -167,7 +170,7 @@ export async function getMetaData() : Promise<SchemaConfig>{
     };
 }
 
-export async function grabShipJsonSeed(rawInput: any): Promise<{ 
+export async function grabShipJsonSeed(rawInput: any): Promise<{
     success: boolean;
     ships?: any;
     error?: string;
@@ -301,64 +304,6 @@ export async function appendShipJsonSeed(
     // 3. Payload Normalization
     // -------------------------------------------------------------------------
     const tiersExist = rawTiers.some((t: any) => Number(t.tierIndex) === 1);
-
-    // const mapCosts = (costs: any) => {
-    //     if (!costs) return undefined;
-
-    //     if (Array.isArray(costs)) {
-    //         if (costs.length === 0) return undefined;
-    //         const res = costs
-    //             .filter((cost: any) => cost && hasValue(cost.resourceType) && hasValue(cost.amount))
-    //             .map((cost: any) => ({
-    //                 resourceType: cost.resourceType as ResourceTypeEnum,
-    //                 amount: Number(cost.amount),
-    //             }));
-    //         return res.length > 0 ? res : undefined;
-    //     }
-
-    //     if (typeof costs === "object") {
-    //         const entries = Object.entries(costs);
-    //         if (entries.length === 0) return undefined;
-
-    //         const res: Array<{ resourceType: ResourceTypeEnum; amount: number }> = [];
-
-    //         for (const [key, val] of entries) {
-    //             if (val && typeof val === "object" && "resourceType" in val && "amount" in val) {
-    //                 res.push({
-    //                     resourceType: (val as any).resourceType as ResourceTypeEnum,
-    //                     amount: Number((val as any).amount),
-    //                 });
-    //             } else if (val !== undefined && val !== null && !isNaN(Number(val))) {
-    //                 res.push({
-    //                     resourceType: key as ResourceTypeEnum,
-    //                     amount: Number(val),
-    //                 });
-    //             }
-    //         }
-
-    //         return res.length > 0 ? res : undefined;
-    //     }
-
-    //     return undefined;
-    // };
-
-    // const mapSlots = (slots: any, maxSlots: number) => {
-    //     if (!slots) return undefined;
-    //     const list = Array.isArray(slots)
-    //         ? slots
-    //         : typeof slots === "object"
-    //         ? Object.values(slots)
-    //         : [];
-
-    //     if (list.length === 0) return undefined;
-
-    //     return list
-    //         .filter((slot: any) => Number(slot.slotIndex) < maxSlots)
-    //         .map((slot: any) => ({
-    //             slotIndex: Number(slot.slotIndex),
-    //             equipmentCode: String(slot.equipmentCode),
-    //         }));
-    // };
 
     const unifiedClassPayload: UnifiedShipJsonClass = {
         shipClass: String(formData.shipClass),
@@ -663,7 +608,7 @@ export async function appendEquipmentJsonSeed(
     }
 }
 
-export async function grabEnemyJsonSeed(rawInput: any): Promise<{ success: boolean; enemies?: any; error?: string ;missingOrMalformedFiles?: string[];}> {
+export async function grabEnemyJsonSeed(rawInput: any): Promise<{ success: boolean; enemies?: any; error?: string; missingOrMalformedFiles?: string[]; }> {
     console.log(`[Retrieval Trace] Raw Input received for enemy seed:`, rawInput);
     //I am currently contemplating how to do this. Enemies seed json is split by ship type and by 'boss.'
     //Therefore the input is required. But theoretically, we should load them all at once first. 
@@ -750,7 +695,7 @@ export async function appendEnemyJsonSeed(
     // -------------------------------------------------------------------------
     const classValidationErr = validateRequired(formData, ["shipClass", "shipType", ...BASE_STAT_KEYS]);
     if (classValidationErr) return { success: false, error: classValidationErr };
-    
+
     if (Number(formData.hp) <= 0) {
         return { success: false, error: `Validation Failed: 'hp' must be greater than 0.` };
     }
@@ -769,18 +714,9 @@ export async function appendEnemyJsonSeed(
 
     // -------------------------------------------------------------------------
     // 2. Mappers
-    // -------------------------------------------------------------------------
-    // const mapSlots = (slots: any, maxSlots: number): JsonSlotAssignment[] => {
-    //     if (!slots || !Array.isArray(slots) || slots.length === 0) return [];
-    //     return slots
-    //         .filter((slot: any) => Number(slot.slotIndex) < maxSlots)
-    //         .map((slot: any) => ({
-    //             slotIndex: Number(slot.slotIndex),
-    //             equipmentCode: String(slot.equipmentCode),
-    //         }));
-    // };
+    // -------------------------------------------------------------------------\
 
-    const hasValue = (val: any): boolean => 
+    const hasValue = (val: any): boolean =>
         val !== undefined && val !== null && String(val).trim() !== "" && !Number.isNaN(Number(val));
 
     const mapPlayableStats = (pStats: any, parentSource: any) => {
@@ -814,12 +750,12 @@ export async function appendEnemyJsonSeed(
     const unifiedClassPayload: UnifiedJsonEnemyClass = {
         shipClass: String(formData.shipClass),
         shipType: formData.shipType as ShipType,
-        
+
         ...extract(formData, ENUMS, String) as any,
         ...extract(formData, [...METRICS, ...BASE_STAT_KEYS], Number) as any,
 
         playableStats: mapPlayableStats(formData.playableStats, formData),
-        
+
         // Provide a fallback of 0 for slotCount if undefined to prevent mapSlots from failing
         defaultEquipmentSlots: mapSlots(formData.defaultEquipmentSlots, Number(formData.slotCount || 0)),
 
@@ -830,9 +766,9 @@ export async function appendEnemyJsonSeed(
                 code: String(v.code),
                 name: String(v.name),
                 description: String(v.description),
-                
+
                 ...(v.isPlayable !== undefined && { isPlayable: Boolean(v.isPlayable) }),
-                
+
                 ...extract(v, ENUMS, String),
                 ...extract(v, [...BASE_STAT_KEYS, ...METRICS], Number),
 
@@ -870,7 +806,7 @@ export async function appendEnemyJsonSeed(
 
     return { success: true, filePath: targetFilePath };
 }
-export async function grabWorldJsonSeed(rawInput: any): Promise<{ 
+export async function grabWorldJsonSeed(rawInput: any): Promise<{
     success: boolean;
     worlds?: any;
     error?: string;
@@ -884,15 +820,15 @@ export async function grabWorldJsonSeed(rawInput: any): Promise<{
 
     // 1. Runtime Validation & Normalization of Input
     // Handles strings, numbers, arrays, or objects like { ids: [...] } or { worldId: ... }
-    const inputVal = typeof rawInput === 'object' && rawInput !== null 
+    const inputVal = typeof rawInput === 'object' && rawInput !== null
         ? (rawInput.ids || rawInput.worldId || rawInput.type || 'any')
         : rawInput;
 
     const isAny = inputVal === 'any' || inputVal === undefined || inputVal === null;
-    const requestedIds: string[] = isAny 
-        ? VALID_WORLD_IDS 
-        : Array.isArray(inputVal) 
-            ? inputVal.map(String) 
+    const requestedIds: string[] = isAny
+        ? VALID_WORLD_IDS
+        : Array.isArray(inputVal)
+            ? inputVal.map(String)
             : [String(inputVal)];
 
     // Validate that all requested world IDs are within bounds (1-7)
@@ -999,15 +935,191 @@ export async function grabWorldJsonSeed(rawInput: any): Promise<{
     }
 }
 
-export async function appendWorldJsonSeed(formData: any
-): Promise<{ success: boolean; error?: string }>
-{
+export async function appendWorldJsonSeed(
+    formData: any
+): Promise<{ success: boolean; filePath?: string; error?: string }> {
+    const envPath = process.env.WORLD_DATA_PATH;
+    if (!envPath) {
+        throw new Error("Missing target execution environment key: WORLD_DATA_PATH");
+    }
 
+    // -------------------------------------------------------------------------
+    // 1. Strict Structural Validation
+    // -------------------------------------------------------------------------
+    if (!formData || typeof formData !== "object") {
+        return { success: false, error: "Validation Failed: Invalid world payload." };
+    }
 
+    const worldId = Number(formData.id);
+    if (!Number.isInteger(worldId) || worldId <= 0) {
+        return { success: false, error: "Validation Failed: 'id' must be a positive integer." };
+    }
 
-return {success: true};
+    if (!formData.name || String(formData.name).trim() === "") {
+        return { success: false, error: "Validation Failed: World 'name' is required." };
+    }
+
+    const rawStages = Array.isArray(formData.stages) ? formData.stages : [];
+    for (let i = 0; i < rawStages.length; i++) {
+        const s = rawStages[i];
+        if (!s || !s.name || String(s.name).trim() === "") {
+            return {
+                success: false,
+                error: `Validation Failed: Stage #${i + 1} is missing a 'name'.`,
+            };
+        }
+        if (s.stageType && !WORLD_STAGE_TYPES.includes(s.stageType)) {
+            return {
+                success: false,
+                error: `Validation Failed: Stage "${s.name}" has invalid stageType "${s.stageType}".`,
+            };
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Mappers & Sanitization (Strips DB timestamps & cleans routing rules)
+    // -------------------------------------------------------------------------
+    const mapBridges = (rawBridges: any, validNodeIds: Set<string>): MapBridge[] => {
+        if (!Array.isArray(rawBridges)) return [];
+
+        const filtered = rawBridges
+            .filter(
+                (b: any) =>
+                    b &&
+                    validNodeIds.has(String(b.from)) &&
+                    validNodeIds.has(String(b.to)) &&
+                    String(b.from) !== String(b.to)
+            )
+            .map((b: any) => ({
+                from: String(b.from),
+                to: String(b.to),
+                ...(b.condition !== undefined && b.condition !== null && String(b.condition).trim() !== ""
+                    ? { condition: String(b.condition).trim() }
+                    : {}),
+            }));
+
+        // Count outgoing branches per source node so condition only persists on multi-branch nodes
+        const outgoingCounts = new Map<string, number>();
+        for (const b of filtered) {
+            outgoingCounts.set(b.from, (outgoingCounts.get(b.from) || 0) + 1);
+        }
+
+        return filtered.map((b) => {
+            if ((outgoingCounts.get(b.from) || 0) <= 1) {
+                const { condition: _dropped, ...singleBridge } = b;
+                return singleBridge;
+            }
+            return b;
+        });
+    };
+
+    const mapNodes = (rawNodes: any, bridges: MapBridge[]): MapNode[] => {
+        if (!Array.isArray(rawNodes)) return [];
+
+        return rawNodes.map((n: any, idx: number): MapNode => {
+            const id = String(n.id ?? idx + 1);
+            const nodeType = (n.nodeType || "normal") as WorldNodeType;
+            const outgoingCount = bridges.filter((b) => b.from === id).length;
+
+            const mapped: MapNode = {
+                id,
+                nodeCode: String(n.nodeCode || ""),
+                nodeType,
+                nodeIndex: Number(n.nodeIndex ?? idx + 1),
+                ...(n.isStart !== undefined && { isStart: Boolean(n.isStart) }),
+                x: Number(n.x ?? 0),
+                y: Number(n.y ?? 0),
+            };
+
+            // Only keep routeMode on routing nodes with >1 outgoing branch
+            if (nodeType === "routing" && outgoingCount > 1) {
+                mapped.routeMode = n.routeMode === "manual" ? "manual" : "auto";
+            }
+
+            // Only keep encounterPool on normal/boss nodes
+            if (nodeType === "normal" || nodeType === "boss") {
+                mapped.encounterPool = n.encounterPool ?? "";
+            }
+
+            return mapped;
+        });
+    };
+
+    // -------------------------------------------------------------------------
+    // 3. Payload Assembly
+    // -------------------------------------------------------------------------
+    const mappedStages: WorldStageData[] = rawStages.map((s: any, idx: number): WorldStageData => {
+        const rawNodeList = Array.isArray(s.nodes) ? s.nodes : [];
+        const validNodeIds = new Set<string>(
+            rawNodeList.map((n: any, nIdx: number) => String(n.id ?? nIdx + 1))
+        );
+
+        const bridges = mapBridges(s.bridges, validNodeIds);
+        const nodes = mapNodes(rawNodeList, bridges);
+
+        return {
+            id: Number(s.id ?? idx + 1),
+            name: String(s.name).trim(),
+            ...(s.description !== undefined &&
+                s.description !== null &&
+                String(s.description).trim() !== "" && {
+                description: String(s.description),
+            }),
+            stageType: (s.stageType || "normal") as WorldStageType,
+            clearsRequired: Math.max(1, Number(s.clearsRequired ?? 1)),
+            hasBossHealthBar: Boolean(s.hasBossHealthBar),
+            nodeCount: nodes.length,
+            nodes,
+            bridges,
+        };
+    });
+
+    const unifiedWorldPayload: WorldTemplateData = {
+        id: worldId,
+        name: String(formData.name).trim(),
+        ...(formData.description !== undefined &&
+            formData.description !== null &&
+            String(formData.description).trim() !== "" && {
+            description: String(formData.description),
+        }),
+        stages: mappedStages,
+    };
+
+    // -------------------------------------------------------------------------
+    // 4. File System Persistence (Upsert by World ID into worlds.json)
+    // -------------------------------------------------------------------------
+    const targetFolder = path.resolve(envPath);
+    await fs.mkdir(targetFolder, { recursive: true });
+
+    const safeFileName = "worlds-generated.json";
+    const targetFilePath = path.join(targetFolder, safeFileName);
+
+    let outputCollection: WorldTemplateData[] = [];
+    try {
+        const fileContent = await fs.readFile(targetFilePath, "utf8");
+        const parsed = JSON.parse(fileContent);
+        outputCollection = Array.isArray(parsed)
+            ? parsed
+            : Array.isArray(parsed?.worlds)
+                ? parsed.worlds
+                : [];
+    } catch {
+        outputCollection = [];
+    }
+
+    const existingIndex = outputCollection.findIndex((item) => Number(item.id) === worldId);
+    if (existingIndex !== -1) {
+        outputCollection[existingIndex] = unifiedWorldPayload;
+    } else {
+        outputCollection.push(unifiedWorldPayload);
+    }
+
+    outputCollection.sort((a, b) => a.id - b.id);
+
+    await fs.writeFile(targetFilePath, JSON.stringify(outputCollection, null, 4), "utf8");
+
+    return { success: true, filePath: targetFilePath };
 }
-
 
 /**
 * DEV/ADMIN ONLY: Backfills and synchronizes the `nextShipId` counter 

@@ -1,7 +1,8 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import '@fastify/sensible';
-import { getMetaData, appendShipJsonSeed, grabShipJsonSeed, appendEquipmentJsonSeed, grabEquipmentJsonSeed, grabEnemyJsonSeed, appendEnemyJsonSeed, appendWorldJsonSeed } from '../services/developer.service'
+import { getMetaData, appendShipJsonSeed, grabShipJsonSeed, appendEquipmentJsonSeed, grabEquipmentJsonSeed, grabEnemyJsonSeed, appendEnemyJsonSeed, appendWorldJsonSeed, grabWorldJsonSeed } from '../services/developer.service'
+
 interface DevSeedQuery {
   type?: string;
 }
@@ -16,6 +17,24 @@ const seedQuerySchema = {
     }
   }
 };
+
+const worldSeedQuerySchema = {
+  type: 'object',
+  properties: {
+    ids: {
+      anyOf: [
+        { type: 'string' },
+        { type: 'array', items: { type: 'string' } }
+      ],
+      default: 'any',
+      description: 'World ID(s) filter (e.g. "any", "1", "1,2", or ?ids=1&ids=2)'
+    }
+  }
+};
+
+interface WorldSeedQuery {
+  ids?: string | string[];
+}
 
 const standardErrorResponses = {
   400: {
@@ -275,7 +294,7 @@ export async function devRoutes(fastify: FastifyInstance) {
       }
     }
   );
-  
+
   // POST /dev/api/write-enemy
   fastify.post(
     '/dev/api/write-enemy',
@@ -307,7 +326,55 @@ export async function devRoutes(fastify: FastifyInstance) {
       }
     });
 
-    fastify.post(
+  fastify.get<{ Querystring: WorldSeedQuery }>(
+    '/dev/api/get-worlds-and-stages',
+    {
+      schema: {
+        tags: ['dev'],
+        summary: 'Get world and stage data',
+        description: 'Retrieves record data from the world seed json database files by world id.',
+        querystring: worldSeedQuerySchema,
+        response: {
+          200: {
+            description: 'Data successfully retrieved',
+            type: 'object',
+            additionalProperties: true
+          },
+          ...standardErrorResponses
+        }
+      }
+    },
+    async (request, reply) => {
+      try {
+        const { ids = 'any' } = request.query;
+
+        // Normalize comma-separated strings (e.g. "1,2") into an array while preserving "any" or single IDs
+        const normalizedIds =
+          typeof ids === 'string' && ids.includes(',')
+            ? ids.split(',').map((id) => id.trim()).filter(Boolean)
+            : ids;
+
+        console.log(`[Get World Route] Requesting world id(s):`, normalizedIds);
+
+        const result = await grabWorldJsonSeed(normalizedIds);
+        if (!result.success) {
+          const isValidationError = result.error?.includes('[Validation Failure]');
+          const statusCode = isValidationError ? 400 : 500;
+          return reply.status(statusCode).send(result);
+        }
+
+        return reply.status(200).send(result);
+      } catch (error: any) {
+        return reply.status(500).send({
+          error: 'Failed to read unified configuration entity record from seed matrix data paths.',
+          details: error.message
+        });
+      }
+    }
+  );
+
+
+  fastify.post(
     '/dev/api/write-worlds-and-stages',
     {
       schema: {
@@ -336,9 +403,4 @@ export async function devRoutes(fastify: FastifyInstance) {
         });
       }
     });
-
-
-    
-
-
 }
