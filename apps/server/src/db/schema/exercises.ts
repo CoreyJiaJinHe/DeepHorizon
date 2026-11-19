@@ -6,6 +6,7 @@ import { users } from "./users";
 export interface NpcFleetPayload {
     exerciseFleetTemplateCode: string; // e.g., "npc_boss_tier1"
     units: Array<{
+        unitName: any;
         unitTemplateCode: string;
         unitLevel: number;
         equipmentCodes: string[];

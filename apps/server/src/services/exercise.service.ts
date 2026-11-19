@@ -13,7 +13,7 @@ import {
     users
 } from '../db/schema';
 import { eq, max, and, sql, lt, inArray, between, asc, isNull } from 'drizzle-orm';
-import { db } from '../db/client'; 
+import { db } from '../db/client';
 
 import fs from 'fs/promises';
 import path from 'path';
@@ -21,7 +21,7 @@ import path from 'path';
 import { PlayerDiscoveryService } from '../utils/player-discovery.utils';
 import { PlayerProgressionService } from '../utils/player-progression.utils';
 import { ResourceService } from './resource.service'
-import { EQUIPMENT_TAG, EquipmentTag, FlattenedEquipmentSlot, Nationality, PlayerRosterEntry, allResourceTypes as ResourceType, SHIP_TYPE, ShipTemplateData, ShipType, TECH_ERA_THRESHOLD_YEARS } from '@deephorizon/shared'
+import { EQUIPMENT_TAG, EquipmentTag, ExerciseBoardDisplaySlot, ExerciseSettingTypes, ExerciseUnit, ExerciseBoardResponse, FlattenedEquipmentSlot, Nationality, PlayerRosterEntry, allResourceTypes as ResourceType, SHIP_TYPE, ShipTemplateData, ShipType, TECH_ERA_THRESHOLD_YEARS } from '@deephorizon/shared'
 
 
 export interface NPCUnit extends PlayerRosterEntry {
@@ -62,32 +62,17 @@ export interface NPCUnit extends PlayerRosterEntry {
 export interface EnemyFleetSnapshot {
     isNpc: boolean;
     displayName: string;
+    targetUserId?: number;
+    targetUserLevel?: number;
     exerciseFleetTemplateCode?: string;
     units: NPCUnit[] | Array<{
+        unitName: string;
         unitTemplateCode: string;
         unitLevel: number;
         equipmentCodes: string[];
     }>;
 }
-export interface ExerciseBoardUnit {
-    unitTemplateCode: string;
-    unitLevel: number;
-}
 
-export interface ExerciseBoardDisplaySlot {
-    slotIndex: number;
-    isDefeated: boolean;
-    opponentName: string;
-    opponentLevel: number;
-    resultRank: string | null;
-    isNpc: boolean;
-    units: ExerciseBoardUnit[];
-}
-
-export interface ExerciseBoardResponse {
-    nextResetAt: string; // ISO 8601 UTC timestamp
-    slots: ExerciseBoardDisplaySlot[];
-}
 
 export interface ExerciseSlotAssignment {
     slotIndex: number;
@@ -370,7 +355,7 @@ export class ExercisePVPService {
                     const humanOpponents = await this.selectHumanOpponentFleets(userId, playerLevel, "challenging", humanCount, trx);
                     const humanAssignments = humanOpponents.map((h, i) => ({ slotIndex: i, ...h }));
 
-                    console.log("HumanAssignments",humanAssignments)
+                    console.log("HumanAssignments", humanAssignments)
 
                     const aiIndices = Array.from({ length: aiCount }, (_, i) => humanCount + i);
                     const aiAssignments = await this.generateNPCFleets(aiIndices, bracketedLevel, trx);
@@ -604,6 +589,7 @@ export class ExercisePVPService {
             unitTemplateCode: string;
             unitLevel: number;
             equipmentCodes: string[];
+            unitName: string;
         }> = [];
         console.log(compositionTemplate.shipTypes)
         const selectedOriginalShipCodes = new Set<string>();
@@ -654,6 +640,7 @@ export class ExercisePVPService {
                 unitTemplateCode: shipTemplate.code,
                 unitLevel: targetLevel,
                 equipmentCodes,
+                unitName: shipTemplate.name
             });
         }
 
@@ -678,7 +665,7 @@ export class ExercisePVPService {
 
         // Build dynamic conditions based on the constraint
         const conditions = [
-            sql`${playerProfiles.id} != ${currentUserId}` // Never match the player against themselves
+            sql`${playerProfiles.userId} != ${currentUserId}` // Never match the player against themselves
         ];
 
         if (levelConstraint === "challenging") {
@@ -741,68 +728,89 @@ export class ExercisePVPService {
         targetUserId: number,
         playerLevel: number
     ): Promise<any> {
-        throw new Error("Not implemented");
+        //throw new Error("Not implemented");
 
-        // return await db.transaction(async (tx) => {
-        //     // 1. Fetch user profile for level and username/display metadata
-        //     const playerProfile = await tx.query.playerProfiles.findFirst({
-        //         where: eq(playerProfiles.userId, targetUserId),
-        //     });
+        return await db.transaction(async (tx) => {
+            // 1. Fetch user profile for level and username/display metadata
+            const playerProfile = await tx.query.playerProfiles.findFirst({
+                where: eq(playerProfiles.userId, targetUserId),
+                with: {
+                    user: {
+                        columns: {
+                            username: true,
+                        },
+                    }
+                }
+            });
 
-        //     // 2. Query fleet 1 and its members, including roster entries and equipped gear
-        //     const fleet1 = await tx.query.fleets.findFirst({
-        //         where: and(
-        //             eq(fleets.userId, targetUserId),
-        //             eq(fleets.fleetNumber, 1)
-        //         ),
-        //         with: {
-        //             members: {
-        //                 orderBy: [asc(fleetMembers.slotIndex)],
-        //                 with: {
-        //                     rosterEntry: {
-        //                         with: {
-        //                             shipTemplate: true,
-        //                             equipmentAssignments: {
-        //                                 with: {
-        //                                     equipmentTemplateCode: true,
-        //                                 },
-        //                             },
-        //                         },
-        //                     },
-        //                 },
-        //             },
-        //         },
-        //     });
+            // 2. Query fleet 1 and its members, including roster entries and equipped gear
+            const fleet1 = await tx.query.fleets.findFirst({
+                where: and(
+                    eq(fleets.userId, targetUserId),
+                    eq(fleets.fleetNumber, 1)
+                ),
+                with: {
+                    members: {
+                        orderBy: [asc(fleetMembers.slotIndex)],
+                        with: {
+                            rosterEntry: {
+                                with: {
+                                    shipTemplate: true,
+                                    equipmentAssignments: {
+                                        with: {
+                                            //equipmentTemplateCode: true,
+                                            equipmentInstance: true
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            });
 
-        //     // 3. Fallback validation (guarded per specifications)
-        //     if (!fleet1 || !fleet1.members || fleet1.members.length === 0) {
-        //         throw new Error(`[PVP Battle] Target user ${targetUserId} has no active Fleet 1 members configured.`);
-        //     }
+            // 3. Fallback validation
+            if (!fleet1 || !fleet1.members || fleet1.members.length === 0) {
+                throw new Error(
+                    `[PVP Battle] Target user ${targetUserId} has no active Fleet 1 members configured.`
+                );
+            }
 
-        //     // 4. Map roster entries and equipment into combat units format
-        //     const units = fleet1.members.map((member) => {
-        //         const roster = member.rosterEntry;
+            // 4. Map roster entries and assigned equipment instances into snapshot units
+            const units = fleet1.members.map((member) => {
+                const roster = member.rosterEntry;
+                if (!roster) {
+                    throw new Error(
+                        `[PVP Battle] Fleet member ${member.id} for user ${targetUserId} has no roster entry.`
+                    );
+                }
 
-        //         // Extract equipment template codes from the roster entry's equipped items
-        //         const equipmentCodes = roster.equipment
-        //             ? roster.equipment.map((eq: any) => eq.equipmentTemplateCode ?? eq.code).filter(Boolean)
-        //             : [];
+                const assignments = roster.equipmentAssignments ?? [];
+                const equipmentCodes: string[] = assignments
+                    .map((assignment: any) => {
+                        const inst = assignment?.equipmentInstance;
+                        return inst?.equipmentTemplateCode ?? inst?.code ?? null;
+                    })
+                    .filter((code: unknown): code is string => typeof code === "string" && code.length > 0);
 
-        //         return {
-        //             unitTemplateCode: roster.shipTemplateCode ,
-        //             unitLevel: roster.level,
-        //             equipmentCodes,
-        //         };
-        //     });
+                return {
+                    unitTemplateCode: roster.shipTemplateCode,
+                    unitLevel: roster.level,
+                    equipmentCodes,
+                    unitName: roster.shipTemplate.name
+                };
+            });
 
-        //     return {
-        //         isNpc: false,
-        //         targetUserId,
-        //         userName: playerProfile?.name ?? `Player #${targetUserId}`,
-        //         userLevel: playerProfile?.level ?? playerLevel,
-        //         units,
-        //     } as unknown as EnemyFleetSnapshot;
-        // });
+            const snapshot: EnemyFleetSnapshot = {
+                isNpc: false,
+                targetUserId,
+                displayName: playerProfile?.user.username ?? `Player #${targetUserId}`,
+                targetUserLevel: playerProfile?.level ?? playerLevel,
+                units,
+            };
+
+            return snapshot;
+        });
     }
     /**
      * Retrieves a lightweight preview snapshot of a player defender fleet:
@@ -950,8 +958,8 @@ export class ExercisePVPService {
          *    - Reset `isDefeated = false` and set `refreshedAt = now`.
          * 3. Map slot records to user/NPC display names and return ExerciseBoardResponse with nextResetAt.
          */
-    public async getBoard(userId: number): Promise<any> {
-
+    public async getBoard(userId: number): Promise<ExerciseBoardResponse> {
+        // TODO: BUG. THIS CAN RETRIEVE THE PLAYER THEMSELVES AS A TARGET.
         return await db.transaction(async (tx) => {
             // 1. Verify player existence and get level
             const player = await tx.query.playerProfiles.findFirst({
@@ -972,16 +980,16 @@ export class ExercisePVPService {
             const lastRefresh = boardSlots.length > 0 ? boardSlots[0].refreshedAt : undefined;
             const lastRefreshInstance = this.getCurrentPvpWindowStart();
 
-            //if (boardSlots.length === 0 || (lastRefresh && lastRefresh.getTime() < lastRefreshInstance.getTime())) {
-                // Trigger full cycle generation which populates player_exercise_board
-                await this.generateCycleAssignments(userId, player.level);
-                
-                // Re-fetch the newly generated board slots
-                boardSlots = await tx.query.playerExerciseBoard.findMany({
-                    where: eq(playerExerciseBoard.userId, userId),
-                    orderBy: [asc(playerExerciseBoard.slotIndex)],
-                });
-            //}
+            if (boardSlots.length === 0 || (lastRefresh && lastRefresh.getTime() < lastRefreshInstance.getTime())) {
+            // Trigger full cycle generation which populates player_exercise_board
+            await this.generateCycleAssignments(userId, player.level);
+
+            // Re-fetch the newly generated board slots
+            boardSlots = await tx.query.playerExerciseBoard.findMany({
+                where: eq(playerExerciseBoard.userId, userId),
+                orderBy: [asc(playerExerciseBoard.slotIndex)],
+            });
+            }
 
             // 4. Transform each slot into the display structure
             const slots: ExerciseBoardDisplaySlot[] = [];
@@ -990,12 +998,12 @@ export class ExercisePVPService {
                 let opponentName = "Unknown Opponent";
                 let opponentLevel = 1;
                 let isNpc = true;
-                let units: ExerciseBoardUnit[] = [];
+                let units: ExerciseUnit[] = [];
 
                 if (slot.targetUserId !== null) {
                     // --- REAL PLAYER OPPONENT ---
                     isNpc = false;
-                    
+
                     // Fetch target player info via relation
                     const targetUser = await tx.query.users.findFirst({
                         where: eq(users.id, slot.targetUserId),
@@ -1025,6 +1033,13 @@ export class ExercisePVPService {
                                             shipTemplateCode: true,
                                             level: true,
                                         },
+                                        with: {
+                                            shipTemplate: {
+                                                columns: {
+                                                    name: true,
+                                                },
+                                            },
+                                        },
                                     },
                                 },
                             },
@@ -1033,22 +1048,27 @@ export class ExercisePVPService {
 
                     if (fleet1 && fleet1.members) {
                         units = fleet1.members
-                            .filter((member) => member.rosterEntry?.shipTemplateCode) // Drop empty/unassigned slots
-                            .map((member) => ({
-                                unitTemplateCode: member.rosterEntry!.shipTemplateCode,
-                                unitLevel: member.rosterEntry!.level,
-                            }));
+                            .filter((member) => member.rosterEntry?.shipTemplateCode)
+                            .map((member) => {
+                                const roster = member.rosterEntry!;
+                                return {
+                                    unitTemplateCode: roster.shipTemplateCode,
+                                    unitLevel: roster.level,
+                                    unitName: roster.shipTemplate?.name
+                                };
+                            });
                     }
                 } else if (slot.npcFleetPayload) {
                     // --- NPC OPPONENT ---
                     isNpc = true;
                     const payload = slot.npcFleetPayload;
-                    opponentName = `Exercise Fleet (${payload.exerciseFleetTemplateCode ?? "AI"})`;
-                    
+                    opponentName = `NPC Exercise Fleet`;
+
                     const rawUnits = payload.units ?? [];
                     units = rawUnits.map((u) => ({
                         unitTemplateCode: u.unitTemplateCode,
                         unitLevel: u.unitLevel,
+                        unitName: u.unitName
                     }));
 
                     opponentLevel = units.length > 0 ? units[0].unitLevel : 1;
@@ -1064,13 +1084,80 @@ export class ExercisePVPService {
                     units,
                 });
             }
-
+            console.log(slots)
             // 5. Compute next reset time (e.g., end of the current window or next window boundary)
             const nextResetAt = this.getNextPvpWindowStart().toISOString();
 
             return {
                 nextResetAt,
                 slots,
+            };
+        });
+    }
+
+
+    /** 
+     * POST /api/player/exercise-setting-modification
+     * 1. Query target player
+     * 2. Validate
+     * 3. Update the setting.
+     */
+    public async updateExerciseSetting(targetUserId: number, newSetting: ExerciseSettingTypes): Promise<any> {
+        return await db.transaction(async (tx) => {
+            // 1. Fetch user profile
+            const playerProfile = await tx.query.playerProfiles.findFirst({
+                where: eq(
+                    playerProfiles.userId, targetUserId
+                ),
+            })
+
+            if (!playerProfile) {
+                throw new Error(`Player ${targetUserId} does not exist.`)
+            }
+
+            const [updatedProfile] = await tx
+                .update(playerProfiles)
+                .set({ exerciseSetting: newSetting })
+                .where(eq(playerProfiles.userId, targetUserId))
+                .returning({
+                    userId: playerProfiles.userId,
+                    exerciseSetting: playerProfiles.exerciseSetting,
+                });
+
+            return updatedProfile;
+        })
+    }
+
+
+    /**
+     * GET /api/exercise/get-exercise-setting
+     * 1. Query target player profile
+     * 2. Return stored exercise setting and next cycle time
+     */
+    public async retrieveExerciseSetting(targetUserId: number): Promise<{
+        userId: number;
+        exerciseSetting: string | null;
+        nextResetAt: string;
+    }> {
+        return await db.transaction(async (tx) => {
+            const playerProfile = await tx.query.playerProfiles.findFirst({
+                where: eq(playerProfiles.userId, targetUserId),
+                columns: {
+                    userId: true,
+                    exerciseSetting: true,
+                },
+            });
+
+            if (!playerProfile) {
+                throw new Error(`Player ${targetUserId} does not exist.`);
+            }
+
+            const nextResetAt = this.getNextPvpWindowStart().toISOString();
+
+            return {
+                userId: playerProfile.userId,
+                exerciseSetting: playerProfile.exerciseSetting ?? null,
+                nextResetAt,
             };
         });
     }
@@ -1128,5 +1215,5 @@ async function main() {
     }
 }
 
-main();
+// main();
 //pnpm exec tsx src/services/exercise.service.ts

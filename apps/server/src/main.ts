@@ -20,6 +20,7 @@ import {playerRoutes} from "./routes/player.routes"
 import {resourceRoutes} from "./routes/resource.routes";
 import {devRoutes} from "./routes/developer.routes";
 import {shipCraftRoutes} from "./routes/ship-craft.routes"
+import {exerciseRoutes} from './routes/exercise.routes'
 import {playerRosterRoutes} from "./routes/player-roster.routes"
 import {equipmentCraftRoutes} from "./routes/equipment-craft.routes"
 import {playerFleetRoutes} from './routes/player-fleet.routes'
@@ -116,6 +117,7 @@ await server.register(shipRepairRoutes)
 await server.register(shipResupplyRoutes)
 
 await server.register(worldRoutes)
+await server.register(exerciseRoutes)
 
 server.get("/health", async () => {
   return healthResponseSchema.parse({ ok: true, service: "server" });

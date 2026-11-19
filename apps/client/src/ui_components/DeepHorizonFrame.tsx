@@ -20,13 +20,14 @@ import { ResupplyDock } from './overlays/ResupplyDock/ResupplyPanel';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PadlockIcon } from './shared_components/stat_icons/PadlockIcon';
 import { StageHealthBar } from './shared_components/StageHealthBar';
+import { ExerciseOverlay } from './ExerciseOverlay';
 
 
 
 // ============================================================================
 // REDUCER & STATE DEFINITIONS
 // ============================================================================
-type ViewType = 'home' | 'base' | 'fleet' | 'resupply' | 'refit' | 'repair' | 'build' | 'improve' | 'item' |'sortie';
+type ViewType = 'home' | 'base' | 'fleet' | 'resupply' | 'refit' | 'repair' | 'build' | 'improve' | 'item' | 'sortie' | 'exercise';
 
 interface OverlayConfig {
     header: string;
@@ -86,7 +87,12 @@ const OVERLAY_MODULES: Record<string, OverlayConfig> = {
     sortie: {
         header: "Sortie",
         showBackButton: false,
-        render: (apiUrl) => <SortieOverlay apiUrl={apiUrl}/>
+        render: (apiUrl) => <SortieOverlay apiUrl={apiUrl} />
+    },
+    exercise: {
+        header: "Exercise",
+        showBackButton: false,
+        render: (apiUrl) => <ExerciseOverlay apiUrl={apiUrl} />
     }
 };
 
@@ -440,7 +446,7 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                 {/* Fan-out menu nodes */}
                 <div className={`${styles.sortieFanMenu} ${state.isSortieFanOpen ? styles.fanActive : ''}`}>
                     <button onClick={() => handleNavigation('sortie')} className={`${styles.fanNode} ${styles.nodeSortie}`}>Sortie</button>
-                    <button onClick={() => handleNavClick('exercise')} className={`${styles.fanNode} ${styles.nodeExercise}`}>Exercise</button>
+                    <button onClick={() => handleNavigation('exercise')} className={`${styles.fanNode} ${styles.nodeExercise}`}>Exercise</button>
                     <button onClick={() => handleNavClick('expeditions')} className={`${styles.fanNode} ${styles.nodeExpeditions}`}>Expeditions</button>
                 </div>
             </div>
@@ -509,7 +515,7 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
 
     const [extraOperationView, setExtraOperationView] = useState<boolean>(false);
     const [currentWorldIndex, setCurrentWorldIndex] = useState<number>(0);
-    const [currentStageIndex, setCurrentStageIndex]= useState<number|null>(null);
+    const [currentStageIndex, setCurrentStageIndex] = useState<number | null>(null);
     const isLoading = isWorldSortieLoading;
 
     const currentWorld = worlds[currentWorldIndex] || {
@@ -538,7 +544,7 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
         if (!isUnlocked) {
             return (
                 <div key={targetStageId} style={{ border: '1px solid #444', padding: '16px', textAlign: 'center', backgroundColor: 'var(--bg-main)', position: 'relative', minHeight: '120px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', cursor: 'not-allowed' }}>
-                    <div style={{ fontSize: '20px', marginBottom: '8px' }}><PadlockIcon/></div>
+                    <div style={{ fontSize: '20px', marginBottom: '8px' }}><PadlockIcon /></div>
                     <div style={{ fontWeight: 'bold', letterSpacing: '2px' }}>???</div>
                 </div>
             );
@@ -546,35 +552,35 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
 
         // 3. Unlocked and Accessible
         return (
-            <div 
-                key={targetStageId} 
+            <div
+                key={targetStageId}
                 onClick={() => onSelectStage?.(currentWorld.id, stage.id)}
-                style={{ 
-                    border: '2px solid #4a90e2', 
-                    padding: '16px', 
-                    textAlign: 'left', 
-                    backgroundColor: '#var(--bg-main)', 
-                    position: 'relative', 
-                    minHeight: '120px', 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    justifyContent: 'flex-end', 
-                    alignItems: 'flex-start', 
-                    cursor: 'pointer', 
-                    transition: 'transform 0.1s ease' 
+                style={{
+                    border: '2px solid #4a90e2',
+                    padding: '16px',
+                    textAlign: 'left',
+                    backgroundColor: '#var(--bg-main)',
+                    position: 'relative',
+                    minHeight: '120px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'flex-end',
+                    alignItems: 'flex-start',
+                    cursor: 'pointer',
+                    transition: 'transform 0.1s ease'
                 }}
             >
                 {/* Top Left: Stage Identifier / Stub */}
-                <div style={{ position: 'absolute', top: '8px', left: '8px', fontSize: '12px'}}>
+                <div style={{ position: 'absolute', top: '8px', left: '8px', fontSize: '12px' }}>
                     Region {stage.id}
                 </div>
 
                 {/* Top Right: Health Bar Indicator */}
-                <div style={{ position: 'absolute', top: '8px', right: '8px', fontSize: '12px', width: '30%',}}>
+                <div style={{ position: 'absolute', top: '8px', right: '8px', fontSize: '12px', width: '30%', }}>
                     {!stage.hasBossHealthBar && (
-                        <StageHealthBar 
-                            clearsRequired={5} 
-                            currentClears={stage.playerProgress?.clearCount || 0} 
+                        <StageHealthBar
+                            clearsRequired={5}
+                            currentClears={stage.playerProgress?.clearCount || 0}
                         />
                     )}
                 </div>
@@ -589,21 +595,21 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
     console.log(worlds)
 
     return (
-        <div style={{ padding: '20px', color: 'var(--color-text)', backgroundColor: 'var(--bg-main)', fontFamily: 'sans-serif' ,display: 'flex', flexDirection: 'column', height:'100%'}}>
+        <div style={{ padding: '20px', color: 'var(--color-text)', backgroundColor: 'var(--bg-main)', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column', height: '100%' }}>
             {isLoading ? (
                 <div style={{ textAlign: 'center', padding: '40px' }}>Loading Sortie Data...</div>
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
                     <div className={'styles.SortieOverlayHeaderRow'} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                        <h2 style={{color:'var(--color-text)'}}>{currentWorld.name}: Active Operations</h2>
+                        <h2 style={{ color: 'var(--color-text)' }}>{currentWorld.name}: Active Operations</h2>
                         <div>
-                            <button 
+                            <button
                                 onClick={() => setExtraOperationView(false)}
                                 style={{ marginRight: '10px', padding: '6px 12px', background: !extraOperationView ? '#4a90e2' : '#333', color: '#fff', border: 'none', cursor: 'pointer' }}
                             >
                                 Normal Operations
                             </button>
-                            <button 
+                            <button
                                 onClick={() => setExtraOperationView(true)}
                                 style={{ padding: '6px 12px', background: extraOperationView ? '#e24a4a' : '#333', color: '#fff', border: 'none', cursor: 'pointer' }}
                             >
@@ -615,11 +621,11 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
                     <div className={'styles.SortieOverlayMainContent'} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, marginBottom: '20px' }}>
                         {!extraOperationView ? (
                             // Normal Stages: 2x2 Grid (Stages 1 to 4)
-                            <div className={'styles.SortieOverlayMainGrid'} style={{ 
-                                display: 'grid', 
-                                gridTemplateColumns: 'repeat(2, 1fr)', 
-                                gridTemplateRows: 'repeat(2, 1fr)', 
-                                gap: '16px', 
+                            <div className={'styles.SortieOverlayMainGrid'} style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(2, 1fr)',
+                                gridTemplateRows: 'repeat(2, 1fr)',
+                                gap: '16px',
                                 flex: 1, minHeight: 0
                             }}>
                                 {[1, 2, 3, 4].map((stageId) => renderStageCard(stageId))}
@@ -629,7 +635,7 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
                             <div>
                                 <h3 style={{ marginBottom: '12px', color: '#e24a4a' }}>Monthly Special Operations</h3>
                                 <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: '16px' }}>
-                                        {[5, 6, 7].map((stageId) => renderStageCard(stageId))}
+                                    {[5, 6, 7].map((stageId) => renderStageCard(stageId))}
                                 </div>
                             </div>
                         )}
@@ -640,12 +646,12 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
                     </div>
 
                     {/* World Selection Row (Supports 8 buttons as requested) */}
-                    <div className={'styles.SortieOverlayWorldButtonRow'} style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '8px' , marginBottom:'20px',marginTop: 'auto' }}>
+                    <div className={'styles.SortieOverlayWorldButtonRow'} style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '8px', marginBottom: '20px', marginTop: 'auto' }}>
                         {Array.from({ length: 8 }, (_, index) => {
                             const worldNum = index + 1;
                             const isSelected = currentWorldIndex === index;
                             return (
-                                <button 
+                                <button
                                     key={worldNum}
                                     onClick={() => {
                                         setCurrentWorldIndex(index);

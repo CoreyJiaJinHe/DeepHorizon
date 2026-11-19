@@ -4,23 +4,24 @@ import { eq } from "drizzle-orm";
 import { PlayerFleetService } from "../services/fleet.service";
 import { ExercisePVPService as PlayerExerciseService } from '../services/exercise.service';
 import { PlayerProgressionService } from '../utils/player-progression.utils';
+import { EXERCISE_SETTING_KEYS, ExerciseSettingTypes } from "@deephorizon/shared";
 interface PlayerExerciseRequest {
 
 }
 
-interface PlayerStartExercise{
+interface PlayerStartExercise {
     Body: {
         currentFleetId: number;
         targetSlotIndex: number;
     }
 }
-interface PlayerChangeExerciseSetting{
-    Body:{
+interface PlayerChangeExerciseSetting {
+    Body: {
         exerciseSetting: string;
     }
 }
 
-export async function playerFleetRoutes(fastify: FastifyInstance) {
+export async function exerciseRoutes(fastify: FastifyInstance) {
     const playerProgressionService = new PlayerProgressionService()
     const playerExerciseService = new PlayerExerciseService(playerProgressionService)
 
@@ -29,7 +30,7 @@ export async function playerFleetRoutes(fastify: FastifyInstance) {
      * Get all the exercise fleets
      */
     fastify.get(
-        "/api/player/get-exercise-fleet",
+        "/api/exercise/get-exercise-fleet",
         {
             preHandler: [fastify.authenticate],
             schema: {
@@ -42,11 +43,13 @@ export async function playerFleetRoutes(fastify: FastifyInstance) {
                         type: 'object',
                         properties: {
                             success: { type: 'boolean' },
+                            message: { type: 'string' },
                             data: {
                                 type: 'object',
-                            }
+                                additionalProperties: true,
+                            },
                         },
-                        required: ['success', 'data']
+                        required: ['success', 'data'],
                     },
                     500: {
                         description: 'Server error retrieving resources',
@@ -62,12 +65,12 @@ export async function playerFleetRoutes(fastify: FastifyInstance) {
         async (request, reply) => {
             const userId = request.user.id;
             try {
-                //const exerciseFleets = await playerExerciseService.getPlayerAvailableFleetSlots(userId)
-                //console.log(playerFleetSlots)
+                const exerciseFleets = await playerExerciseService.getBoard(userId)
+                console.log("Exercise Fleets returning", exerciseFleets)
                 return reply.status(200).send({
                     success: true,
                     message: "Exercise Fleets retrieved.",
-                    //data: playerFleetSlots
+                    data: exerciseFleets
                 });
             } catch (error: any) {
                 request.log.error(error, `Failed to retrieve Exercise Fleets for user ${userId}`);
@@ -85,7 +88,7 @@ export async function playerFleetRoutes(fastify: FastifyInstance) {
      * Start an exercise combat against target slotIndex.
      */
     fastify.post<PlayerStartExercise>(
-        "/api/player/start-exercise",
+        "/api/exercise/start-exercise",
         {
             preHandler: [fastify.authenticate],
             schema: {
@@ -118,13 +121,14 @@ export async function playerFleetRoutes(fastify: FastifyInstance) {
                     required: ["currentFleetId", "slotIndex"],
                     properties: {
                         targetFleetId: { type: "integer" },
-                        slotIndex: { type: "integer",
-                                minimum: 0,
-                                maximum: 5
-                            }
-                        },
+                        slotIndex: {
+                            type: "integer",
+                            minimum: 0,
+                            maximum: 5
+                        }
                     },
-                }
+                },
+            }
         },
         async (request, reply) => {
             const userId = request.user.id;
@@ -146,66 +150,158 @@ export async function playerFleetRoutes(fastify: FastifyInstance) {
                 });
 
             }
-            
+
         }
     )
 
     fastify.post<PlayerChangeExerciseSetting>(
-        "/api/player/exercise-setting-modification",
+        "/api/exercise/exercise-setting-modification",
         {
             preHandler: [fastify.authenticate],
             schema: {
-                tags: ['exercise-fleets'],
-                summary: 'Change preferred exercise setting',
-                description: 'Change preferred exercise setting to determine the type and quality of exercise fleets',
-                response: {
-                    200: {
-                        description: 'Exercise setting successfully changed',
-                        type: 'object',
-                        properties: {
-                            success: { type: 'boolean' },
-                        },
-                        required: ['success']
-                    },
-                    500: {
-                        description: 'Server error changing the exercise setting for the player',
-                        type: 'object',
-                        properties: {
-                            error: { type: 'string' }
-                        },
-                        required: ['error']
-                    }
-                },
+                tags: ["exercise-fleets"],
+                summary: "Change preferred exercise setting",
+                description: "Change preferred exercise setting to determine the type and quality of exercise fleets",
                 body: {
                     type: "object",
                     required: ["exerciseSetting"],
+                    additionalProperties: false,
                     properties: {
-                        exerciseSetting: { type: "string"},
+                        exerciseSetting: {
+                            type: "string",
+                            enum: [...EXERCISE_SETTING_KEYS],
+                        },
                     },
-                }
-            }
+                },
+                response: {
+                    200: {
+                        description: "Exercise setting successfully changed",
+                        type: "object",
+                        required: ["success"],
+                        properties: {
+                            success: { type: "boolean" },
+                            data: { type: ["object", "null"], additionalProperties: true },
+                        },
+                    },
+                    400: {
+                        description: "Invalid request or business rule violation",
+                        type: "object",
+                        required: ["success", "message"],
+                        properties: {
+                            success: { type: "boolean" },
+                            message: { type: "string" },
+                        },
+                    },
+                    500: {
+                        description: "Server error changing the exercise setting for the player",
+                        type: "object",
+                        required: ["success", "message"],
+                        properties: {
+                            success: { type: "boolean" },
+                            message: { type: "string" },
+                        },
+                    },
+                },
+            },
         },
         async (request, reply) => {
             const userId = request.user.id;
             try {
-                //const result = await playerFleetService.modifyFleetMember(userId, request.body);
+                const { exerciseSetting } = request.body;
 
-                return reply.send({
+                if (
+                    typeof exerciseSetting !== "string" ||
+                    !(EXERCISE_SETTING_KEYS as readonly string[]).includes(exerciseSetting)
+                ) {
+                    return reply.status(400).send({
+                        success: false,
+                        message: `Invalid exerciseSetting: "${String(exerciseSetting)}".`,
+                    });
+                }
+
+                const validatedSetting = exerciseSetting as ExerciseSettingTypes;
+                const result = await playerExerciseService.updateExerciseSetting(userId, validatedSetting);
+
+                return reply.status(200).send({
                     success: true,
-                    //data: result,
+                    data: result ?? null,
                 });
             } catch (err: any) {
                 request.log.error(err);
 
-                // Handle known business rule errors (e.g., Flagship lock in Fleet 1)
-                const statusCode = err.statusCode || 400;
+                const statusCode = typeof err?.statusCode === "number" ? err.statusCode : 400;
                 return reply.status(statusCode).send({
                     success: false,
-                    message: err.message || "Failed to update fleet configuration.",
+                    message: err?.message || "Failed to update exercise setting.",
                 });
-
             }
         }
-    )
+    );
+    fastify.get(
+        "/api/exercise/get-exercise-setting",
+        {
+            preHandler: [fastify.authenticate],
+            schema: {
+                tags: ["exercise-fleets"],
+                summary: "Get preferred exercise setting",
+                description: "Retrieves the player's preferred exercise setting for determining exercise fleet types and quality",
+                response: {
+                    200: {
+                        description: "Exercise setting successfully retrieved",
+                        type: "object",
+                        required: ["success"],
+                        properties: {
+                            success: { type: "boolean" },
+                            data: {
+                                type: ["object", "null"],
+                                additionalProperties: true,
+                                properties: {
+                                    userId: { type: "number" },
+                                    exerciseSetting: { type: ["string", "null"] },
+                                    nextResetAt: { type: "string" },
+                                },
+                            },
+                        },
+                    },
+                    400: {
+                        description: "Invalid request or business rule violation",
+                        type: "object",
+                        required: ["success", "message"],
+                        properties: {
+                            success: { type: "boolean" },
+                            message: { type: "string" },
+                        },
+                    },
+                    500: {
+                        description: "Server error retrieving the exercise setting for the player",
+                        type: "object",
+                        required: ["success", "message"],
+                        properties: {
+                            success: { type: "boolean" },
+                            message: { type: "string" },
+                        },
+                    },
+                },
+            },
+        },
+        async (request, reply) => {
+            const userId = request.user.id;
+            try {
+                const setting = await playerExerciseService.retrieveExerciseSetting(userId);
 
+                return reply.status(200).send({
+                    success: true,
+                    data: setting ?? null,
+                });
+            } catch (err: any) {
+                request.log.error(err);
+
+                const statusCode = typeof err?.statusCode === "number" ? err.statusCode : 500;
+                return reply.status(statusCode).send({
+                    success: false,
+                    message: err?.message || "Failed to retrieve exercise setting.",
+                });
+            }
+        }
+    );
 }
