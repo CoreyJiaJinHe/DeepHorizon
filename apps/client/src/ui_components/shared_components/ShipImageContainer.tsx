@@ -1,4 +1,62 @@
 import { useState } from "react";
+interface MoraleStarResult {
+    status: 'high' | 'low' | 'neutral';
+    count: number;
+}
+
+const calculateMoraleStars = (morale?: number | null): MoraleStarResult => {
+    const threshold = 49;
+    const pointsPerStar = 10; // Adjust to 10, 12, 15, etc. right here
+    const maxStars = 6;
+
+    if (morale == null || Number.isNaN(morale)) {
+        return { status: 'neutral', count: 0 };
+    }
+
+    const clamped = Math.max(0, Math.min(100, morale));
+
+    if (clamped > threshold) {
+        const diff = clamped - threshold;
+        const count = Math.min(maxStars, Math.max(1, Math.ceil(diff / pointsPerStar)));
+        return { status: 'high', count };
+    }
+
+    if (clamped < threshold) {
+        const diff = threshold - clamped;
+        const count = Math.min(maxStars, Math.max(1, Math.ceil(diff / pointsPerStar)));
+        return { status: 'low', count };
+    }
+
+    return { status: 'neutral', count: 0 };
+};
+
+interface FourPointStarProps {
+    size?: number;
+    fill: string;
+    stroke?: string;
+}
+
+const FourPointStar: React.FC<FourPointStarProps> = ({
+    size = 14,
+    fill,
+    stroke = 'rgba(15, 23, 42, 0.75)',
+}) => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        style={{ display: 'block', flexShrink: 0 }}
+        aria-hidden="true"
+    >
+        <path
+            d="M12 1L14.9 9.1L23 12L14.9 14.9L12 23L9.1 14.9L1 12L9.1 9.1L12 1Z"
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="1.25"
+            strokeLinejoin="round"
+        />
+    </svg>
+);
 
 interface ShipImageContainerProps {
     imageUrl?: string | null;
@@ -9,6 +67,8 @@ interface ShipImageContainerProps {
     fallbackText?: string;
     fallbackStyle?: React.CSSProperties;
     fallbackTextStyle?: React.CSSProperties;
+    morale?: number | null;
+    starSize?: number;
 }
 
 export const ShipImageContainer: React.FC<ShipImageContainerProps> = ({
@@ -20,15 +80,30 @@ export const ShipImageContainer: React.FC<ShipImageContainerProps> = ({
     fallbackText = 'No Art',
     fallbackStyle,
     fallbackTextStyle,
+    morale,
+    starSize = 14,
 }) => {
     const [imageError, setImageError] = useState(false);
+
+    const { status, count } = calculateMoraleStars(morale);
+    const starColor = status === 'high' ? '#facc15' : '#ef4444';
+
+    // Ordered 1 -> 6 matching the reference diagram
+    const starPositions: React.CSSProperties[] = [
+        { top: '25%', left: '16%', transform: 'translate(-50%, -50%)' }, // 1
+        { top: '25%', left: '72%', transform: 'translate(-50%, -50%)' }, // 2
+        { top: '72%', left: '28%', transform: 'translate(-50%, -50%)' }, // 3
+        { top: '48%', left: '90%', transform: 'translate(-50%, -50%)' }, // 4
+        { top: '40%', left: '38%', transform: 'translate(-50%, -50%)' }, // 5
+        { top: '70%', left: '72%', transform: 'translate(-50%, -50%)' }, // 6
+    ];
 
     return (
         <div
             className={className}
             style={{
                 height: '100%',
-                width: "100%",
+                width: '100%',
                 position: 'relative',
                 borderRadius: '6px',
                 overflow: 'hidden',
@@ -56,7 +131,6 @@ export const ShipImageContainer: React.FC<ShipImageContainerProps> = ({
                             objectPosition: 'top center',
                         }}
                     />
-                    {/* Bottom Gradient Overlay */}
                     <div
                         style={{
                             position: 'absolute',
@@ -64,13 +138,13 @@ export const ShipImageContainer: React.FC<ShipImageContainerProps> = ({
                             left: 0,
                             right: 0,
                             height: '35%',
-                            background: 'linear-gradient(to top, var(--modal-dialog-text, rgba(15, 23, 42, 0.85)) 0%, transparent 100%)',
+                            background:
+                                'linear-gradient(to top, var(--modal-dialog-text, rgba(15, 23, 42, 0.85)) 0%, transparent 100%)',
                             pointerEvents: 'none',
                         }}
                     />
                 </>
             ) : (
-                /* Full-Bleed Fallback Placeholder */
                 <div
                     style={{
                         position: 'absolute',
@@ -82,23 +156,49 @@ export const ShipImageContainer: React.FC<ShipImageContainerProps> = ({
                         alignItems: 'center',
                         justifyContent: 'center',
                         backgroundColor: 'var(--ship-fallback-bg, rgba(15, 23, 42, 0.08))',
-                        backgroundImage: 'radial-gradient(var(--ship-fallback-dots, var(--color-text)) 1px, transparent 1px)',
+                        backgroundImage:
+                            'radial-gradient(var(--ship-fallback-dots, var(--color-text)) 1px, transparent 1px)',
                         backgroundSize: '12px 12px',
                         color: 'var(--modal-dialog-text, #64748b)',
                         ...fallbackStyle,
                     }}
                 >
-                    <span style={{ 
-                        fontSize: '1rem', 
-                        fontWeight: '500', 
-                        textTransform: 'uppercase', 
-                        letterSpacing: '0.05em',
-                        ...fallbackTextStyle,
-                    }}>
+                    <span
+                        style={{
+                            fontSize: '1rem',
+                            fontWeight: '500',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.05em',
+                            ...fallbackTextStyle,
+                        }}
+                    >
                         {fallbackText}
                     </span>
                 </div>
             )}
+
+            {(status === 'high' || status === 'low') &&
+                count > 0 &&
+                Array.from({ length: count }, (_, idx) => {
+                    const positionIndex =
+                        status === 'low'
+                            ? starPositions.length - 1 - idx
+                            : idx;
+
+                    return (
+                        <div
+                            key={`morale-star-${idx}`}
+                            style={{
+                                position: 'absolute',
+                                pointerEvents: 'none',
+                                zIndex: 2,
+                                ...starPositions[positionIndex % starPositions.length],
+                            }}
+                        >
+                            <FourPointStar size={starSize} fill={starColor} />
+                        </div>
+                    );
+                })}
         </div>
     );
 };

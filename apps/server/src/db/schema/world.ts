@@ -20,8 +20,9 @@ import {
     worldNodeType,
     worldRouteConditionType
 } from './enums'
-// export const worldStageType = pgEnum("world_stage_type", ["normal", "special"]);
-// export const worldNodeType = pgEnum("world_node_type", ["start", "routing", "resource", "normal", "boss", "dead_end"]);
+
+// export const worldStageType =pgEnum("world_stage_type", ["normal","monthly","event"])
+// export const worldNodeType = pgEnum("world_node_type", ["normal", "start", "routing", "resource-gain", "resource-lost", "boss", "dead_end"])
 export const worldRouteModeType = pgEnum("world_route_mode_type", ["auto", "manual"]);
 
 export const worldTemplates = pgTable(
@@ -64,7 +65,7 @@ export const worldStages = pgTable(
         ),
         check(
             "world_stages_stage_type_by_number_chk",
-            sql`(${t.id} between 1 and 4 and ${t.stageType} = 'normal') or (${t.id} between 5 and 7 and ${t.stageType} = 'special')`
+            sql`(${t.id} between 1 and 4 and ${t.stageType} = 'normal'::world_stage_type) or (${t.id} between 5 and 7 and ${t.stageType} = 'monthly'::world_stage_type)`
         ),
     ]
 );
@@ -76,7 +77,7 @@ export const worldStageNodes = pgTable(
         worldStageId: integer("world_stage_id").notNull(),
         id: integer("id").notNull(), // Resets! Can be '1' (Node A) in every single stage
         nodeCode: text("node_code").notNull(), // 'A', 'B', 'C'
-        nodeType: worldNodeType("node_type").notNull().default("normal"), 
+        nodeType: worldNodeType("node_type").notNull().default("normal"),
         nodeIndex: integer("node_index").notNull(),
 
         //Enemy encounter pool
@@ -112,9 +113,9 @@ export const worldStageNodes = pgTable(
         // Updated rule: Boss nodes must point to a variations pool, start nodes never do
         check(
             "world_stage_nodes_pool_assignment_rules_chk",
-            sql`(${t.nodeType} = 'boss' and ${t.enemyEncounterPoolName} is not null) or 
-                (${t.nodeType} = 'start' and ${t.enemyEncounterPoolName} is null) or 
-                (${t.nodeType} not in ('boss', 'start'))`
+            sql`(${t.nodeType} = 'boss'::world_node_type and ${t.enemyEncounterPoolName} is not null) or 
+                (${t.nodeType} = 'start'::world_node_type and ${t.enemyEncounterPoolName} is null) or 
+                (${t.nodeType} not in ('boss'::world_node_type, 'start'::world_node_type))`
         ),
     ]
 );
