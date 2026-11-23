@@ -23,8 +23,6 @@ interface ShipInfoPanelExtendedProps {
 export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ shipData }) => {
     console.log("This is shipinfopanel:", shipData)
 
-    const [imageError, setImageError] = useState(false);
-
     if (!shipData) {
         return (
             <div>
@@ -34,8 +32,6 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
     }
 
     const { effectiveStats, effectiveSpeed, effectiveRange, equipmentBonuses } = useEffectiveShipStats(shipData);
-    // console.log(effectiveSpeed)
-
     return (
         <div className={styles.ShipInfoPanelOverlayExtended}>
             {/* ================= LEFT COLUMN: Metadata, Stats & Equipment ================= */}
@@ -55,11 +51,11 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                         <div className={styles.ShipInfoPanelHealthBar}>
                             <div className={styles.ShipInfoPanelHealthBarLabel}>
                                 <span>HP</span>
-                                <span>{shipData.currentHp}/{shipData.maxHp}</span>
+                                <span>{effectiveStats.effectiveCurrentHp}/{effectiveStats.effectiveMaxHp}</span>
                             </div>
                             <HealthBar
-                                currentHp={shipData.currentHp}
-                                maxHp={shipData.maxHp}
+                                currentHp={effectiveStats.effectiveCurrentHp}
+                                maxHp={effectiveStats.effectiveMaxHp}
                                 height={15}
                                 showText={false}
                             />

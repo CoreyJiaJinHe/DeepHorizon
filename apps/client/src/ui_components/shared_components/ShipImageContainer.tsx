@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getHealthColor } from "../../hooks/useHealthColour";
 interface MoraleStarResult {
     status: 'high' | 'low' | 'neutral';
     count: number;
@@ -69,6 +70,8 @@ interface ShipImageContainerProps {
     fallbackTextStyle?: React.CSSProperties;
     morale?: number | null;
     starSize?: number;
+    currentHp?: number | null;
+    maxHp?: number | null;
 }
 
 export const ShipImageContainer: React.FC<ShipImageContainerProps> = ({
@@ -82,11 +85,17 @@ export const ShipImageContainer: React.FC<ShipImageContainerProps> = ({
     fallbackTextStyle,
     morale,
     starSize = 14,
+    currentHp,
+    maxHp,
 }) => {
     const [imageError, setImageError] = useState(false);
 
     const { status, count } = calculateMoraleStars(morale);
     const starColor = status === 'high' ? '#facc15' : '#ef4444';
+
+    const hasHpData = currentHp != null || maxHp != null;
+    const { color: hpColor } = getHealthColor(currentHp, maxHp);
+    const isDamaged = hasHpData && hpColor !== '#22c55e';
 
     // Ordered 1 -> 6 matching the reference diagram
     const starPositions: React.CSSProperties[] = [
@@ -175,6 +184,20 @@ export const ShipImageContainer: React.FC<ShipImageContainerProps> = ({
                         {fallbackText}
                     </span>
                 </div>
+            )}
+
+            {/* Inner Damaged Health Vignette/Shadow */}
+            {isDamaged && (
+                <div
+                    style={{
+                        position: 'absolute',
+                        inset: 0,
+                        borderRadius: 'inherit',
+                        boxShadow: `inset 0 0 18px 4px ${hpColor}`,
+                        pointerEvents: 'none',
+                        zIndex: 1,
+                    }}
+                />
             )}
 
             {(status === 'high' || status === 'low') &&

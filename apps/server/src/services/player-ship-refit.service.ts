@@ -159,6 +159,7 @@ export class PlayerShipRefitService {
             shipType: ship.shipTemplate.shipType,
             currentShipCode: ship.shipTemplate.code,
             originalShipCode: ship.shipTemplate.originalShipCode,
+            bonusCapHP: ship.bonusCapHP,
             faction: ship.shipTemplate?.templateType === "abyssal_unit" ? "abyssal" : "normal",
             limitBreakData: {
                 limitBreakCount: ship.limitBreakCount,
@@ -833,6 +834,10 @@ export class PlayerShipRefitService {
             }
 
             const baselineStats = await this.getBaselineShipStats(targetPlayerShipDetail.currentShipCode)
+            const newLimitBreakCount = targetPlayerShipDetail.limitBreakData.limitBreakCount + 1;
+            const newMaxHp =
+                Math.round(baselineStats.baseMaxHp * (1 + 0.1 * newLimitBreakCount)) +
+                (targetPlayerShipDetail.bonusCapHP ?? 0);
 
             return await tx.update(rosterEntries)
                 .set({
@@ -843,6 +848,8 @@ export class PlayerShipRefitService {
                     totalExp: BigInt(0),
                     updatedAt: new Date(),
 
+                    maxHp: newMaxHp,
+                    currentHp: newMaxHp,
                     currentFirepower: baselineStats.baseFirepower,
                     currentTorpedo: baselineStats.baseTorpedo,
                     currentAa: baselineStats.baseAa,
@@ -1053,7 +1060,13 @@ export class PlayerShipRefitService {
                     : (shipTemplate[capKey] ?? 0) * lbFactor;
 
                 if (column && typeof maxCap === 'number') {
-                    updatePayload[rosterProperty] = sql`LEAST(${maxCap}, ${column} + ${amount})`;
+                    const clampedExpr = sql`LEAST(${maxCap}, ${column} + ${amount})`;
+                    updatePayload[rosterProperty] = clampedExpr;
+
+                    if (statKey === 'hp') {
+                        const scaledBaseMaxHp = Math.round((shipTemplate.maxHp ?? 0) * lbFactor);
+                        updatePayload.maxHp = sql`${scaledBaseMaxHp} + ${clampedExpr}`;
+                    }
                 }
             }
             // 5. Update rosterEntry and return updated ship

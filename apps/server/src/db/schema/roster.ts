@@ -44,9 +44,11 @@ export const rosterEntries= pgTable(
         //This is the value increase that it gets through duplicate consumption.
         //Meaning, we take the value from shipTemplates and ensure that this value never goes above it
         bonusCapHP: integer("bonus_cap_hp").notNull().default(0),
-        //This is a base value from shipTemplates.
-        //True maxHP is: (rosterEntry.maxHp * (1 + (0.1 * rosterEntry.limitBreakCount))) + rosterEntry.bonusCapHP;
-        maxHp: integer("max_hp").notNull(), 
+        // Pre-calculated effective ship max HP (excluding equipment bonuses):
+        // Math.round(shipTemplate.maxHp * (1 + (0.1 * rosterEntry.limitBreakCount))) + rosterEntry.bonusCapHP
+        // Must be kept in sync whenever limitBreakCount or bonusCapHP changes.
+        // This does mean that effectiveHP and effectiveMaxHP increases during runtime sorties.
+        maxHp: integer("max_hp").notNull(),
         currentHp: integer("current_hp").notNull(),
         currentFuel: integer("current_fuel").notNull().default(0),
         currentAmmo: integer("current_ammo").notNull().default(0),

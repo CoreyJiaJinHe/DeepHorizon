@@ -11,6 +11,7 @@ import ammoIcon from '@assets/icons/ammo.png';
 import { EquipmentSlot } from './EquipmentSlot'
 import { ShipImageContainer } from './ShipImageContainer'
 import { ExpBar } from './ExpBar'
+import { useEffectiveShipStats } from '../../hooks/useEffectiveShipStats'
 
 interface ShipInfoPanelProps {
     shipData: PlayerRosterEntry | null,
@@ -27,8 +28,8 @@ export const getRank = <T extends string>(
 export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFleetCallback }) => {
     console.log("This is shipinfopanel:", shipData)
 
-    const [imageError, setImageError] = useState(false);
-    const [equipmentStats, setEquipmentStats] = useState<Record<string, number>>({});
+    const { effectiveStats, effectiveSpeed, effectiveRange, equipmentBonuses } = useEffectiveShipStats(shipData);
+
     if (!shipData) {
         return (
             <div>
@@ -37,82 +38,81 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
         );
     }
 
-    const [effectiveSpeed, setEffectiveSpeed] = useState<string>(shipData?.speed ?? '');
-    const [effectiveRange, setEffectiveRange] = useState<string>(shipData?.range ?? '');
+    // const [effectiveSpeed, setEffectiveSpeed] = useState<string>(shipData?.speed ?? '');
+    // const [effectiveRange, setEffectiveRange] = useState<string>(shipData?.range ?? '');
 
-    // In your useEffect:
-    useEffect(() => {
-        if (!shipData) return;
+    // useEffect(() => {
+    //     if (!shipData) return;
 
-        // 1. Initialize with base ship stats
-        let highestSpeed = shipData.speed;
-        let highestSpeedRank = getRank(shipData.speed, SPEED_OPTIONS);
+    //     // 1. Initialize with base ship stats
+    //     let highestSpeed = shipData.speed;
+    //     let highestSpeedRank = getRank(shipData.speed, SPEED_OPTIONS);
 
-        let highestRange = shipData.range;
-        let highestRangeRank = getRank(shipData.range, RANGE_OPTIONS);
+    //     let highestRange = shipData.range;
+    //     let highestRangeRank = getRank(shipData.range, RANGE_OPTIONS);
 
-        const totals: Record<string, number> = {};
+    //     const totals: Record<string, number> = {};
 
-        if (shipData.equipment) {
-            shipData.equipment.forEach((slot) => {
-                if (!slot.template) return;
+    //     if (shipData.equipment) {
+    //         shipData.equipment.forEach((slot) => {
+    //             if (!slot.template) return;
 
-                const template = slot.template;
-                const upgradeLevel = slot.upgradeLevel ?? 0;
+    //             const template = slot.template;
+    //             const upgradeLevel = slot.upgradeLevel ?? 0;
 
-                // 2. Check for Speed Upgrade
-                if (template.speed) {
-                    const itemSpeedRank = getRank(template.speed, SPEED_OPTIONS);
-                    if (itemSpeedRank > highestSpeedRank) {
-                        highestSpeedRank = itemSpeedRank;
-                        highestSpeed = template.speed;
-                    }
-                }
+    //             // 2. Check for Speed Upgrade
+    //             if (template.speed) {
+    //                 const itemSpeedRank = getRank(template.speed, SPEED_OPTIONS);
+    //                 if (itemSpeedRank > highestSpeedRank) {
+    //                     highestSpeedRank = itemSpeedRank;
+    //                     highestSpeed = template.speed;
+    //                 }
+    //             }
 
-                // 3. Check for Range Upgrade
-                if (template.range) {
-                    const itemRangeRank = getRank(template.range, RANGE_OPTIONS);
-                    if (itemRangeRank > highestRangeRank) {
-                        highestRangeRank = itemRangeRank;
-                        highestRange = template.range;
-                    }
-                }
+    //             // 3. Check for Range Upgrade
+    //             if (template.range) {
+    //                 const itemRangeRank = getRank(template.range, RANGE_OPTIONS);
+    //                 if (itemRangeRank > highestRangeRank) {
+    //                     highestRangeRank = itemRangeRank;
+    //                     highestRange = template.range;
+    //                 }
+    //             }
 
-                // 4. Base Stats + Upgrade Scaling
-                if (template.baseStats) {
-                    Object.entries(template.baseStats).forEach(([statKey, baseVal]) => {
-                        if (typeof baseVal !== 'number') return;
-                        const scaledVal = baseVal + (baseVal * upgradeLevel * (template.statMultiplierPerLevel ?? 0));
-                        totals[statKey] = (totals[statKey] || 0) + scaledVal;
-                    });
-                }
+    //             // 4. Base Stats + Upgrade Scaling
+    //             if (template.baseStats) {
+    //                 Object.entries(template.baseStats).forEach(([statKey, baseVal]) => {
+    //                     if (typeof baseVal !== 'number') return;
+    //                     const scaledVal = baseVal + (baseVal * upgradeLevel * (template.statMultiplierPerLevel ?? 0));
+    //                     totals[statKey] = (totals[statKey] || 0) + scaledVal;
+    //                 });
+    //             }
 
-                // 5. Stat Milestones
-                if (Array.isArray(template.statMilestones)) {
-                    template.statMilestones.forEach((milestone: any) => {
-                        const reqLevel = milestone.level ?? milestone.requiredLevel ?? 0;
-                        if (upgradeLevel >= reqLevel) {
-                            const bonusMap = milestone.stats || milestone.bonusStats || {};
-                            Object.entries(bonusMap).forEach(([statKey, bonusVal]) => {
-                                if (typeof bonusVal === 'number') {
-                                    totals[statKey] = (totals[statKey] || 0) + bonusVal;
-                                }
-                            });
-                        }
-                    });
-                }
-            });
-        }
+    //             // 5. Stat Milestones
+    //             if (Array.isArray(template.statMilestones)) {
+    //                 template.statMilestones.forEach((milestone: any) => {
+    //                     const reqLevel = milestone.level ?? milestone.requiredLevel ?? 0;
+    //                     if (upgradeLevel >= reqLevel) {
+    //                         const bonusMap = milestone.stats || milestone.bonusStats || {};
+    //                         Object.entries(bonusMap).forEach(([statKey, bonusVal]) => {
+    //                             if (typeof bonusVal === 'number') {
+    //                                 totals[statKey] = (totals[statKey] || 0) + bonusVal;
+    //                             }
+    //                         });
+    //                     }
+    //                 });
+    //             }
+    //         });
+    //     }
 
-        const finalStats = Object.entries(totals).reduce((acc, [key, val]) => {
-            acc[key] = Math.round(val * 100) / 100;
-            return acc;
-        }, {} as Record<string, number>);
+    //     const finalStats = Object.entries(totals).reduce((acc, [key, val]) => {
+    //         acc[key] = Math.round(val * 100) / 100;
+    //         return acc;
+    //     }, {} as Record<string, number>);
 
-        setEquipmentStats(finalStats);
-        setEffectiveSpeed(highestSpeed);
-        setEffectiveRange(highestRange);
-    }, [shipData]);
+    //     setEquipmentStats(finalStats);
+    //     setEffectiveSpeed(highestSpeed);
+    //     setEffectiveRange(highestRange);
+    // }, [shipData]);
 
 
     return (
@@ -133,11 +133,11 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                         <div className={styles.ShipInfoPanelHealthBar}>
                             <div className={styles.ShipInfoPanelHealthBarLabel}>
                                 <span>HP</span>
-                                <span>{shipData.currentHp}/{shipData.maxHp}</span>
+                                <span>{effectiveStats.effectiveCurrentHp}/{effectiveStats.effectiveMaxHp}</span>
                             </div>
                             <HealthBar
-                                currentHp={shipData.currentHp}
-                                maxHp={shipData.maxHp}
+                                currentHp={effectiveStats.effectiveCurrentHp}
+                                maxHp={effectiveStats.effectiveMaxHp}
                                 height={15}
                                 showText={false}
                             />
@@ -199,7 +199,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipData, modifyFl
                             const currentStatKey = currentKey as keyof PlayerRosterEntry
                             //const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}` as keyof PlayerRosterEntry;
                             const baseValue = shipData[currentStatKey] ?? 0;
-                            const equipBonus = equipmentStats[baseKey];
+                            const equipBonus = equipmentBonuses[baseKey];
                             return (
                                 <React.Fragment key={baseKey}>
                                     {/* Column 1: Label */}

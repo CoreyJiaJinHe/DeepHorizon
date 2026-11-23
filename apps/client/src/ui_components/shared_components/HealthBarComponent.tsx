@@ -1,4 +1,5 @@
 import { hpThresholds } from '@deephorizon/shared';
+import { getHealthColor } from '../../hooks/useHealthColour';
 
 interface HealthBarProps {
     currentHp: number;
@@ -13,24 +14,7 @@ export const HealthBar: React.FC<HealthBarProps> = ({
     showText = true,
     height = 20,
 }) => {
-    // Fall back to defaults if hpThresholds or specific keys are missing
-    const criticalThreshold = hpThresholds?.critical ?? 20;
-    const dangerThreshold = hpThresholds?.danger ?? 50;
-    const warningThreshold = hpThresholds?.warning ?? 80;
-
-    // Clamp HP between 0 and maxHp to prevent overflow/underflow
-    const clampedHp = Math.max(0, Math.min(currentHp, maxHp));
-    const percentage = maxHp > 0 ? (clampedHp / maxHp) * 100 : 0;
-
-    // Determine bar color based on percentage thresholds
-    const getBarColor = (pct: number): string => {
-        if (pct <= criticalThreshold) return '#ef4444'; // Red
-        if (pct <= dangerThreshold) return '#ea580c';   // Dark Orange
-        if (pct <= warningThreshold) return '#eab308';  // Yellow
-        return '#22c55e'; // Green
-    };
-
-    const barColor = getBarColor(percentage);
+    const { clampedHp, percentage, color: barColor } = getHealthColor(currentHp, maxHp);
 
     return (
         <div

@@ -4,7 +4,7 @@ import { ShipClassCreatorPanel } from './ship-class/ShipClassCreatorPanel';
 import { EquipmentCreatorPanel } from './equipment/EquipmentCreatorPanel'
 import styles from './DeveloperFrame.module.css';
 import EnemyCreatorPanel from './enemy-creator/EnemyCreatorPanel';
-import WorldCreatorPanel from './WorldCreatorPanel'
+import WorldCreatorPanel from './world/WorldCreatorPanel'
 
 // 1. Explicitly list our supported workspaces
 export type WorkspaceTab = 'ship-class' | 'expedition' | 'equipment' | 'enemies' | 'world'| 'idle';

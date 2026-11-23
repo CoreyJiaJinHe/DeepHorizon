@@ -110,6 +110,24 @@ export const calculateEffectiveShipStats = (
       Math.round((shipBaseVal + bonusVal) * 100) / 100;
   });
 
+  // shipData.maxHp holds pre-equipment max HP (base * limitBreak scaling + bonusCapHP)
+  const baseMaxHp = shipData.maxHp ?? 0;
+  const hpEquipBonus = equipmentBonuses['maxHp'] ?? equipmentBonuses['hp'] ?? 0;
+  const effectiveMaxHp = Math.round((baseMaxHp + hpEquipBonus) * 100) / 100;
+
+  // If the ship was at full pre-equipment HP, match the new effectiveMaxHp;
+  // otherwise clamp stored currentHp within [0, effectiveMaxHp] (keeping >= 1 if alive).
+  const rawCurrentHp = shipData.currentHp ?? 0;
+  const effectiveCurrentHp =
+    rawCurrentHp <= 0
+      ? 0
+      : rawCurrentHp >= baseMaxHp
+        ? effectiveMaxHp
+        : Math.max(1, Math.min(effectiveMaxHp, rawCurrentHp));
+
+  combinedStats['effectiveMaxHp'] = effectiveMaxHp;
+  combinedStats['currentHp'] = effectiveCurrentHp;
+
   // Capture equipment-only stats that don't have a current* property on the ship (e.g., accuracy)
   if (equipmentBonuses['accuracy'] !== undefined) {
     combinedStats['accuracy'] =
