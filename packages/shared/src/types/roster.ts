@@ -133,4 +133,5 @@ export interface FleetConfig {
     id?: number;
     name?: string;
     slots?: PlayerRosterEntry[];
+    status?: string;
 }

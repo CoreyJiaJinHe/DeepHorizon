@@ -12,7 +12,7 @@ import {
     templateEvolutionRules,
     users
 } from '../db/schema';
-import { eq, max, and, sql, lt, inArray, between, asc, isNull } from 'drizzle-orm';
+import { eq, max, and, sql, lt, inArray, between, asc, isNull, ilike, not } from 'drizzle-orm';
 import { db } from '../db/client';
 
 import fs from 'fs/promises';
@@ -24,7 +24,9 @@ import { ResourceService } from './resource.service'
 import { EQUIPMENT_TAG, EquipmentTag, ExerciseBoardDisplaySlot, ExerciseSettingTypes, ExerciseUnit, ExerciseBoardResponse, FlattenedEquipmentSlot, Nationality, PlayerRosterEntry, allResourceTypes as ResourceType, SHIP_TYPE, ShipTemplateData, ShipType, TECH_ERA_THRESHOLD_YEARS } from '@deephorizon/shared'
 
 
-export interface NPCUnit extends PlayerRosterEntry {
+//I've decided. I should create a separate interface instead of extending PlayerRosterEntry. 
+// Enemy ship interfaces at run time do NOT need all that data.
+export interface NPCUnit extends PlayerRosterEntry { 
     // name: string;
     // nationality: Nationality;
     // shipType: ShipType;
@@ -43,18 +45,11 @@ export interface NPCUnit extends PlayerRosterEntry {
     // currentASW: number;
     // currentLOS: number;
     // currentLuck: number;
-
+    
+    //currentAircraftCount: number;
     // currentEquipment: FlattenedEquipmentSlot[];
+    //imageUrl?: string;
 
-    // capFirepower: number;
-    // capTorpedo: number;
-    // capAA: number;
-    // capArmor: number;
-    // capEvasion: number;
-    // capASW: number;
-    // capLOS: number;
-    // capLuck: number;
-    // allowedEquipmentTypes?: string[];
 }
 
 
@@ -65,12 +60,7 @@ export interface EnemyFleetSnapshot {
     targetUserId?: number;
     targetUserLevel?: number;
     exerciseFleetTemplateCode?: string;
-    units: NPCUnit[] | Array<{
-        unitName: string;
-        unitTemplateCode: string;
-        unitLevel: number;
-        equipmentCodes: string[];
-    }>;
+    units: NPCUnit[] | ExerciseUnit[]; //This isn't supposed to be ExerciseUnit.
 }
 
 
@@ -78,11 +68,7 @@ export interface ExerciseSlotAssignment {
     slotIndex: number;
     targetUserId: number | null;
     exerciseFleetTemplateCode: string | null;
-    units: Array<{
-        unitTemplateCode: string;
-        unitLevel: number;
-        equipmentCodes: string[];
-    }> | null;
+    units: ExerciseUnit[] | null;
 }
 
 export interface NpcFleetCompositionTemplate {
@@ -97,6 +83,10 @@ export const NPC_FLEET_COMPOSITION_TEMPLATES = {
     npc_ironclad_tier1: {
         description: "Ironclad Fleet",
         shipTypes: ["ironclad", "ironclad", "ironclad"]
+    },
+    npc_ironclad_tier2: {
+        description: "Ironclad Fleet",
+        shipTypes: ["ironclad", "ironclad", "ironclad","ironclad", "ironclad", "ironclad"]
     },
     // npc_standard_tier1: {
     //     description: "Standard Escort Fleet",
@@ -418,7 +408,7 @@ export class ExercisePVPService {
     }
 
     public async retrieveShipTemplates(shipType: string, level: number, tx?: any) {
-        const client = tx ?? db
+        const client = tx ?? db;
 
         // 1. Subquery to identify valid template codes meeting the shipType and level/evolution criteria
         const validCodesSubquery = client
@@ -438,13 +428,19 @@ export class ExercisePVPService {
             .where(
                 and(
                     eq(shipTemplates.shipType, shipType as any),
+                    not(ilike(shipTemplates.name, '%test%')),
+                    not(ilike(shipTemplates.code, '%test%')),
                     sql`COALESCE(${templateEvolutionRules.requiredShipLevel}, ${classEvolutionRules.requiredShipLevel}, 1) <= ${level}`
                 )
             );
 
         // 2. Fetch templates using the relational API, automatically nesting equipmentSlots via defined relations
         const availableTemplates = await client.query.shipTemplates.findMany({
-            where: inArray(shipTemplates.code, validCodesSubquery),
+            where: and(
+                inArray(shipTemplates.code, validCodesSubquery),
+                not(ilike(shipTemplates.name, '%test%')),
+                not(ilike(shipTemplates.code, '%test%'))
+            ),
             with: {
                 equipmentSlots: {
                     orderBy: (slots: { slotIndex: any; }, { asc }: any) => [asc(slots.slotIndex)],
@@ -567,7 +563,6 @@ export class ExercisePVPService {
         }));
     }
 
-
     /**
      * 
      * @param targetLevel which is actually playerLevel
@@ -584,7 +579,7 @@ export class ExercisePVPService {
         >;
         const randomCompCode = compositionKeys[Math.floor(Math.random() * compositionKeys.length)];
         const compositionTemplate = NPC_FLEET_COMPOSITION_TEMPLATES[randomCompCode];
-        console.log(compositionTemplate)
+        console.log("compositionTemplate", compositionTemplate)
         const units: Array<{
             unitTemplateCode: string;
             unitLevel: number;
@@ -982,13 +977,13 @@ export class ExercisePVPService {
 
             if (boardSlots.length === 0 || (lastRefresh && lastRefresh.getTime() < lastRefreshInstance.getTime())) {
             // Trigger full cycle generation which populates player_exercise_board
-            await this.generateCycleAssignments(userId, player.level);
+                await this.generateCycleAssignments(userId, player.level);
 
-            // Re-fetch the newly generated board slots
-            boardSlots = await tx.query.playerExerciseBoard.findMany({
-                where: eq(playerExerciseBoard.userId, userId),
-                orderBy: [asc(playerExerciseBoard.slotIndex)],
-            });
+                // Re-fetch the newly generated board slots
+                boardSlots = await tx.query.playerExerciseBoard.findMany({
+                    where: eq(playerExerciseBoard.userId, userId),
+                    orderBy: [asc(playerExerciseBoard.slotIndex)],
+                });
             }
 
             // 4. Transform each slot into the display structure

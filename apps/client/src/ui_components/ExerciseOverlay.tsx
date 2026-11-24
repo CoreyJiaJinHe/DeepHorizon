@@ -1,8 +1,101 @@
-import { type ExerciseSettingTypes, type ExerciseBoardDisplaySlot, type ExerciseBoardResponse,  EXERCISE_SETTING_KEYS, EXERCISE_SETTING_LABELS } from "@deephorizon/shared";
+import { type ExerciseSettingTypes, type ExerciseBoardDisplaySlot, type ExerciseBoardResponse, EXERCISE_SETTING_KEYS, EXERCISE_SETTING_LABELS } from "@deephorizon/shared";
 import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { ShipImageContainer } from "./shared_components/ShipImageContainer";
 import { FleetSelectorOverlay } from "./FleetSelectorOverlay";
+import { StarRating } from "./shared_components/StarRatingComponent";
+const RANK_THEME_STYLES = `
+  :root,
+  [data-theme="dark"] {
+    --rank-ss-color: #fef08a;
+    --rank-ss-bg: rgba(245, 158, 11, 0.24);
+    --rank-ss-border: rgba(253, 224, 71, 0.75);
+
+    --rank-s-color: #fde047;
+    --rank-s-bg: rgba(234, 179, 8, 0.18);
+    --rank-s-border: rgba(250, 204, 21, 0.55);
+
+    --rank-a-color: #86efac;
+    --rank-a-bg: rgba(34, 197, 94, 0.16);
+    --rank-a-border: rgba(74, 222, 128, 0.45);
+
+    --rank-b-color: #7dd3fc;
+    --rank-b-bg: rgba(14, 165, 233, 0.16);
+    --rank-b-border: rgba(56, 189, 248, 0.45);
+
+    --rank-c-color: #fdba74;
+    --rank-c-bg: rgba(249, 115, 22, 0.16);
+    --rank-c-border: rgba(251, 146, 60, 0.45);
+
+    --rank-f-color: #fca5a5;
+    --rank-f-bg: rgba(239, 68, 68, 0.18);
+    --rank-f-border: rgba(248, 113, 113, 0.5);
+
+    --rank-default-color: #cbd5e1;
+    --rank-default-bg: rgba(148, 163, 184, 0.16);
+    --rank-default-border: rgba(148, 163, 184, 0.4);
+  }
+
+  [data-theme="light"] {
+    --rank-ss-color: #92400e;
+    --rank-ss-bg: rgba(245, 158, 11, 0.2);
+    --rank-ss-border: rgba(217, 119, 6, 0.65);
+
+    --rank-s-color: #854d0e;
+    --rank-s-bg: rgba(234, 179, 8, 0.18);
+    --rank-s-border: rgba(202, 138, 4, 0.55);
+
+    --rank-a-color: #166534;
+    --rank-a-bg: rgba(34, 197, 94, 0.16);
+    --rank-a-border: rgba(22, 163, 74, 0.5);
+
+    --rank-b-color: #075985;
+    --rank-b-bg: rgba(14, 165, 233, 0.16);
+    --rank-b-border: rgba(2, 132, 199, 0.5);
+
+    --rank-c-color: #9a3412;
+    --rank-c-bg: rgba(249, 115, 22, 0.16);
+    --rank-c-border: rgba(234, 88, 12, 0.5);
+
+    --rank-f-color: #991b1b;
+    --rank-f-bg: rgba(239, 68, 68, 0.16);
+    --rank-f-border: rgba(220, 38, 38, 0.55);
+
+    --rank-default-color: #334155;
+    --rank-default-bg: rgba(100, 116, 139, 0.14);
+    --rank-default-border: rgba(100, 116, 139, 0.4);
+  }
+
+  [data-theme="beige"] {
+    --rank-ss-color: #7c2d12;
+    --rank-ss-bg: rgba(217, 119, 6, 0.22);
+    --rank-ss-border: rgba(180, 83, 9, 0.65);
+
+    --rank-s-color: #713f12;
+    --rank-s-bg: rgba(202, 138, 4, 0.18);
+    --rank-s-border: rgba(161, 98, 7, 0.55);
+
+    --rank-a-color: #14532d;
+    --rank-a-bg: rgba(21, 128, 61, 0.16);
+    --rank-a-border: rgba(21, 128, 61, 0.5);
+
+    --rank-b-color: #1e3a8a;
+    --rank-b-bg: rgba(37, 99, 235, 0.15);
+    --rank-b-border: rgba(37, 99, 235, 0.48);
+
+    --rank-c-color: #7c2d12;
+    --rank-c-bg: rgba(194, 65, 12, 0.16);
+    --rank-c-border: rgba(194, 65, 12, 0.5);
+
+    --rank-f-color: #7f1d1d;
+    --rank-f-bg: rgba(185, 28, 28, 0.16);
+    --rank-f-border: rgba(185, 28, 28, 0.52);
+
+    --rank-default-color: #44403c;
+    --rank-default-bg: rgba(120, 113, 108, 0.16);
+    --rank-default-border: rgba(120, 113, 108, 0.42);
+  }
+`;
 
 interface ExerciseOverlayProps {
     apiUrl: string;
@@ -59,7 +152,7 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
         },
         enabled: Boolean(apiUrl),
     });
-    
+
     useEffect(() => {
         if (exerciseSettingData?.exerciseSetting) {
             setSelectedSetting(exerciseSettingData.exerciseSetting);
@@ -96,8 +189,8 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
     });
 
     const nextResetMs = exerciseSettingData?.nextResetAt
-    ? new Date(exerciseSettingData.nextResetAt).getTime()
-    : null;
+        ? new Date(exerciseSettingData.nextResetAt).getTime()
+        : null;
 
     useEffect(() => {
         if (nextResetMs === null || Number.isNaN(nextResetMs)) {
@@ -152,13 +245,28 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
     const handleExerciseClick = (e: React.MouseEvent<HTMLButtonElement>, slot: ExerciseBoardDisplaySlot) => {
         setIsFleetSelectorOverlayOpen(true)
     };
+    const getRankBadgeStyle = (rank: string): React.CSSProperties => {
+        const normalized = rank.trim().toLowerCase();
+        const token = ['ss', 's', 'a', 'b', 'c', 'f'].includes(normalized)
+            ? normalized
+            : 'default';
+
+        return {
+            color: `var(--rank-${token}-color)`,
+            backgroundColor: `var(--rank-${token}-bg)`,
+            border: `1px solid var(--rank-${token}-border)`,
+        };
+    };
+
     const renderExerciseCard = (slot: ExerciseBoardDisplaySlot) => {
         const leadUnit = slot.units?.[0];
+        const isLocked = Boolean(slot.resultRank);
 
         return (
             <div
                 key={slot.slotIndex}
-                onClick={() => setSelectedSlotIndex(slot.slotIndex)}
+                onClick={isLocked ? undefined : () => setSelectedSlotIndex(slot.slotIndex)}
+                aria-disabled={isLocked}
                 style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -168,11 +276,14 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                     borderRadius: '6px',
                     backgroundColor: 'var(--bg-main, #1e293b)',
                     border: '1px solid var(--border-color, #334155)',
-                    cursor: 'pointer',
+                    cursor: isLocked ? 'default' : 'pointer',
+                    opacity: isLocked ? 0.8 : 1,
                     width: '100%',
                     boxSizing: 'border-box',
                 }}
             >
+                <style>{RANK_THEME_STYLES}</style>
+
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
                     <div
                         style={{
@@ -203,8 +314,18 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                     </div>
                 </div>
 
-                {slot.isDefeated && slot.resultRank ? (
-                    <span style={{ fontWeight: 'bold', fontSize: '14px', flexShrink: 0 }}>
+                {slot.resultRank ? (
+                    <span
+                        style={{
+                            fontWeight: 'bold',
+                            fontSize: '36px',
+                            lineHeight: 1,
+                            padding: '6px 10px',
+                            borderRadius: '6px',
+                            flexShrink: 0,
+                            ...getRankBadgeStyle(slot.resultRank),
+                        }}
+                    >
                         {slot.resultRank}
                     </span>
                 ) : null}
@@ -237,8 +358,8 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                     marginBottom: '16px',
                 }}
             >
-                <h1 style={{ padding: '10px', margin: '0 0 6px 0', color: 'var(--color-text)'}}>Exercise Board</h1>
-                <h2 style={{ margin: 0, maxWidth: '60%', lineHeight: 1.4 , color: 'var(--color-text)'}}>
+                <h1 style={{ padding: '10px', margin: '0 0 6px 0', color: 'var(--color-text)' }}>Exercise Board</h1>
+                <h2 style={{ margin: 0, maxWidth: '60%', lineHeight: 1.4, color: 'var(--color-text)' }}>
                     Here is where you can fight against other commanders and their fleets in a safe environment.
                     Your fleets will not suffer any casualties or damages. The only cost is resources and morale.
                 </h2>
@@ -390,7 +511,7 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                             minWidth: '30%',
                             maxWidth: '60%',
                             width: '100%',
-                            minHeight:'70%',
+                            minHeight: '70%',
                             overflowY: 'auto',
                             display: 'flex',
                             flexDirection: 'column',
@@ -423,6 +544,28 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                                 gap: '8px',
                             }}
                         >
+                            {/* Column Header Row */}
+                            <div
+                                style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: '24px 30% minmax(110px, 1.4fr) 72px minmax(125px, auto) minmax(110px, auto)',
+                                    alignItems: 'center',
+                                    gap: '12px',
+                                    padding: '0 12px 4px',
+                                    boxSizing: 'border-box',
+                                    fontWeight: 'bold',
+                                    fontSize: '12px',
+                                    opacity: 0.75,
+                                }}
+                            >
+                                <span />
+                                <span />
+                                <span>Ship Name</span>
+                                <span>Level </span>
+                                <span style={{ whiteSpace: 'nowrap' }}>Limit Break Count</span>
+                                <span style={{ whiteSpace: 'nowrap' }}>Estimate of Stats</span>
+                            </div>
+
                             {Array.from({ length: 6 }, (_, idx) => {
                                 const unit = selectedSlot.units[idx];
 
@@ -430,9 +573,9 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                                     <div
                                         key={unit ? `${unit.unitTemplateCode}-${idx}` : `empty-slot-${idx}`}
                                         style={{
-                                            display: 'flex',
+                                            display: 'grid',
+                                            gridTemplateColumns: '24px 30% minmax(110px, 1.4fr) 72px minmax(125px, auto) minmax(110px, auto)',
                                             alignItems: 'center',
-                                            justifyContent: 'space-between',
                                             gap: '12px',
                                             padding: '6px 12px',
                                             minHeight: '76px',
@@ -442,13 +585,13 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                                         }}
                                     >
                                         {unit && (
-                                            <>  
-                                            <span>
-                                                {idx+1}
-                                            </span>
+                                            <>
+                                                <span style={{ fontWeight: 'bold', fontSize: '13px', textAlign: 'center' }}>
+                                                    {idx + 1}
+                                                </span>
                                                 <div
                                                     style={{
-                                                        width: '30%',
+                                                        width: '100%',
                                                         height: '64px',
                                                         flexShrink: 0,
                                                         overflow: 'hidden',
@@ -457,17 +600,26 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                                                 >
                                                     <ShipImageContainer alt={unit.unitName} />
                                                 </div>
-                                                <span style={{ fontWeight: 'bold', fontSize: '13px' }}>
+                                                <span
+                                                    style={{
+                                                        fontWeight: 'bold',
+                                                        fontSize: '13px',
+                                                        overflow: 'hidden',
+                                                        textOverflow: 'ellipsis',
+                                                        whiteSpace: 'nowrap',
+                                                    }}
+                                                >
                                                     {unit.unitName}
                                                 </span>
-                                                <span style={{ fontWeight: 'bold', fontSize: '13px' }}>
+                                                <span style={{ fontWeight: 'bold', fontSize: '13px', whiteSpace: 'nowrap' }}>
                                                     Lv. {unit.unitLevel}
                                                 </span>
-                                                <span style={{ fontWeight: 'bold', fontSize: '13px' }}>
-                                                    Limit Break Count:
+                                                <span style={{ fontWeight: 'bold', fontSize: '13px', whiteSpace: 'nowrap' }}>
+                                                    {/* Limit break value per unit */}
+                                                    <StarRating rating={unit.unitLimitBreakCount ?? 0} />
                                                 </span>
-                                                <span style={{ fontWeight: 'bold', fontSize: '13px' }}>
-                                                    Estimate of Stats
+                                                <span style={{ fontWeight: 'bold', fontSize: '13px', whiteSpace: 'nowrap' }}>
+                                                    {/* Stat estimate value per unit */}
                                                 </span>
                                             </>
                                         )}
@@ -500,9 +652,7 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
 
             {isFleetSelectorOverlayOpen && (
                 <FleetSelectorOverlay apiUrl={apiUrl} onClose={() => setIsFleetSelectorOverlayOpen(false)} />)
-            
             }
-
         </div>
     );
 };

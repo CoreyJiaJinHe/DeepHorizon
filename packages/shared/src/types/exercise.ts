@@ -25,6 +25,7 @@ export interface ExerciseUnit {
 
     unitStatLevel?: number; // out of 5. Displays should be in stars.
     unitLimitBreakCount?: number;
+    equipmentCodes?: string[];
 }
 
 export interface ExerciseBoardDisplaySlot {

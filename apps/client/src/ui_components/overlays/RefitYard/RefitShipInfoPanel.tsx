@@ -127,10 +127,10 @@ export const RefitShipInfoPanel: React.FC<RefitShipInfoPanelProps> = ({
                                 <div className={'RefitShipInfoPanelHealthBarLabel'} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
                                     <span>HP</span>
                                     <span>
-                                        {shipData.currentHp}/{shipData.maxHp}
+                                        {effectiveStats.effectiveCurrentHp}/{shipData.maxHp}
                                     </span>
                                 </div>
-                                <HealthBar currentHp={shipData.currentHp} maxHp={shipData.maxHp} height={15} showText={false} />
+                                <HealthBar currentHp={effectiveStats.effectiveCurrentHp} maxHp={shipData.maxHp} height={15} showText={false} />
                             </div>
                             <div className={'RefitShipInfoPanelLimitBreak'} style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                 <label style={{ fontSize: '0.85rem' }}>Limit Break:</label>
