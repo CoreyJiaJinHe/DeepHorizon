@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { ShipImageContainer } from "./shared_components/ShipImageContainer";
 import { FleetSelectorOverlay } from "./FleetSelectorOverlay";
 import { StarRating } from "./shared_components/StarRatingComponent";
+import { ModalBackdrop } from "./shared_components/ModalBackdrop";
+import { useSubOverlay } from "./SubOverlayProvider";
 const RANK_THEME_STYLES = `
   :root,
   [data-theme="dark"] {
@@ -99,8 +101,9 @@ const RANK_THEME_STYLES = `
 
 interface ExerciseOverlayProps {
     apiUrl: string;
+    onSubOverlayChange?: any;
 }
-export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
+export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl, onSubOverlayChange}) => {
     const queryClient = useQueryClient();
     const [selectedSlotIndex, setSelectedSlotIndex] = useState<number | null>(null);
     const [selectedSetting, setSelectedSetting] = useState<ExerciseSettingTypes>("balanced");
@@ -257,6 +260,17 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
             border: `1px solid var(--rank-${token}-border)`,
         };
     };
+    const { setActiveSubOverlay } = useSubOverlay();
+
+    useEffect(() => {
+        setActiveSubOverlay(isFleetSelectorOverlayOpen ? 'fleet-selector' : null);
+        return () => setActiveSubOverlay(null);
+    }, [isFleetSelectorOverlayOpen, setActiveSubOverlay]);
+
+    // useEffect(() => {
+    //     onSubOverlayChange?.(isFleetSelectorOverlayOpen);
+    //     return () => onSubOverlayChange?.(false);
+    // }, [isFleetSelectorOverlayOpen, onSubOverlayChange]);
 
     const renderExerciseCard = (slot: ExerciseBoardDisplaySlot) => {
         const leadUnit = slot.units?.[0];
@@ -358,7 +372,9 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                     marginBottom: '16px',
                 }}
             >
-                <h1 style={{ padding: '10px', margin: '0 0 6px 0', color: 'var(--color-text)' }}>Exercise Board</h1>
+                <h1 style={{ padding: '10px', margin: '0 0 6px 0', color: 'var(--color-text)' }}>
+                    Exercise Board
+                </h1>
                 <h2 style={{ margin: 0, maxWidth: '60%', lineHeight: 1.4, color: 'var(--color-text)' }}>
                     Here is where you can fight against other commanders and their fleets in a safe environment.
                     Your fleets will not suffer any casualties or damages. The only cost is resources and morale.
@@ -378,6 +394,7 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                         flex: 1,
                     }}
                 >
+                    {/* Left Column: Commander Fleet Selection Settings */}
                     <div
                         style={{
                             gridColumn: 1,
@@ -396,6 +413,7 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                         <h4 style={{ margin: '0 0 4px 0' }}>
                             Commander Fleet Selection Settings
                         </h4>
+
                         {EXERCISE_SETTING_KEYS.map((key) => {
                             const isSelected = selectedSetting === key;
                             const isSavingThisKey =
@@ -441,6 +459,7 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                                 </button>
                             );
                         })}
+
                         <div
                             style={{
                                 marginTop: '6px',
@@ -456,6 +475,7 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                         </div>
                     </div>
 
+                    {/* Center Column: Opponent Slots */}
                     <div
                         style={{
                             gridColumn: 2,
@@ -483,40 +503,36 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                             <span>Fleet/Admiral Information</span>
                             <span>Result</span>
                         </div>
+
                         {slots.map((slot) => renderExerciseCard(slot))}
                     </div>
                 </div>
             )}
 
+            {/* Opponent Fleet Detail Modal */}
             {selectedSlot && (
-                <div
-                    onClick={() => setSelectedSlotIndex(null)}
-                    style={{
-                        position: 'fixed',
-                        inset: 0,
-                        backgroundColor: 'rgba(0, 0, 0, 0.65)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 1000,
-                        padding: '16px',
-                    }}
+                <ModalBackdrop
+                    onClose={() => setSelectedSlotIndex(null)}
+                    style={{ zIndex: 1000 }}
                 >
                     <div
+                        onClick={(e) => e.stopPropagation()}
                         style={{
                             backgroundColor: 'var(--bg-main, #1e293b)',
                             border: '1px solid var(--border-color, #334155)',
                             borderRadius: '8px',
                             padding: '18px',
                             minWidth: '30%',
-                            maxWidth: '60%',
+                            maxWidth: '60vw',
                             width: '100%',
                             minHeight: '70%',
+                            maxHeight: '85vh',
                             overflowY: 'auto',
                             display: 'flex',
                             flexDirection: 'column',
                             gap: '14px',
                             boxSizing: 'border-box',
+                            cursor: 'default',
                         }}
                     >
                         <div
@@ -561,7 +577,7 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                                 <span />
                                 <span />
                                 <span>Ship Name</span>
-                                <span>Level </span>
+                                <span>Level</span>
                                 <span style={{ whiteSpace: 'nowrap' }}>Limit Break Count</span>
                                 <span style={{ whiteSpace: 'nowrap' }}>Estimate of Stats</span>
                             </div>
@@ -615,7 +631,6 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                                                     Lv. {unit.unitLevel}
                                                 </span>
                                                 <span style={{ fontWeight: 'bold', fontSize: '13px', whiteSpace: 'nowrap' }}>
-                                                    {/* Limit break value per unit */}
                                                     <StarRating rating={unit.unitLimitBreakCount ?? 0} />
                                                 </span>
                                                 <span style={{ fontWeight: 'bold', fontSize: '13px', whiteSpace: 'nowrap' }}>
@@ -646,13 +661,24 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl }) => {
                             Exercise
                         </button>
                     </div>
-                </div>
+                </ModalBackdrop>
             )}
 
-
             {isFleetSelectorOverlayOpen && (
-                <FleetSelectorOverlay apiUrl={apiUrl} onClose={() => setIsFleetSelectorOverlayOpen(false)} />)
-            }
+                <ModalBackdrop onClose={() => setIsFleetSelectorOverlayOpen(false)}>
+                    <div
+                        style={{
+                            width: 'min(1100px, 92vw)',
+                            height: 'min(860px, 90vh)',
+                            maxHeight: '100%',
+                        }}
+                    >
+                        <FleetSelectorOverlay
+                            apiUrl={apiUrl}
+                        />
+                    </div>
+                </ModalBackdrop>
+            )}
         </div>
     );
 };

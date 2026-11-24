@@ -97,9 +97,7 @@ export const ModalBackdrop: React.FC<ModalBackdropProps> = ({
                 Using stopPropagation is safe here because this div is purely for content 
                 isolation within the backdrop container. */}
             {/* <div onClick={(e) => e.stopPropagation()} style={{ cursor: 'default' }}> */}
-            <div>
                 {children}
-            </div>
         </div>
     );
 };

@@ -24,6 +24,7 @@ import { useUser } from './context/UserContext';
 import './App.css'
 import { InventoryDataProvider } from './context/InventoryDataContext';
 import React from 'react';
+import { SubOverlayProvider } from './ui_components/SubOverlayProvider';
 
 // Define the API base URL
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
@@ -286,12 +287,14 @@ function App() {
           }}>
             <QueryClientProvider client={queryClient}>
               <InventoryDataProvider apiUrl={API_URL}>
+                <SubOverlayProvider>
                 <DeepHorizonFrame
                   initialPlayerData={playerData}
                   apiUrl={API_URL}
                   userName={userName}
                   onClose={() => setIsPlaying(false)}
                   onLogout={handleLogout} />
+                  </SubOverlayProvider>
               </InventoryDataProvider>
             </QueryClientProvider>
           </div>

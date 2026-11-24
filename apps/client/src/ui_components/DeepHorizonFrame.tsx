@@ -1,4 +1,4 @@
-import React, { useReducer, useRef, useEffect, useState } from 'react';
+import React, { useReducer, useRef, useEffect, useState, useMemo } from 'react';
 // Import the CSS module
 import styles from './DeepHorizonFrame.module.css';
 import { useClickOutside } from '../hooks/useClickOutside'
@@ -21,13 +21,35 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PadlockIcon } from './shared_components/stat_icons/PadlockIcon';
 import { StageHealthBar } from './shared_components/StageHealthBar';
 import { ExerciseOverlay } from './ExerciseOverlay';
+import { FleetSelectorOverlay } from './FleetSelectorOverlay';
+import { ModalBackdrop } from './shared_components/ModalBackdrop';
+import { useSubOverlay } from './SubOverlayProvider';
 
 
 
 // ============================================================================
 // REDUCER & STATE DEFINITIONS
 // ============================================================================
-type ViewType = 'home' | 'base' | 'fleet' | 'resupply' | 'refit' | 'repair' | 'build' | 'improve' | 'item' | 'sortie' | 'exercise';
+// ============================================================================
+// REDUCER & STATE DEFINITIONS
+// ============================================================================
+type ViewType =
+    | 'home'
+    | 'base'
+    | 'fleet'
+    | 'resupply'
+    | 'refit'
+    | 'repair'
+    | 'build'
+    | 'improve'
+    | 'glossary'
+    | 'info'
+    | 'quest'
+    | 'item'
+    | 'shop'
+    | 'sortie'
+    | 'exercise'
+    | 'expeditions';
 
 interface OverlayConfig {
     header: string;
@@ -53,7 +75,7 @@ const OVERLAY_MODULES: Record<string, OverlayConfig> = {
         header: 'REFIT',
         showBackButton: false,
         highPriority: true,
-        render: (apiUrl, handleNav) => <RefitYard apiUrl={apiUrl} />,
+        render: (apiUrl) => <RefitYard apiUrl={apiUrl} />,
     },
     item: {
         header: 'QUARTERMASTER STORAGE & INVENTORY PROFILE',
@@ -66,7 +88,7 @@ const OVERLAY_MODULES: Record<string, OverlayConfig> = {
         header: 'RESUPPLY COMMAND MODULE',
         highPriority: true,
         showBackButton: false,
-        render: (apiUrl, handleNav) => <ResupplyDock apiUrl={apiUrl} />,
+        render: (apiUrl) => <ResupplyDock apiUrl={apiUrl} />,
     },
     repair: {
         header: 'REPAIR COMMAND MODULE',
@@ -85,15 +107,15 @@ const OVERLAY_MODULES: Record<string, OverlayConfig> = {
         render: () => <p>Custom content for Improve module.</p>,
     },
     sortie: {
-        header: "Sortie",
+        header: 'Sortie',
         showBackButton: false,
-        render: (apiUrl) => <SortieOverlay apiUrl={apiUrl} />
+        render: (apiUrl) => <SortieOverlay apiUrl={apiUrl} />,
     },
     exercise: {
-        header: "Exercise",
+        header: 'Exercise',
         showBackButton: false,
-        render: (apiUrl) => <ExerciseOverlay apiUrl={apiUrl} />
-    }
+        render: (apiUrl) => <ExerciseOverlay apiUrl={apiUrl} />,
+    },
 };
 
 // Moved out of render body to prevent array allocations on window resize/state updates
@@ -106,7 +128,6 @@ const SIDEBAR_BUTTONS: { id: ViewType; label: string }[] = [
     { id: 'base', label: 'Base' },
     { id: 'improve', label: 'Improve' },
 ];
-
 
 interface UIState {
     currentView: ViewType;
@@ -146,12 +167,39 @@ function uiReducer(state: UIState, action: UIAction): UIState {
     }
 }
 
+const isSortieModeView = (view: ViewType): boolean => {
+    const viewName: string = view;
+    return viewName === 'sortie' || viewName === 'exercise' || viewName === 'expeditions';
+};
+
+const getHubButtonLabel = (currentView: ViewType, isFanOpen: boolean): string => {
+    if (isFanOpen) {
+        return 'Home';
+    }
+    if (currentView === 'home') {
+        return 'Sortie';
+    }
+
+    const viewName: string = currentView;
+    switch (viewName) {
+        case 'sortie':
+            return 'Sortie';
+        case 'exercise':
+            return 'Exercise';
+        case 'expeditions':
+            return 'Expedition';
+        default:
+            return 'Home';
+    }
+};
+
 interface PlayerData {
     level: number;
     fleetSize?: number;
     rosterSize?: number;
     // Expand this interface as your backend structure grows
 }
+
 interface DeepHorizonFrameProps {
     initialPlayerData: PlayerData | null;
     apiUrl: string;
@@ -161,8 +209,8 @@ interface DeepHorizonFrameProps {
 }
 
 // Internal Theme Type Definition
-const STAGE_THEMES = ['dark', 'light', 'beige'] as const
-type StageTheme = typeof STAGE_THEMES[number];
+const STAGE_THEMES = ['dark', 'light', 'beige'] as const;
+type StageTheme = (typeof STAGE_THEMES)[number];
 
 export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     initialPlayerData,
@@ -172,6 +220,8 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     onLogout,
 }) => {
     const queryClient = useQueryClient();
+    const { isSubOverlayOpen, setActiveSubOverlay } = useSubOverlay();
+
     // Seed the query cache immediately with initial player data to prevent prop-drilling down to child modules
     useEffect(() => {
         if (initialPlayerData?.fleetSize) {
@@ -179,12 +229,13 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
         }
     }, [initialPlayerData, apiUrl, queryClient]);
 
-    console.log("initialPlayerData", initialPlayerData)
+    console.log('initialPlayerData', initialPlayerData);
+
     const {
         resources,
         fetchResources,
         syncResources,
-        fetchInventory
+        fetchInventory,
     } = useGameInventoryData();
 
     // Theme state configuration (Defaults to dark, unexposed to UI for now)
@@ -195,10 +246,9 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
         setCurrentTheme(STAGE_THEMES[nextIndex]);
     };
 
-
     // Sortie Menu Expansion State
     // FIXED: Click-outside hook now accurately dispatches to the central UI state tracking matrix
-    const sortieRef = useRef<HTMLDivElement>(null)
+    const sortieRef = useRef<HTMLDivElement>(null);
     useClickOutside(sortieRef, () => {
         if (state.isSortieFanOpen) {
             dispatch({ type: 'CLOSE_SORTIE_FAN' });
@@ -207,6 +257,12 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
 
     const lastCheckTimeRef = useRef<number>(Date.now());
     const [state, dispatch] = useReducer(uiReducer, initialUIState);
+
+    // Clear any active sub-overlay when changing top-level views
+    useEffect(() => {
+        setActiveSubOverlay(null);
+    }, [state.currentView, setActiveSubOverlay]);
+
     // --- Core Action Coordinator ---
     const handleNavigation = async (targetView: ViewType) => {
         dispatch({ type: 'SET_VIEW', payload: targetView });
@@ -216,12 +272,13 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
             const sixtySeconds = 60 * 1000;
 
             if (now - lastCheckTimeRef.current >= sixtySeconds) {
-                console.log("[Resource Sync] 1 minute elapsed. Triggering catch-up passive generation...");
+                console.log('[Resource Sync] 1 minute elapsed. Triggering catch-up passive generation...');
                 await syncResources();
                 lastCheckTimeRef.current = Date.now();
             }
         }
     };
+
     // Initial load on mount
     useEffect(() => {
         fetchResources();
@@ -234,9 +291,15 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
         }
     }, [state.currentView, apiUrl, fetchInventory]);
 
+    const sortieModeActive = isSortieModeView(state.currentView);
 
     // --- Dynamic Control Hub Action ---
     const handleMainHubClick = (e: React.MouseEvent) => {
+        if (state.isSortieFanOpen) {
+            handleNavigation('home');
+            return;
+        }
+
         if (state.currentView !== 'home') {
             // If an overlay is open, this button morphs into 'Home' and resets the view
             handleNavigation('home');
@@ -245,6 +308,96 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
             dispatch({ type: 'TOGGLE_SORTIE_FAN' });
         }
     };
+
+    const handleHubMouseEnter = () => {
+        if (!sortieModeActive) return;
+        if (!state.isSortieFanOpen) {
+            dispatch({ type: 'TOGGLE_SORTIE_FAN' });
+        }
+    };
+
+    const handleHubMouseLeave = () => {
+        if (!sortieModeActive) return;
+        if (state.isSortieFanOpen) {
+            dispatch({ type: 'CLOSE_SORTIE_FAN' });
+        }
+    };
+
+    // const [isSubOverlayOpen, setIsSubOverlayOpen] = useState(false);
+
+    // // Reset sub-overlay flag whenever view changes
+    // useEffect(() => {
+    //     setIsSubOverlayOpen(false);
+    // }, [state.currentView]);
+
+    // const overlayModules = useMemo<Record<string, OverlayConfig>>(() => ({
+    //     fleet: {
+    //         header: 'FLEET ORGANIZER',
+    //         showBackButton: false,
+    //         highPriority: true,
+    //         render: (apiUrl, handleNav) => <FleetOrganizer apiUrl={apiUrl} onBack={() => handleNav('home')} />,
+    //     },
+    //     build: {
+    //         header: 'ARSENAL',
+    //         showBackButton: true,
+    //         highPriority: true,
+    //         render: (apiUrl, handleNav) => <AssemblyGantry apiUrl={apiUrl} onBack={() => handleNav('home')} />,
+    //     },
+    //     refit: {
+    //         header: 'REFIT',
+    //         showBackButton: false,
+    //         highPriority: true,
+    //         render: (apiUrl) => <RefitYard apiUrl={apiUrl} />,
+    //     },
+    //     item: {
+    //         header: 'QUARTERMASTER STORAGE & INVENTORY PROFILE',
+    //         showBackButton: true,
+    //         highPriority: true,
+    //         render: (_, handleNav) => <InventoryShelf onBack={() => handleNav('home')} />,
+    //     },
+    //     resupply: {
+    //         header: 'RESUPPLY COMMAND MODULE',
+    //         highPriority: true,
+    //         showBackButton: false,
+    //         render: (apiUrl) => <ResupplyDock apiUrl={apiUrl} />,
+    //     },
+    //     repair: {
+    //         header: 'REPAIR COMMAND MODULE',
+    //         showBackButton: false,
+    //         highPriority: true,
+    //         render: (apiUrl, handleNav) => <RepairBay apiUrl={apiUrl} onBack={() => handleNav('home')} />,
+    //     },
+    //     base: {
+    //         header: 'BASE COMMAND MODULE',
+    //         showBackButton: false,
+    //         render: () => <p>Custom content for Base module.</p>,
+    //     },
+    //     improve: {
+    //         header: 'IMPROVE COMMAND MODULE',
+    //         showBackButton: false,
+    //         render: () => <p>Custom content for Improve module.</p>,
+    //     },
+    //     sortie: {
+    //         header: 'Sortie',
+    //         showBackButton: false,
+    //         render: (apiUrl) => (
+    //             <SortieOverlay
+    //                 apiUrl={apiUrl}
+    //                 onSubOverlayChange={setIsSubOverlayOpen}
+    //             />
+    //         ),
+    //     },
+    //     exercise: {
+    //         header: 'Exercise',
+    //         showBackButton: false,
+    //         render: (apiUrl) => (
+    //             <ExerciseOverlay
+    //                 apiUrl={apiUrl}
+    //                 onSubOverlayChange={setIsSubOverlayOpen}
+    //             />
+    //         ),
+    //     },
+    // }), [setIsSubOverlayOpen]);
 
     const [profile, setProfile] = useState({
         level: initialPlayerData?.level ?? 1,
@@ -263,24 +416,6 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
         }
     }, [initialPlayerData]);
 
-
-    // --- STUBS: Navigation Handlers ---
-    const handleNavClick = (view: string) => {
-        console.log(`Navigating to view: ${view} via ${apiUrl}`);
-        // Future state mapping for sub-overlays goes here
-    };
-
-    // --- STUBS: Left Sidebar Command Handlers ---
-    const handleCommandClick = (command: string) => {
-        console.log(`Executing command module: ${command}`);
-    };
-
-    // --- STUBS: Sortie Action Handlers ---
-    const handleSortieAction = (mode: string) => {
-        console.log(`Launching operational mode: ${mode}`);
-
-    };
-
     const frameRef = useRef<HTMLDivElement>(null);
 
     // Track viewport scale to dynamically calculate button dimensions
@@ -297,7 +432,6 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
     const hubRadius = hubSize / 2;
 
     const isTopOverlayOpen = state.currentView === 'item';
-
 
     // Map theme values to data attributes for CSS targeting
     return (
@@ -330,18 +464,17 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                 <div className={styles.gameNavBar}>
                     <div className={styles.navButtonsGroup}>
                         <button onClick={() => handleNavigation('home')} className={styles.navBtn}>Home</button>
-                        <button onClick={() => handleNavClick('glossary')} className={styles.navBtn}>Glossary</button>
-                        <button onClick={() => handleNavClick('info')} className={styles.navBtn}>Player Info</button>
-                        <button onClick={() => handleNavClick('quest')} className={styles.navBtn}>Missions</button>
-                        <button onClick={() => handleNavigation('item')}
-                            className={`${styles.navBtn} ${state.currentView === 'item' ? styles.activeNavBtn : ''}`}>
+                        <button onClick={() => handleNavigation('glossary')} className={styles.navBtn}>Glossary</button>
+                        <button onClick={() => handleNavigation('info')} className={styles.navBtn}>Player Info</button>
+                        <button onClick={() => handleNavigation('quest')} className={styles.navBtn}>Missions</button>
+                        <button
+                            onClick={() => handleNavigation('item')}
+                            className={`${styles.navBtn} ${state.currentView === 'item' ? styles.activeNavBtn : ''}`}
+                        >
                             Items
                         </button>
-                        <button onClick={() => handleNavClick('shop')} className={styles.navBtn}>Item Shop</button>
-                        <button
-                            onClick={handleCycleTheme}
-                            className={styles.themeToggleBtn}
-                        >
+                        <button onClick={() => handleNavigation('shop')} className={styles.navBtn}>Item Shop</button>
+                        <button onClick={handleCycleTheme} className={styles.themeToggleBtn}>
                             Theme: {currentTheme.toUpperCase()}
                         </button>
                     </div>
@@ -365,8 +498,8 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
             </header>
 
             {/* =========================================================
-          2. CORE LAYOUT: SIDEBAR & CENTRAL CANVAS
-          ========================================================= */}
+            2. CORE LAYOUT: SIDEBAR & CENTRAL CANVAS
+            ========================================================= */}
             <div className={styles.mainLayoutContent}>
                 {/* Left Side Menu - Dynamically scaleable and dynamic visibility toggled*/}
                 <aside className={`${styles.leftSidebar} ${isTopOverlayOpen ? styles.sidebarHidden : ''}`}>
@@ -415,14 +548,14 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                 </main>
             </div>
 
-
-
             {/* =========================================================
-              3. LOWER RIGHT HUB: RADIAL SORTIE SLIDEOUT (Dynamic Engine)
-              ========================================================= */}
+            3. LOWER RIGHT HUB: RADIAL SORTIE SLIDEOUT (Dynamic Engine)
+            ========================================================= */}
             <div
                 className={styles.sortieControlHub}
                 ref={sortieRef}
+                onMouseEnter={sortieModeActive ? handleHubMouseEnter : undefined}
+                onMouseLeave={sortieModeActive ? handleHubMouseLeave : undefined}
                 style={{
                     position: 'fixed',
                     bottom: '12px',
@@ -430,27 +563,29 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
                     width: `${hubSize}px`,
                     height: `${hubSize}px`,
                     overflow: 'visible',
-                    '--hub-offset': `${hubRadius}px`
+                    '--hub-offset': `${hubRadius}px`,
                 } as React.CSSProperties}
             >
                 {/* Core Circular Trigger Toggle - Safely hidden during active overlay checks */}
-                <button
-                    onClick={handleMainHubClick}
-                    disabled={state.currentView === 'item'} /* Instantly disables clicks/hovers when overlay opens */
-                    className={`${styles.circleSortieBtn} ${state.currentView !== 'home' ? styles.circleHomeMode : ''
-                        } ${state.isSortieFanOpen ? styles.btnActive : ''}`}
-                >
-                    {state.currentView === 'home' ? 'Sortie' : 'Home'}
-                </button>
+                {!isSubOverlayOpen && (
+                    <>
+                        <button
+                            onClick={handleMainHubClick}
+                            className={`${styles.circleSortieBtn} ${state.currentView !== 'home' && !sortieModeActive ? styles.circleHomeMode : ''
+                                } ${state.isSortieFanOpen ? styles.btnActive : ''}`}
+                        >
+                            {getHubButtonLabel(state.currentView, state.isSortieFanOpen)}
+                        </button>
 
-                {/* Fan-out menu nodes */}
-                <div className={`${styles.sortieFanMenu} ${state.isSortieFanOpen ? styles.fanActive : ''}`}>
-                    <button onClick={() => handleNavigation('sortie')} className={`${styles.fanNode} ${styles.nodeSortie}`}>Sortie</button>
-                    <button onClick={() => handleNavigation('exercise')} className={`${styles.fanNode} ${styles.nodeExercise}`}>Exercise</button>
-                    <button onClick={() => handleNavClick('expeditions')} className={`${styles.fanNode} ${styles.nodeExpeditions}`}>Expeditions</button>
-                </div>
+                        {/* Fan-out menu nodes */}
+                        <div className={`${styles.sortieFanMenu} ${state.isSortieFanOpen ? styles.fanActive : ''}`}>
+                            <button onClick={() => handleNavigation('sortie')} className={`${styles.fanNode} ${styles.nodeSortie}`}>Sortie</button>
+                            <button onClick={() => handleNavigation('exercise')} className={`${styles.fanNode} ${styles.nodeExercise}`}>Exercise</button>
+                            <button onClick={() => handleNavigation('expeditions')} className={`${styles.fanNode} ${styles.nodeExpeditions}`}>Expeditions</button>
+                        </div>
+                    </>
+                )}
             </div>
-
 
             {/* --- FUTURE OVERLAY LAYER TARGET --- */}
             {/* Overlays like <InventoryModal /> will be conditionally mounted here 
@@ -490,6 +625,7 @@ export interface World {
 interface SortieOverlayProps {
     apiUrl: string;
     onSelectStage?: (worldTemplateId: number, stageId: number) => void;
+    // onSubOverlayChange?: any;
 }
 
 export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectStage }) => {
@@ -499,11 +635,14 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
     const {
         data: worlds = [],
         isLoading: isWorldSortieLoading,
-        refetch: fetchWorld
+        refetch: fetchWorld,
     } = useQuery<World[]>({
         queryKey: ['world', apiUrl],
         queryFn: async () => {
-            const response = await fetch(`${apiUrl}/api/world/get-worlds-and-stages`, { method: 'GET', credentials: 'include' });
+            const response = await fetch(`${apiUrl}/api/world/get-worlds-and-stages`, {
+                method: 'GET',
+                credentials: 'include',
+            });
             const data = await response.json();
             if (data.success && Array.isArray(data.data)) {
                 return data.data;
@@ -516,14 +655,39 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
     const [extraOperationView, setExtraOperationView] = useState<boolean>(false);
     const [currentWorldIndex, setCurrentWorldIndex] = useState<number>(0);
     const [currentStageIndex, setCurrentStageIndex] = useState<number | null>(null);
+    const [selectedStage, setSelectedStage] = useState<{
+        worldId: number;
+        stageId: number;
+    } | null>(null);
+
     const isLoading = isWorldSortieLoading;
 
     const currentWorld = worlds[currentWorldIndex] || {
         id: currentWorldIndex + 1,
         name: `World ${currentWorldIndex + 1}`,
         description: null,
-        stages: []
+        stages: [],
     };
+
+    const handleStageCardClick = (worldId: number, stageId: number) => {
+        setSelectedStage({ worldId, stageId });
+        onSelectStage?.(worldId, stageId);
+    };
+
+    const handleClosePreview = () => {
+        setSelectedStage(null);
+    };
+    const { setActiveSubOverlay } = useSubOverlay();
+
+    useEffect(() => {
+        setActiveSubOverlay(selectedStage ? 'stage-preview' : null);
+        return () => setActiveSubOverlay(null);
+    }, [selectedStage, setActiveSubOverlay]);
+
+    // useEffect(() => {
+    //     onSubOverlayChange?.(Boolean(selectedStage));
+    //     return () => onSubOverlayChange?.(false);
+    // }, [selectedStage, onSubOverlayChange]);
 
     // Helper to render an individual stage card based on state
     const renderStageCard = (targetStageId: number) => {
@@ -532,7 +696,21 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
         // 1. Unimplemented (Stage data doesn't exist in fetched world yet)
         if (!stage) {
             return (
-                <div key={targetStageId} style={{ border: '1px dashed #666', padding: '16px', textAlign: 'center', opacity: 0.5, position: 'relative', minHeight: '120px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+                <div
+                    key={targetStageId}
+                    style={{
+                        border: '1px dashed #666',
+                        padding: '16px',
+                        textAlign: 'center',
+                        opacity: 0.5,
+                        position: 'relative',
+                        minHeight: '120px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                    }}
+                >
                     <div style={{ fontSize: '14px', fontStyle: 'italic' }}>Coming Soon</div>
                 </div>
             );
@@ -543,7 +721,22 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
         // 2. Locked and Implemented (Stage exists but no progress record)
         if (!isUnlocked) {
             return (
-                <div key={targetStageId} style={{ border: '1px solid #444', padding: '16px', textAlign: 'center', backgroundColor: 'var(--bg-main)', position: 'relative', minHeight: '120px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', cursor: 'not-allowed' }}>
+                <div
+                    key={targetStageId}
+                    style={{
+                        border: '1px solid #444',
+                        padding: '16px',
+                        textAlign: 'center',
+                        backgroundColor: 'var(--bg-main)',
+                        position: 'relative',
+                        minHeight: '120px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        cursor: 'not-allowed',
+                    }}
+                >
                     <div style={{ fontSize: '20px', marginBottom: '8px' }}><PadlockIcon /></div>
                     <div style={{ fontWeight: 'bold', letterSpacing: '2px' }}>???</div>
                 </div>
@@ -554,12 +747,12 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
         return (
             <div
                 key={targetStageId}
-                onClick={() => onSelectStage?.(currentWorld.id, stage.id)}
+                onClick={() => handleStageCardClick(currentWorld.id, stage.id)}
                 style={{
                     border: '2px solid #4a90e2',
                     padding: '16px',
                     textAlign: 'left',
-                    backgroundColor: '#var(--bg-main)',
+                    backgroundColor: 'var(--bg-main)',
                     position: 'relative',
                     minHeight: '120px',
                     display: 'flex',
@@ -567,7 +760,7 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
                     justifyContent: 'flex-end',
                     alignItems: 'flex-start',
                     cursor: 'pointer',
-                    transition: 'transform 0.1s ease'
+                    transition: 'transform 0.1s ease',
                 }}
             >
                 {/* Top Left: Stage Identifier / Stub */}
@@ -576,7 +769,7 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
                 </div>
 
                 {/* Top Right: Health Bar Indicator */}
-                <div style={{ position: 'absolute', top: '8px', right: '8px', fontSize: '12px', width: '30%', }}>
+                <div style={{ position: 'absolute', top: '8px', right: '8px', fontSize: '12px', width: '30%' }}>
                     {!stage.hasBossHealthBar && (
                         <StageHealthBar
                             clearsRequired={5}
@@ -592,42 +785,76 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
             </div>
         );
     };
-    console.log(worlds)
 
     return (
-        <div style={{ padding: '20px', color: 'var(--color-text)', backgroundColor: 'var(--bg-main)', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <div
+            style={{
+                position: 'relative',
+                padding: '20px',
+                color: 'var(--color-text)',
+                backgroundColor: 'var(--bg-main)',
+                fontFamily: 'sans-serif',
+                display: 'flex',
+                flexDirection: 'column',
+                height: '100%',
+                overflow: 'hidden',
+            }}
+        >
             {isLoading ? (
                 <div style={{ textAlign: 'center', padding: '40px' }}>Loading Sortie Data...</div>
             ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-                    <div className={'styles.SortieOverlayHeaderRow'} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+                    <div
+                        className={'styles.SortieOverlayHeaderRow'}
+                        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}
+                    >
                         <h2 style={{ color: 'var(--color-text)' }}>{currentWorld.name}: Active Operations</h2>
                         <div>
                             <button
                                 onClick={() => setExtraOperationView(false)}
-                                style={{ marginRight: '10px', padding: '6px 12px', background: !extraOperationView ? '#4a90e2' : '#333', color: '#fff', border: 'none', cursor: 'pointer' }}
+                                style={{
+                                    marginRight: '10px',
+                                    padding: '6px 12px',
+                                    background: !extraOperationView ? '#4a90e2' : '#333',
+                                    color: '#fff',
+                                    border: 'none',
+                                    cursor: 'pointer',
+                                }}
                             >
                                 Normal Operations
                             </button>
                             <button
                                 onClick={() => setExtraOperationView(true)}
-                                style={{ padding: '6px 12px', background: extraOperationView ? '#e24a4a' : '#333', color: '#fff', border: 'none', cursor: 'pointer' }}
+                                style={{
+                                    padding: '6px 12px',
+                                    background: extraOperationView ? '#e24a4a' : '#333',
+                                    color: '#fff',
+                                    border: 'none',
+                                    cursor: 'pointer',
+                                }}
                             >
                                 Extra Operations
                             </button>
                         </div>
                     </div>
 
-                    <div className={'styles.SortieOverlayMainContent'} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, marginBottom: '20px' }}>
+                    <div
+                        className={'styles.SortieOverlayMainContent'}
+                        style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, marginBottom: '20px' }}
+                    >
                         {!extraOperationView ? (
                             // Normal Stages: 2x2 Grid (Stages 1 to 4)
-                            <div className={'styles.SortieOverlayMainGrid'} style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(2, 1fr)',
-                                gridTemplateRows: 'repeat(2, 1fr)',
-                                gap: '16px',
-                                flex: 1, minHeight: 0
-                            }}>
+                            <div
+                                className={'styles.SortieOverlayMainGrid'}
+                                style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(2, 1fr)',
+                                    gridTemplateRows: 'repeat(2, 1fr)',
+                                    gap: '16px',
+                                    flex: 1,
+                                    minHeight: 0,
+                                }}
+                            >
                                 {[1, 2, 3, 4].map((stageId) => renderStageCard(stageId))}
                             </div>
                         ) : (
@@ -646,7 +873,17 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
                     </div>
 
                     {/* World Selection Row (Supports 8 buttons as requested) */}
-                    <div className={'styles.SortieOverlayWorldButtonRow'} style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '8px', marginBottom: '20px', marginTop: 'auto' }}>
+                    <div
+                        className={'styles.SortieOverlayWorldButtonRow'}
+                        style={{
+                            display: 'flex',
+                            gap: '8px',
+                            overflowX: 'auto',
+                            paddingBottom: '8px',
+                            marginBottom: '20px',
+                            marginTop: 'auto',
+                        }}
+                    >
                         {Array.from({ length: 8 }, (_, index) => {
                             const worldNum = index + 1;
                             const isSelected = currentWorldIndex === index;
@@ -664,7 +901,7 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
                                         border: '1px solid #444',
                                         cursor: 'pointer',
                                         fontWeight: isSelected ? 'bold' : 'normal',
-                                        borderRadius: '4px'
+                                        borderRadius: '4px',
                                     }}
                                 >
                                     Zone {worldNum}
@@ -674,20 +911,86 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
                     </div>
                 </div>
             )}
+
+            {/* Right-extending Stage Preview Drawer + Click-Outside Backdrop */}
+            {/* Stage Preview Modal */}
+            {selectedStage && (
+                <ModalBackdrop onClose={handleClosePreview}>
+                    <div
+                        style={{
+                            width: 'min(1280px, 94vw)',
+                            height: 'min(860px, 90vh)',
+                            maxHeight: '100%',
+                        }}
+                    >
+                        <WorldStagePreviewOverlay
+                            worldId={selectedStage.worldId}
+                            stageId={selectedStage.stageId}
+                            apiUrl={apiUrl}
+                            onClose={handleClosePreview}
+                        />
+                    </div>
+                </ModalBackdrop>
+            )}
         </div>
     );
 };
 
-interface WorldStageSelectionProps {
+interface WorldStagePreviewProps {
     worldId?: number;
     stageId?: number;
+    apiUrl: string;
+    onClose: () => void;
 }
 
-export const WorldStageSelectionOverlay: React.FC<WorldStageSelectionProps> = ({ worldId, stageId }) => {
+export const WorldStagePreviewOverlay: React.FC<WorldStagePreviewProps> = ({
+    worldId,
+    stageId,
+    apiUrl,
+}) => {
     return (
-        <div style={{ padding: '20px', color: '#fff', backgroundColor: '#1a1a1a' }}>
-            <h3>Stage Details - World {worldId || 1}, Stage {stageId || 1}</h3>
-            <p>Select fleet configuration and prepare for sortie.</p>
+        <div
+            style={{
+                display: 'flex',
+                flexDirection: 'row',
+                width: '100%',
+                height: '100%',
+                backgroundColor: 'var(--bg-main, #1a1a1a)',
+                color: 'var(--color-text, #fff)',
+                overflow: 'hidden',
+                boxSizing: 'border-box',
+            }}
+        >
+            {/* Left (30%): Stage Details */}
+            <div
+                style={{
+                    width: '30%',
+                    minWidth: 0,
+                    height: '100%',
+                    padding: '20px',
+                    backgroundColor: 'var(--bg-main)',
+                    color: 'var(--color-text, #fff)',
+                    overflowY: 'auto',
+                    boxSizing: 'border-box',
+                }}
+            >
+                <h3>Stage Details - World {worldId || 1}, Stage {stageId || 1}</h3>
+                <p>Select fleet configuration and prepare for sortie.</p>
+            </div>
+
+            {/* Right (70%): Fleet Selector UI */}
+            <div
+                style={{
+                    width: '70%',
+                    minWidth: 0,
+                    height: '100%',
+                    minHeight: 0,
+                    overflow: 'hidden',
+                    boxSizing: 'border-box',
+                }}
+            >
+                <FleetSelectorOverlay apiUrl={apiUrl} />
+            </div>
         </div>
     );
 };
