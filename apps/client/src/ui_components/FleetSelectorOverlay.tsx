@@ -12,11 +12,13 @@ interface FleetSelectorOverlayProps {
     apiUrl: string;
     onFleetSelect?: () => void;
     onVisibilityChange?: (open: boolean) => void;
+    overrideText?: string;
+    recommendedTotalStats?: any
 }
 
 const SLOT_COUNT = 6
 
-export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiUrl, onVisibilityChange }) => {
+export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiUrl, onVisibilityChange, overrideText}) => {
     useEffect(() => {
         onVisibilityChange?.(true);
         return () => {
@@ -24,10 +26,12 @@ export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiU
         };
     }, [onVisibilityChange]);
 
-
     const { data: unlockedFleetCount = 1 } = usePlayerFleetSlots({ apiUrl });
 
     const [currentFleetIndex, setCurrentFleetIndex] = useState<number>(0);
+
+    const [statUI, setStatUI]= useState<boolean>(false);
+
     // Fetch Fleets and Player Roster Data via TanStack Query hook
     const {
         data: fleetsData,
@@ -35,10 +39,17 @@ export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiU
     } = usePlayerFleets({ apiUrl });
 
     // --- Derived State ---
-    const fleets = fleetsData?.fleets || [];
-    const playerRoster = fleetsData?.roster || [];
+    const fleets = useMemo(
+        () => (Array.isArray(fleetsData?.fleets) ? fleetsData.fleets : []),
+        [fleetsData?.fleets]
+    );
+    const playerRoster = useMemo(
+        () => (Array.isArray(fleetsData?.roster) ? fleetsData.roster : []),
+        [fleetsData?.roster]
+    );
 
-    const activeFleet = fleets[currentFleetIndex];
+    const safeFleetIndex = Math.min(currentFleetIndex, Math.max(0, fleets.length - 1));
+    const activeFleet = fleets[safeFleetIndex];
 
     // Auto-selects the first ship when switching fleets
     const handleSelectFleet = (fleetNum: number) => {
@@ -49,27 +60,23 @@ export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiU
         }
 
         setCurrentFleetIndex(newFleetIndex);
-
-        const targetFleet = fleets[newFleetIndex];
-        const targetRawSlots = targetFleet?.slots || [];
-        for (let i = 0; i < SLOT_COUNT; i++) {
-            const slotEntry = targetRawSlots[i];
-            if (slotEntry) {
-                const shipId = typeof slotEntry === 'object' && 'playerShipId' in slotEntry
-                    ? slotEntry.playerShipId
-                    : (typeof slotEntry === 'number' ? slotEntry : null);
-
-                if (shipId !== null) {
-                    break;
-                }
-            }
-        }
     };
+
+    const rosterMap = usePlayerRosterMap(playerRoster);
+    const normalizedSlots = useNormalizedFleetSlots(activeFleet, rosterMap);
+
+    // Compute effective stats for all 6 slots in one memoized pass instead of calling a hook inside the loop
+    const slotStatsList = useMemo(() => {
+        return Array.from({ length: SLOT_COUNT }, (_, index) => {
+            const shipData = normalizedSlots[index];
+            return shipData ? calculateEffectiveShipStats(shipData) : null;
+        });
+    }, [normalizedSlots]);
 
     const isFleetAvailable = (
         fleet: FleetConfig | undefined,
         slots: Array<any>,
-        roster: Array<any>,
+        rosterLookup: Map<number, any> | Array<any>,
         statsBySlotIndex: Array<ReturnType<typeof calculateEffectiveShipStats> | null> = []
     ): boolean => {
         if (!fleet) {
@@ -92,13 +99,18 @@ export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiU
             return false;
         }
 
-        const rosterByShipId = new Map<number, any>();
-        for (const entry of roster ?? []) {
-            const shipId = entry?.playerShipId ?? entry?.id;
-            if (shipId != null) {
-                rosterByShipId.set(shipId, entry);
-            }
-        }
+        const rosterByShipId = rosterLookup instanceof Map
+            ? rosterLookup
+            : (() => {
+                  const map = new Map<number, any>();
+                  for (const entry of rosterLookup ?? []) {
+                      const shipId = entry?.playerShipId ?? entry?.id;
+                      if (shipId != null) {
+                          map.set(shipId, entry);
+                      }
+                  }
+                  return map;
+              })();
 
         const hasRepairingShip = occupiedEntries.some(({ ship }) => {
             if (Boolean(ship?.isRepairing)) {
@@ -133,19 +145,10 @@ export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiU
         return true;
     };
 
-    const rosterMap = usePlayerRosterMap(playerRoster);
-    const normalizedSlots = useNormalizedFleetSlots(activeFleet, rosterMap);
-
-    // Compute effective stats for all 6 slots in one memoized pass instead of calling a hook inside the loop
-    const slotStatsList = useMemo(() => {
-        return Array.from({ length: SLOT_COUNT }, (_, index) => {
-            const shipData = normalizedSlots[index];
-            return shipData ? calculateEffectiveShipStats(shipData) : null;
-        });
-    }, [normalizedSlots]);
-
-    const canStartExercise =
-        !isFleetsFetching && isFleetAvailable(activeFleet, normalizedSlots, playerRoster, slotStatsList);
+    const canStartExercise = useMemo(
+        () => !isFleetsFetching && isFleetAvailable(activeFleet, normalizedSlots, rosterMap, slotStatsList),
+        [isFleetsFetching, activeFleet, normalizedSlots, rosterMap, slotStatsList]
+    );
 
     return (
         <div
@@ -341,7 +344,7 @@ export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiU
                             opacity: canStartExercise ? 1 : 0.5,
                         }}
                     >
-                        Start Exercise
+                        {overrideText ?? "Start Exercise"}
                     </button>
                 </div>
             </div>

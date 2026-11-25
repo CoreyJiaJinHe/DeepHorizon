@@ -46,10 +46,10 @@ const ShipResupplyCard: React.FC<{
                 boxSizing: 'border-box',
                 cursor: isOccupied && !isFullResupply ? 'pointer' : 'default',
                 opacity: isFullResupply ? 0.6 : 1,
-                border: isSelected 
-                    ? '2px solid #3b82f6' 
-                    : isOccupied 
-                        ? '1px solid var(--border-color, #cbd5e1)' 
+                border: isSelected
+                    ? '2px solid #3b82f6'
+                    : isOccupied
+                        ? '1px solid var(--border-color, #cbd5e1)'
                         : '1px dashed var(--border-color, #cbd5e1)',
                 backgroundColor: 'var(--bg-surface, #ffffff)',
                 padding: '8px',
@@ -84,23 +84,25 @@ const ShipResupplyCard: React.FC<{
                         </div>
 
                         {/* Right Side: Fuel and Ammo Representation */}
-                        <div style={{ fontSize: '1rem', display: 'flex', flexDirection: 'row', 
-                            width:'40%', height:'90%',
-                            gap: '20px', color: 'var(--color-text)', alignItems: 'center'}}>
+                        <div style={{
+                            fontSize: '1rem', display: 'flex', flexDirection: 'row',
+                            width: '40%', height: '90%',
+                            gap: '20px', color: 'var(--color-text)', alignItems: 'center'
+                        }}>
                             {/* Fuel Meter */}
                             <ResourceMeterBar
                                 label="Fuel"
-                                icon={<img src={FuelIcon} alt="Fuel" style={{width:'100%', height:'100%'}}/>}
+                                icon={<img src={FuelIcon} alt="Fuel" style={{ width: '100%', height: '100%' }} />}
                                 current={shipData.currentFuel}
                                 showValues={false}
                                 total={shipData.totalFuel}
                                 height={'100%'}
                             />
-    
+
                             {/* Ammo Meter */}
                             <ResourceMeterBar
                                 label="Ammo"
-                                icon={<img src={AmmoIcon} alt="Ammo" style={{width:'100%', height:'100%'}}/>}
+                                icon={<img src={AmmoIcon} alt="Ammo" style={{ width: '100%', height: '100%' }} />}
                                 current={shipData.currentAmmo}
                                 showValues={false}
                                 total={shipData.totalAmmo}
@@ -150,13 +152,21 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
     } = usePlayerFleets({ apiUrl });
 
     // --- Derived State ---
-    const fleets = fleetsData?.fleets || [];
-    const playerRoster = fleetsData?.roster || [];
-    const activeFleet = fleets[currentFleetIndex];
-    
+    const fleets = useMemo(
+        () => (Array.isArray(fleetsData?.fleets) ? fleetsData.fleets : []),
+        [fleetsData?.fleets]
+    );
+    const playerRoster = useMemo(
+        () => (Array.isArray(fleetsData?.roster) ? fleetsData.roster : []),
+        [fleetsData?.roster]
+    );
+
+    const safeFleetIndex = Math.min(currentFleetIndex, Math.max(0, fleets.length - 1));
+    const activeFleet = fleets[safeFleetIndex];
+
     const rosterMap = usePlayerRosterMap(playerRoster);
     const normalizedSlots = useNormalizedFleetSlots(activeFleet, rosterMap);
-    
+
     // Fetch Unlocked Fleet Slot Count via TanStack Query hook
     const { data: unlockedFleetCount = 1 } = usePlayerFleetSlots({ apiUrl });
 
@@ -191,6 +201,8 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
             .map((ship) => ship.playerShipId);
     }, [alternateRoster]);
 
+    const selectedShipIdSet = useMemo(() => new Set(selectedShipIds), [selectedShipIds]);
+
     // Toggle Selection for individual ship cards
     const handleToggleSelectShip = (ship: PlayerRosterEntry) => {
         if (!ship.playerShipId) return;
@@ -213,7 +225,7 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
             .map((ship) => ship.playerShipId!)
             .filter((id): id is number => id !== undefined);
 
-        const allSelected = eligibleShipIds.every((id) => selectedShipIds.includes(id));
+        const allSelected = eligibleShipIds.every((id) => selectedShipIdSet.has(id));
         setSelectedShipIds(allSelected ? [] : eligibleShipIds);
     };
 
@@ -263,23 +275,34 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
     });
 
     // --- Derived Resource Preview Calculation ---
-    const resourcePreview = useMemo(() => {
+    const { resourcePreview, hasEligibleAircraftShips } = useMemo(() => {
         let fuelCost = 0;
         let ammoCost = 0;
         let bauxiteCost = 0;
         let rareEarthsCost = 0;
+        let eligibleAircraft = false;
 
         selectedShipIds.forEach((shipId) => {
             const ship = rosterMap.get(shipId);
             if (ship) {
                 // Calculate missing fuel and ammo (max minus current)
-                const missingFuel = Math.max(0, (ship.totalFuel ?? ship.totalFuel ?? 0) - (ship.currentFuel ?? 0));
-                const missingAmmo = Math.max(0, (ship.totalAmmo ?? ship.totalAmmo ?? 0) - (ship.currentAmmo ?? 0));
+                const missingFuel = Math.max(0, (ship.totalFuel ?? 0) - (ship.currentFuel ?? 0));
+                const missingAmmo = Math.max(0, (ship.totalAmmo ?? 0) - (ship.currentAmmo ?? 0));
 
                 fuelCost += missingFuel;
                 ammoCost += missingAmmo;
 
-                const airCosts = calculateAircraftResupplyCosts({maxAircraftCount: ship.maxAircraftCount, currentAircraftCount: ship.currentAircraftCount, shipType: ship.shipType});
+                const maxAir = ship.maxAircraftCount ?? 0;
+                const currentAir = ship.currentAircraftCount ?? 0;
+                if (maxAir > 0 && currentAir < maxAir) {
+                    eligibleAircraft = true;
+                }
+
+                const airCosts = calculateAircraftResupplyCosts({
+                    maxAircraftCount: ship.maxAircraftCount,
+                    currentAircraftCount: ship.currentAircraftCount,
+                    shipType: ship.shipType,
+                });
 
                 bauxiteCost += airCosts.bauxite;
                 rareEarthsCost += airCosts.rareEarths;
@@ -287,16 +310,20 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
         });
 
         return {
-            fuel: fuelCost,
-            ammo: ammoCost,
-            bauxite: bauxiteCost,
-            rareEarths: rareEarthsCost,
+            resourcePreview: {
+                fuel: fuelCost,
+                ammo: ammoCost,
+                bauxite: bauxiteCost,
+                rareEarths: rareEarthsCost,
+            },
+            hasEligibleAircraftShips: eligibleAircraft,
         };
     }, [selectedShipIds, rosterMap]);
 
+    type ResupplyActionType = 'fuel' | 'ammo' | 'aircraft' | 'general';
 
-    const [hoveredAction, setHoveredAction] = useState<string | null>(null);
-    const isLackingResources = (actionType: 'fuel' | 'ammo' | 'aircraft' | 'general') => {
+    const [hoveredAction, setHoveredAction] = useState<ResupplyActionType | null>(null);
+    const isLackingResources = (actionType: ResupplyActionType) => {
         // If nothing is selected, we aren't lacking anything actionable
         if (selectedShipIds.length === 0) return false;
 
@@ -313,7 +340,7 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
         return false;
     };
 
-    const getMissingDetails = (actionType: 'fuel' | 'ammo' | 'aircraft' | 'general') => {
+    const getMissingDetails = (actionType: ResupplyActionType) => {
         const missing: string[] = [];
 
         if (actionType === 'fuel' || actionType === 'general') {
@@ -334,24 +361,8 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
 
         return missing.join(', ');
     };
-    // Check if at least one selected ship actually needs aircraft replenishment
-    const hasEligibleAircraftShips = useMemo(() => {
-        if (selectedShipIds.length === 0) return false;
 
-        return selectedShipIds.some((shipId) => {
-            const ship = rosterMap.get(shipId);
-            if (!ship) return false;
-
-            const maxAir = ship.maxAircraftCount ?? 0;
-            const currentAir = ship.currentAircraftCount ?? 0;
-
-            // Eligible if max capacity exists and current is less than max
-            return maxAir > 0 && currentAir < maxAir;
-        });
-    }, [selectedShipIds, rosterMap]);
-
-
-    const currentHoverLacking = hoveredAction ? isLackingResources(hoveredAction as any) : false;
+    const currentHoverLacking = hoveredAction ? isLackingResources(hoveredAction) : false;
 
     if (isFleetsLoading) {
         return <div style={{ padding: '32px', textAlign: 'center', color: '#888' }}>Loading Resupply Dock...</div>;
@@ -381,30 +392,30 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
                 boxSizing: 'border-box',
             }}>
                 {/* Left Column (~70%): Fleet Selector Wheel, Select All button & 6 Ship Cards or Alternate Stub View */}
-                <div 
-                onWheel={(e) => {
-                    if (e.deltaY === 0) return;
+                <div
+                    onWheel={(e) => {
+                        if (e.deltaY === 0) return;
 
-                    const currentSelectedFleetNum = showAlternateRosterView ? unlockedFleetCount + 1 : currentFleetIndex + 1;
-                    const maxFleetNum = unlockedFleetCount + 1;
+                        const currentSelectedFleetNum = showAlternateRosterView ? unlockedFleetCount + 1 : currentFleetIndex + 1;
+                        const maxFleetNum = unlockedFleetCount + 1;
 
-                    const direction = e.deltaY > 0 ? 1 : -1;
-                    const nextFleetNum = currentSelectedFleetNum + direction;
+                        const direction = e.deltaY > 0 ? 1 : -1;
+                        const nextFleetNum = currentSelectedFleetNum + direction;
 
-                    if (nextFleetNum >= 1 && nextFleetNum <= maxFleetNum) {
-                        e.preventDefault();
-                        handleSelectFleet(nextFleetNum);
-                    }
-                }}
-                style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    width: '70%',
-                    flexShrink: 0,
-                    gap: '12px',
-                    height: '100%',
-                    boxSizing: 'border-box',
-                }}>
+                        if (nextFleetNum >= 1 && nextFleetNum <= maxFleetNum) {
+                            e.preventDefault();
+                            handleSelectFleet(nextFleetNum);
+                        }
+                    }}
+                    style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        width: '70%',
+                        flexShrink: 0,
+                        gap: '12px',
+                        height: '100%',
+                        boxSizing: 'border-box',
+                    }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         {/* Hollow button to select all current eligible ship cards */}
                         <button
@@ -531,17 +542,17 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
                                 { label: 'Bauxite', value: resourcePreview.bauxite },
                                 ...(isRareEarthsUnlocked ? [{ label: 'Rare Earths', value: resourcePreview.rareEarths }] : []),
                             ].map(({ label, value }) => (
-                                <div 
+                                <div
                                     key={label}
-                                    style={{ 
-                                        backgroundColor: 'var(--input-bg)', 
-                                        padding: '12px', 
-                                        borderRadius: '8px', 
-                                        display: 'flex', 
-                                        flexDirection: 'column', 
-                                        justifyContent: 'space-between', 
-                                        position: 'relative', 
-                                        overflow: 'hidden' 
+                                    style={{
+                                        backgroundColor: 'var(--input-bg)',
+                                        padding: '12px',
+                                        borderRadius: '8px',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        justifyContent: 'space-between',
+                                        position: 'relative',
+                                        overflow: 'hidden'
                                     }}
                                 >
                                     <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -560,9 +571,9 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
                     {/* Replenish Aircrafts Button */}
                     <button
                         disabled={
-                            selectedShipIds.length === 0 || 
-                            !hasEligibleAircraftShips || 
-                            resupplyMutation.isPending || 
+                            selectedShipIds.length === 0 ||
+                            !hasEligibleAircraftShips ||
+                            resupplyMutation.isPending ||
                             isLackingResources('aircraft')
                         }
                         onMouseEnter={() => setHoveredAction('aircraft')}
@@ -570,17 +581,17 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
                         onClick={() => resupplyMutation.mutate('aircraft')}
                         style={{
                             padding: '12px',
-                            backgroundColor: (selectedShipIds.length > 0 && hasEligibleAircraftShips && !isLackingResources('aircraft')) 
-                            ? 'var(--accent-color, #3b82f6)' 
-                            : 'var(--color-text-muted)',
+                            backgroundColor: (selectedShipIds.length > 0 && hasEligibleAircraftShips && !isLackingResources('aircraft'))
+                                ? 'var(--accent-color, #3b82f6)'
+                                : 'var(--color-text-muted)',
                             color: '#fff',
                             border: 'none',
                             borderRadius: '8px',
                             fontWeight: 'bold',
-                            cursor: (selectedShipIds.length > 0 && hasEligibleAircraftShips && !isLackingResources('aircraft')) 
-                                ? 'pointer' 
+                            cursor: (selectedShipIds.length > 0 && hasEligibleAircraftShips && !isLackingResources('aircraft'))
+                                ? 'pointer'
                                 : 'not-allowed',
-                            }}
+                        }}
                     >
                         {resupplyMutation.isPending ? 'Resupplying...' : 'Replenish Aircraft'}
                     </button>
@@ -665,7 +676,7 @@ export const ResupplyDock: React.FC<ResupplyDockProps> = ({ apiUrl }) => {
 
 
 
-import {  useRef, } from 'react';
+import { useRef, } from 'react';
 import React from 'react'
 import { usePagination } from "../../../hooks/useTablePagination.ts";
 
@@ -683,7 +694,7 @@ const ROW_STYLE: React.CSSProperties = {
 
 // Column width specifications
 const COL_WIDTHS = {
-    select: {minWidth: '0px', flexShrink: 0 },
+    select: { minWidth: '0px', flexShrink: 0 },
     type: { width: '50px', minWidth: '50px', flexShrink: 0 },
     name: { width: '180px', minWidth: '180px', flexShrink: 0 },
     lvl: { width: '40px', minWidth: '40px', flexShrink: 0 },
@@ -755,7 +766,7 @@ export const ResupplyReserveRosterTable: React.FC<ResupplyReserveRosterTableProp
                     No ships found in roster.
                 </div>
             ) : (
-                <div 
+                <div
                     style={{ display: 'flex', height: '100%', flexDirection: 'column', overflow: 'auto' }}
                 >
                     {paddedRoster.slice(0, 10).map((ship, idx) =>
@@ -865,8 +876,8 @@ export const ReserveShipCardRow: React.FC<ReserveShipCardRowProps> = ({
             }}>
                 {shipData.name}
             </h4>
-            <div style={{...COL_WIDTHS.lvl}}>
-                Lvl {shipData.level} 
+            <div style={{ ...COL_WIDTHS.lvl }}>
+                Lvl {shipData.level}
             </div>
             {/* Stats Icons: Grouped into their own row/container on the right side */}
             <div style={{
@@ -875,38 +886,38 @@ export const ReserveShipCardRow: React.FC<ReserveShipCardRowProps> = ({
                 alignItems: 'center',
                 gap: '12px',
                 paddingRight: '12px',
-                width:'30%'
+                width: '30%'
             }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width:'50%' }}>
-                    <img 
-                        src={FuelIcon} 
-                        alt="Fuel" 
-                        style={{ 
-                            height: '2em',
-                            width: 'auto', 
-                            objectFit: 'contain' 
-                        }} 
-                    />
-                    <FlatResourceMeterBar 
-                    current={shipData.currentFuel}
-                    total={shipData.totalFuel}
-                    height={'1.2em'}
-                    />
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center',  width:'50%', height:'100%'}}> 
-                    <img 
-                        src={AmmoIcon} 
-                        alt="Ammo" 
-                        style={{ 
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '50%' }}>
+                    <img
+                        src={FuelIcon}
+                        alt="Fuel"
+                        style={{
                             height: '2em',
                             width: 'auto',
                             objectFit: 'contain'
-                        }} 
+                        }}
                     />
-                    <FlatResourceMeterBar 
-                    current={shipData.currentAmmo}
-                    total={shipData.totalAmmo}
-                    height={'1.2em'}
+                    <FlatResourceMeterBar
+                        current={shipData.currentFuel}
+                        total={shipData.totalFuel}
+                        height={'1.2em'}
+                    />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '50%', height: '100%' }}>
+                    <img
+                        src={AmmoIcon}
+                        alt="Ammo"
+                        style={{
+                            height: '2em',
+                            width: 'auto',
+                            objectFit: 'contain'
+                        }}
+                    />
+                    <FlatResourceMeterBar
+                        current={shipData.currentAmmo}
+                        total={shipData.totalAmmo}
+                        height={'1.2em'}
                     />
                 </div>
             </div>

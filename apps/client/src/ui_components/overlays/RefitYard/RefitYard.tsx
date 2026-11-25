@@ -1,4 +1,4 @@
-import React, { useState, useMemo, } from 'react';
+import React, { useState, useMemo, useEffect, } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { SHIP_TYPE_MAP, type PlayerRoster, type PlayerRosterEntry, type RosterEquipment } from '@deephorizon/shared';
 import { HorizontalFleetSelectorWheel } from '../../shared_components/HorizontalFleetSelectorWheel.tsx';
@@ -40,19 +40,19 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
     // TanStack Query Implementation
     const {
         data: playerEquipmentRoster = [],
-        isLoading: isQueryLoading,
-        error: queryError,
     } = useQuery({
         queryKey: ['playerEquipmentRoster'],
-        queryFn: () => fetchPlayerEquipmentRoster(apiUrl, true),
+        queryFn: () => fetchPlayerEquipmentRoster(apiUrl, true)
     });
     // --- Local UI State ---
     const [currentFleetIndex, setCurrentFleetIndex] = useState<number>(0);
     const [currentSlotIndex, setCurrentSlotIndex] = useState<number>(0);
+    const [activeShipId, setActiveShipId] = useState<number | null>(null);
 
     const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(null);
     const [activeModal, setActiveModal] = useState<ActiveModal>(null);
     const [selectedSacrificeShipId, setSelectedSacrificeShipId] = useState<number | null>(null);
+    const [showAlternateRosterView, setShowAlternateRosterView] = useState<boolean>(false);
 
     const closeAll = () => {
         setActiveDrawer(null);
@@ -68,51 +68,86 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
 
     // Fetch Fleets and Player Roster Data via TanStack Query hook
     const {
-            data: fleetsData,
-            isPending: isFleetsLoading,
-            isFetching: isFleetsFetching,
-            error: fetchError,
-        } = usePlayerFleets({ apiUrl });
+        data: fleetsData,
+        isPending: isFleetsLoading,
+        isFetching: isFleetsFetching,
+    } = usePlayerFleets({ apiUrl });
 
     // --- Derived State ---
     const fleets = fleetsData?.fleets || [];
-    const playerRoster = fleetsData?.roster || [];
+    const playerRoster = useMemo(
+        () => (Array.isArray(fleetsData?.roster) ? fleetsData.roster : []),
+        [fleetsData?.roster]
+    );
 
     const activeFleet = fleets[currentFleetIndex];
+
+    const hasInitializedDefaultShipRef = useRef(false);
+
+    useEffect(() => {
+        if (hasInitializedDefaultShipRef.current) return;
+        if (!fleets.length) return;
+
+        const firstFleetSlots = fleets[0]?.slots || [];
+        let firstShipId: number | null = null;
+
+        for (let i = 0; i < SLOT_COUNT; i++) {
+            const slotEntry = firstFleetSlots[i];
+            if (slotEntry) {
+                const shipId =
+                    typeof slotEntry === 'object' && 'playerShipId' in slotEntry
+                        ? slotEntry.playerShipId
+                        : typeof slotEntry === 'number'
+                        ? slotEntry
+                        : null;
+
+                if (shipId !== null) {
+                    firstShipId = shipId;
+                    break;
+                }
+            }
+        }
+
+        hasInitializedDefaultShipRef.current = true;
+        if (firstShipId !== null) {
+            setActiveShipId(firstShipId);
+        }
+    }, [fleets]);
+
     // 1. Resolve Active Ship from ID
     const handleSelectShip = (ship: PlayerRosterEntry) => {
         setActiveShipId(ship.playerShipId);
     };
-    console.log(activeFleet);
+    // console.log(activeFleet);
 
-    //const [activeOverlayShip, setActiveOverlayShip] = useState<PlayerRosterEntry | null>(null);
-
-    const [activeShipId, setActiveShipId] = useState<number | null>(null);
+    const rosterMap = usePlayerRosterMap(playerRoster);
 
     // Find the fresh ship object directly from query data on every render:
     const activeOverlayShip = useMemo(() => {
-        if (!activeShipId || !fleetsData?.roster) return null;
-        return fleetsData.roster.find((ship) => ship.playerShipId === activeShipId) ?? null;
-    }, [activeShipId, fleetsData]);
+        if (!activeShipId) return null;
+        return rosterMap.get(activeShipId) ?? null;
+    }, [activeShipId, rosterMap]);
 
     const selectedSacrificeShip = useMemo(() => {
-        if (!selectedSacrificeShipId || !playerRoster) return null;
-        return playerRoster.find((ship) => ship.playerShipId === selectedSacrificeShipId) ?? null;
-    }, [selectedSacrificeShipId, playerRoster]);
+        if (!selectedSacrificeShipId) return null;
+        return rosterMap.get(selectedSacrificeShipId) ?? null;
+    }, [selectedSacrificeShipId, rosterMap]);
+
     // 1. Compute disabledShipIds so non-duplicate ships (and the active ship itself) cannot be selected as sacrifice
     const disabledShipIds = useMemo(() => {
         if (!activeOverlayShip) return [];
-        return playerRoster
-            .filter(
-                (ship) =>
-                    ship.playerShipId === activeOverlayShip.playerShipId ||
-                    ship.originalShipCode !== activeOverlayShip.originalShipCode
-            )
-            .map((ship) => ship.playerShipId);
+        const disabled: number[] = [];
+        for (const ship of playerRoster) {
+            if (
+                ship.playerShipId === activeOverlayShip.playerShipId ||
+                ship.originalShipCode !== activeOverlayShip.originalShipCode
+            ) {
+                disabled.push(ship.playerShipId);
+            }
+        }
+        return disabled;
     }, [playerRoster, activeOverlayShip]);
-    
-    
-    const rosterMap = usePlayerRosterMap(playerRoster);
+
     const normalizedSlots = useNormalizedFleetSlots(activeFleet, rosterMap);
 
     // Fetch Unlocked Fleet Slot Count via TanStack Query hook
@@ -138,15 +173,34 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
     }, [playerRoster, assignedShipIds]);
 
     // 3. Automatically calculate disabled IDs for ships that are already fully supplied (fuel and ammo full)
-    const disabledRosterShipIds = useMemo(() => {
-        return alternateRoster
-            .filter((ship) => {
-                const isFuelFull = (ship.currentFuel ?? 0) >= (ship.totalFuel ?? 100);
-                const isAmmoFull = (ship.currentAmmo ?? 0) >= (ship.totalAmmo ?? 100);
-                return isFuelFull && isAmmoFull;
-            })
-            .map((ship) => ship.playerShipId);
-    }, [alternateRoster]);
+    // const disabledRosterShipIds = useMemo(() => {
+    //     return alternateRoster
+    //         .filter((ship) => {
+    //             const isFuelFull = (ship.currentFuel ?? 0) >= (ship.totalFuel ?? 100);
+    //             const isAmmoFull = (ship.currentAmmo ?? 0) >= (ship.totalAmmo ?? 100);
+    //             return isFuelFull && isAmmoFull;
+    //         })
+    //         .map((ship) => ship.playerShipId);
+    // }, [alternateRoster]);
+
+    const postRefitEndpoint = async <TPayload,>(
+        endpoint: string,
+        payload: TPayload,
+        errorMessage: string
+    ) => {
+        const response = await fetch(`${apiUrl}${endpoint}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+            throw new Error(errorMessage);
+        }
+
+        return response.json();
+    };
 
     // Single mutation for all refit operations (equip, swap, unequip, strip)
     const refitMutation = useMutation({
@@ -156,19 +210,12 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
             targetSlotIndex?: number | null;
             isStripShip?: boolean;
         }) => {
-            console.log(payload);
-            const response = await fetch(`${apiUrl}/api/player/ship-refit-request`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify(payload),
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to refit ship equipment');
-            }
-
-            return response.json();
+            // console.log(payload);
+            return postRefitEndpoint(
+                '/api/player/ship-refit-request',
+                payload,
+                'Failed to refit ship equipment'
+            );
         },
         onSuccess: async () => {
 
@@ -192,7 +239,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
     // 1. Equip from roster
     const handleEquipmentChange = (equipment: RosterEquipment) => {
         if (!activeOverlayShip || currentSlotIndex === null) return;
-        console.log("equipment", equipment);
+        // console.log("equipment", equipment);
         refitMutation.mutate({
             targetPlayerShipId: activeOverlayShip.playerShipId,
             incomingPlayerEquipmentId: equipment.id,
@@ -221,7 +268,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
 
     const handleUnequipAll = () => {
         if (!activeOverlayShip) return;
-        console.log("Attempting unequip all")
+        // console.log("Attempting unequip all")
         refitMutation.mutate({
             targetPlayerShipId: activeOverlayShip.playerShipId,
             isStripShip: true
@@ -236,16 +283,14 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
         });
     }
 
-        const [showAlternateRosterView, setShowAlternateRosterView] = useState<boolean>(false);
-    
     // Auto-selects the first ship when switching fleets
     const handleSelectFleet = (fleetNum: number) => {
         const newFleetIndex = fleetNum - 1;
         // If fleetNum exceeds unlocked fleets, trigger alternate list view stub UI
         if (fleetNum > unlockedFleetCount) {
-            const targetShip = alternateRoster[0]
+            const targetShip = alternateRoster[0];
             setShowAlternateRosterView(true);
-            setActiveShipId(targetShip.playerShipId);
+            setActiveShipId(targetShip?.playerShipId ?? null);
             return;
         }
 
@@ -279,18 +324,11 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
         mutationFn: async (payload: {
             targetPlayerShipId: number;
         }) => {
-            const response = await fetch(`${apiUrl}/api/player/ship-hangar-expansion-request`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify(payload),
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to expand ship hangar');
-            }
-
-            return response.json();
+            return postRefitEndpoint(
+                '/api/player/ship-hangar-expansion-request',
+                payload,
+                'Failed to expand ship hangar'
+            );
         },
         onSuccess: async () => {
             // Re-fetch resources & inventory in your global context
@@ -322,17 +360,11 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
             targetPlayerShipId: number;
             slotAllocations: Record<number, number>;
         }) => {
-            const response = await fetch(`${apiUrl}/api/player/ship-plane-reallocation-request`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify(payload),
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to reallocate aircraft on ship');
-            }
-            return response.json();
+            return postRefitEndpoint(
+                '/api/player/ship-plane-reallocation-request',
+                payload,
+                'Failed to reallocate aircraft on ship'
+            );
         },
         onSuccess: async () => {
             // Await query invalidation so refitMutation.isPending remains true until fresh data arrives
@@ -348,10 +380,8 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
         },
     })
 
-    //Note to self: Aircraft and Aircraft are used interchangeably. I've used Aircraft so much that I cannot change it without having to trog through the whole codebase.
-    // Though I should really be using Aircraft.
     const handleAircraftAllocation = (allocations: Record<number, number>) => {
-        console.log("Attempting allocation redistribution")
+        // console.log("Attempting allocation redistribution")
         if (!activeOverlayShip || currentSlotIndex === null) return;
         aircraftAllocationMutation.mutate({
             targetPlayerShipId: activeOverlayShip.playerShipId,
@@ -361,16 +391,11 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
 
     const limitBreakMutation = useMutation({
         mutationFn: async (payload: { targetPlayerShipId: number; fodderPlayerShipId: number }) => {
-            const response = await fetch(`${apiUrl}/api/player/ship-limit-break-request`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify(payload),
-            });
-            if (!response.ok) {
-                throw new Error('Failed to execute limit break');
-            }
-            return response.json();
+            return postRefitEndpoint(
+                '/api/player/ship-limit-break-request',
+                payload,
+                'Failed to execute limit break'
+            );
         },
         onSuccess: async () => {
             await Promise.all([
@@ -387,7 +412,7 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
 
     const handleLimitBreak = () => {
         if (!activeOverlayShip || !selectedSacrificeShipId) return;
-        console.log("Attempt Limit Break")
+        // console.log("Attempt Limit Break")
         limitBreakMutation.mutate({
             targetPlayerShipId: activeOverlayShip.playerShipId,
             fodderPlayerShipId: selectedSacrificeShipId,
@@ -397,21 +422,11 @@ export const RefitYard: React.FC<RefitYardProps> = ({ apiUrl}) => {
     const equipmentLockMutation = useMutation({
         mutationFn: async (payload: { targetEquipmentId: number }) => {
             // 1. Inject targetEquipmentId directly into the URL string
-            const response = await fetch(
-                `${apiUrl}/api/player/lock-equipment-request/`,
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include',
-                    body: JSON.stringify(payload)
-                    // No body required for server toggle endpoint
-                }
+            return postRefitEndpoint(
+                '/api/player/lock-equipment-request/',
+                payload,
+                'Failed to toggle equipment lock state'
             );
-
-            if (!response.ok) {
-                throw new Error('Failed to toggle equipment lock state');
-            }
-            return response.json();
         },
         onSuccess: async () => {
             // 2. Invalidate playerEquipmentRoster so padlocks re-render immediately

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { PlayerRosterEntry, } from '@deephorizon/shared';
 import { ShipRosterTable } from '../../shared_components/ShipRosterTable';
@@ -46,6 +46,16 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     const [renameFailed, setRenameFailed] = useState<boolean>(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+    const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const renameTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+            if (renameTimeoutRef.current) clearTimeout(renameTimeoutRef.current);
+        };
+    }, []);
+
     // Fetch Fleets and Player Roster Data via TanStack Query hook
     const {
         data: fleetsData,
@@ -58,21 +68,41 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     // Fetch Unlocked Fleet Slot Count via TanStack Query hook
     const { data: unlockedFleetCount = 1 } = usePlayerFleetSlots({ apiUrl });
 
-    const fleets = fleetsData?.fleets || [];
-    const playerRoster = fleetsData?.roster || [];
+    const fleets = useMemo(
+        () => (Array.isArray(fleetsData?.fleets) ? fleetsData.fleets : []),
+        [fleetsData?.fleets]
+    );
+    const playerRoster = useMemo(
+        () => (Array.isArray(fleetsData?.roster) ? fleetsData.roster : []),
+        [fleetsData?.roster]
+    );
     // console.log("Fleets ",fleets)
     // console.log("playerRoster", playerRoster)
 
+    const safeFleetIndex = Math.min(currentFleetIndex, Math.max(0, fleets.length - 1));
 
     // Keep fleet name input synced when changing tabs or when the underlying fleet name actually changes
-    const activeFleet = fleets[currentFleetIndex];
-    console.log("activeFleet", activeFleet)
+    const activeFleet = fleets[safeFleetIndex];
+    // console.log("activeFleet", activeFleet)
     const activeFleetId = activeFleet?.id;
     const activeFleetName = activeFleet?.name;
 
     useEffect(() => {
-        setFleetNameInput(activeFleetName || `Fleet ${currentFleetIndex + 1}`);
-    }, [currentFleetIndex, activeFleetId, activeFleetName]);
+        setFleetNameInput(activeFleetName || `Fleet ${safeFleetIndex + 1}`);
+    }, [safeFleetIndex, activeFleetId, activeFleetName]);
+
+    const scheduleRenameFlash = () => {
+        setRenameFailed(true);
+        if (renameTimeoutRef.current) clearTimeout(renameTimeoutRef.current);
+        renameTimeoutRef.current = setTimeout(() => setRenameFailed(false), 1500);
+    };
+
+    const scheduleOverlayShipClear = () => {
+        if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+        closeTimeoutRef.current = setTimeout(() => {
+            setActiveOverlayShip(null);
+        }, 400);
+    };
 
     // Mutation for adding or swapping ships in fleet slots
     const modifyFleetMutation = useMutation({
@@ -172,19 +202,18 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
         },
         onError: (err: Error) => {
             console.error('Error renaming fleet, reverting to original:', err);
-            const originalName = activeFleet?.name || `Fleet ${currentFleetIndex + 1}`;
+            const originalName = activeFleet?.name || `Fleet ${safeFleetIndex + 1}`;
 
             // Snap input back to original fleet name
             setFleetNameInput(originalName);
 
             // Trigger red highlight feedback on the input field
-            setRenameFailed(true);
-            setTimeout(() => setRenameFailed(false), 1500);
+            scheduleRenameFlash();
         },
     });
 
     const handleFleetModification = async (movingShip: PlayerRosterEntry) => {
-        console.log('TargetSwapSlot', targetSwapSlot);
+        // console.log('TargetSwapSlot', targetSwapSlot);
         // targetSwapSlot represents the destination slotIndex clicked by the user
         if (targetSwapSlot === null) return;
 
@@ -200,7 +229,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
             targetFleetId: activeFleet?.id ?? null,
 
             // Fleet numbers are 1-indexed (Fleet 1, Fleet 2, etc.)
-            targetFleetNumber: currentFleetIndex + 1,
+            targetFleetNumber: safeFleetIndex + 1,
 
             // The unique database ID of the ship being moved/added
             movingShipId: movingShip.playerShipId,
@@ -211,7 +240,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
             // The destination slot index (0 to 5)
             toSlotIndex: targetSwapSlot,
         };
-        console.log('The Payload', payload);
+        // console.log('The Payload', payload);
 
         modifyFleetMutation.mutate(payload);
     };
@@ -219,21 +248,21 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     const handleClearAllShips = async () => {
         if (!activeFleet?.id) return;
 
-        console.log(`[STUB] Clearing all ships for fleet ID: ${activeFleet.id ?? currentFleetIndex + 1}`);
+        // console.log(`[STUB] Clearing all ships for fleet ID: ${activeFleet.id ?? safeFleetIndex + 1}`);
 
         let payload = {
             targetFleetId: activeFleet.id,
             slotIndices: [1, 2, 3, 4, 5],
         };
 
-        if (currentFleetIndex > 0) {
+        if (safeFleetIndex > 0) {
             payload = {
                 targetFleetId: activeFleet.id,
                 slotIndices: [0, 1, 2, 3, 4, 5],
             };
         }
 
-        console.log('The Payload', payload);
+        // console.log('The Payload', payload);
         clearFleetMutation.mutate(payload);
     };
 
@@ -244,7 +273,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
 
         const payload = {
             targetFleetId: activeFleet?.id ?? null,
-            targetFleetNumber: currentFleetIndex + 1,
+            targetFleetNumber: safeFleetIndex + 1,
             movingShipId: movingShip.playerShipId,
             fromSlotIndex,
             toSlotIndex,
@@ -258,7 +287,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
         if (!activeFleet?.id) return;
 
         // Prevent removing Fleet 1's last flagship if it's the sole remaining ship
-        if (currentFleetIndex === 0 && isFleet1SingleShip) {
+        if (safeFleetIndex === 0 && isFleet1SingleShip) {
             setErrorMsg('Cannot remove the last flagship from Fleet 1.');
             return;
         }
@@ -270,14 +299,13 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     };
 
     const handleRenameFleet = async () => {
-        const originalName = activeFleet?.name || `Fleet ${currentFleetIndex + 1}`;
+        const originalName = activeFleet?.name || `Fleet ${safeFleetIndex + 1}`;
 
         // Ensure we have a valid database ID before making the request
         if (!activeFleet?.id) {
             console.error('Cannot rename fleet: Missing valid playerFleetId.');
             setFleetNameInput(originalName);
-            setRenameFailed(true);
-            setTimeout(() => setRenameFailed(false), 1500);
+            scheduleRenameFlash();
             return;
         }
 
@@ -287,12 +315,13 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     const handleSelectShip = (ship: PlayerRosterEntry | null) => {
         // This should open the extended info panel
         if (ship) {
-            console.log('Selected ship ID:', ship.id);
+            // console.log('Selected ship ID:', ship.id);
             handleOpenInfoShipPanelExtended(ship);
         }
     };
 
     const handleOpenInfoShipPanelExtended = (ship: PlayerRosterEntry) => {
+        if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
         setActiveOverlayShip(ship);
 
         requestAnimationFrame(() => {
@@ -301,6 +330,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     };
 
     const handleOpenInfoShipPanel = (ship: PlayerRosterEntry) => {
+        if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
         setActiveOverlayShip(ship);
 
         requestAnimationFrame(() => {
@@ -310,20 +340,16 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
 
     const handleCloseShipInfoPanelExtended = () => {
         setIsShipInfoPanelExtendedOpen(false);
-        setTimeout(() => {
-            setActiveOverlayShip(null);
-        }, 400);
+        scheduleOverlayShipClear();
     };
 
     const handleCloseShipInfoPanel = () => {
         setIsShipInfoPanelOpen(false);
-        setTimeout(() => {
-            setActiveOverlayShip(null);
-        }, 400);
+        scheduleOverlayShipClear();
     };
 
     const handleSwapClick = (slotIndex: number) => {
-        console.log('Attempting Swap Click', isShipSelectionPanelOpen);
+        // console.log('Attempting Swap Click', isShipSelectionPanelOpen);
         setIsShipSelectionPanelOpen(true);
         setTargetSwapSlot(slotIndex);
     };
@@ -332,7 +358,10 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
     const normalizedSlots = useNormalizedFleetSlots(activeFleet, rosterMap);
 
     // 1. Check how many non-null ships are in Fleet 1 (index 0)
-    const fleet1Slots = fleets[0]?.slots?.filter((slot): slot is PlayerRosterEntry => slot !== null) || [];
+    const fleet1Slots = useMemo(
+        () => fleets[0]?.slots?.filter((slot): slot is PlayerRosterEntry => slot !== null) || [],
+        [fleets]
+    );
     const isFleet1SingleShip = fleet1Slots.length === 1;
 
     const disabledShipIds = useMemo(() => {
@@ -362,7 +391,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
         const disabledIds: number[] = [];
 
         // Rule A: Fleet 1 sole ship protection
-        if (isFleet1SingleShip) {
+        if (isFleet1SingleShip && fleet1Slots[0]) {
             disabledIds.push(fleet1Slots[0].playerShipId);
         }
 
@@ -424,7 +453,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
         });
 
         return disabledIds;
-    }, [activeFleet, fleets, playerRoster, targetSwapSlot]);
+    }, [activeFleet, fleets, playerRoster, targetSwapSlot, isFleet1SingleShip, fleet1Slots]);
 
     const handleBackdropClose = () => {
         if (isShipInfoPanelExtendedOpen) {
@@ -435,7 +464,7 @@ export const FleetOrganizer: React.FC<FleetOrganizerProps> = ({ apiUrl, onBack }
             setIsShipSelectionPanelOpen(false);
         }
     };
-    console.log("disabledShipIds", disabledShipIds)
+    // console.log("disabledShipIds", disabledShipIds)
     const isActionPending =
         modifyFleetMutation.isPending || clearFleetMutation.isPending || renameFleetMutation.isPending;
 
