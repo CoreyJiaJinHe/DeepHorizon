@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { HorizontalFleetSelectorWheel } from "./shared_components/HorizontalFleetSelectorWheel";
 import { ShipImageContainer } from "./shared_components/ShipImageContainer";
 import { usePlayerFleetSlots } from "../hooks/usePlayerFleetSlots";
@@ -15,43 +15,9 @@ interface FleetSelectorOverlayProps {
     overrideText?: string;
     recommendedTotalStats?: any
 }
-const MOCK_FLEET_STATS: Partial<Record<DisplayStatKey, number>> = {
-    hp: 340,
-    armor: 110,
-    evasion: 160,
-    luck: 68,
-    firepower: 185,
-    torpedo: 210,
-    aa: 120,
-    asw: 95,
-    los: 75,
-    aircraftCount: 48,
-    fighterPower: 165,
-    aircraftTorpedo: 90,
-    aircraftBomb: 60,
-    aircraftInterception: 55,
-};
-
-const MOCK_RECOMMENDED_TOTAL_STATS: Partial<Record<DisplayStatKey, number>> = {
-    hp: 0,
-    armor: 170,
-    evasion: 140,
-    luck: 80,
-    firepower: 220,
-    torpedo: 190,
-    aa: 150,
-    asw: 110,
-    los: 85,
-    aircraftCount: 60,
-    fighterPower: 200,
-    aircraftTorpedo: 110,
-    aircraftBomb: 80,
-    aircraftInterception: 70,
-};
-
 const SLOT_COUNT = 6
 
-export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiUrl, onVisibilityChange, overrideText}) => {
+export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiUrl, onVisibilityChange, overrideText }) => {
     useEffect(() => {
         onVisibilityChange?.(true);
         return () => {
@@ -63,7 +29,7 @@ export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiU
 
     const [currentFleetIndex, setCurrentFleetIndex] = useState<number>(0);
 
-    const [statUI, setStatUI]= useState<boolean>(false);
+    const [statUI, setStatUI] = useState<boolean>(false);
 
     // Fetch Fleets and Player Roster Data via TanStack Query hook
     const {
@@ -135,15 +101,15 @@ export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiU
         const rosterByShipId = rosterLookup instanceof Map
             ? rosterLookup
             : (() => {
-                  const map = new Map<number, any>();
-                  for (const entry of rosterLookup ?? []) {
-                      const shipId = entry?.playerShipId ?? entry?.id;
-                      if (shipId != null) {
-                          map.set(shipId, entry);
-                      }
-                  }
-                  return map;
-              })();
+                const map = new Map<number, any>();
+                for (const entry of rosterLookup ?? []) {
+                    const shipId = entry?.playerShipId ?? entry?.id;
+                    if (shipId != null) {
+                        map.set(shipId, entry);
+                    }
+                }
+                return map;
+            })();
 
         const hasRepairingShip = occupiedEntries.some(({ ship }) => {
             if (Boolean(ship?.isRepairing)) {
@@ -392,34 +358,18 @@ export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiU
                     boxSizing: 'border-box',
                     minHeight: 0,
                 }}>
-                    <FleetRadarMatrix
-        stats={MOCK_FLEET_STATS}
-        recommendedTotalStats={MOCK_RECOMMENDED_TOTAL_STATS}
-    />
+                <FleetRadarMatrix
+                    stats={MOCK_FLEET_STATS}
+                    recommendedTotalStats={MOCK_RECOMMENDED_TOTAL_STATS}
+                />
 
             </div>
         </div>
     );
 };
-
-const DEFAULT_STAT_MAX: Partial<Record<DisplayStatKey, number>> = {
-    hp: 500,
-    armor: 250,
-    evasion: 250,
-    luck: 100,
-    firepower: 250,
-    torpedo: 250,
-    aa: 250,
-    asw: 200,
-    los: 150,
-    accuracy: 150,
-    aircraftCount: 100,
-    fighterPower: 300,
-    aircraftTorpedo: 200,
-    aircraftBomb: 200,
-    aircraftInterception: 200,
-};
 type StatMatrixId = 'survivability' | 'combat' | 'aviation';
+type RadarTheme = 'dark' | 'light' | 'beige';
+type RadarScaleMode = 'par' | 'recAvg';
 
 interface StatMatrixTabConfig {
     id: StatMatrixId;
@@ -452,6 +402,40 @@ const STAT_MATRIX_TABS: readonly StatMatrixTabConfig[] = [
     },
 ] as const;
 
+const MOCK_FLEET_STATS: Partial<Record<DisplayStatKey, number>> = {
+    hp: 340,
+    armor: 110,
+    evasion: 160,
+    luck: 68,
+    firepower: 185,
+    torpedo: 210,
+    aa: 120,
+    asw: 95,
+    los: 75,
+    aircraftCount: 48,
+    fighterPower: 165,
+    aircraftTorpedo: 90,
+    aircraftBomb: 60,
+    aircraftInterception: 55,
+};
+
+const MOCK_RECOMMENDED_TOTAL_STATS: Partial<Record<DisplayStatKey, number>> = {
+    hp: 10,
+    armor: 170,
+    evasion: 140,
+    luck: 80,
+    firepower: 220,
+    torpedo: 190,
+    aa: 150,
+    asw: 110,
+    los: 85,
+    aircraftCount: 60,
+    fighterPower: 200,
+    aircraftTorpedo: 110,
+    aircraftBomb: 80,
+    aircraftInterception: 70,
+};
+
 type StatsMap = Partial<Record<DisplayStatKey, number>>;
 
 interface FleetRadarMatrixProps {
@@ -474,18 +458,16 @@ interface ThemePalette {
     outerRingStroke: string;
     parRingStroke: string;
     spokeStroke: string;
-    ringTickBg: string;
-    ringTickText: string;
     cardBg: string;
     cardBorder: string;
     currentFill: string;
     currentStroke: string;
     recFill: string;
     recStroke: string;
-    metColor: string;
-    belowColor: string;
+    redColor: string;
+    yellowColor: string;
+    greenColor: string;
 }
-type RadarTheme = 'dark' | 'light' | 'beige';
 
 const RADAR_THEMES: Record<RadarTheme, ThemePalette> = {
     dark: {
@@ -502,16 +484,15 @@ const RADAR_THEMES: Record<RadarTheme, ThemePalette> = {
         outerRingStroke: '#94a3b8',
         parRingStroke: 'rgba(251, 191, 36, 0.55)',
         spokeStroke: 'rgba(148, 163, 184, 0.35)',
-        ringTickBg: 'rgba(15, 23, 42, 0.85)',
-        ringTickText: '#cbd5e1',
-        cardBg: 'rgba(15, 23, 42, 0.85)',
+        cardBg: 'rgba(15, 23, 42, 0.92)',
         cardBorder: '#334155',
         currentFill: 'rgba(56, 189, 248, 0.28)',
         currentStroke: '#38bdf8',
         recFill: 'rgba(251, 191, 36, 0.14)',
         recStroke: '#f59e0b',
-        metColor: '#4ade80',
-        belowColor: '#38bdf8',
+        redColor: '#f87171',
+        yellowColor: '#facc15',
+        greenColor: '#4ade80',
     },
     light: {
         panelBg: 'rgba(248, 250, 252, 0.9)',
@@ -527,16 +508,15 @@ const RADAR_THEMES: Record<RadarTheme, ThemePalette> = {
         outerRingStroke: '#334155',
         parRingStroke: 'rgba(217, 119, 6, 0.55)',
         spokeStroke: 'rgba(71, 85, 105, 0.35)',
-        ringTickBg: 'rgba(255, 255, 255, 0.9)',
-        ringTickText: '#1e293b',
         cardBg: '#ffffff',
         cardBorder: '#cbd5e1',
         currentFill: 'rgba(2, 132, 199, 0.22)',
         currentStroke: '#0284c7',
         recFill: 'rgba(217, 119, 6, 0.14)',
         recStroke: '#d97706',
-        metColor: '#15803d',
-        belowColor: '#0284c7',
+        redColor: '#dc2626',
+        yellowColor: '#ca8a04',
+        greenColor: '#16a34a',
     },
     beige: {
         panelBg: 'rgba(245, 239, 224, 0.92)',
@@ -552,21 +532,102 @@ const RADAR_THEMES: Record<RadarTheme, ThemePalette> = {
         outerRingStroke: '#4a3b28',
         parRingStroke: 'rgba(37, 99, 235, 0.5)',
         spokeStroke: 'rgba(107, 93, 75, 0.36)',
-        ringTickBg: 'rgba(251, 247, 238, 0.92)',
-        ringTickText: '#3d3020',
         cardBg: '#fbf7ee',
         cardBorder: '#c8b99a',
         currentFill: 'rgba(140, 90, 43, 0.24)',
         currentStroke: '#8c5a2b',
         recFill: 'rgba(37, 99, 235, 0.14)',
         recStroke: '#2563eb',
-        metColor: '#166534',
-        belowColor: '#8c5a2b',
+        redColor: '#b91c1c',
+        yellowColor: '#b45309',
+        greenColor: '#15803d',
     },
 };
 
-const PAR_RING_RATIO = 0.55; // Recommended benchmark sits at 75% radius; outer ring (100%) allows 1/0.75x over-target room
+const PAR_RING_RATIO = 0.65; // Recommended benchmark sits at par radius; outer ring (100%) allows over-target room
 const CURVE_EXPONENT = 0.65; // Power curve lifts mid-range values without flattening high-stat spikes
+
+const parseHexRgb = (hex: string): { r: number; g: number; b: number } | null => {
+    const clean = hex.trim().replace(/^#/, '');
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+    return {
+        r: parseInt(clean.slice(0, 2), 16),
+        g: parseInt(clean.slice(2, 4), 16),
+        b: parseInt(clean.slice(4, 6), 16),
+    };
+};
+
+const lerpHexColor = (hexA: string, hexB: string, t: number): string => {
+    const clamped = Math.max(0, Math.min(1, t));
+    const rgbA = parseHexRgb(hexA);
+    const rgbB = parseHexRgb(hexB);
+    if (!rgbA || !rgbB) return clamped < 0.5 ? hexA : hexB;
+
+    const r = Math.round(rgbA.r + (rgbB.r - rgbA.r) * clamped);
+    const g = Math.round(rgbA.g + (rgbB.g - rgbA.g) * clamped);
+    const b = Math.round(rgbA.b + (rgbB.b - rgbA.b) * clamped);
+    return `rgb(${r}, ${g}, ${b})`;
+};
+
+const toGlowShadow = (cssColor: string, intensity: number): string => {
+    const rgb = parseHexRgb(cssColor);
+    if (!rgb) {
+        return `0 0 0 1px ${cssColor}, 0 0 11px ${cssColor}`;
+    }
+    const alpha = (0.32 + 0.23 * Math.max(0, Math.min(1, intensity))).toFixed(2);
+    return `0 0 0 1px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.9), 0 0 12px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
+};
+
+interface GradientVisual {
+    hasGradient: boolean;
+    color: string;
+    boxShadow: string;
+}
+
+// Continuous gradient across ratio = currentVal / recVal:
+// - <= 0.50: pure red
+// - 0.50 -> 0.75: red -> pure yellow
+// - 0.75 -> 1.00: pure yellow -> pure green
+// - >= 1.00: pure green
+const getGradientVisual = (
+    currentVal: number,
+    recVal: number | undefined,
+    palette: ThemePalette
+): GradientVisual => {
+    if (recVal === undefined || recVal <= 0) {
+        return {
+            hasGradient: false,
+            color: palette.textPrimary,
+            boxShadow: 'none',
+        };
+    }
+
+    const ratio = Math.max(0, currentVal / recVal);
+    let hexColor: string;
+    let glowStrength: number;
+
+    if (ratio <= 0.5) {
+        hexColor = palette.redColor;
+        glowStrength = 1 - Math.min(1, ratio / 0.5) * 0.25;
+    } else if (ratio < 0.75) {
+        const t = (ratio - 0.5) / 0.25;
+        hexColor = lerpHexColor(palette.redColor, palette.yellowColor, t);
+        glowStrength = 0.85;
+    } else if (ratio < 1.0) {
+        const t = (ratio - 0.75) / 0.25;
+        hexColor = lerpHexColor(palette.yellowColor, palette.greenColor, t);
+        glowStrength = 0.9;
+    } else {
+        hexColor = palette.greenColor;
+        glowStrength = 1;
+    }
+
+    return {
+        hasGradient: true,
+        color: hexColor,
+        boxShadow: toGlowShadow(hexColor, glowStrength),
+    };
+};
 
 const resolveDomTheme = (): RadarTheme => {
     if (typeof document === 'undefined') return 'dark';
@@ -608,7 +669,7 @@ const computeStepAndRings = (maxVal: number): { step: number; ringCount: number;
 };
 
 // Maps a raw value onto a [0, 1] radial ratio:
-// - When a positive recommended benchmark exists, recVal maps to PAR_RING_RATIO (0.75) linearly,
+// - When a positive recommended benchmark exists, recVal maps to PAR_RING_RATIO linearly,
 //   and then CURVE_EXPONENT shapes the ratio cleanly.
 // - When recVal is missing or <= 0, falls back to the step-quantized ceiling for that stat.
 const computeAxisRadialRatio = (value: number, recVal: number | undefined): number => {
@@ -638,7 +699,15 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
     theme,
 }) => {
     const [statUI, setStatUI] = useState<string>('survivability');
+    const [scaleMode, setScaleMode] = useState<RadarScaleMode>('par');
     const [detectedTheme, setDetectedTheme] = useState<RadarTheme>(() => theme ?? resolveDomTheme());
+    const [hoveredStatKey, setHoveredStatKey] = useState<DisplayStatKey | null>(null);
+    const [tooltipPos, setTooltipPos] = useState<{
+        left: number;
+        top: number;
+        placement: 'above' | 'below';
+    } | null>(null);
+    const containerRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
         if (theme) {
@@ -663,28 +732,53 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
         [statUI]
     );
 
+    const avgRecommendedStat = useMemo(() => {
+        if (!recommendedTotalStats) return null;
+        const positiveRecs = activeTab.keys
+            .map((key) => recommendedTotalStats[key])
+            .filter((val): val is number => val !== undefined && val > 0);
+
+        if (positiveRecs.length === 0) return null;
+        const sum = positiveRecs.reduce((acc, val) => acc + val, 0);
+        return sum / positiveRecs.length;
+    }, [activeTab.keys, recommendedTotalStats]);
+
+    const useRecAvgScale =
+        scaleMode === 'recAvg' && avgRecommendedStat !== null && avgRecommendedStat > 0;
+
+    const computeScaledRadialRatio = (value: number, recVal: number | undefined): number => {
+        const safeVal = Math.max(0, value);
+        if (useRecAvgScale && avgRecommendedStat) {
+            // Middle ring (0.50 radius) = 1x avgRecommendedStat; outer ring (1.00 radius) = 2x avgRecommendedStat
+            const ceiling = avgRecommendedStat * 2;
+            const linearRatio = Math.max(0, Math.min(1, safeVal / ceiling));
+            return Math.pow(linearRatio, CURVE_EXPONENT);
+        }
+        return computeAxisRadialRatio(safeVal, recVal);
+    };
+
     const axisCount = activeTab.keys.length;
-    const viewSize = 300;
+    // Larger viewBox + inner radius leaves room for blocky cards around the perimeter
+    const viewSize = 440;
     const cx = viewSize / 2;
     const cy = viewSize / 2;
-    const maxRadius = 112;
-    const labelRadius = maxRadius + 16;
+    const maxRadius = 104;
+    const cardRadius = maxRadius + 56;
     const ringCount = 4;
 
     const axesGeometry = useMemo(() => {
         return activeTab.keys.map((key, index) => {
             const angleRad = -Math.PI / 2 + (2 * Math.PI * index) / Math.max(1, axisCount);
             const axisEnd = polarToCartesian(cx, cy, maxRadius, angleRad);
-            const labelPos = polarToCartesian(cx, cy, labelRadius, angleRad);
+            const cardPos = polarToCartesian(cx, cy, cardRadius, angleRad);
 
             const currentVal = stats[key] ?? 0;
             const recVal = recommendedTotalStats?.[key];
+            const hasRec = recVal !== undefined && recVal > 0;
+            const gradient = getGradientVisual(currentVal, recVal, palette);
 
-            const currentRatio = computeAxisRadialRatio(currentVal, recVal);
-            const recRatio =
-                recVal !== undefined && recVal > 0
-                    ? computeAxisRadialRatio(recVal, recVal)
-                    : null;
+            const currentRatio = computeScaledRadialRatio(currentVal, recVal);
+            const recRatio = hasRec ? computeScaledRadialRatio(recVal, recVal) : 0;
 
             return {
                 key,
@@ -692,43 +786,100 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                 fullLabel: STAT_LABELS[key],
                 angleRad,
                 axisEnd,
-                labelPos,
+                cardPos,
                 currentVal,
                 recVal,
+                hasRec,
+                gradient,
                 currentPoint: polarToCartesian(cx, cy, maxRadius * currentRatio, angleRad),
-                recPoint:
-                    recRatio !== null
-                        ? polarToCartesian(cx, cy, maxRadius * recRatio, angleRad)
-                        : null,
+                recPoint: polarToCartesian(cx, cy, maxRadius * recRatio, angleRad),
             };
         });
-    }, [activeTab.keys, axisCount, cx, cy, labelRadius, maxRadius, recommendedTotalStats, stats]);
+    }, [
+        activeTab.keys,
+        avgRecommendedStat,
+        axisCount,
+        cardRadius,
+        cx,
+        cy,
+        maxRadius,
+        palette,
+        recommendedTotalStats,
+        stats,
+        useRecAvgScale,
+    ]);
 
     const currentPolygonPoints = useMemo(
         () => pointsToSvgString(axesGeometry.map((a) => a.currentPoint)),
         [axesGeometry]
     );
 
-    const recommendedPolygonPoints = useMemo(() => {
-        if (!recommendedTotalStats) return '';
-        const pts = axesGeometry
-            .map((a) => a.recPoint)
-            .filter((p): p is { x: number; y: number } => p !== null);
-        return pts.length === axesGeometry.length ? pointsToSvgString(pts) : '';
-    }, [axesGeometry, recommendedTotalStats]);
-
     const hasAnyRecommended = useMemo(
         () =>
             Boolean(
                 recommendedTotalStats &&
-                    activeTab.keys.some((key) => (recommendedTotalStats[key] ?? 0) > 0)
+                activeTab.keys.some((key) => (recommendedTotalStats[key] ?? 0) > 0)
             ),
         [activeTab.keys, recommendedTotalStats]
     );
 
+    const recommendedPolygonPoints = useMemo(() => {
+        if (!hasAnyRecommended) return '';
+        return pointsToSvgString(axesGeometry.map((a) => a.recPoint));
+    }, [axesGeometry, hasAnyRecommended]);
+
+    const showCustomTooltip = (key: DisplayStatKey, el: Element) => {
+        const container = containerRef.current;
+        if (!container) {
+            setHoveredStatKey(key);
+            return;
+        }
+
+        const containerRect = container.getBoundingClientRect();
+        const targetRect = el.getBoundingClientRect();
+
+        const centerX = targetRect.left - containerRect.left + targetRect.width / 2;
+        const clampedLeft = Math.max(82, Math.min(containerRect.width - 82, centerX));
+
+        const spaceAbove = targetRect.top - containerRect.top;
+        const placement: 'above' | 'below' = spaceAbove >= 56 ? 'above' : 'below';
+        const top =
+            placement === 'above'
+                ? targetRect.top - containerRect.top - 6
+                : targetRect.bottom - containerRect.top + 6;
+
+        setHoveredStatKey(key);
+        setTooltipPos({ left: clampedLeft, top, placement });
+    };
+
+    const hideCustomTooltip = () => {
+        setHoveredStatKey(null);
+        setTooltipPos(null);
+    };
+
+    const hoveredAxis = useMemo(() => {
+        if (!hoveredStatKey) return null;
+        const fromActive = axesGeometry.find((a) => a.key === hoveredStatKey);
+        if (fromActive) return fromActive;
+
+        const currentVal = stats[hoveredStatKey] ?? 0;
+        const recVal = recommendedTotalStats?.[hoveredStatKey];
+        return {
+            key: hoveredStatKey,
+            abbr: STAT_ABBREVIATIONS[hoveredStatKey],
+            fullLabel: STAT_LABELS[hoveredStatKey],
+            currentVal,
+            recVal,
+            hasRec: recVal !== undefined && recVal > 0,
+            gradient: getGradientVisual(currentVal, recVal, palette),
+        };
+    }, [axesGeometry, hoveredStatKey, palette, recommendedTotalStats, stats]);
+
     return (
         <div
+            ref={containerRef}
             style={{
+                position: 'relative',
                 height: '100%',
                 minHeight: 0,
                 padding: '10px',
@@ -740,7 +891,7 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                 color: palette.textPrimary,
             }}
         >
-            {/* Top Row: Matrix Tabs + Grouped Legend */}
+            {/* Top Row: Matrix Tabs + Scale Toggle + Grouped Legend */}
             <div
                 style={{
                     display: 'flex',
@@ -750,7 +901,7 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                     gap: '8px',
                 }}
             >
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
                     {STAT_MATRIX_TABS.map((tab) => {
                         const isSelected = tab.id === activeTab.id;
                         return (
@@ -773,6 +924,23 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                             </button>
                         );
                     })}
+
+                    <button
+                        type="button"
+                        onClick={() => setScaleMode((prev) => (prev === 'par' ? 'recAvg' : 'par'))}
+                        style={{
+                            padding: '5px 10px',
+                            borderRadius: '4px',
+                            border: `1px solid ${useRecAvgScale ? palette.tabActiveBorder : palette.tabBorder}`,
+                            backgroundColor: useRecAvgScale ? palette.tabActiveBg : palette.tabBg,
+                            color: useRecAvgScale ? palette.tabActiveText : palette.textPrimary,
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        Scale: {scaleMode === 'par' ? 'Par Ring' : 'Rec Avg'}
+                    </button>
                 </div>
 
                 {/* Grouped Legend */}
@@ -802,24 +970,22 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                         Current
                     </span>
                     {hasAnyRecommended && (
-                        <>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                                <span
-                                    style={{
-                                        width: '12px',
-                                        height: '0px',
-                                        borderTop: `2px dashed ${palette.recStroke}`,
-                                        display: 'inline-block',
-                                    }}
-                                />
-                                Recommended
-                            </span>
-                        </>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                            <span
+                                style={{
+                                    width: '12px',
+                                    height: '0px',
+                                    borderTop: `2px dashed ${palette.recStroke}`,
+                                    display: 'inline-block',
+                                }}
+                            />
+                            Recommended
+                        </span>
                     )}
                 </div>
             </div>
 
-            {/* Radar Chart */}
+            {/* Radar Chart with Blocky Stat Cards Placed at Axis Tips */}
             <div
                 style={{
                     flex: 1,
@@ -834,94 +1000,59 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                     style={{
                         width: '100%',
                         height: '100%',
-                        maxWidth: '340px',
-                        maxHeight: '340px',
+                        maxWidth: '460px',
+                        maxHeight: '460px',
                         overflow: 'visible',
                     }}
                     role="img"
                     aria-label={`${activeTab.label} radar matrix`}
                 >
-                    {/* Concentric polygon grid rings (outermost ring always solid and prominent; 3rd ring marks 75% par) */}
+                    {/* Concentric polygon grid rings (outermost ring always solid and prominent) */}
                     {Array.from({ length: ringCount }, (_, idx) => {
                         const ringNumber = idx + 1;
                         const ringRatio = ringNumber / ringCount;
                         const isOuterRing = ringNumber === ringCount;
-                        const isParRing = hasAnyRecommended && Math.abs(ringRatio - PAR_RING_RATIO) < 0.01;
+                        const isParRing = useRecAvgScale
+                            ? ringNumber === 2
+                            : hasAnyRecommended && Math.abs(ringRatio - PAR_RING_RATIO) < 0.01;
                         const ringRadius = maxRadius * ringRatio;
                         const ringPoints = pointsToSvgString(
                             axesGeometry.map((axis) =>
                                 polarToCartesian(cx, cy, ringRadius, axis.angleRad)
                             )
                         );
-                        const tickY = cy - ringRadius;
 
                         return (
-                            <g key={ringNumber}>
-                                <polygon
-                                    points={ringPoints}
-                                    fill="none"
-                                    stroke={
-                                        isOuterRing
-                                            ? palette.outerRingStroke
-                                            : isParRing
-                                              ? palette.parRingStroke
-                                              : palette.innerRingStroke
-                                    }
-                                    strokeWidth={isOuterRing ? '2' : isParRing ? '1.25' : '1'}
-                                    strokeDasharray={isParRing ? '3 3' : undefined}
-                                />
-                                {/* <rect
-                                    x={cx + 3}
-                                    y={tickY - 6}
-                                    width="30"
-                                    height="12"
-                                    rx="2"
-                                    fill={palette.ringTickBg}
-                                />
-                                <text
-                                    x={cx + 18}
-                                    y={tickY}
-                                    textAnchor="middle"
-                                    dominantBaseline="central"
-                                    fill={palette.ringTickText}
-                                    fontSize="9"
-                                    fontWeight={isOuterRing || isParRing ? '700' : '600'}
-                                >
-                                    {isParRing ? 'PAR' : `${Math.round(ringRatio * 100)}%`}
-                                </text> */}
-                            </g>
+                            <polygon
+                                key={ringNumber}
+                                points={ringPoints}
+                                fill="none"
+                                stroke={
+                                    isOuterRing
+                                        ? palette.outerRingStroke
+                                        : isParRing
+                                          ? palette.parRingStroke
+                                          : palette.innerRingStroke
+                                }
+                                strokeWidth={isOuterRing ? '2' : isParRing ? '1.25' : '1'}
+                                strokeDasharray={isParRing ? '3 3' : undefined}
+                            />
                         );
                     })}
 
-                    {/* Spokes and axis abbreviation markers */}
+                    {/* Spokes */}
                     {axesGeometry.map((axis) => {
-                        const cos = Math.cos(axis.angleRad);
-                        const anchor = Math.abs(cos) < 0.15 ? 'middle' : cos > 0 ? 'start' : 'end';
-                        const hoverLabel = `${axis.fullLabel}`;
-
+                        const isHovered = hoveredStatKey === axis.key;
                         return (
-                            <g key={axis.key} style={{ cursor: 'help' }}>
-                                <title>{hoverLabel}</title>
-                                <line
-                                    x1={cx}
-                                    y1={cy}
-                                    x2={axis.axisEnd.x}
-                                    y2={axis.axisEnd.y}
-                                    stroke={palette.spokeStroke}
-                                    strokeWidth="1"
-                                />
-                                <text
-                                    x={axis.labelPos.x}
-                                    y={axis.labelPos.y}
-                                    textAnchor={anchor}
-                                    dominantBaseline="central"
-                                    fill={palette.textPrimary}
-                                    fontSize="11"
-                                    fontWeight="700"
-                                >
-                                    {axis.abbr}
-                                </text>
-                            </g>
+                            <line
+                                key={`${axis.key}-spoke`}
+                                x1={cx}
+                                y1={cy}
+                                x2={axis.axisEnd.x}
+                                y2={axis.axisEnd.y}
+                                stroke={isHovered ? palette.currentStroke : palette.spokeStroke}
+                                strokeWidth={isHovered ? '1.75' : '1'}
+                            />
                         );
                     })}
 
@@ -956,75 +1087,208 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                             strokeWidth="1.5"
                         />
                     ))}
+
+                    {/* Blocky Stat Cards Positioned at Each Axis Tip */}
+                    {axesGeometry.map((axis) => {
+                        const cardWidth = axis.hasRec ? 98 : 76;
+                        const cardHeight = 42;
+                        const isHovered = hoveredStatKey === axis.key;
+                        const borderColor = axis.gradient.hasGradient
+                            ? axis.gradient.color
+                            : palette.cardBorder;
+
+                        return (
+                            <foreignObject
+                                key={`${axis.key}-tip-card`}
+                                x={axis.cardPos.x - cardWidth / 2}
+                                y={axis.cardPos.y - cardHeight / 2}
+                                width={cardWidth}
+                                height={cardHeight}
+                                style={{ overflow: 'visible' }}
+                            >
+                                <div
+                                    onMouseEnter={(e) => showCustomTooltip(axis.key, e.currentTarget)}
+                                    onMouseLeave={hideCustomTooltip}
+                                    style={{
+                                        width: '100%',
+                                        height: '100%',
+                                        padding: '4px 6px',
+                                        boxSizing: 'border-box',
+                                        borderRadius: '4px',
+                                        backgroundColor: palette.cardBg,
+                                        border: `1px solid ${isHovered ? palette.tabActiveBorder : borderColor}`,
+                                        boxShadow: isHovered
+                                            ? `${axis.gradient.hasGradient ? `${axis.gradient.boxShadow}, ` : ''}0 0 0 1px ${palette.tabActiveBorder}`
+                                            : axis.gradient.boxShadow,
+                                        transition: 'border-color 120ms ease, box-shadow 120ms ease',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        textAlign: 'center',
+                                        gap: '3px',
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <span
+                                        style={{
+                                            fontSize: '10px',
+                                            fontWeight: 700,
+                                            letterSpacing: '0.04em',
+                                            lineHeight: '10px',
+                                            color: isHovered ? palette.tabActiveText : palette.textMuted,
+                                        }}
+                                    >
+                                        {axis.abbr}
+                                    </span>
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '4px',
+                                            fontSize: '12px',
+                                            lineHeight: '12px',
+                                        }}
+                                    >
+                                        <span
+                                            style={{
+                                                fontSize: '12px',
+                                                fontWeight: 800,
+                                                lineHeight: '12px',
+                                                verticalAlign: 'middle',
+                                                color: axis.gradient.color,
+                                            }}
+                                        >
+                                            {axis.currentVal}
+                                        </span>
+                                        {axis.hasRec && (
+                                            <span
+                                                style={{
+                                                    fontSize: '12px',
+                                                    fontWeight: 700,
+                                                    lineHeight: '12px',
+                                                    verticalAlign: 'middle',
+                                                    color: palette.textPrimary,
+                                                    padding: '1px 3px',
+                                                    borderRadius: '3px',
+                                                    border: `1px solid ${palette.recStroke}`,
+                                                    backgroundColor: palette.recFill,
+                                                }}
+                                            >
+                                                {axis.recVal}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            </foreignObject>
+                        );
+                    })}
                 </svg>
             </div>
 
-            {/* Blocky Stat & Recommended Readout Grid */}
-            <div
-                style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))',
-                    gap: '6px',
-                }}
-            >
-                {axesGeometry.map((axis) => {
-                    const hasRec = axis.recVal !== undefined && axis.recVal > 0;
-                    const valueColor = hasRec
-                        ? axis.currentVal >= axis.recVal!
-                            ? palette.metColor
-                            : palette.belowColor
-                        : palette.textPrimary;
-
-                    return (
-                        <div
-                            key={`${axis.key}-block`}
-                            title={axis.fullLabel}
-                            style={{
-                                padding: '6px 8px',
-                                borderRadius: '4px',
-                                backgroundColor: palette.cardBg,
-                                border: `1px solid ${palette.cardBorder}`,
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '2px',
-                            }}
-                        >
-                            <span
-                                style={{
-                                    fontSize: '10px',
-                                    fontWeight: 700,
-                                    letterSpacing: '0.04em',
-                                    color: palette.textMuted,
-                                }}
-                            >
-                                {axis.abbr}
-                            </span>
-                            <div
-                                style={{
-                                    fontSize: '14px',
-                                    fontWeight: 800,
-                                    lineHeight: 1.15,
-                                    color: valueColor,
-                                }}
-                            >
-                                {axis.currentVal}
-                                {hasRec && (
-                                    <span
-                                        style={{
-                                            fontSize: '11px',
-                                            fontWeight: 600,
-                                            color: palette.textMuted,
-                                        }}
-                                    >
-                                        {' '}
-                                        / {axis.recVal}
-                                    </span>
-                                )}
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
+            {/* Custom Styled Hover Tooltip */}
+            {hoveredAxis && tooltipPos && (
+                <div
+                    style={{
+                        position: 'absolute',
+                        left: `${tooltipPos.left}px`,
+                        top: `${tooltipPos.top}px`,
+                        transform:
+                            tooltipPos.placement === 'above'
+                                ? 'translate(-50%, -100%)'
+                                : 'translate(-50%, 0)',
+                        zIndex: 20,
+                        pointerEvents: 'none',
+                        padding: '7px 10px',
+                        borderRadius: '4px',
+                        backgroundColor: palette.cardBg,
+                        border: `1px solid ${palette.tabActiveBorder}`,
+                        boxShadow: `0 0 0 1px ${palette.tabActiveBorder}, 0 6px 14px rgba(0, 0, 0, 0.28)`,
+                        color: palette.textPrimary,
+                        whiteSpace: 'nowrap',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '2px',
+                    }}
+                >
+                    <span
+                        style={{
+                            fontSize: '10px',
+                            fontWeight: 800,
+                            letterSpacing: '0.05em',
+                            textTransform: 'uppercase',
+                            color: palette.tabActiveText,
+                        }}
+                    >
+                        {hoveredAxis.fullLabel} ({hoveredAxis.abbr})
+                    </span>
+                    <span
+                        style={{
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            color: palette.textPrimary,
+                        }}
+                    >
+                        {hoveredAxis.hasRec
+                            ? `${hoveredAxis.currentVal} / ${hoveredAxis.recVal} Recommended`
+                            : `Current: ${hoveredAxis.currentVal}`}
+                    </span>
+                </div>
+            )}
         </div>
     );
 };
+
+//Color Gradient
+ <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontFamily: 'monospace', fontSize: '12px' }}>
+    {[
+        { ratio: '0.50', dark: 'rgb(248, 113, 113)', light: 'rgb(220, 38, 38)', beige: 'rgb(185, 28, 28)' },
+        { ratio: '0.51', dark: 'rgb(248, 117, 109)', light: 'rgb(219, 42, 37)', beige: 'rgb(185, 30, 27)' },
+        { ratio: '0.52', dark: 'rgb(248, 120, 106)', light: 'rgb(219, 46, 35)', beige: 'rgb(185, 32, 26)' },
+        { ratio: '0.53', dark: 'rgb(248, 124, 102)', light: 'rgb(218, 50, 34)', beige: 'rgb(184, 35, 26)' },
+        { ratio: '0.54', dark: 'rgb(248, 128, 98)', light: 'rgb(217, 54, 33)', beige: 'rgb(184, 37, 25)' },
+        { ratio: '0.55', dark: 'rgb(248, 131, 94)', light: 'rgb(216, 58, 31)', beige: 'rgb(184, 39, 24)' },
+        { ratio: '0.56', dark: 'rgb(248, 135, 91)', light: 'rgb(216, 62, 30)', beige: 'rgb(184, 41, 23)' },
+        { ratio: '0.57', dark: 'rgb(249, 139, 87)', light: 'rgb(215, 66, 29)', beige: 'rgb(184, 43, 23)' },
+        { ratio: '0.58', dark: 'rgb(249, 142, 83)', light: 'rgb(214, 70, 27)', beige: 'rgb(183, 46, 22)' },
+        { ratio: '0.59', dark: 'rgb(249, 146, 80)', light: 'rgb(214, 74, 26)', beige: 'rgb(183, 48, 21)' },
+        { ratio: '0.60', dark: 'rgb(249, 150, 76)', light: 'rgb(213, 78, 24)', beige: 'rgb(183, 50, 20)' },
+        { ratio: '0.61', dark: 'rgb(249, 153, 72)', light: 'rgb(212, 82, 23)', beige: 'rgb(183, 52, 20)' },
+        { ratio: '0.62', dark: 'rgb(249, 157, 68)', light: 'rgb(211, 86, 22)', beige: 'rgb(183, 54, 19)' },
+        { ratio: '0.63', dark: 'rgb(249, 160, 65)', light: 'rgb(211, 90, 20)', beige: 'rgb(182, 57, 18)' },
+        { ratio: '0.64', dark: 'rgb(249, 164, 61)', light: 'rgb(210, 94, 19)', beige: 'rgb(182, 59, 17)' },
+        { ratio: '0.65', dark: 'rgb(249, 168, 57)', light: 'rgb(209, 98, 18)', beige: 'rgb(182, 61, 17)' },
+        { ratio: '0.66', dark: 'rgb(249, 171, 54)', light: 'rgb(208, 102, 16)', beige: 'rgb(182, 63, 16)' },
+        { ratio: '0.67', dark: 'rgb(249, 175, 50)', light: 'rgb(208, 106, 15)', beige: 'rgb(182, 65, 15)' },
+        { ratio: '0.68', dark: 'rgb(249, 179, 46)', light: 'rgb(207, 110, 14)', beige: 'rgb(181, 68, 14)' },
+        { ratio: '0.69', dark: 'rgb(250, 182, 42)', light: 'rgb(206, 114, 12)', beige: 'rgb(181, 70, 14)' },
+        { ratio: '0.70', dark: 'rgb(250, 186, 39)', light: 'rgb(206, 118, 11)', beige: 'rgb(181, 72, 13)' },
+        { ratio: '0.71', dark: 'rgb(250, 190, 35)', light: 'rgb(205, 122, 9)', beige: 'rgb(181, 74, 12)' },
+        { ratio: '0.72', dark: 'rgb(250, 193, 31)', light: 'rgb(204, 126, 8)', beige: 'rgb(181, 76, 11)' },
+        { ratio: '0.73', dark: 'rgb(250, 197, 28)', light: 'rgb(203, 130, 7)', beige: 'rgb(180, 79, 11)' },
+        { ratio: '0.74', dark: 'rgb(250, 201, 24)', light: 'rgb(203, 134, 5)', beige: 'rgb(180, 81, 10)' },
+        { ratio: '0.75', dark: 'rgb(250, 204, 21)', light: 'rgb(202, 138, 4)', beige: 'rgb(180, 83, 9)' },
+    ].map((row) => (
+        <div
+            key={row.ratio}
+            style={{
+                display: 'grid',
+                gridTemplateColumns: '48px 1fr 1fr 1fr',
+                gap: '6px',
+                alignItems: 'center',
+            }}
+        >
+            <span style={{ fontWeight: 700 }}>{row.ratio}</span>
+            <span style={{ padding: '4px 8px', backgroundColor: row.dark, color: '#000' }}>
+                dark: {row.dark}
+            </span>
+            <span style={{ padding: '4px 8px', backgroundColor: row.light, color: '#fff' }}>
+                light: {row.light}
+            </span>
+            <span style={{ padding: '4px 8px', backgroundColor: row.beige, color: '#fff' }}>
+                beige: {row.beige}
+            </span>
+        </div>
+    ))}
+</div>
