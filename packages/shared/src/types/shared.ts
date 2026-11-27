@@ -79,15 +79,21 @@ export const STAT_CAP_KEYS = Object.fromEntries(
   BASE_STAT_KEYS.map((key, i) => [key, CAP_STAT_KEYS[i]])
 ) as Record<BaseStatKey, CapStatKey>;
 
-export const EQUIPMENT_STAT_KEYS = [
-  ...BASE_STAT_KEYS,
+export const EQUIPMENT_STAT_KEYS=[
   "accuracy",
   "fighterPower",
   "aircraftTorpedo",
   "aircraftBomb",
   "aircraftInterception",
+]
+
+export const EQUIPMENT_STAT_COMBINED_KEYS = [
+  ...BASE_STAT_KEYS,
+  ...EQUIPMENT_STAT_KEYS
 
 ] as const;
+
+export type EquipmentStatKeys = (typeof EQUIPMENT_STAT_KEYS)[number];
 
 // ============================================================================
 // 2. DOMAIN INTERFACES (Derived DIRECTLY from Consts)
@@ -116,7 +122,7 @@ export interface EquipmentStatBlock extends Partial<BaseStatBlock> {
 // ============================================================================
 
 // All possible keys for UI display labels
-export type DisplayStatKey = BaseStatKey | "accuracy" | "aircraftCount"| "fighterPower"| "aircraftTorpedo"| "aircraftBomb"| "aircraftInterception"
+export type DisplayStatKey = BaseStatKey | EquipmentStatKeys //"accuracy" | "aircraftCount"| "fighterPower"| "aircraftTorpedo"| "aircraftBomb"| "aircraftInterception"
 
 export const STAT_LABELS: Record<DisplayStatKey, string> = {
   hp: "HP",
@@ -167,6 +173,9 @@ export const STAT_CURRENT_KEYS=[
 ]
 export type CurrentStatKey = (typeof STAT_CURRENT_KEYS)[number];
 
+export type StatsMap = Partial<Record<DisplayStatKey, number>>;
+
+
 export const STAT_CURRENT_KEY = Object.fromEntries(
   BASE_STAT_KEYS.map((key, i) => [key, STAT_CURRENT_KEYS[i]])
 ) as Record<BaseStatKey, CurrentStatKey>;
@@ -181,7 +190,7 @@ export const SHIP_STAT_MATRIX = BASE_STAT_KEYS.map((baseKey) => ({
 }));
 
 // 2. Pure Equipment Matrix (Base stats + accuracy ONLY — aircraftCount physically impossible)
-export const EQUIPMENT_STAT_MATRIX = EQUIPMENT_STAT_KEYS.map((statKey) => ({
+export const EQUIPMENT_STAT_MATRIX = EQUIPMENT_STAT_COMBINED_KEYS.map((statKey) => ({
   statKey,
   label: STAT_LABELS[statKey],
   abbreviation: STAT_ABBREVIATIONS[statKey],

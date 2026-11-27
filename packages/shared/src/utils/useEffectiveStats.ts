@@ -1,19 +1,20 @@
-import { SPEED_OPTIONS, RANGE_OPTIONS, BASE_STAT_KEYS, type PlayerRosterEntry, STAT_CURRENT_KEY } from '../index';
-
+import { SPEED_OPTIONS, RANGE_OPTIONS, BASE_STAT_KEYS, type PlayerRosterEntry, STAT_CURRENT_KEY, EQUIPMENT_STAT_KEYS, DisplayStatKey, StatsMap } from '../index';
 export interface CalculatedShipStats {
   effectiveStats: Record<string, number>;
   effectiveSpeed: string | number | undefined;
   effectiveRange: string | number | undefined;
   equipmentBonuses: Record<string, number>;
 }
-// Rank helper: returns array index as rank (-1 if null/undefined/not found)
-    const getRank = <T extends string>(
-        value: string | null | undefined,
-        options: readonly T[]
-    ): number => {
-        return value ? options.indexOf(value as T) : -1;
-    };
 
+// Rank helper: returns array index as rank (-1 if null/undefined/not found)
+const getRank = <T extends string>(
+  value: string | null | undefined,
+  options: readonly T[]
+): number => {
+  return value ? options.indexOf(value as T) : -1;
+};
+
+const roundStat = (val: number): number => Math.round(val * 100) / 100;
 
 /**
  * Pure calculation function for ship stats and equipment modifiers.
@@ -99,21 +100,20 @@ export const calculateEffectiveShipStats = (
   const combinedStats: Record<string, number> = {};
 
   BASE_STAT_KEYS.forEach((baseKey) => {
+    if (baseKey === 'hp') return;
+
     const currentStatKey = STAT_CURRENT_KEY[baseKey];
-    //const currentStatKey = `current${baseKey.charAt(0).toUpperCase()}${baseKey.slice(1)}`;
-    
     const shipBaseVal =
       (shipData[currentStatKey as keyof PlayerRosterEntry] as number) ?? 0;
     const bonusVal = equipmentBonuses[baseKey] ?? 0;
 
-    combinedStats[currentStatKey] =
-      Math.round((shipBaseVal + bonusVal) * 100) / 100;
+    combinedStats[currentStatKey] = roundStat(shipBaseVal + bonusVal);
   });
 
   // shipData.maxHp holds pre-equipment max HP (base * limitBreak scaling + bonusCapHP)
   const baseMaxHp = shipData.maxHp ?? 0;
   const hpEquipBonus = equipmentBonuses['maxHp'] ?? equipmentBonuses['hp'] ?? 0;
-  const effectiveMaxHp = Math.round((baseMaxHp + hpEquipBonus) * 100) / 100;
+  const effectiveMaxHp = roundStat(baseMaxHp + hpEquipBonus);
 
   // If the ship was at full pre-equipment HP, match the new effectiveMaxHp;
   // otherwise clamp stored currentHp within [0, effectiveMaxHp] (keeping >= 1 if alive).
@@ -128,11 +128,10 @@ export const calculateEffectiveShipStats = (
   combinedStats['effectiveMaxHp'] = effectiveMaxHp;
   combinedStats['currentHp'] = effectiveCurrentHp;
 
-  // Capture equipment-only stats that don't have a current* property on the ship (e.g., accuracy)
-  if (equipmentBonuses['accuracy'] !== undefined) {
-    combinedStats['accuracy'] =
-      Math.round(equipmentBonuses['accuracy'] * 100) / 100;
-  }
+  // Include all equipment-only stats so radar/stat consumers see every EQUIPMENT_STAT_KEYS entry
+  EQUIPMENT_STAT_KEYS.forEach((equipKey) => {
+    combinedStats[equipKey] = roundStat(equipmentBonuses[equipKey] ?? 0);
+  });
 
   return {
     effectiveStats: combinedStats,
@@ -140,4 +139,44 @@ export const calculateEffectiveShipStats = (
     effectiveRange: highestRange,
     equipmentBonuses,
   };
+};
+
+//Takes an array of the above data object and extracts the stats into a single array.
+//Excludes equipment bonuses which 
+export const buildFleetRadarStats = (
+  slotStatsList: ReadonlyArray<CalculatedShipStats | null | undefined>
+): StatsMap => {
+  const totals: Record<string, number> = {};
+
+  for (const slotStats of slotStatsList) {
+    if (!slotStats) continue;
+    const { effectiveStats } = slotStats;
+
+    if (typeof effectiveStats.effectiveMaxHp === 'number') {
+      totals.hp = (totals.hp ?? 0) + effectiveStats.effectiveMaxHp;
+    }
+
+    for (const baseKey of BASE_STAT_KEYS) {
+      if (baseKey === 'hp') continue;
+      const currentKey = STAT_CURRENT_KEY[baseKey];
+      const val = effectiveStats[currentKey];
+      if (typeof val === 'number') {
+        totals[baseKey] = (totals.hp ?? 0) - (totals.hp ?? 0) + (totals[baseKey] ?? 0) + val;
+      }
+    }
+
+    for (const equipKey of EQUIPMENT_STAT_KEYS) {
+      const val = effectiveStats[equipKey];
+      if (typeof val === 'number') {
+        totals[equipKey] = (totals[equipKey] ?? 0) + val;
+      }
+    }
+  }
+
+  const result: StatsMap = {};
+  (Object.keys(totals) as DisplayStatKey[]).forEach((key) => {
+    result[key] = roundStat(totals[key]);
+  });
+
+  return result;
 };

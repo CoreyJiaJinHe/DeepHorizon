@@ -99,10 +99,10 @@ export const EQUIPMENT_TAG_LABELS: Record<EquipmentTag, string> = {
 // ----------------------------------------------------------------------
 // 1. TypeScript Types for JSONB Structures
 // ----------------------------------------------------------------------
-import { EQUIPMENT_STAT_KEYS, type Nationality } from './shared'
+import { EQUIPMENT_STAT_COMBINED_KEYS, type Nationality } from './shared'
 import { allResourceTypes } from './resources'
 
-export type EquipmentStatKey = typeof EQUIPMENT_STAT_KEYS[number];
+export type EquipmentStatKey = typeof EQUIPMENT_STAT_COMBINED_KEYS[number];
 export type ResourceTypeKey = typeof allResourceTypes[number];
 
 /** Base stats map (e.g., { firepower: 12, torpedo: 5, aa: 2 }) */

@@ -1,5 +1,5 @@
 import React from 'react';
-import { EQUIPMENT_STAT_KEYS, EQUIPMENT_STAT_MATRIX } from "@deephorizon/shared"
+import { EQUIPMENT_STAT_COMBINED_KEYS, EQUIPMENT_STAT_MATRIX } from "@deephorizon/shared"
 import { IncrementalInput } from '../../shared_components/IncrementalInput';
 
 interface BaseStatsMatrixProps {
@@ -26,7 +26,7 @@ export function BaseStatsMatrix({ stats, onChange, onBatchChange, title = "Stats
     // Helper function to apply adjustments to all base stats simultaneously
     const adjustAllStats = (baseDelta: number) => {
         const updatedStats = { ...stats };
-        EQUIPMENT_STAT_KEYS.forEach(stat => {
+        EQUIPMENT_STAT_COMBINED_KEYS.forEach(stat => {
             const currentValue = updatedStats[stat] ?? 0;
             if (currentValue === 0 && baseDelta < 0) return;
             updatedStats[stat] = currentValue + baseDelta;
@@ -44,7 +44,7 @@ export function BaseStatsMatrix({ stats, onChange, onBatchChange, title = "Stats
         if (!effectiveBaseline) return;
 
         const updatedStats = { ...stats };
-        EQUIPMENT_STAT_KEYS.forEach(stat => {
+        EQUIPMENT_STAT_COMBINED_KEYS.forEach(stat => {
             const fallbackValue = effectiveBaseline[stat] ?? 0;
             updatedStats[stat] = fallbackValue;
         });
