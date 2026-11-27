@@ -40,6 +40,11 @@
   --color-success: #2563eb;
   --color-warning: #d97706;
 
+  --status-red: #dc2626;
+  --status-yellow: #ca8a04;
+  --status-green: #16a34a;
+
+
   /* --- Recipe Module --- */
   --recipe-bg-subtle: #f5ebe6;
   --recipe-bg-image: #efebe9;
@@ -105,6 +110,9 @@
 
   --ship-fallback-bg: rgba(15, 23, 42, 0.08);
   --ship-fallback-dots: rgba(15, 23, 42, 0.15);
+
+  
+
 }
 
 /* ==========================================================================
@@ -138,6 +146,9 @@
   --color-success: #38bdf8;
   --color-warning: #f59e0b;
 
+  --status-red: #f87171;
+  --status-yellow: #facc15;
+  --status-green: #4ade80;
   /* --- Recipe Module --- */
   --recipe-bg-subtle: #1e1b18;
   --recipe-bg-image: #181512;
@@ -202,6 +213,7 @@
 
   --ship-fallback-bg: rgba(255, 255, 255, 0.05);
   --ship-fallback-dots: rgba(255, 255, 255, 0.12);
+
 }
 
 /* ==========================================================================
@@ -235,6 +247,9 @@
   --color-success: #1d4ed8;
   --color-warning: #b45309;
 
+  --status-red: #b91c1c;
+  --status-yellow: #b45309;
+  --status-green: #15803d;
   /* --- Recipe Module --- */
   --recipe-bg-subtle: #ebdcd5;
   --recipe-bg-image: #e3d3cb;
@@ -299,4 +314,5 @@
 
   --ship-fallback-bg: rgba(43, 43, 36, 0.08);
   --ship-fallback-dots: rgba(43, 43, 36, 0.15);
+
 }

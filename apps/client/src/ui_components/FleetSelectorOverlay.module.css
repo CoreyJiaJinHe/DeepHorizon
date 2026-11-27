@@ -1,0 +1,101 @@
+.root {
+  --fleet-stat-matrix-radar-panel-bg: rgba(15, 23, 42, 0.55);
+  --fleet-stat-matrix-radar-panel-border: var(--border-color, #334155);
+  --fleet-stat-matrix-radar-text-primary: #f1f5f9;
+  --fleet-stat-matrix-radar-text-muted: #94a3b8;
+  --fleet-stat-matrix-radar-tab-bg: rgba(30, 41, 59, 0.75);
+  --fleet-stat-matrix-radar-tab-border: #475569;
+  --fleet-stat-matrix-radar-tab-active-bg: rgba(56, 189, 248, 0.22);
+  --fleet-stat-matrix-radar-tab-active-border: #38bdf8;
+  --fleet-stat-matrix-radar-tab-active-text: #7dd3fc;
+  --fleet-stat-matrix-radar-ring-inner-stroke: rgba(148, 163, 184, 0.28);
+  --fleet-stat-matrix-radar-ring-outer-stroke: #94a3b8;
+  --fleet-stat-matrix-radar-ring-par-stroke: rgba(251, 191, 36, 0.55);
+  --fleet-stat-matrix-radar-spoke-stroke: rgba(148, 163, 184, 0.35);
+  --fleet-stat-matrix-radar-card-bg: rgba(15, 23, 42, 0.92);
+  --fleet-stat-matrix-radar-card-border: #334155;
+  --fleet-stat-matrix-radar-current-fill: rgba(56, 189, 248, 0.28);
+  --fleet-stat-matrix-radar-current-stroke: #38bdf8;
+  --fleet-stat-matrix-radar-rec-fill: rgba(251, 191, 36, 0.14);
+  --fleet-stat-matrix-radar-rec-stroke: #f59e0b;
+  --fleet-stat-matrix-radar-status-red: var(--status-red, #f87171);
+  --fleet-stat-matrix-radar-status-yellow: var(--status-yellow, #facc15);
+  --fleet-stat-matrix-radar-status-green: var(--status-green, #4ade80);
+}
+
+.root:global([data-theme="light"]),
+:global([data-theme="light"]) .root {
+  --fleet-stat-matrix-radar-panel-bg: rgba(248, 250, 252, 0.9);
+  --fleet-stat-matrix-radar-panel-border: var(--border-color, #cbd5e1);
+  --fleet-stat-matrix-radar-text-primary: #0f172a;
+  --fleet-stat-matrix-radar-text-muted: #475569;
+  --fleet-stat-matrix-radar-tab-bg: #ffffff;
+  --fleet-stat-matrix-radar-tab-border: #cbd5e1;
+  --fleet-stat-matrix-radar-tab-active-bg: #e0f2fe;
+  --fleet-stat-matrix-radar-tab-active-border: #0284c7;
+  --fleet-stat-matrix-radar-tab-active-text: #0369a1;
+  --fleet-stat-matrix-radar-ring-inner-stroke: rgba(71, 85, 105, 0.25);
+  --fleet-stat-matrix-radar-ring-outer-stroke: #334155;
+  --fleet-stat-matrix-radar-ring-par-stroke: rgba(217, 119, 6, 0.55);
+  --fleet-stat-matrix-radar-spoke-stroke: rgba(71, 85, 105, 0.35);
+  --fleet-stat-matrix-radar-card-bg: #ffffff;
+  --fleet-stat-matrix-radar-card-border: #cbd5e1;
+  --fleet-stat-matrix-radar-current-fill: rgba(2, 132, 199, 0.22);
+  --fleet-stat-matrix-radar-current-stroke: #0284c7;
+  --fleet-stat-matrix-radar-rec-fill: rgba(217, 119, 6, 0.14);
+  --fleet-stat-matrix-radar-rec-stroke: #d97706;
+  --fleet-stat-matrix-radar-status-red: var(--status-red, #dc2626);
+  --fleet-stat-matrix-radar-status-yellow: var(--status-yellow, #ca8a04);
+  --fleet-stat-matrix-radar-status-green: var(--status-green, #16a34a);
+}
+.root:global([data-theme="dark"]),
+:global([data-theme="dark"]) .root {
+  --fleet-stat-radar-graph-component-panel-bg: rgba(15, 23, 42, 0.55);
+  --fleet-stat-radar-graph-component-panel-border: var(--border-color, #334155);
+  --fleet-stat-radar-graph-component-text-primary: #f1f5f9;
+  --fleet-stat-radar-graph-component-text-muted: #94a3b8;
+  --fleet-stat-radar-graph-component-tab-bg: rgba(30, 41, 59, 0.75);
+  --fleet-stat-radar-graph-component-tab-border: #475569;
+  --fleet-stat-radar-graph-component-tab-active-bg: rgba(56, 189, 248, 0.22);
+  --fleet-stat-radar-graph-component-tab-active-border: #38bdf8;
+  --fleet-stat-radar-graph-component-tab-active-text: #7dd3fc;
+  --fleet-stat-radar-graph-component-ring-inner-stroke: rgba(148, 163, 184, 0.28);
+  --fleet-stat-radar-graph-component-ring-outer-stroke: #94a3b8;
+  --fleet-stat-radar-graph-component-ring-par-stroke: rgba(251, 191, 36, 0.55);
+  --fleet-stat-radar-graph-component-spoke-stroke: rgba(148, 163, 184, 0.35);
+  --fleet-stat-radar-graph-component-card-bg: rgba(15, 23, 42, 0.92);
+  --fleet-stat-radar-graph-component-card-border: #334155;
+  --fleet-stat-radar-graph-component-current-fill: rgba(56, 189, 248, 0.28);
+  --fleet-stat-radar-graph-component-current-stroke: #38bdf8;
+  --fleet-stat-radar-graph-component-rec-fill: rgba(251, 191, 36, 0.14);
+  --fleet-stat-radar-graph-component-rec-stroke: #f59e0b;
+  --fleet-stat-radar-graph-component-status-red: var(--status-red, #f87171);
+  --fleet-stat-radar-graph-component-status-yellow: var(--status-yellow, #facc15);
+  --fleet-stat-radar-graph-component-status-green: var(--status-green, #4ade80);
+}
+
+.root:global([data-theme="beige"]),
+:global([data-theme="beige"]) .root {
+  --fleet-stat-matrix-radar-panel-bg: rgba(245, 239, 224, 0.92);
+  --fleet-stat-matrix-radar-panel-border: var(--border-color, #c8b99a);
+  --fleet-stat-matrix-radar-text-primary: #292218;
+  --fleet-stat-matrix-radar-text-muted: #6b5d4b;
+  --fleet-stat-matrix-radar-tab-bg: #fbf7ee;
+  --fleet-stat-matrix-radar-tab-border: #c8b99a;
+  --fleet-stat-matrix-radar-tab-active-bg: #e8dcc2;
+  --fleet-stat-matrix-radar-tab-active-border: #8c5a2b;
+  --fleet-stat-matrix-radar-tab-active-text: #5c3816;
+  --fleet-stat-matrix-radar-ring-inner-stroke: rgba(107, 93, 75, 0.26);
+  --fleet-stat-matrix-radar-ring-outer-stroke: #4a3b28;
+  --fleet-stat-matrix-radar-ring-par-stroke: rgba(37, 99, 235, 0.5);
+  --fleet-stat-matrix-radar-spoke-stroke: rgba(107, 93, 75, 0.36);
+  --fleet-stat-matrix-radar-card-bg: #fbf7ee;
+  --fleet-stat-matrix-radar-card-border: #c8b99a;
+  --fleet-stat-matrix-radar-current-fill: rgba(140, 90, 43, 0.24);
+  --fleet-stat-matrix-radar-current-stroke: #8c5a2b;
+  --fleet-stat-matrix-radar-rec-fill: rgba(37, 99, 235, 0.14);
+  --fleet-stat-matrix-radar-rec-stroke: #2563eb;
+  --fleet-stat-matrix-radar-status-red: var(--status-red, #b91c1c);
+  --fleet-stat-matrix-radar-status-yellow: var(--status-yellow, #b45309);
+  --fleet-stat-matrix-radar-status-green: var(--status-green, #15803d);
+}

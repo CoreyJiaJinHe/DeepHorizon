@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HorizontalFleetSelectorWheel } from "./shared_components/HorizontalFleetSelectorWheel";
 import { ShipImageContainer } from "./shared_components/ShipImageContainer";
 import { usePlayerFleetSlots } from "../hooks/usePlayerFleetSlots";
@@ -358,7 +358,7 @@ export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiU
                     boxSizing: 'border-box',
                     minHeight: 0,
                 }}>
-                <FleetRadarMatrix
+                <FleetStatRadarGraph
                     stats={MOCK_FLEET_STATS}
                     recommendedTotalStats={MOCK_RECOMMENDED_TOTAL_STATS}
                 />
@@ -367,6 +367,7 @@ export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiU
         </div>
     );
 };
+
 type StatMatrixId = 'survivability' | 'combat' | 'aviation';
 type RadarTheme = 'dark' | 'light' | 'beige';
 type RadarScaleMode = 'par' | 'recAvg';
@@ -438,151 +439,198 @@ const MOCK_RECOMMENDED_TOTAL_STATS: Partial<Record<DisplayStatKey, number>> = {
 
 type StatsMap = Partial<Record<DisplayStatKey, number>>;
 
-interface FleetRadarMatrixProps {
+interface FleetStatRadarGraphProps {
     stats?: StatsMap;
     recommendedTotalStats?: StatsMap;
     theme?: RadarTheme;
 }
 
-interface ThemePalette {
-    panelBg: string;
-    panelBorder: string;
-    textPrimary: string;
-    textMuted: string;
-    tabBg: string;
-    tabBorder: string;
-    tabActiveBg: string;
-    tabActiveBorder: string;
-    tabActiveText: string;
-    innerRingStroke: string;
-    outerRingStroke: string;
-    parRingStroke: string;
-    spokeStroke: string;
-    cardBg: string;
-    cardBorder: string;
-    currentFill: string;
-    currentStroke: string;
-    recFill: string;
-    recStroke: string;
-    redColor: string;
-    yellowColor: string;
-    greenColor: string;
-}
+import styles from './FleetSelectorOverlay.module.css';
 
-const RADAR_THEMES: Record<RadarTheme, ThemePalette> = {
-    dark: {
-        panelBg: 'rgba(15, 23, 42, 0.55)',
-        panelBorder: 'var(--border-color, #334155)',
-        textPrimary: '#f1f5f9',
-        textMuted: '#94a3b8',
-        tabBg: 'rgba(30, 41, 59, 0.75)',
-        tabBorder: '#475569',
-        tabActiveBg: 'rgba(56, 189, 248, 0.22)',
-        tabActiveBorder: '#38bdf8',
-        tabActiveText: '#7dd3fc',
-        innerRingStroke: 'rgba(148, 163, 184, 0.28)',
-        outerRingStroke: '#94a3b8',
-        parRingStroke: 'rgba(251, 191, 36, 0.55)',
-        spokeStroke: 'rgba(148, 163, 184, 0.35)',
-        cardBg: 'rgba(15, 23, 42, 0.92)',
-        cardBorder: '#334155',
-        currentFill: 'rgba(56, 189, 248, 0.28)',
-        currentStroke: '#38bdf8',
-        recFill: 'rgba(251, 191, 36, 0.14)',
-        recStroke: '#f59e0b',
-        redColor: '#f87171',
-        yellowColor: '#facc15',
-        greenColor: '#4ade80',
-    },
-    light: {
-        panelBg: 'rgba(248, 250, 252, 0.9)',
-        panelBorder: 'var(--border-color, #cbd5e1)',
-        textPrimary: '#0f172a',
-        textMuted: '#475569',
-        tabBg: '#ffffff',
-        tabBorder: '#cbd5e1',
-        tabActiveBg: '#e0f2fe',
-        tabActiveBorder: '#0284c7',
-        tabActiveText: '#0369a1',
-        innerRingStroke: 'rgba(71, 85, 105, 0.25)',
-        outerRingStroke: '#334155',
-        parRingStroke: 'rgba(217, 119, 6, 0.55)',
-        spokeStroke: 'rgba(71, 85, 105, 0.35)',
-        cardBg: '#ffffff',
-        cardBorder: '#cbd5e1',
-        currentFill: 'rgba(2, 132, 199, 0.22)',
-        currentStroke: '#0284c7',
-        recFill: 'rgba(217, 119, 6, 0.14)',
-        recStroke: '#d97706',
-        redColor: '#dc2626',
-        yellowColor: '#ca8a04',
-        greenColor: '#16a34a',
-    },
-    beige: {
-        panelBg: 'rgba(245, 239, 224, 0.92)',
-        panelBorder: 'var(--border-color, #c8b99a)',
-        textPrimary: '#292218',
-        textMuted: '#6b5d4b',
-        tabBg: '#fbf7ee',
-        tabBorder: '#c8b99a',
-        tabActiveBg: '#e8dcc2',
-        tabActiveBorder: '#8c5a2b',
-        tabActiveText: '#5c3816',
-        innerRingStroke: 'rgba(107, 93, 75, 0.26)',
-        outerRingStroke: '#4a3b28',
-        parRingStroke: 'rgba(37, 99, 235, 0.5)',
-        spokeStroke: 'rgba(107, 93, 75, 0.36)',
-        cardBg: '#fbf7ee',
-        cardBorder: '#c8b99a',
-        currentFill: 'rgba(140, 90, 43, 0.24)',
-        currentStroke: '#8c5a2b',
-        recFill: 'rgba(37, 99, 235, 0.14)',
-        recStroke: '#2563eb',
-        redColor: '#b91c1c',
-        yellowColor: '#b45309',
-        greenColor: '#15803d',
-    },
-};
+// interface ThemePalette {
+//     panelBg: string;
+//     panelBorder: string;
+//     textPrimary: string;
+//     textMuted: string;
+//     tabBg: string;
+//     tabBorder: string;
+//     tabActiveBg: string;
+//     tabActiveBorder: string;
+//     tabActiveText: string;
+//     innerRingStroke: string;
+//     outerRingStroke: string;
+//     parRingStroke: string;
+//     spokeStroke: string;
+//     cardBg: string;
+//     cardBorder: string;
+//     currentFill: string;
+//     currentStroke: string;
+//     recFill: string;
+//     recStroke: string;
+//     redColor: string;
+//     yellowColor: string;
+//     greenColor: string;
+// }
 
-const PAR_RING_RATIO = 0.65; // Recommended benchmark sits at par radius; outer ring (100%) allows over-target room
+// const RADAR_THEMES: Record<RadarTheme, ThemePalette> = {
+//     dark: {
+//         panelBg: 'rgba(15, 23, 42, 0.55)',
+//         panelBorder: 'var(--border-color, #334155)',
+//         textPrimary: '#f1f5f9',
+//         textMuted: '#94a3b8',
+//         tabBg: 'rgba(30, 41, 59, 0.75)',
+//         tabBorder: '#475569',
+//         tabActiveBg: 'rgba(56, 189, 248, 0.22)',
+//         tabActiveBorder: '#38bdf8',
+//         tabActiveText: '#7dd3fc',
+//         innerRingStroke: 'rgba(148, 163, 184, 0.28)',
+//         outerRingStroke: '#94a3b8',
+//         parRingStroke: 'rgba(251, 191, 36, 0.55)',
+//         spokeStroke: 'rgba(148, 163, 184, 0.35)',
+//         cardBg: 'rgba(15, 23, 42, 0.92)',
+//         cardBorder: '#334155',
+//         currentFill: 'rgba(56, 189, 248, 0.28)',
+//         currentStroke: '#38bdf8',
+//         recFill: 'rgba(251, 191, 36, 0.14)',
+//         recStroke: '#f59e0b',
+//         redColor: '#f87171',
+//         yellowColor: '#facc15',
+//         greenColor: '#4ade80',
+//     },
+//     light: {
+//         panelBg: 'rgba(248, 250, 252, 0.9)',
+//         panelBorder: 'var(--border-color, #cbd5e1)',
+//         textPrimary: '#0f172a',
+//         textMuted: '#475569',
+//         tabBg: '#ffffff',
+//         tabBorder: '#cbd5e1',
+//         tabActiveBg: '#e0f2fe',
+//         tabActiveBorder: '#0284c7',
+//         tabActiveText: '#0369a1',
+//         innerRingStroke: 'rgba(71, 85, 105, 0.25)',
+//         outerRingStroke: '#334155',
+//         parRingStroke: 'rgba(217, 119, 6, 0.55)',
+//         spokeStroke: 'rgba(71, 85, 105, 0.35)',
+//         cardBg: '#ffffff',
+//         cardBorder: '#cbd5e1',
+//         currentFill: 'rgba(2, 132, 199, 0.22)',
+//         currentStroke: '#0284c7',
+//         recFill: 'rgba(217, 119, 6, 0.14)',
+//         recStroke: '#d97706',
+//         redColor: '#dc2626',
+//         yellowColor: '#ca8a04',
+//         greenColor: '#16a34a',
+//     },
+//     beige: {
+//         panelBg: 'rgba(245, 239, 224, 0.92)',
+//         panelBorder: 'var(--border-color, #c8b99a)',
+//         textPrimary: '#292218',
+//         textMuted: '#6b5d4b',
+//         tabBg: '#fbf7ee',
+//         tabBorder: '#c8b99a',
+//         tabActiveBg: '#e8dcc2',
+//         tabActiveBorder: '#8c5a2b',
+//         tabActiveText: '#5c3816',
+//         innerRingStroke: 'rgba(107, 93, 75, 0.26)',
+//         outerRingStroke: '#4a3b28',
+//         parRingStroke: 'rgba(37, 99, 235, 0.5)',
+//         spokeStroke: 'rgba(107, 93, 75, 0.36)',
+//         cardBg: '#fbf7ee',
+//         cardBorder: '#c8b99a',
+//         currentFill: 'rgba(140, 90, 43, 0.24)',
+//         currentStroke: '#8c5a2b',
+//         recFill: 'rgba(37, 99, 235, 0.14)',
+//         recStroke: '#2563eb',
+//         redColor: '#b91c1c',
+//         yellowColor: '#b45309',
+//         greenColor: '#15803d',
+//     },
+// };
+
+const PAR_RING_RATIO = 0.5; // Recommended benchmark sits at par radius; outer ring (100%) allows over-target room
 const CURVE_EXPONENT = 0.65; // Power curve lifts mid-range values without flattening high-stat spikes
+type RgbTuple = readonly [number, number, number];
 
-const parseHexRgb = (hex: string): { r: number; g: number; b: number } | null => {
-    const clean = hex.trim().replace(/^#/, '');
-    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
-    return {
-        r: parseInt(clean.slice(0, 2), 16),
-        g: parseInt(clean.slice(2, 4), 16),
-        b: parseInt(clean.slice(4, 6), 16),
-    };
-};
-
-const lerpHexColor = (hexA: string, hexB: string, t: number): string => {
-    const clamped = Math.max(0, Math.min(1, t));
-    const rgbA = parseHexRgb(hexA);
-    const rgbB = parseHexRgb(hexB);
-    if (!rgbA || !rgbB) return clamped < 0.5 ? hexA : hexB;
-
-    const r = Math.round(rgbA.r + (rgbB.r - rgbA.r) * clamped);
-    const g = Math.round(rgbA.g + (rgbB.g - rgbA.g) * clamped);
-    const b = Math.round(rgbA.b + (rgbB.b - rgbA.b) * clamped);
-    return `rgb(${r}, ${g}, ${b})`;
-};
-
-const toGlowShadow = (cssColor: string, intensity: number): string => {
-    const rgb = parseHexRgb(cssColor);
-    if (!rgb) {
-        return `0 0 0 1px ${cssColor}, 0 0 11px ${cssColor}`;
-    }
-    const alpha = (0.32 + 0.23 * Math.max(0, Math.min(1, intensity))).toFixed(2);
-    return `0 0 0 1px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.9), 0 0 12px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
-};
+interface StatusRgbSet {
+    red: RgbTuple | null;
+    yellow: RgbTuple | null;
+    green: RgbTuple | null;
+}
 
 interface GradientVisual {
     hasGradient: boolean;
     color: string;
     boxShadow: string;
 }
+
+let sharedProbe: HTMLSpanElement | null = null;
+
+const getSharedProbe = (): HTMLSpanElement | null => {
+    if (typeof document === 'undefined' || !document.body) return null;
+    if (!sharedProbe) {
+        sharedProbe = document.createElement('span');
+        sharedProbe.style.position = 'fixed';
+        sharedProbe.style.visibility = 'hidden';
+        sharedProbe.style.pointerEvents = 'none';
+    }
+    return sharedProbe;
+};
+
+const parseColorToRgb = (color: string): RgbTuple | null => {
+    const trimmed = color.trim();
+
+    const hexMatch = /^#([0-9a-fA-F]{6})$/.exec(trimmed);
+    if (hexMatch) {
+        const hex = hexMatch[1];
+        return [
+            parseInt(hex.slice(0, 2), 16),
+            parseInt(hex.slice(2, 4), 16),
+            parseInt(hex.slice(4, 6), 16),
+        ];
+    }
+
+    const rgbMatch = /^rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)(?:\s*,\s*[0-9.]+\s*)?\)$/i.exec(trimmed);
+    if (rgbMatch) {
+        return [
+            Math.max(0, Math.min(255, Math.round(Number(rgbMatch[1])))),
+            Math.max(0, Math.min(255, Math.round(Number(rgbMatch[2])))),
+            Math.max(0, Math.min(255, Math.round(Number(rgbMatch[3])))),
+        ];
+    }
+
+    return null;
+};
+
+const resolveCssColorToRgb = (cssColor: string, scopeEl: Element | null): RgbTuple | null => {
+    const direct = parseColorToRgb(cssColor);
+    if (direct) return direct;
+
+    const probe = getSharedProbe();
+    if (!probe) return null;
+
+    probe.style.color = cssColor;
+    const parent = scopeEl ?? document.querySelector('[data-theme]') ?? document.body;
+    if (probe.parentElement !== parent) {
+        parent.appendChild(probe);
+    }
+
+    return parseColorToRgb(getComputedStyle(probe).color);
+};
+
+const getStatusRgbSet = (scopeEl: Element | null): StatusRgbSet => ({
+    red: resolveCssColorToRgb('var(--fleet-stat-matrix-radar-status-red)', scopeEl),
+    yellow: resolveCssColorToRgb('var(--fleet-stat-matrix-radar-status-yellow)', scopeEl),
+    green: resolveCssColorToRgb('var(--fleet-stat-matrix-radar-status-green)', scopeEl),
+});
+
+const mixRgb = (a: RgbTuple, b: RgbTuple, t: number): RgbTuple => {
+    const k = Math.max(0, Math.min(1, t));
+    return [
+        Math.round(a[0] + (b[0] - a[0]) * k),
+        Math.round(a[1] + (b[1] - a[1]) * k),
+        Math.round(a[2] + (b[2] - a[2]) * k),
+    ];
+};
 
 // Continuous gradient across ratio = currentVal / recVal:
 // - <= 0.50: pure red
@@ -592,40 +640,58 @@ interface GradientVisual {
 const getGradientVisual = (
     currentVal: number,
     recVal: number | undefined,
-    palette: ThemePalette
+    statusRgb: StatusRgbSet
 ): GradientVisual => {
     if (recVal === undefined || recVal <= 0) {
         return {
             hasGradient: false,
-            color: palette.textPrimary,
+            color: 'var(--fleet-stat-matrix-radar-text-primary)',
             boxShadow: 'none',
         };
     }
 
+    const redVar = 'var(--fleet-stat-matrix-radar-status-red)';
+    const yellowVar = 'var(--fleet-stat-matrix-radar-status-yellow)';
+    const greenVar = 'var(--fleet-stat-matrix-radar-status-green)';
+
     const ratio = Math.max(0, currentVal / recVal);
-    let hexColor: string;
-    let glowStrength: number;
+    let rgb: RgbTuple | null = null;
+    let fallbackVar = greenVar;
+    let glowStrength = 1;
 
     if (ratio <= 0.5) {
-        hexColor = palette.redColor;
+        rgb = statusRgb.red;
+        fallbackVar = redVar;
         glowStrength = 1 - Math.min(1, ratio / 0.5) * 0.25;
     } else if (ratio < 0.75) {
         const t = (ratio - 0.5) / 0.25;
-        hexColor = lerpHexColor(palette.redColor, palette.yellowColor, t);
+        rgb = statusRgb.red && statusRgb.yellow ? mixRgb(statusRgb.red, statusRgb.yellow, t) : null;
+        fallbackVar = t < 0.5 ? redVar : yellowVar;
         glowStrength = 0.85;
     } else if (ratio < 1.0) {
         const t = (ratio - 0.75) / 0.25;
-        hexColor = lerpHexColor(palette.yellowColor, palette.greenColor, t);
+        rgb = statusRgb.yellow && statusRgb.green ? mixRgb(statusRgb.yellow, statusRgb.green, t) : null;
+        fallbackVar = t < 0.5 ? yellowVar : greenVar;
         glowStrength = 0.9;
     } else {
-        hexColor = palette.greenColor;
-        glowStrength = 1;
+        rgb = statusRgb.green;
+        fallbackVar = greenVar;
     }
 
+    if (!rgb) {
+        return {
+            hasGradient: true,
+            color: fallbackVar,
+            boxShadow: `0 0 0 1px ${fallbackVar}, 0 0 11px ${fallbackVar}`,
+        };
+    }
+
+    const [r, g, b] = rgb;
+    const alpha = (0.32 + 0.23 * Math.max(0, Math.min(1, glowStrength))).toFixed(2);
     return {
         hasGradient: true,
-        color: hexColor,
-        boxShadow: toGlowShadow(hexColor, glowStrength),
+        color: `rgb(${r}, ${g}, ${b})`,
+        boxShadow: `0 0 0 1px rgba(${r}, ${g}, ${b}, 0.9), 0 0 12px rgba(${r}, ${g}, ${b}, ${alpha})`,
     };
 };
 
@@ -668,21 +734,23 @@ const computeStepAndRings = (maxVal: number): { step: number; ringCount: number;
     };
 };
 
+const applyCurveRatio = (value: number, ceiling: number): number => {
+    if (ceiling <= 0) return 0;
+    const linearRatio = Math.max(0, Math.min(1, Math.max(0, value) / ceiling));
+    return Math.pow(linearRatio, CURVE_EXPONENT);
+};
+
 // Maps a raw value onto a [0, 1] radial ratio:
 // - When a positive recommended benchmark exists, recVal maps to PAR_RING_RATIO linearly,
 //   and then CURVE_EXPONENT shapes the ratio cleanly.
 // - When recVal is missing or <= 0, falls back to the step-quantized ceiling for that stat.
 const computeAxisRadialRatio = (value: number, recVal: number | undefined): number => {
     const safeVal = Math.max(0, value);
-    if (recVal !== undefined && recVal > 0) {
-        const impliedCeiling = recVal / PAR_RING_RATIO;
-        const linearRatio = Math.max(0, Math.min(1, safeVal / impliedCeiling));
-        return Math.pow(linearRatio, CURVE_EXPONENT);
-    }
-
-    const { ceiling } = computeStepAndRings(safeVal);
-    const linearRatio = Math.max(0, Math.min(1, safeVal / ceiling));
-    return Math.pow(linearRatio, CURVE_EXPONENT);
+    const ceiling =
+        recVal !== undefined && recVal > 0
+            ? recVal / PAR_RING_RATIO
+            : computeStepAndRings(safeVal).ceiling;
+    return applyCurveRatio(safeVal, ceiling);
 };
 
 const polarToCartesian = (cx: number, cy: number, radius: number, angleRad: number) => ({
@@ -693,7 +761,7 @@ const polarToCartesian = (cx: number, cy: number, radius: number, angleRad: numb
 const pointsToSvgString = (pts: ReadonlyArray<{ x: number; y: number }>) =>
     pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 
-export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
+export const FleetStatRadarGraph: React.FC<FleetStatRadarGraphProps> = ({
     stats = {},
     recommendedTotalStats,
     theme,
@@ -707,7 +775,14 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
         top: number;
         placement: 'above' | 'below';
     } | null>(null);
+    const [mountedScope, setMountedScope] = useState<Element | null>(null);
     const containerRef = useRef<HTMLDivElement | null>(null);
+
+    useLayoutEffect(() => {
+        if (containerRef.current && mountedScope !== containerRef.current) {
+            setMountedScope(containerRef.current);
+        }
+    }, [mountedScope]);
 
     useEffect(() => {
         if (theme) {
@@ -725,7 +800,7 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
         return () => observer.disconnect();
     }, [theme]);
 
-    const palette = RADAR_THEMES[theme ?? detectedTheme];
+    const activeTheme = theme ?? detectedTheme;
 
     const activeTab = useMemo(
         () => STAT_MATRIX_TABS.find((tab) => tab.id === statUI) ?? STAT_MATRIX_TABS[0],
@@ -747,14 +822,11 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
         scaleMode === 'recAvg' && avgRecommendedStat !== null && avgRecommendedStat > 0;
 
     const computeScaledRadialRatio = (value: number, recVal: number | undefined): number => {
-        const safeVal = Math.max(0, value);
         if (useRecAvgScale && avgRecommendedStat) {
             // Middle ring (0.50 radius) = 1x avgRecommendedStat; outer ring (1.00 radius) = 2x avgRecommendedStat
-            const ceiling = avgRecommendedStat * 2;
-            const linearRatio = Math.max(0, Math.min(1, safeVal / ceiling));
-            return Math.pow(linearRatio, CURVE_EXPONENT);
+            return applyCurveRatio(value, avgRecommendedStat * 2);
         }
-        return computeAxisRadialRatio(safeVal, recVal);
+        return computeAxisRadialRatio(value, recVal);
     };
 
     const axisCount = activeTab.keys.length;
@@ -764,9 +836,11 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
     const cy = viewSize / 2;
     const maxRadius = 104;
     const cardRadius = maxRadius + 56;
-    const ringCount = 4;
+    const ringCount = 5;
 
     const axesGeometry = useMemo(() => {
+        const statusRgb = getStatusRgbSet(mountedScope);
+
         return activeTab.keys.map((key, index) => {
             const angleRad = -Math.PI / 2 + (2 * Math.PI * index) / Math.max(1, axisCount);
             const axisEnd = polarToCartesian(cx, cy, maxRadius, angleRad);
@@ -775,7 +849,7 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
             const currentVal = stats[key] ?? 0;
             const recVal = recommendedTotalStats?.[key];
             const hasRec = recVal !== undefined && recVal > 0;
-            const gradient = getGradientVisual(currentVal, recVal, palette);
+            const gradient = getGradientVisual(currentVal, recVal, statusRgb);
 
             const currentRatio = computeScaledRadialRatio(currentVal, recVal);
             const recRatio = hasRec ? computeScaledRadialRatio(recVal, recVal) : 0;
@@ -797,13 +871,14 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
         });
     }, [
         activeTab.keys,
+        activeTheme,
         avgRecommendedStat,
         axisCount,
         cardRadius,
         cx,
         cy,
         maxRadius,
-        palette,
+        mountedScope,
         recommendedTotalStats,
         stats,
         useRecAvgScale,
@@ -871,13 +946,15 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
             currentVal,
             recVal,
             hasRec: recVal !== undefined && recVal > 0,
-            gradient: getGradientVisual(currentVal, recVal, palette),
+            gradient: getGradientVisual(currentVal, recVal, getStatusRgbSet(mountedScope)),
         };
-    }, [axesGeometry, hoveredStatKey, palette, recommendedTotalStats, stats]);
+    }, [activeTheme, axesGeometry, hoveredStatKey, mountedScope, recommendedTotalStats, stats]);
 
     return (
         <div
             ref={containerRef}
+            className={styles.root}
+            data-radar-theme={activeTheme}
             style={{
                 position: 'relative',
                 height: '100%',
@@ -887,8 +964,8 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '10px',
-                backgroundColor: palette.panelBg,
-                color: palette.textPrimary,
+                backgroundColor: 'var(--fleet-stat-matrix-radar-panel-bg)',
+                color: 'var(--fleet-stat-matrix-radar-text-primary)',
             }}
         >
             {/* Top Row: Matrix Tabs + Scale Toggle + Grouped Legend */}
@@ -912,9 +989,17 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                                 style={{
                                     padding: '5px 10px',
                                     borderRadius: '4px',
-                                    border: `1px solid ${isSelected ? palette.tabActiveBorder : palette.tabBorder}`,
-                                    backgroundColor: isSelected ? palette.tabActiveBg : palette.tabBg,
-                                    color: isSelected ? palette.tabActiveText : palette.textPrimary,
+                                    border: `1px solid ${
+                                        isSelected
+                                            ? 'var(--fleet-stat-matrix-radar-tab-active-border)'
+                                            : 'var(--fleet-stat-matrix-radar-tab-border)'
+                                    }`,
+                                    backgroundColor: isSelected
+                                        ? 'var(--fleet-stat-matrix-radar-tab-active-bg)'
+                                        : 'var(--fleet-stat-matrix-radar-tab-bg)',
+                                    color: isSelected
+                                        ? 'var(--fleet-stat-matrix-radar-tab-active-text)'
+                                        : 'var(--fleet-stat-matrix-radar-text-primary)',
                                     fontSize: '12px',
                                     fontWeight: isSelected ? 700 : 500,
                                     cursor: 'pointer',
@@ -931,9 +1016,17 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                         style={{
                             padding: '5px 10px',
                             borderRadius: '4px',
-                            border: `1px solid ${useRecAvgScale ? palette.tabActiveBorder : palette.tabBorder}`,
-                            backgroundColor: useRecAvgScale ? palette.tabActiveBg : palette.tabBg,
-                            color: useRecAvgScale ? palette.tabActiveText : palette.textPrimary,
+                            border: `1px solid ${
+                                useRecAvgScale
+                                    ? 'var(--fleet-stat-matrix-radar-tab-active-border)'
+                                    : 'var(--fleet-stat-matrix-radar-tab-border)'
+                            }`,
+                            backgroundColor: useRecAvgScale
+                                ? 'var(--fleet-stat-matrix-radar-tab-active-bg)'
+                                : 'var(--fleet-stat-matrix-radar-tab-bg)',
+                            color: useRecAvgScale
+                                ? 'var(--fleet-stat-matrix-radar-tab-active-text)'
+                                : 'var(--fleet-stat-matrix-radar-text-primary)',
                             fontSize: '12px',
                             fontWeight: 700,
                             cursor: 'pointer',
@@ -951,8 +1044,8 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                         gap: '12px',
                         padding: '4px 8px',
                         borderRadius: '4px',
-                        backgroundColor: palette.cardBg,
-                        border: `1px solid ${palette.cardBorder}`,
+                        backgroundColor: 'var(--fleet-stat-matrix-radar-card-bg)',
+                        border: '1px solid var(--fleet-stat-matrix-radar-card-border)',
                         fontSize: '12px',
                         fontWeight: 600,
                     }}
@@ -963,7 +1056,7 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                                 width: '10px',
                                 height: '10px',
                                 borderRadius: '2px',
-                                backgroundColor: palette.currentStroke,
+                                backgroundColor: 'var(--fleet-stat-matrix-radar-current-stroke)',
                                 display: 'inline-block',
                             }}
                         />
@@ -975,7 +1068,7 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                                 style={{
                                     width: '12px',
                                     height: '0px',
-                                    borderTop: `2px dashed ${palette.recStroke}`,
+                                    borderTop: '2px dashed var(--fleet-stat-matrix-radar-rec-stroke)',
                                     display: 'inline-block',
                                 }}
                             />
@@ -1029,10 +1122,10 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                                 fill="none"
                                 stroke={
                                     isOuterRing
-                                        ? palette.outerRingStroke
+                                        ? 'var(--fleet-stat-matrix-radar-ring-outer-stroke)'
                                         : isParRing
-                                          ? palette.parRingStroke
-                                          : palette.innerRingStroke
+                                          ? 'var(--fleet-stat-matrix-radar-ring-par-stroke)'
+                                          : 'var(--fleet-stat-matrix-radar-ring-inner-stroke)'
                                 }
                                 strokeWidth={isOuterRing ? '2' : isParRing ? '1.25' : '1'}
                                 strokeDasharray={isParRing ? '3 3' : undefined}
@@ -1050,7 +1143,11 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                                 y1={cy}
                                 x2={axis.axisEnd.x}
                                 y2={axis.axisEnd.y}
-                                stroke={isHovered ? palette.currentStroke : palette.spokeStroke}
+                                stroke={
+                                    isHovered
+                                        ? 'var(--fleet-stat-matrix-radar-current-stroke)'
+                                        : 'var(--fleet-stat-matrix-radar-spoke-stroke)'
+                                }
                                 strokeWidth={isHovered ? '1.75' : '1'}
                             />
                         );
@@ -1060,8 +1157,8 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                     {recommendedPolygonPoints && (
                         <polygon
                             points={recommendedPolygonPoints}
-                            fill={palette.recFill}
-                            stroke={palette.recStroke}
+                            fill="var(--fleet-stat-matrix-radar-rec-fill)"
+                            stroke="var(--fleet-stat-matrix-radar-rec-stroke)"
                             strokeWidth="1.75"
                             strokeDasharray="5 3"
                         />
@@ -1070,8 +1167,8 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                     {/* Current stats polygon */}
                     <polygon
                         points={currentPolygonPoints}
-                        fill={palette.currentFill}
-                        stroke={palette.currentStroke}
+                        fill="var(--fleet-stat-matrix-radar-current-fill)"
+                        stroke="var(--fleet-stat-matrix-radar-current-stroke)"
                         strokeWidth="2"
                     />
 
@@ -1082,8 +1179,8 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                             cx={axis.currentPoint.x}
                             cy={axis.currentPoint.y}
                             r="3.5"
-                            fill={palette.currentStroke}
-                            stroke={palette.cardBg}
+                            fill="var(--fleet-stat-matrix-radar-current-stroke)"
+                            stroke="var(--fleet-stat-matrix-radar-card-bg)"
                             strokeWidth="1.5"
                         />
                     ))}
@@ -1095,7 +1192,7 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                         const isHovered = hoveredStatKey === axis.key;
                         const borderColor = axis.gradient.hasGradient
                             ? axis.gradient.color
-                            : palette.cardBorder;
+                            : 'var(--fleet-stat-matrix-radar-card-border)';
 
                         return (
                             <foreignObject
@@ -1115,10 +1212,18 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                                         padding: '4px 6px',
                                         boxSizing: 'border-box',
                                         borderRadius: '4px',
-                                        backgroundColor: palette.cardBg,
-                                        border: `1px solid ${isHovered ? palette.tabActiveBorder : borderColor}`,
+                                        backgroundColor: 'var(--fleet-stat-matrix-radar-card-bg)',
+                                        border: `1px solid ${
+                                            isHovered
+                                                ? 'var(--fleet-stat-matrix-radar-tab-active-border)'
+                                                : borderColor
+                                        }`,
                                         boxShadow: isHovered
-                                            ? `${axis.gradient.hasGradient ? `${axis.gradient.boxShadow}, ` : ''}0 0 0 1px ${palette.tabActiveBorder}`
+                                            ? `${
+                                                  axis.gradient.hasGradient
+                                                      ? `${axis.gradient.boxShadow}, `
+                                                      : ''
+                                              }0 0 0 1px var(--fleet-stat-matrix-radar-tab-active-border)`
                                             : axis.gradient.boxShadow,
                                         transition: 'border-color 120ms ease, box-shadow 120ms ease',
                                         display: 'flex',
@@ -1136,7 +1241,9 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                                             fontWeight: 700,
                                             letterSpacing: '0.04em',
                                             lineHeight: '10px',
-                                            color: isHovered ? palette.tabActiveText : palette.textMuted,
+                                            color: isHovered
+                                                ? 'var(--fleet-stat-matrix-radar-tab-active-text)'
+                                                : 'var(--fleet-stat-matrix-radar-text-muted)',
                                         }}
                                     >
                                         {axis.abbr}
@@ -1169,11 +1276,11 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                                                     fontWeight: 700,
                                                     lineHeight: '12px',
                                                     verticalAlign: 'middle',
-                                                    color: palette.textPrimary,
+                                                    color: 'var(--fleet-stat-matrix-radar-text-primary)',
                                                     padding: '1px 3px',
                                                     borderRadius: '3px',
-                                                    border: `1px solid ${palette.recStroke}`,
-                                                    backgroundColor: palette.recFill,
+                                                    border: '1px solid var(--fleet-stat-matrix-radar-rec-stroke)',
+                                                    backgroundColor: 'var(--fleet-stat-matrix-radar-rec-fill)',
                                                 }}
                                             >
                                                 {axis.recVal}
@@ -1202,10 +1309,11 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                         pointerEvents: 'none',
                         padding: '7px 10px',
                         borderRadius: '4px',
-                        backgroundColor: palette.cardBg,
-                        border: `1px solid ${palette.tabActiveBorder}`,
-                        boxShadow: `0 0 0 1px ${palette.tabActiveBorder}, 0 6px 14px rgba(0, 0, 0, 0.28)`,
-                        color: palette.textPrimary,
+                        backgroundColor: 'var(--fleet-stat-matrix-radar-card-bg)',
+                        border: '1px solid var(--fleet-stat-matrix-radar-tab-active-border)',
+                        boxShadow:
+                            '0 0 0 1px var(--fleet-stat-matrix-radar-tab-active-border), 0 6px 14px rgba(0, 0, 0, 0.28)',
+                        color: 'var(--fleet-stat-matrix-radar-text-primary)',
                         whiteSpace: 'nowrap',
                         display: 'flex',
                         flexDirection: 'column',
@@ -1218,7 +1326,7 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                             fontWeight: 800,
                             letterSpacing: '0.05em',
                             textTransform: 'uppercase',
-                            color: palette.tabActiveText,
+                            color: 'var(--fleet-stat-matrix-radar-tab-active-text)',
                         }}
                     >
                         {hoveredAxis.fullLabel} ({hoveredAxis.abbr})
@@ -1227,7 +1335,7 @@ export const FleetRadarMatrix: React.FC<FleetRadarMatrixProps> = ({
                         style={{
                             fontSize: '12px',
                             fontWeight: 700,
-                            color: palette.textPrimary,
+                            color: 'var(--fleet-stat-matrix-radar-text-primary)',
                         }}
                     >
                         {hoveredAxis.hasRec
