@@ -10,7 +10,8 @@ import {
     timestamp,
     uniqueIndex,
     foreignKey,
-    primaryKey
+    primaryKey,
+    jsonb
 } from "drizzle-orm/pg-core";
 import { sql, relations } from "drizzle-orm";
 import {enemyEncounterPools} from "./enemyEncounter";
@@ -20,6 +21,7 @@ import {
     worldNodeType,
     worldRouteConditionType
 } from './enums'
+import { StatsMap } from "@deephorizon/shared";
 
 // export const worldStageType =pgEnum("world_stage_type", ["normal","monthly","event"])
 // export const worldNodeType = pgEnum("world_node_type", ["normal", "start", "routing", "resource-gain", "resource-lost", "boss", "dead_end"])
@@ -46,6 +48,8 @@ export const worldStages = pgTable(
         stageType: worldStageType("stage_type").notNull(),
         name: text("name").notNull(),
         description: text("description"),
+        
+        recommendedFleetStats: jsonb("recommended_fleet_stats").$type<StatsMap>(),
 
         clearsRequired: integer("clears_required").notNull().default(1),
         hasBossHealthBar: boolean("has_boss_health_bar").notNull().default(false),

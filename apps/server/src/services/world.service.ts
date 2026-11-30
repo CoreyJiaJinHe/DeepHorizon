@@ -7,32 +7,50 @@ import {
 } from '../db/schema';
 import { eq, max, and, asc, sql, inArray, notInArray, isNull } from 'drizzle-orm';
 import { db } from '../db/client'; 
-import {WorldStageType} from '@deephorizon/shared'
+import {DisplayStatKey, PlayerProgressDto, sanitizeRecommendedFleetStats, StatsMap, WorldDto, WorldStageType} from '@deephorizon/shared'
 
-export interface PlayerProgressDto {
-    clearCount: number;
-    isCleared: boolean;
-    currentPhase: number;
-    phaseClearCount: number;
-}
+// export interface PlayerProgressDto {
+//     clearCount: number;
+//     isCleared: boolean;
+//     currentPhase: number;
+//     phaseClearCount: number;
+// }
 
-export interface WorldStageDto {
-    id: number;
-    stageType: WorldStageType;
-    name: string;
-    description: string | null;
-    clearsRequired: number;
-    hasBossHealthBar: boolean;
-    nodeCount: number;
-    playerProgress: PlayerProgressDto | null;
-}
+// export interface WorldStageDto {
+//     id: number;
+//     stageType: WorldStageType;
+//     name: string;
+//     description: string | null;
+//     clearsRequired: number;
+//     hasBossHealthBar: boolean;
+//     nodeCount: number;
+//     playerProgress: PlayerProgressDto | null;
+//     recommendedFleetStats?: StatsMap;
+// }
 
-export interface WorldDto {
-    id: number;
-    name: string;
-    description: string | null;
-    stages: WorldStageDto[];
-}
+// export interface WorldDto {
+//     id: number;
+//     name: string;
+//     description: string | null;
+//     stages: WorldStageDto[];
+// }
+
+// const sanitizeRecommendedFleetStats = (
+//     raw: unknown
+// ): StatsMap => {
+//     const cleaned: StatsMap = {};
+//     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+//         return cleaned;
+//     }
+
+//     for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+//         if (typeof val === "number" && Number.isFinite(val) && val >= 0) {
+//             cleaned[key as DisplayStatKey] = val;
+//         }
+//     }
+
+//     return cleaned;
+// };
 
 export class WorldService {
     /**
@@ -183,10 +201,13 @@ export class WorldService {
                     stageType: stage.stageType,
                     name: stage.name,
                     description: stage.description,
+                    recommendedFleetStats: sanitizeRecommendedFleetStats(
+                        stage.recommendedFleetStats
+                    ),
                     clearsRequired: Number(stage.clearsRequired),
                     hasBossHealthBar: Boolean(stage.hasBossHealthBar),
                     nodeCount: Number(stage.nodeCount),
-                    playerProgress: prog ? {
+                    playerProgress: playerProgress ? {
                         clearCount: Number(prog.clearCount),
                         isCleared: Boolean(prog.isCleared),
                         currentPhase: Number(prog.currentPhase),

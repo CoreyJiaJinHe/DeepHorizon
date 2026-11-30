@@ -24,12 +24,10 @@ import { ExerciseOverlay } from './ExerciseOverlay';
 import { FleetSelectorOverlay } from './FleetSelectorOverlay';
 import { ModalBackdrop } from './shared_components/ModalBackdrop';
 import { useSubOverlay } from './SubOverlayProvider';
+import type { StatsMap, WorldDto, WorldStageDto } from '@deephorizon/shared';
 
 
 
-// ============================================================================
-// REDUCER & STATE DEFINITIONS
-// ============================================================================
 // ============================================================================
 // REDUCER & STATE DEFINITIONS
 // ============================================================================
@@ -597,30 +595,31 @@ export const DeepHorizonFrame: React.FC<DeepHorizonFrameProps> = ({
 
 //TODO: Implement the UI, and the GameConfigs for each World. I am undecided again about the database stuff. 
 // I feel like it is unnecessary to have db tables for this.
-export interface PlayerProgress {
-    clearCount: number;
-    isCleared: boolean;
-    currentPhase: number;
-    phaseClearCount: number;
-}
+// export interface PlayerProgress {
+//     clearCount: number;
+//     isCleared: boolean;
+//     currentPhase: number;
+//     phaseClearCount: number;
+// }
 
-export interface WorldStage {
-    id: number;
-    stageType: 'normal' | 'special';
-    name: string;
-    description: string | null;
-    clearsRequired: number;
-    hasBossHealthBar: boolean;
-    nodeCount: number;
-    playerProgress: PlayerProgress | null;
-}
+// export interface WorldStage {
+//     id: number;
+//     stageType: 'normal' | 'special';
+//     name: string;
+//     description: string | null;
+//     clearsRequired: number;
+//     hasBossHealthBar: boolean;
+//     nodeCount: number;
+//     playerProgress: PlayerProgress | null;
+//     recommendedFleetStats?: StatsMap;
+// }
 
-export interface World {
-    id: number;
-    name: string;
-    description: string | null;
-    stages: WorldStage[];
-}
+// export interface World {
+//     id: number;
+//     name: string;
+//     description: string | null;
+//     stages: WorldStage[];
+// }
 
 interface SortieOverlayProps {
     apiUrl: string;
@@ -636,7 +635,7 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
         data: worlds = [],
         isLoading: isWorldSortieLoading,
         refetch: fetchWorld,
-    } = useQuery<World[]>({
+    } = useQuery<WorldDto[]>({
         queryKey: ['world', apiUrl],
         queryFn: async () => {
             const response = await fetch(`${apiUrl}/api/world/get-worlds-and-stages`, {
@@ -654,10 +653,11 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
 
     const [extraOperationView, setExtraOperationView] = useState<boolean>(false);
     const [currentWorldIndex, setCurrentWorldIndex] = useState<number>(0);
-    const [currentStageIndex, setCurrentStageIndex] = useState<number | null>(null);
     const [selectedStage, setSelectedStage] = useState<{
         worldId: number;
         stageId: number;
+        description: string;
+        recommendedFleetStats: StatsMap;
     } | null>(null);
 
     const isLoading = isWorldSortieLoading;
@@ -670,7 +670,12 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
     };
 
     const handleStageCardClick = (worldId: number, stageId: number) => {
-        setSelectedStage({ worldId, stageId });
+        const world = worlds.find((w) => w.id === worldId) ?? currentWorld;
+        const stage = world.stages.find((s) => s.id === stageId);
+        const description = stage?.description ?? '';
+        const recommendedFleetStats = stage?.recommendedFleetStats ?? {};
+
+        setSelectedStage({ worldId, stageId, description, recommendedFleetStats });
         onSelectStage?.(worldId, stageId);
     };
 
@@ -691,7 +696,7 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
 
     // Helper to render an individual stage card based on state
     const renderStageCard = (targetStageId: number) => {
-        const stage = currentWorld.stages.find((s: WorldStage) => s.id === targetStageId);
+        const stage = currentWorld.stages.find((s: WorldStageDto) => s.id === targetStageId);
 
         // 1. Unimplemented (Stage data doesn't exist in fetched world yet)
         if (!stage) {
@@ -926,8 +931,10 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
                         <WorldStagePreviewOverlay
                             worldId={selectedStage.worldId}
                             stageId={selectedStage.stageId}
+                            description={selectedStage.description}
                             apiUrl={apiUrl}
-                            onClose={handleClosePreview}
+                            recommendedFleetStats={selectedStage.recommendedFleetStats}
+
                         />
                     </div>
                 </ModalBackdrop>
@@ -939,14 +946,17 @@ export const SortieOverlay: React.FC<SortieOverlayProps> = ({ apiUrl, onSelectSt
 interface WorldStagePreviewProps {
     worldId?: number;
     stageId?: number;
+    description?: string;
     apiUrl: string;
-    onClose: () => void;
+    recommendedFleetStats?: StatsMap;
 }
 
 export const WorldStagePreviewOverlay: React.FC<WorldStagePreviewProps> = ({
     worldId,
     stageId,
+    description,
     apiUrl,
+    recommendedFleetStats
 }) => {
     return (
         <div
@@ -976,6 +986,7 @@ export const WorldStagePreviewOverlay: React.FC<WorldStagePreviewProps> = ({
             >
                 <h3>Stage Details - World {worldId || 1}, Stage {stageId || 1}</h3>
                 <p>Select fleet configuration and prepare for sortie.</p>
+                <p>{description}</p>
             </div>
 
             {/* Right (70%): Fleet Selector UI */}
@@ -989,7 +1000,7 @@ export const WorldStagePreviewOverlay: React.FC<WorldStagePreviewProps> = ({
                     boxSizing: 'border-box',
                 }}
             >
-                <FleetSelectorOverlay apiUrl={apiUrl} />
+                <FleetSelectorOverlay apiUrl={apiUrl} overrideText={'Start Sortie'} recommendedTotalStats={recommendedFleetStats} />
             </div>
         </div>
     );

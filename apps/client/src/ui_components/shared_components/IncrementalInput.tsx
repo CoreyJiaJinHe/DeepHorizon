@@ -46,7 +46,6 @@ export function IncrementalInput({ value, onChange, baselineValue }: Incremental
                 style={{
                     ...btnBaseStyle,
                     background: 'var(--stat-down-bg, #991b1b)',
-                    borderColor: 'var(--stat-down-border, #ef4444)',
                     border: '1px solid var(--stat-down-border, #ef4444)',
                     color: 'var(--btn-primary-text, #fff)',
                     borderRadius: '4px 0 0 4px'
@@ -84,7 +83,6 @@ export function IncrementalInput({ value, onChange, baselineValue }: Incremental
                 style={{
                     ...btnBaseStyle,
                     background: 'var(--btn-success-bg, #15803d)',
-                    borderColor: 'var(--stat-up-border, #22c55e)',
                     border: '1px solid var(--stat-up-border, #22c55e)',
                     color: 'var(--btn-success-text, #fff)',
                     borderRadius: '0 4px 4px 0'

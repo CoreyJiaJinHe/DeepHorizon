@@ -19,7 +19,7 @@ interface FleetSelectorOverlayProps {
 }
 const SLOT_COUNT = 6
 
-export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiUrl, onVisibilityChange, overrideText }) => {
+export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiUrl, onVisibilityChange, overrideText, recommendedTotalStats }) => {
     useEffect(() => {
         onVisibilityChange?.(true);
         return () => {

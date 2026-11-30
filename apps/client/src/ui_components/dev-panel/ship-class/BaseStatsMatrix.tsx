@@ -3,53 +3,14 @@ import { SHIP_STAT_MATRIX,
   BASE_STAT_KEYS, 
   CAP_STAT_KEYS, } from '@deephorizon/shared';
 import styles from './BaseStatMatrix.module.css'
-
-export const ALL_SHIP_STATS = [...BASE_STAT_KEYS, ...CAP_STAT_KEYS] as const;
+import { IncrementalInput } from '../../shared_components/IncrementalInput';
 
 interface BaseStatsMatrixProps {
     stats: Record<string, number>;
     onChange: (name: string, value: number) => void;
     title?: string;
     baselineStats?: Record<string, number>;
-        allowHpCapEdit?: boolean; // Controls rendering of Max Bonus Cap HP field
-}
-
-interface IncrementalInputProps {
-    value: number;
-    onChange: (val: number) => void;
-    className: string;
-}
-
-function IncrementalInput({ value, onChange, className }: IncrementalInputProps) {
-    return (
-        <div className={styles.baseStatMatrixIncrementalRoot}>
-            {/* Left Button: Increase (Green) */}
-            <button
-                type="button"
-                onClick={() => onChange(value + 1)}
-                className={`${styles.baseStatMatrixIncrementalBtn} ${styles.baseStatMatrixIncrementalBtnIncrease}`}
-            >
-                +
-            </button>
-
-            {/* Interactive Input Field */}
-            <input
-                type="number"
-                value={value}
-                onChange={(e) => onChange(Number(e.target.value))}
-                className={`${className} ${styles.baseStatMatrixIncrementalInputField}`}
-            />
-
-            {/* Right Button: Decrease (Red) */}
-            <button
-                type="button"
-                onClick={() => onChange(value - 1)}
-                className={`${styles.baseStatMatrixIncrementalBtn} ${styles.baseStatMatrixIncrementalBtnDecrease}`}
-            >
-                −
-            </button>
-        </div>
-    );
+    allowHpCapEdit?: boolean; // Controls rendering of Max Bonus Cap HP field
 }
 
 export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", baselineStats, allowHpCapEdit = false // Defaults to hidden everywhere
@@ -149,7 +110,7 @@ export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", basel
                             <IncrementalInput
                                 value={stats.maxBonusCapHP ?? 0}
                                 onChange={(val) => onChange('maxBonusCapHP', val)}
-                                className={getInputClassName('maxBonusCapHP')}
+                                baselineValue={baselineStats?.maxBonusCapHP}
                             />
                         </label>
                     )}
@@ -231,7 +192,7 @@ export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", basel
                                 <IncrementalInput
                                     value={stats[baseKey] ?? 0}
                                     onChange={(val) => onChange(baseKey, val)}
-                                    className={getInputClassName(baseKey)}
+                                    baselineValue={baselineStats?.[baseKey]}
                                 />
 
                                 <span className={styles.baseStatMatrixCapDivider}>/ Cap:</span>
@@ -240,7 +201,7 @@ export function BaseStatsMatrix({ stats, onChange, title = "Stats Matrix", basel
                                 <IncrementalInput
                                     value={stats[capKey] ?? 0}
                                     onChange={(val) => onChange(capKey, val)}
-                                    className={getInputClassName(capKey)}
+                                    baselineValue={baselineStats?.[capKey]}
                                 /></div>
                         </div>
                     ))}

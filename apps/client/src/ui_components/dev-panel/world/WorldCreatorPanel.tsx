@@ -1,8 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useDevMetadata } from "../../../hooks/useDevMetadata";
-import { WORLD_NODE_TYPES, WORLD_STAGE_TYPES, type SchemaConfig, type WorldNodeType, type MapNode, type MapBridge, type WorldStageData, type WorldTemplateData, type WorldStageType } from "@deephorizon/shared";
+import { WORLD_NODE_TYPES, WORLD_STAGE_TYPES, type SchemaConfig, type WorldNodeType, type MapNode, type MapBridge, type WorldStageData, type WorldTemplateData, type WorldStageType, STAT_MATRIX_TABS } from "@deephorizon/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
 interface WorldCreatorPanelProps {
     apiUrl: string
 }
@@ -31,6 +30,9 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
         retry: false,
     });
 
+    console.log(jsonSeedData)
+    console.log(schema)
+
     const [currentWorldIndex, setCurrentWorldIndex] = useState<number>(1);
     const [worldDrafts, setWorldDrafts] = useState<Record<number, WorldTemplateData>>({});
     const [statusMsg, setStatusMsg] = useState<string>('');
@@ -41,14 +43,14 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
             ? jsonSeedData.worlds
             : [];
 
-        const sourceWorlds: WorldTemplateData[] = []
+        const sourceWorlds: WorldTemplateData[] =
             jsonWorlds.length > 0
                 ? jsonWorlds
                 : (schema?.worldTemplates ?? []);
-
+                
         return [...sourceWorlds].sort((a, b) => a.id - b.id);
     }, [jsonSeedData, schema?.worldTemplates]);
-
+    console.log(sortedWorlds)
     //THIS VERSION MERGES THE JSON VERSION WITH THE DB VERSION. IT WILL OVERRIDE THE DB VERSION WITH THE JSON VERSION.
     //DO NOT REMOVE
     //     const sortedWorlds: WorldTemplateData[] = useMemo(() => {
@@ -118,6 +120,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
             stageType: 'normal',
             clearsRequired: 1,
             hasBossHealthBar: false,
+            recommendedFleetStats: {},
             nodes: [],
             bridges: [],
         };
@@ -136,6 +139,28 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
             [field]: value,
         };
         handleUpdateField('stages', updatedStages);
+    };
+
+    const handleUpdateStageRecommendedStats = (
+        index: number,
+        statKey: DisplayStatKey,
+        value: number
+    ) => {
+        const currentRecStats: StatsMap = currentWorld.stages[index]?.recommendedFleetStats || {};
+        const nextRecStats: StatsMap = { ...currentRecStats };
+        if (value < 0 || !Number.isFinite(value)) {
+            delete nextRecStats[statKey];
+        } else {
+            nextRecStats[statKey] = value;
+        }
+        handleUpdateStage(index, 'recommendedFleetStats', nextRecStats);
+    };
+
+    const handleBatchUpdateStageRecommendedStats = (
+        index: number,
+        newStats: StatsMap
+    ) => {
+        handleUpdateStage(index, 'recommendedFleetStats', newStats);
     };
 
     const handleUpdateStageMap = (
@@ -230,6 +255,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
 
             return {
                 ...stage,
+                recommendedFleetStats: stage.recommendedFleetStats ?? {},
                 nodeCount: processedNodes.length,
                 nodes: processedNodes,
             };
@@ -514,6 +540,16 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                                 </div>
                             </div>
 
+                            <RecommendedStatsMatrix
+                                stats={stage.recommendedFleetStats || {}}
+                                onChange={(statKey, val) =>
+                                    handleUpdateStageRecommendedStats(sIndex, statKey, val)
+                                }
+                                onBatchChange={(newStats) =>
+                                    handleBatchUpdateStageRecommendedStats(sIndex, newStats)
+                                }
+                            />
+
                             {/* Integrated Stage Map Graph Editor */}
                             <StageMapEditor
                                 nodes={stage.nodes || []}
@@ -529,6 +565,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
         </div>
     );
 }
+
 interface WorldSidebarNavigatorProps {
     worlds: WorldTemplateData[];
     worldDrafts: Record<number, WorldTemplateData>;
@@ -1185,6 +1222,346 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                     Click a node to configure codes, types, encounter pools, and directed bridges, or right-click to delete.
                 </div>
             )}
+        </div>
+    );
+}
+import React from 'react';
+import {
+    STAT_LABELS,
+    type DisplayStatKey,
+    type StatsMap,
+} from '@deephorizon/shared';
+import { IncrementalInput } from '../../shared_components/IncrementalInput';
+
+const ORDERED_DISPLAY_STAT_KEYS: readonly DisplayStatKey[] = (() => {
+    const seen = new Set<DisplayStatKey>();
+    const ordered: DisplayStatKey[] = [];
+
+    for (const tab of STAT_MATRIX_TABS) {
+        for (const key of tab.keys) {
+            if (!seen.has(key)) {
+                seen.add(key);
+                ordered.push(key);
+            }
+        }
+    }
+
+    for (const key of Object.keys(STAT_LABELS) as DisplayStatKey[]) {
+        if (!seen.has(key)) {
+            seen.add(key);
+            ordered.push(key);
+        }
+    }
+
+    return ordered;
+})();
+
+const EXTRA_DISPLAY_STAT_KEYS: readonly DisplayStatKey[] = (() => {
+    const tabKeys = new Set<DisplayStatKey>(
+        STAT_MATRIX_TABS.flatMap((tab) => [...tab.keys])
+    );
+    return (Object.keys(STAT_LABELS) as DisplayStatKey[]).filter(
+        (key) => !tabKeys.has(key)
+    );
+})();
+
+const sanitizeStatsMap = (raw: StatsMap): StatsMap => {
+    const cleaned: StatsMap = {};
+    for (const key of ORDERED_DISPLAY_STAT_KEYS) {
+        const val = raw[key];
+        if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+            cleaned[key] = val;
+        }
+    }
+    return cleaned;
+};
+
+interface RecommendedStatsMatrixProps {
+    stats: StatsMap;
+    onChange: (name: DisplayStatKey, value: number) => void;
+    onBatchChange?: (newStats: StatsMap) => void;
+    title?: string;
+    baselineStats?: StatsMap;
+}
+
+export function RecommendedStatsMatrix({
+    stats,
+    onChange,
+    onBatchChange,
+    title = 'Recommended Fleet Stats',
+    baselineStats,
+}: RecommendedStatsMatrixProps) {
+    const [showCustomTray, setShowCustomTray] = React.useState(false);
+    const [customDelta, setCustomDelta] = React.useState(0);
+
+    const baselineRef = React.useRef<StatsMap>(
+        baselineStats && Object.keys(baselineStats).length > 0
+            ? sanitizeStatsMap(baselineStats)
+            : sanitizeStatsMap(stats)
+    );
+    const effectiveBaseline = baselineRef.current;
+
+    const commitBatch = (nextStats: StatsMap) => {
+        const sanitized = sanitizeStatsMap(nextStats);
+        if (onBatchChange) {
+            onBatchChange(sanitized);
+            return;
+        }
+        ORDERED_DISPLAY_STAT_KEYS.forEach((key) => {
+            onChange(key, sanitized[key] ?? 0);
+        });
+    };
+
+    const adjustAllStats = (delta: number) => {
+        if (!Number.isFinite(delta)) return;
+        const updated: StatsMap = { ...sanitizeStatsMap(stats) };
+
+        ORDERED_DISPLAY_STAT_KEYS.forEach((statKey) => {
+            const currentValue = updated[statKey] ?? 0;
+            if (currentValue === 0 && delta < 0) return;
+            const nextVal = currentValue + delta;
+            if (nextVal >= 0) {
+                updated[statKey] = nextVal;
+            } else {
+                delete updated[statKey];
+            }
+        });
+
+        commitBatch(updated);
+    };
+
+    const resetToBaseline = () => {
+        const restored: StatsMap = {};
+        ORDERED_DISPLAY_STAT_KEYS.forEach((statKey) => {
+            const fallbackValue = effectiveBaseline[statKey] ?? 0;
+            if (fallbackValue >= 0) {
+                restored[statKey] = fallbackValue;
+            }
+        });
+
+        commitBatch(restored);
+    };
+
+    const handleStatChange = (statKey: DisplayStatKey, rawVal: number) => {
+        if (!Number.isFinite(rawVal)) return;
+        if (rawVal < 0) {
+            const next: StatsMap = { ...sanitizeStatsMap(stats) };
+            delete next[statKey];
+            if (onBatchChange) {
+                onBatchChange(next);
+            } else {
+                onChange(statKey, 0);
+            }
+            return;
+        }
+        onChange(statKey, rawVal);
+    };
+
+    const MATRIX_STYLES = {
+        card: {
+            background: '#20202e',
+            padding: '10px 10px',
+            borderRadius: '4px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+        } as React.CSSProperties,
+
+        groupSection: {
+            marginBottom: '16px',
+        } as React.CSSProperties,
+
+        groupHeading: {
+            fontSize: '12px',
+            fontWeight: 'bold' as const,
+            color: '#a0aec0',
+            margin: '0 0 8px 0',
+            textTransform: 'uppercase' as const,
+            letterSpacing: '0.04em',
+        } as React.CSSProperties,
+
+        grid: {
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: '10px',
+        } as React.CSSProperties,
+
+        label: {
+            fontSize: '14px',
+            color: '#e2e8f0',
+        } as React.CSSProperties,
+
+        btn: {
+            background: '#2d3748',
+            color: '#e2e8f0',
+            border: '1px solid #4a5568',
+            padding: '4px 8px',
+            fontSize: '11px',
+            borderRadius: '3px',
+            cursor: 'pointer',
+            fontWeight: 'bold' as const,
+            transition: 'background 0.1s ease',
+            whiteSpace: 'nowrap' as const,
+        } as React.CSSProperties,
+
+        inlineInput: {
+            width: '48px',
+            background: '#0f0f13',
+            color: '#fff',
+            border: '1px solid #4a5568',
+            fontSize: '11px',
+            padding: '2px',
+            textAlign: 'center' as const,
+        } as React.CSSProperties,
+    };
+
+    const renderStatCard = (statKey: DisplayStatKey) => (
+        <div key={statKey} style={MATRIX_STYLES.card}>
+            <span style={MATRIX_STYLES.label}>{STAT_LABELS[statKey]}:</span>
+            <div>
+                <IncrementalInput
+                    value={stats[statKey] ?? 0}
+                    onChange={(val) => handleStatChange(statKey, val)}
+                    baselineValue={effectiveBaseline[statKey] ?? 0}
+                />
+            </div>
+        </div>
+    );
+
+    return (
+        <div style={{ width: '100%', minWidth: '700px' }}>
+            <h4
+                style={{
+                    margin: '25px 0 10px 0',
+                    color: '#63b3ed',
+                    borderBottom: '1px solid #2d3748',
+                    paddingBottom: '5px',
+                }}
+            >
+                {title}
+            </h4>
+
+            <div
+                style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    padding: '0 10px 10px 10px',
+                    gap: '15px',
+                }}
+            >
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        position: 'relative' as const,
+                    }}
+                >
+                    <span style={{ fontSize: '11px', color: '#718096', whiteSpace: 'nowrap' }}>
+                        Batch Adjust:
+                    </span>
+                    <button
+                        type="button"
+                        style={MATRIX_STYLES.btn}
+                        onClick={() => adjustAllStats(5)}
+                    >
+                        +5
+                    </button>
+                    <button
+                        type="button"
+                        style={MATRIX_STYLES.btn}
+                        onClick={() => adjustAllStats(10)}
+                    >
+                        +10
+                    </button>
+                    <button
+                        type="button"
+                        style={{
+                            ...MATRIX_STYLES.btn,
+                            background: showCustomTray ? '#4a5568' : '#1a202c',
+                            color: '#cbd5e0',
+                        }}
+                        onClick={() => setShowCustomTray(!showCustomTray)}
+                    >
+                        {showCustomTray ? '✕ Close Custom' : '+X Custom'}
+                    </button>
+                    <button
+                        type="button"
+                        style={{
+                            ...MATRIX_STYLES.btn,
+                            background: '#742a2a',
+                            borderColor: '#9b2c2c',
+                            color: '#fff',
+                        }}
+                        onClick={resetToBaseline}
+                        title="Reset all recommended stats to baseline"
+                    >
+                        ↺ Reset to Base
+                    </button>
+
+                    {showCustomTray && (
+                        <div
+                            style={{
+                                position: 'absolute',
+                                top: '110%',
+                                right: 0,
+                                background: '#1a1a24',
+                                border: '1px solid #4a5568',
+                                padding: '8px',
+                                borderRadius: '4px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                zIndex: 10,
+                                boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+                            }}
+                        >
+                            <span style={{ fontSize: '11px', color: '#cbd5e0' }}>Delta:</span>
+                            <input
+                                type="number"
+                                value={customDelta}
+                                onChange={(e) => setCustomDelta(Number(e.target.value))}
+                                style={MATRIX_STYLES.inlineInput}
+                            />
+                            <button
+                                type="button"
+                                style={{
+                                    ...MATRIX_STYLES.btn,
+                                    background: '#2c7a7b',
+                                    padding: '2px 6px',
+                                }}
+                                onClick={() => {
+                                    adjustAllStats(customDelta);
+                                    setShowCustomTray(false);
+                                }}
+                            >
+                                Apply
+                            </button>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            <div>
+                {STAT_MATRIX_TABS.map((tab) => (
+                    <div key={tab.id} style={MATRIX_STYLES.groupSection}>
+                        <div style={MATRIX_STYLES.groupHeading}>{tab.label}</div>
+                        <div style={MATRIX_STYLES.grid}>
+                            {tab.keys.map((statKey) => renderStatCard(statKey))}
+                        </div>
+                    </div>
+                ))}
+
+                {EXTRA_DISPLAY_STAT_KEYS.length > 0 && (
+                    <div style={MATRIX_STYLES.groupSection}>
+                        <div style={MATRIX_STYLES.groupHeading}>Other Stats</div>
+                        <div style={MATRIX_STYLES.grid}>
+                            {EXTRA_DISPLAY_STAT_KEYS.map((statKey) => renderStatCard(statKey))}
+                        </div>
+                    </div>
+                )}
+            </div>
         </div>
     );
 }

@@ -85,7 +85,7 @@ export const EQUIPMENT_STAT_KEYS=[
   "aircraftTorpedo",
   "aircraftBomb",
   "aircraftInterception",
-]
+] as const
 
 export const EQUIPMENT_STAT_COMBINED_KEYS = [
   ...BASE_STAT_KEYS,
@@ -122,7 +122,7 @@ export interface EquipmentStatBlock extends Partial<BaseStatBlock> {
 // ============================================================================
 
 // All possible keys for UI display labels
-export type DisplayStatKey = BaseStatKey | EquipmentStatKeys //"accuracy" | "aircraftCount"| "fighterPower"| "aircraftTorpedo"| "aircraftBomb"| "aircraftInterception"
+export type DisplayStatKey = BaseStatKey | EquipmentStatKeys | "aircraftCount" //"accuracy" | "fighterPower"| "aircraftTorpedo"| "aircraftBomb"| "aircraftInterception"
 
 export const STAT_LABELS: Record<DisplayStatKey, string> = {
   hp: "HP",
@@ -176,9 +176,17 @@ export type CurrentStatKey = (typeof STAT_CURRENT_KEYS)[number];
 export type StatsMap = Partial<Record<DisplayStatKey, number>>;
 
 
-export const STAT_CURRENT_KEY = Object.fromEntries(
-  BASE_STAT_KEYS.map((key, i) => [key, STAT_CURRENT_KEYS[i]])
-) as Record<BaseStatKey, CurrentStatKey>;
+export const STAT_CURRENT_KEY = {
+  hp: "currentHp",
+  firepower: "currentFirepower",
+  torpedo: "currentTorpedo",
+  aa: "currentAa",
+  armor: "currentArmor",
+  evasion: "currentEvasion",
+  asw: "currentAsw",
+  los: "currentLos",
+  luck: "currentLuck",
+} as const satisfies Record<BaseStatKey, CurrentStatKey>;
 
 // 1. Pure Ship Matrix (Base stats + caps)
 export const SHIP_STAT_MATRIX = BASE_STAT_KEYS.map((baseKey) => ({

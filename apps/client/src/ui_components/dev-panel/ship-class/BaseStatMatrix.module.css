@@ -3,7 +3,6 @@
 .baseStatMatrixRoot {
   width: 100%;
   min-width: 700px;
-  background-color: var(--dev-nav-bg);
   color: var(--dev-text);
 }
 
@@ -20,7 +19,6 @@
   justify-content: space-between;
   padding: 0 10px 10px 10px;
   gap: 15px;
-  background-color: var(--dev-nav-bg);
 }
 
 .baseStatMatrixHpHullLabel {
@@ -46,7 +44,6 @@
 
 /* Custom & Batch Buttons */
 .baseStatMatrixBtn {
-  background: var(--dev-nav-bg);
   color: var(--dev-text);
   border: 1px solid var(--dev-text-muted);
   padding: 4px 8px;
@@ -98,7 +95,6 @@
 
 .baseStatMatrixTrayInput {
   width: 35px;
-  background: var(--dev-bg);
   color: var(--dev-text);
   border: 1px solid var(--dev-text-muted);
   font-size: 11px;
@@ -131,7 +127,6 @@
 }
 
 .baseStatMatrixCard {
-  background: var(--dev-nav-bg);
   border: 1px solid var(--dev-text-muted);
   padding: 10px 10px;
   border-radius: 4px;
@@ -190,46 +185,4 @@
   border-top: 1px solid #991b1b;
   border-bottom: 1px solid #991b1b;
   color: #fff;
-}
-
-/* Incremental Inputs Shared Styles */
-.baseStatMatrixIncrementalRoot {
-  display: inline-flex;
-  align-items: center;
-  vertical-align: middle;
-}
-
-.baseStatMatrixIncrementalBtn {
-  border: 1px solid var(--dev-text-muted);
-  color: var(--dev-text);
-  background: var(--dev-bg);
-  width: 22px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: bold;
-  user-select: none;
-  box-sizing: border-box;
-}
-
-.baseStatMatrixIncrementalBtnIncrease {
-  background: #22c55e;
-  border-color: #15803d;
-  color: #fff;
-  border-radius: 4px 0 0 4px;
-}
-
-.baseStatMatrixIncrementalBtnDecrease {
-  background: #ef4444;
-  border-color: #991b1b;
-  color: #fff;
-  border-radius: 0 4px 4px 0;
-}
-
-.baseStatMatrixIncrementalInputField {
-  -webkit-appearance: none;
-  margin: 0;
 }

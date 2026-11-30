@@ -22,7 +22,7 @@ import { db } from '../db/client';
 
 import fs from 'fs/promises';
 import path from 'path';
-import { BaseStatKey, JsonEnemyVariant, JsonSlotAssignment, MapBridge, MapNode, Nationality, SchemaConfig, SHIP_TYPE, ShipRange, ShipSpeed, ShipType, STAT_CAP_KEYS, UnifiedJsonEnemyClass, EquipmentFamilyData as UnifiedJsonEquipmentGroup, UnifiedShipJsonClass, WORLD_STAGE_TYPES, WorldNodeType, WorldStageData, WorldStageType, WorldTemplateData } from '@deephorizon/shared'
+import { BaseStatKey, JsonEnemyVariant, JsonSlotAssignment, MapBridge, MapNode, Nationality, sanitizeRecommendedFleetStats, SchemaConfig, SHIP_TYPE, ShipRange, ShipSpeed, ShipType, STAT_CAP_KEYS, UnifiedJsonEnemyClass, EquipmentFamilyData as UnifiedJsonEquipmentGroup, UnifiedShipJsonClass, WORLD_STAGE_TYPES, WorldNodeType, WorldStageData, WorldStageType, WorldTemplateData } from '@deephorizon/shared'
 import { BASE_STAT_KEYS, CAP_STAT_KEYS } from '@deephorizon/shared'
 import { max, and, eq, lt, sql } from 'drizzle-orm';
 import { syncColumnsOnConflict } from '../db/init-seed/utils';
@@ -1056,7 +1056,9 @@ export async function appendWorldJsonSeed(
 
         const bridges = mapBridges(s.bridges, validNodeIds);
         const nodes = mapNodes(rawNodeList, bridges);
-
+        const recommendedFleetStats = sanitizeRecommendedFleetStats(
+            s.recommendedFleetStats
+        )
         return {
             id: Number(s.id ?? idx + 1),
             name: String(s.name).trim(),
@@ -1071,6 +1073,7 @@ export async function appendWorldJsonSeed(
             nodeCount: nodes.length,
             nodes,
             bridges,
+            recommendedFleetStats
         };
     });
 

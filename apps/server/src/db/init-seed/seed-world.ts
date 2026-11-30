@@ -13,7 +13,7 @@ import { eq, and, type InferSelectModel, sql } from "drizzle-orm"
 
 import fs from "fs/promises";
 import path from "path";
-import { MapBridge, WorldTemplateData } from "@deephorizon/shared";
+import { MapBridge, sanitizeRecommendedFleetStats, WorldStageType, WorldTemplateData } from "@deephorizon/shared";
 
 
 export async function seedWorld1() {
@@ -252,7 +252,10 @@ export async function seedWorldFromJson(fileContent: string) {
             const safeNodeCount = Math.max(2, Math.min(19, computedNodeCount));
 
             // world_stages_stage_type_by_number_chk: 1-4 -> 'normal', 5-7 -> 'special'
-            const normalizedStageType = stageId >= 5 ? "monthly" : "normal";
+            const normalizedStageType: WorldStageType = stageId >= 5 ? "monthly" : "normal";
+            const recommendedFleetStats = sanitizeRecommendedFleetStats(
+              stage.recommendedFleetStats
+            )
 
             pendingStages.push({
                 worldTemplateId,
@@ -260,6 +263,7 @@ export async function seedWorldFromJson(fileContent: string) {
                 stageType: normalizedStageType,
                 name: String(stage.name).trim(),
                 description: stage.description ?? null,
+                recommendedFleetStats,
                 clearsRequired,
                 hasBossHealthBar,
                 nodeCount: safeNodeCount,
