@@ -5,10 +5,6 @@ import { PlayerFleetService } from "../services/fleet.service";
 import { ExercisePVPService as PlayerExerciseService } from '../services/exercise.service';
 import { PlayerProgressionService } from '../utils/player-progression.utils';
 import { EXERCISE_SETTING_KEYS, ExerciseSettingTypes } from "@deephorizon/shared";
-interface PlayerExerciseRequest {
-
-}
-
 interface PlayerStartExercise {
     Body: {
         currentFleetId: number;
@@ -26,7 +22,7 @@ export async function exerciseRoutes(fastify: FastifyInstance) {
     const playerExerciseService = new PlayerExerciseService(playerProgressionService)
 
     /**
-     * GET /api/player/get-exercise-fleets
+     * GET /api/exercise/get-exercise-fleets
      * Get all the exercise fleets
      */
     fastify.get(
@@ -84,7 +80,7 @@ export async function exerciseRoutes(fastify: FastifyInstance) {
 
 
     /**
-     * POST /api/player/start-exercise
+     * POST /api/exercise/start-exercise
      * Start an exercise combat against target slotIndex.
      */
     fastify.post<PlayerStartExercise>(

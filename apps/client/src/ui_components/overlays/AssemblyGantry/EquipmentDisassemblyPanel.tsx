@@ -10,7 +10,7 @@ import { type BaseApiProps } from './types'
 import { usePagination } from '../../../hooks/useTablePagination.ts'
 import { fetchPlayerEquipmentRoster, filterAndSortEquipmentRoster } from '../../../hooks/useEquipmentRoster.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { EquipmentFilterSelect, type FilterTag } from '../EquipmentFilterSelect.tsx';
+import { EquipmentFilterSelect, type FilterTag } from '../../shared_components/EquipmentFilterSelect.tsx';
 import { EquipmentTooltip, renderStats } from './EquipmentTooltip.tsx';
 import { useEquipmentTooltip } from '../../../hooks/useEquipmentTooltip.ts';
 

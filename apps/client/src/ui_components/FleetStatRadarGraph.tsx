@@ -1,40 +1,11 @@
-import { STAT_ABBREVIATIONS, STAT_LABELS, type DisplayStatKey, type StatsMap } from '@deephorizon/shared';
+import { STAT_ABBREVIATIONS, STAT_LABELS, type DisplayStatKey, type StatsMap,
+    STAT_MATRIX_TABS
+ } from '@deephorizon/shared';
 import styles from './FleetSelectorOverlay.module.css';
 import { useState, useLayoutEffect, useEffect, useRef, useMemo } from 'react';
 
-type StatMatrixId = 'survivability' | 'combat' | 'aviation';
 type RadarScaleMode = 'par' | 'recAvg';
 
-interface StatMatrixTabConfig {
-    id: StatMatrixId;
-    label: string;
-    keys: readonly DisplayStatKey[];
-}
-
-// Add or reorder DisplayStatKey entries here—geometry scales automatically with keys.length
-const STAT_MATRIX_TABS: readonly StatMatrixTabConfig[] = [
-    {
-        id: 'survivability',
-        label: 'Survivability',
-        keys: ['hp', 'armor', 'evasion', 'luck'],
-    },
-    {
-        id: 'combat',
-        label: 'Combat',
-        keys: ['firepower', 'torpedo', 'aa', 'asw', 'los'],
-    },
-    {
-        id: 'aviation',
-        label: 'Aviation',
-        keys: [
-            'aircraftCount',
-            'fighterPower',
-            'aircraftTorpedo',
-            'aircraftBomb',
-            'aircraftInterception',
-        ],
-    },
-] as const;
 
 interface FleetStatRadarGraphProps {
     stats: StatsMap;
@@ -551,30 +522,7 @@ export const FleetStatRadarGraph: React.FC<FleetStatRadarGraphProps> = ({
                         );
                     })}
 
-                    <button
-                        type="button"
-                        onClick={() => setScaleMode((prev) => (prev === 'par' ? 'recAvg' : 'par'))}
-                        style={{
-                            padding: '5px 10px',
-                            borderRadius: '4px',
-                            border: `1px solid ${
-                                useRecAvgScale
-                                    ? 'var(--fleet-stat-matrix-radar-tab-active-border)'
-                                    : 'var(--fleet-stat-matrix-radar-tab-border)'
-                            }`,
-                            backgroundColor: useRecAvgScale
-                                ? 'var(--fleet-stat-matrix-radar-tab-active-bg)'
-                                : 'var(--fleet-stat-matrix-radar-tab-bg)',
-                            color: useRecAvgScale
-                                ? 'var(--fleet-stat-matrix-radar-tab-active-text)'
-                                : 'var(--fleet-stat-matrix-radar-text-primary)',
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                        }}
-                    >
-                        Scale: {scaleMode === 'par' ? 'Par Ring' : 'Rec Avg'}
-                    </button>
+                    
                 </div>
 
                 {/* Grouped Legend */}
@@ -615,7 +563,30 @@ export const FleetStatRadarGraph: React.FC<FleetStatRadarGraphProps> = ({
                             />
                             Recommended
                         </span>
-                    )}
+                    )}<button
+                        type="button"
+                        onClick={() => setScaleMode((prev) => (prev === 'par' ? 'recAvg' : 'par'))}
+                        style={{
+                            padding: '5px 10px',
+                            borderRadius: '4px',
+                            border: `1px solid ${
+                                useRecAvgScale
+                                    ? 'var(--fleet-stat-matrix-radar-tab-active-border)'
+                                    : 'var(--fleet-stat-matrix-radar-tab-border)'
+                            }`,
+                            backgroundColor: useRecAvgScale
+                                ? 'var(--fleet-stat-matrix-radar-tab-active-bg)'
+                                : 'var(--fleet-stat-matrix-radar-tab-bg)',
+                            color: useRecAvgScale
+                                ? 'var(--fleet-stat-matrix-radar-tab-active-text)'
+                                : 'var(--fleet-stat-matrix-radar-text-primary)',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        Scale: {scaleMode === 'par' ? 'Par Ring' : 'Rec Avg'}
+                    </button>
                 </div>
             </div>
 

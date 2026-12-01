@@ -34,6 +34,7 @@ export const expeditionTemplates = pgTable(
     "expedition_templates",
     {
         id: serial("id").primaryKey(),
+        worldId: integer("world_id").default(1), //This does not need to reference worldTemplates. This is more flavor text.
         code: text("code").notNull(),
         name: text("name").notNull(),
         description: text("description").notNull(),
