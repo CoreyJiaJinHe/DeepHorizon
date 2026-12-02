@@ -365,7 +365,7 @@ export const FleetSelectorOverlay: React.FC<FleetSelectorOverlayProps> = ({ apiU
                 }}>
                 <FleetStatRadarGraph
                     stats={fleetRadarStats}
-                    recommendedTotalStats={MOCK_RECOMMENDED_TOTAL_STATS}
+                    recommendedTotalStats={recommendedTotalStats}
                 />
 
             </div>
@@ -390,7 +390,7 @@ const MOCK_FLEET_STATS: Partial<Record<DisplayStatKey, number>> = {
     aircraftInterception: 55,
 };
 
-const MOCK_RECOMMENDED_TOTAL_STATS: Partial<Record<DisplayStatKey, number>> = {
+const MOCK_RECOMMENDED_TOTAL_STATS: StatsMap = {
     hp: 10,
     armor: 170,
     evasion: 140,

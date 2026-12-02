@@ -1,7 +1,7 @@
 import { FastifyInstance } from "fastify";
 import { db } from "../db/client";
 import { eq } from "drizzle-orm";
-import { PlayerFleetService } from "../services/fleet.service";
+import { ExpeditionService } from "../services/expedition.service";
 import { PlayerProgressionService } from '../utils/player-progression.utils';
 
 
@@ -20,7 +20,7 @@ interface PlayerGetExpeditionResults {
 
 export async function expeditionRoutes(fastify: FastifyInstance) {
     const playerProgressionService = new PlayerProgressionService()
-    // const playerExerciseService = new PlayerExerciseService(playerProgressionService)
+    const playerExpeditionService = new ExpeditionService()
 
     /**
      * GET /api/expedition/get-expeditions
@@ -42,7 +42,7 @@ export async function expeditionRoutes(fastify: FastifyInstance) {
                             success: { type: 'boolean' },
                             message: { type: 'string' },
                             data: {
-                                type: 'object',
+                                type: 'array',
                                 additionalProperties: true,
                             },
                         },
@@ -62,12 +62,12 @@ export async function expeditionRoutes(fastify: FastifyInstance) {
         async (request, reply) => {
             const userId = request.user.id;
             try {
-                //const exerciseFleets = await playerExerciseService.getBoard(userId)
+                const expeditions = await playerExpeditionService.getExpeditionsForPlayer(userId)
                 //console.log("Exercise Fleets returning", exerciseFleets)
                 return reply.status(200).send({
                     success: true,
                     message: "Expeditions retrieved.",
-                    //data: exerciseFleets
+                    data: expeditions
                 });
             } catch (error: any) {
                 request.log.error(error, `Failed to retrieve Expeditions for user ${userId}`);

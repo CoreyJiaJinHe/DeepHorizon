@@ -170,7 +170,7 @@ export const FleetOrganizerShipCard: React.FC<FleetOrganizerShipCardProps> = ({
                             {/* Health Bar Container */}
                             <div style={{ width: '80px', flexShrink: 0 }}>
                                 <HealthBar
-                                    currentHp={effectiveStats.effectiveCurrentHp}
+                                    currentHp={effectiveStats.currentHp}
                                     maxHp={effectiveStats.effectiveMaxHp}
                                     height={15}
                                 />

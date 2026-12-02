@@ -164,9 +164,9 @@ export const ShipImageContainer: React.FC<ShipImageContainerProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        backgroundColor: 'var(--ship-fallback-bg, rgba(15, 23, 42, 0.08))',
+                        backgroundColor: 'var(--ship-image-container-fallback-bg, rgba(15, 23, 42, 0.08))',
                         backgroundImage:
-                            'radial-gradient(var(--ship-fallback-dots, var(--color-text)) 1px, transparent 1px)',
+                            'radial-gradient(var(--ship-image-container-fallback-dots, var(--color-text)) 1px, transparent 1px)',
                         backgroundSize: '12px 12px',
                         color: 'var(--modal-dialog-text, #64748b)',
                         ...fallbackStyle,

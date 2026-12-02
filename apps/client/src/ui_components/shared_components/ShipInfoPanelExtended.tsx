@@ -51,10 +51,10 @@ export const ShipInfoPanelExtended: React.FC<ShipInfoPanelExtendedProps> = ({ sh
                         <div className={styles.ShipInfoPanelHealthBar}>
                             <div className={styles.ShipInfoPanelHealthBarLabel}>
                                 <span>HP</span>
-                                <span>{effectiveStats.effectiveCurrentHp}/{effectiveStats.effectiveMaxHp}</span>
+                                <span>{effectiveStats.currentHp}/{effectiveStats.effectiveMaxHp}</span>
                             </div>
                             <HealthBar
-                                currentHp={effectiveStats.effectiveCurrentHp}
+                                currentHp={effectiveStats.currentHp}
                                 maxHp={effectiveStats.effectiveMaxHp}
                                 height={15}
                                 showText={false}

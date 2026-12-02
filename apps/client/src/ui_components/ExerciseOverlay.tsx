@@ -6,98 +6,98 @@ import { FleetSelectorOverlay } from "./FleetSelectorOverlay";
 import { StarRating } from "./shared_components/StarRatingComponent";
 import { ModalBackdrop } from "./shared_components/ModalBackdrop";
 import { useSubOverlay } from "./SubOverlayProvider";
-const RANK_THEME_STYLES = `
-  :root,
-  [data-theme="dark"] {
-    --rank-ss-color: #fef08a;
-    --rank-ss-bg: rgba(245, 158, 11, 0.24);
-    --rank-ss-border: rgba(253, 224, 71, 0.75);
+// const RANK_THEME_STYLES = `
+//   :root,
+//   [data-theme="dark"] {
+//     --rank-ss-color: #fef08a;
+//     --rank-ss-bg: rgba(245, 158, 11, 0.24);
+//     --rank-ss-border: rgba(253, 224, 71, 0.75);
 
-    --rank-s-color: #fde047;
-    --rank-s-bg: rgba(234, 179, 8, 0.18);
-    --rank-s-border: rgba(250, 204, 21, 0.55);
+//     --rank-s-color: #fde047;
+//     --rank-s-bg: rgba(234, 179, 8, 0.18);
+//     --rank-s-border: rgba(250, 204, 21, 0.55);
 
-    --rank-a-color: #86efac;
-    --rank-a-bg: rgba(34, 197, 94, 0.16);
-    --rank-a-border: rgba(74, 222, 128, 0.45);
+//     --rank-a-color: #86efac;
+//     --rank-a-bg: rgba(34, 197, 94, 0.16);
+//     --rank-a-border: rgba(74, 222, 128, 0.45);
 
-    --rank-b-color: #7dd3fc;
-    --rank-b-bg: rgba(14, 165, 233, 0.16);
-    --rank-b-border: rgba(56, 189, 248, 0.45);
+//     --rank-b-color: #7dd3fc;
+//     --rank-b-bg: rgba(14, 165, 233, 0.16);
+//     --rank-b-border: rgba(56, 189, 248, 0.45);
 
-    --rank-c-color: #fdba74;
-    --rank-c-bg: rgba(249, 115, 22, 0.16);
-    --rank-c-border: rgba(251, 146, 60, 0.45);
+//     --rank-c-color: #fdba74;
+//     --rank-c-bg: rgba(249, 115, 22, 0.16);
+//     --rank-c-border: rgba(251, 146, 60, 0.45);
 
-    --rank-f-color: #fca5a5;
-    --rank-f-bg: rgba(239, 68, 68, 0.18);
-    --rank-f-border: rgba(248, 113, 113, 0.5);
+//     --rank-f-color: #fca5a5;
+//     --rank-f-bg: rgba(239, 68, 68, 0.18);
+//     --rank-f-border: rgba(248, 113, 113, 0.5);
 
-    --rank-default-color: #cbd5e1;
-    --rank-default-bg: rgba(148, 163, 184, 0.16);
-    --rank-default-border: rgba(148, 163, 184, 0.4);
-  }
+//     --rank-default-color: #cbd5e1;
+//     --rank-default-bg: rgba(148, 163, 184, 0.16);
+//     --rank-default-border: rgba(148, 163, 184, 0.4);
+//   }
 
-  [data-theme="light"] {
-    --rank-ss-color: #92400e;
-    --rank-ss-bg: rgba(245, 158, 11, 0.2);
-    --rank-ss-border: rgba(217, 119, 6, 0.65);
+//   [data-theme="light"] {
+//     --rank-ss-color: #92400e;
+//     --rank-ss-bg: rgba(245, 158, 11, 0.2);
+//     --rank-ss-border: rgba(217, 119, 6, 0.65);
 
-    --rank-s-color: #854d0e;
-    --rank-s-bg: rgba(234, 179, 8, 0.18);
-    --rank-s-border: rgba(202, 138, 4, 0.55);
+//     --rank-s-color: #854d0e;
+//     --rank-s-bg: rgba(234, 179, 8, 0.18);
+//     --rank-s-border: rgba(202, 138, 4, 0.55);
 
-    --rank-a-color: #166534;
-    --rank-a-bg: rgba(34, 197, 94, 0.16);
-    --rank-a-border: rgba(22, 163, 74, 0.5);
+//     --rank-a-color: #166534;
+//     --rank-a-bg: rgba(34, 197, 94, 0.16);
+//     --rank-a-border: rgba(22, 163, 74, 0.5);
 
-    --rank-b-color: #075985;
-    --rank-b-bg: rgba(14, 165, 233, 0.16);
-    --rank-b-border: rgba(2, 132, 199, 0.5);
+//     --rank-b-color: #075985;
+//     --rank-b-bg: rgba(14, 165, 233, 0.16);
+//     --rank-b-border: rgba(2, 132, 199, 0.5);
 
-    --rank-c-color: #9a3412;
-    --rank-c-bg: rgba(249, 115, 22, 0.16);
-    --rank-c-border: rgba(234, 88, 12, 0.5);
+//     --rank-c-color: #9a3412;
+//     --rank-c-bg: rgba(249, 115, 22, 0.16);
+//     --rank-c-border: rgba(234, 88, 12, 0.5);
 
-    --rank-f-color: #991b1b;
-    --rank-f-bg: rgba(239, 68, 68, 0.16);
-    --rank-f-border: rgba(220, 38, 38, 0.55);
+//     --rank-f-color: #991b1b;
+//     --rank-f-bg: rgba(239, 68, 68, 0.16);
+//     --rank-f-border: rgba(220, 38, 38, 0.55);
 
-    --rank-default-color: #334155;
-    --rank-default-bg: rgba(100, 116, 139, 0.14);
-    --rank-default-border: rgba(100, 116, 139, 0.4);
-  }
+//     --rank-default-color: #334155;
+//     --rank-default-bg: rgba(100, 116, 139, 0.14);
+//     --rank-default-border: rgba(100, 116, 139, 0.4);
+//   }
 
-  [data-theme="beige"] {
-    --rank-ss-color: #7c2d12;
-    --rank-ss-bg: rgba(217, 119, 6, 0.22);
-    --rank-ss-border: rgba(180, 83, 9, 0.65);
+//   [data-theme="beige"] {
+//     --rank-ss-color: #7c2d12;
+//     --rank-ss-bg: rgba(217, 119, 6, 0.22);
+//     --rank-ss-border: rgba(180, 83, 9, 0.65);
 
-    --rank-s-color: #713f12;
-    --rank-s-bg: rgba(202, 138, 4, 0.18);
-    --rank-s-border: rgba(161, 98, 7, 0.55);
+//     --rank-s-color: #713f12;
+//     --rank-s-bg: rgba(202, 138, 4, 0.18);
+//     --rank-s-border: rgba(161, 98, 7, 0.55);
 
-    --rank-a-color: #14532d;
-    --rank-a-bg: rgba(21, 128, 61, 0.16);
-    --rank-a-border: rgba(21, 128, 61, 0.5);
+//     --rank-a-color: #14532d;
+//     --rank-a-bg: rgba(21, 128, 61, 0.16);
+//     --rank-a-border: rgba(21, 128, 61, 0.5);
 
-    --rank-b-color: #1e3a8a;
-    --rank-b-bg: rgba(37, 99, 235, 0.15);
-    --rank-b-border: rgba(37, 99, 235, 0.48);
+//     --rank-b-color: #1e3a8a;
+//     --rank-b-bg: rgba(37, 99, 235, 0.15);
+//     --rank-b-border: rgba(37, 99, 235, 0.48);
 
-    --rank-c-color: #7c2d12;
-    --rank-c-bg: rgba(194, 65, 12, 0.16);
-    --rank-c-border: rgba(194, 65, 12, 0.5);
+//     --rank-c-color: #7c2d12;
+//     --rank-c-bg: rgba(194, 65, 12, 0.16);
+//     --rank-c-border: rgba(194, 65, 12, 0.5);
 
-    --rank-f-color: #7f1d1d;
-    --rank-f-bg: rgba(185, 28, 28, 0.16);
-    --rank-f-border: rgba(185, 28, 28, 0.52);
+//     --rank-f-color: #7f1d1d;
+//     --rank-f-bg: rgba(185, 28, 28, 0.16);
+//     --rank-f-border: rgba(185, 28, 28, 0.52);
 
-    --rank-default-color: #44403c;
-    --rank-default-bg: rgba(120, 113, 108, 0.16);
-    --rank-default-border: rgba(120, 113, 108, 0.42);
-  }
-`;
+//     --rank-default-color: #44403c;
+//     --rank-default-bg: rgba(120, 113, 108, 0.16);
+//     --rank-default-border: rgba(120, 113, 108, 0.42);
+//   }
+// `;
 
 interface ExerciseOverlayProps {
     apiUrl: string;
@@ -296,7 +296,7 @@ export const ExerciseOverlay: React.FC<ExerciseOverlayProps> = ({ apiUrl, onSubO
                     boxSizing: 'border-box',
                 }}
             >
-                <style>{RANK_THEME_STYLES}</style>
+                {/* <style>{RANK_THEME_STYLES}</style> */}
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
                     <div

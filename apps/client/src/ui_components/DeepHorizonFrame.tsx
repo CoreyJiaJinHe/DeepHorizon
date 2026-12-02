@@ -26,6 +26,7 @@ import { ModalBackdrop } from './shared_components/ModalBackdrop';
 import { useSubOverlay } from './SubOverlayProvider';
 import type { StatsMap, WorldDto, WorldStageDto } from '@deephorizon/shared';
 import { SortieOverlay } from './SortieOverlay';
+import { ExpeditionOverlay } from './ExpeditionsOverlay';
 
 
 
@@ -115,6 +116,11 @@ const OVERLAY_MODULES: Record<string, OverlayConfig> = {
         showBackButton: false,
         render: (apiUrl) => <ExerciseOverlay apiUrl={apiUrl} />,
     },
+    expeditions:{
+        header: "Expedition",
+        showBackButton: false,
+        render: (apiUrl) => <ExpeditionOverlay apiUrl={apiUrl}/>
+    }
 };
 
 // Moved out of render body to prevent array allocations on window resize/state updates
