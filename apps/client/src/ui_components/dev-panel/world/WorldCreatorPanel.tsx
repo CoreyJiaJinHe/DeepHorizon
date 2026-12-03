@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 interface WorldCreatorPanelProps {
     apiUrl: string
 }
-
+const NAV_BAR_HEIGHT =50
 interface GetWorldsJsonResponse {
     success: boolean;
     worlds?: WorldTemplateData[];
@@ -47,7 +47,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
             jsonWorlds.length > 0
                 ? jsonWorlds
                 : (schema?.worldTemplates ?? []);
-                
+
         return [...sourceWorlds].sort((a, b) => a.id - b.id);
     }, [jsonSeedData, schema?.worldTemplates]);
     console.log(sortedWorlds)
@@ -268,6 +268,9 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
         console.log(payload)
         saveWorldMutation.mutate(payload);
     };
+    const [isVectorExporterOpen, setIsVectorExporterOpen] = useState<boolean>(false);
+
+
 
     const isSaving = saveWorldMutation.isPending;
 
@@ -290,6 +293,22 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                         <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--dev-text, #f3f4f6)' }}>
                             World #{currentWorldIndex} Configuration
                         </h3>
+                        <button
+                            type="button"
+                            onClick={() => setIsVectorExporterOpen(true)}
+                            style={{
+                                background: 'var(--btn-secondary-bg, #374151)',
+                                color: '#ffffff',
+                                border: '1px solid var(--dev-border, #4b5563)',
+                                padding: '6px 12px',
+                                borderRadius: '4px',
+                                fontSize: '12px',
+                                fontWeight: 'bold',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            Vector KML Exporter
+                        </button>
                         <button
                             type="button"
                             onClick={handleSaveWorld}
@@ -560,6 +579,78 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                             />
                         </div>
                     ))}
+                    {isVectorExporterOpen && (
+                        <div
+                            onClick={() => setIsVectorExporterOpen(false)}
+                            style={{
+                                position: 'fixed',
+                                top: `${NAV_BAR_HEIGHT}px`,
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                zIndex: 1000,
+                                backgroundColor: 'rgba(0, 0, 0, 0.72)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                padding: '20px',
+                                boxSizing: 'border-box',
+                            }}
+                        >
+                            <div
+                                onClick={(e) => e.stopPropagation()}
+                                style={{
+                                    width: 'min(1440px, 96vw)',
+                                    height: `min(920px, calc(92vh - ${NAV_BAR_HEIGHT}px))`,
+                                    maxHeight: '100%',
+                                    backgroundColor: '#12151a',
+                                    border: '1px solid #2c3340',
+                                    borderRadius: '8px',
+                                    overflow: 'hidden',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    boxShadow: '0 20px 50px rgba(0, 0, 0, 0.75)',
+                                    boxSizing: 'border-box',
+                                }}
+                            >
+                                <div
+                                    style={{
+                                        height: '40px',
+                                        backgroundColor: '#1b2028',
+                                        borderBottom: '1px solid #2c3340',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        padding: '0 14px',
+                                        flexShrink: 0,
+                                    }}
+                                >
+                                    <span style={{ fontSize: '12px', fontWeight: 'bold', color: '#e6edf3' }}>
+                                        World #{currentWorldIndex} — Vector KML Exporter
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsVectorExporterOpen(false)}
+                                        style={{
+                                            backgroundColor: '#262d38',
+                                            color: '#e6edf3',
+                                            border: '1px solid #2c3340',
+                                            borderRadius: '4px',
+                                            padding: '4px 10px',
+                                            fontSize: '12px',
+                                            fontWeight: 600,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        Close
+                                    </button>
+                                </div>
+                                <div style={{ flex: 1, minHeight: 0, width: '100%' }}>
+                                    <TrueVectorKmlExporter />
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>
@@ -751,8 +842,49 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
     const [connectingFromId, setConnectingFromId] = useState<string | null>(null);
     const [draggingId, setDraggingId] = useState<string | null>(null);
     const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-    
+
     const canvasRef = useRef<HTMLDivElement>(null);
+
+    //Image handling
+    const [bgImageUrl, setBgImageUrl] = useState<string | null>(null);
+    const [isDragOverBg, setIsDragOverBg] = useState<boolean>(false);
+
+    const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+        const items = Array.from(e.dataTransfer.items || []);
+        const hasImage = items.some(
+            (item) => item.kind === 'file' && (item.type === 'image/png' || item.type === 'image/jpeg')
+        );
+        if (!hasImage) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+        if (!isDragOverBg) setIsDragOverBg(true);
+    };
+
+    const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+        setIsDragOverBg(false);
+    };
+
+    const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragOverBg(false);
+
+        const file = Array.from(e.dataTransfer.files || []).find(
+            (f) => f.type === 'image/png' || f.type === 'image/jpeg'
+        );
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            if (typeof ev.target?.result === 'string') {
+                setBgImageUrl(ev.target.result);
+            }
+        };
+        reader.readAsDataURL(file);
+    };
 
     const handleAddNode = () => {
         const safeNodes = Array.isArray(nodes) ? nodes : [];
@@ -761,7 +893,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
         const idStr = String(nextIdNum);
         const alphaCode = getAlphabetCode(nextIndex);
         const isFirstNode = safeNodes.length === 0;
-    
+
         const newNode: MapNode = {
             id: idStr,
             nodeCode: alphaCode,
@@ -779,7 +911,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
     const handleDeleteNode = (id: string) => {
         const safeNodes = Array.isArray(nodes) ? nodes : [];
         const safeBridges = Array.isArray(bridges) ? bridges : [];
-        
+
         const updatedNodes = safeNodes.filter(n => n.id !== id);
         const updatedBridges = safeBridges.filter(b => b.from !== id && b.to !== id);
         onChange(updatedNodes, updatedBridges);
@@ -805,7 +937,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
         const updatedNodes = safeNodes.map(n => {
             if (n.id === id) {
                 const updated = { ...n, [field]: value };
-                
+
                 // If index changes and code wasn't manually overridden or you want smart sync, 
                 // but since code is fully editable, we only auto-set code on creation or let user edit freely.
                 if (field === 'nodeIndex' && !updated.nodeCode) {
@@ -859,10 +991,10 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                 if (!exists) {
                     // Check how many outgoing bridges this source node already has
                     const existingOutgoingCount = safeBridges.filter(b => b.from === connectingFromId).length;
-                    
+
                     // If this will be the 2nd (or more) outgoing bridge, default its condition label
-                    const newBridge: MapBridge = { 
-                        from: connectingFromId, 
+                    const newBridge: MapBridge = {
+                        from: connectingFromId,
                         to: node.id,
                         condition: existingOutgoingCount >= 1 ? 'condition' : 'default'
                     };
@@ -911,7 +1043,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
     const handleReverseBridge = (from: string, to: string) => {
         const safeNodes = Array.isArray(nodes) ? nodes : [];
         const safeBridges = Array.isArray(bridges) ? bridges : [];
-        
+
         const reverseExists = safeBridges.some(b => b.from === to && b.to === from);
         const updatedBridges = safeBridges.map(b => {
             if (b.from === from && b.to === to) {
@@ -935,6 +1067,24 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--dev-panel-bg, #1f2937)', border: '1px solid var(--dev-border, #374151)', borderRadius: '6px', padding: '1rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h5 style={{ margin: 0, fontSize: '0.875rem', color: 'var(--dev-text, #f3f4f6)' }}>Stage Map Graph Editor</h5>
+                {bgImageUrl && (
+                    <button
+                        type="button"
+                        onClick={() => setBgImageUrl(null)}
+                        style={{
+                            background: 'var(--btn-secondary-bg, #374151)',
+                            color: '#f3f4f6',
+                            border: '1px solid var(--dev-border, #4b5563)',
+                            padding: '4px 8px',
+                            borderRadius: '4px',
+                            fontSize: '11px',
+                            fontWeight: 'bold',
+                            cursor: 'pointer',
+                        }}
+                    >
+                        Clear BG
+                    </button>
+                )}
                 <button
                     type="button"
                     onClick={handleAddNode}
@@ -949,6 +1099,9 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                 ref={canvasRef}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
                 style={{
                     position: 'relative',
                     width: '100%',
@@ -963,6 +1116,22 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                     cursor: draggingId ? 'grabbing' : 'default'
                 }}
             >
+                {bgImageUrl && (
+                    <img
+                        src={bgImageUrl}
+                        alt="Stage map background"
+                        draggable={false}
+                        style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            maxWidth: 'none',
+                            pointerEvents: 'none',
+                            userSelect: 'none',
+                            zIndex: 0,
+                        }}
+                    />
+                )}
                 <svg style={{ position: 'absolute', top: 0, left: 0, width: '1000px', height: '1000px', pointerEvents: 'auto' }}>
                     <defs>
                         <marker
@@ -995,7 +1164,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                                     style={{ cursor: 'pointer' }}
                                     onClick={() => handleRemoveBridge(bridge.from, bridge.to)}
                                 >
-                                {/* Visible bridge line with larger arrowhead marker */}
+                                    {/* Visible bridge line with larger arrowhead marker */}
                                     <title>{`Remove bridge ${fromNode.nodeCode} -> ${toNode.nodeCode}`}</title>
                                 </line>
                                 <line
@@ -1128,7 +1297,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                         </div>
                     )}
 
-                   {/* Encounter Pool Field (Only shown for 'normal' and 'boss' node types) */}
+                    {/* Encounter Pool Field (Only shown for 'normal' and 'boss' node types) */}
                     {(selectedNode.nodeType === 'normal' || selectedNode.nodeType === 'boss') && (
                         <div>
                             <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Encounter Pool</label>
@@ -1197,7 +1366,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
                                                     </div>
                                                 </div>
 
-                                                
+
                                             </div>
                                         );
                                     })
@@ -1225,6 +1394,7 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
         </div>
     );
 }
+
 import React from 'react';
 import {
     STAT_LABELS,
@@ -1232,6 +1402,7 @@ import {
     type StatsMap,
 } from '@deephorizon/shared';
 import { IncrementalInput } from '../../shared_components/IncrementalInput';
+import { TrueVectorKmlExporter } from "./TrueVectorKmlExporter";
 
 const ORDERED_DISPLAY_STAT_KEYS: readonly DisplayStatKey[] = (() => {
     const seen = new Set<DisplayStatKey>();
