@@ -7,16 +7,30 @@ interface PolygonGeom {
     inners: Coord[][];
 }
 
-interface ParsedZone {
-    name: string;
-    polygons: PolygonGeom[];
-}
-
 interface GeoBounds {
     minLon: number;
     maxLon: number;
     minLat: number;
     maxLat: number;
+}
+
+interface ParsedZone {
+    name: string;
+    polygons: PolygonGeom[];
+    coords: Coord[];
+    bbox: GeoBounds;
+    spanDeg: number;
+}
+
+interface ViewportProjection {
+    vx0: number;
+    vx1: number;
+    vy0: number;
+    vy1: number;
+    width: number;
+    height: number;
+    bbox: GeoBounds;
+    toPx: (lon: number, lat: number) => [number, number];
 }
 
 interface MultiRingPoly {
@@ -46,6 +60,41 @@ interface OverpassElement {
     }>;
 }
 
+interface RegionalLabel {
+    name: string;
+    lon: number;
+    lat: number;
+    angle: number;
+    type: 'water' | 'land';
+}
+
+interface TopoGeometry {
+    type: string;
+    coordinates?: unknown;
+    geometries?: TopoGeometry[];
+}
+
+interface TopoFeature {
+    geometry?: {
+        type: 'Polygon' | 'MultiPolygon';
+        coordinates: Coord[][] | Coord[][][];
+    };
+}
+
+interface TopoFeatureCollection {
+    features: TopoFeature[];
+}
+
+interface TopoTopology {
+    type: 'Topology';
+    objects: Record<string, TopoGeometry>;
+}
+
+interface JsZipInstance {
+    file: (name: string, data: Blob | string) => void;
+    generateAsync: (opts: { type: 'blob' }) => Promise<Blob>;
+}
+
 type RenderStyle =
     | 'clean_vector'
     | 'clean_vector_grid'
@@ -55,6 +104,20 @@ type RenderStyle =
 
 type CropMode = 'rect' | 'polygon';
 type ActiveTab = 'vector' | 'cutter';
+type LabelMode = 'yes' | 'no';
+
+const REGIONAL_SCALE_THRESHOLD_DEG = 1.1;
+
+const REGIONAL_LABELS: RegionalLabel[] = [
+    { name: 'St Lawrence River', lon: -70.72, lat: 47.03, angle: -28, type: 'water' },
+    { name: 'St Lawrence River', lon: -70.66, lat: 46.96, angle: -28, type: 'water' },
+    { name: "Île d'Orléans", lon: -70.96, lat: 46.92, angle: -25, type: 'land' },
+    { name: 'Gulf of St. Lawrence', lon: -62.8, lat: 47.6, angle: 0, type: 'water' },
+    { name: 'Prince Edward Island', lon: -63.2, lat: 46.35, angle: 0, type: 'land' },
+    { name: 'Northumberland Strait', lon: -63.8, lat: 46.05, angle: -20, type: 'water' },
+    { name: 'Chaleur Bay', lon: -65.3, lat: 47.95, angle: -10, type: 'water' },
+    { name: 'Magdalen Islands', lon: -61.8, lat: 47.4, angle: 0, type: 'land' },
+];
 
 const DEFAULT_KML = `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
@@ -71,8 +134,96 @@ const DEFAULT_KML = `<?xml version="1.0" encoding="UTF-8"?>
       </outerBoundaryIs>
     </Polygon>
   </Placemark>
+  <Placemark id="09E1604914432F3419D4">
+    <name>Map 1, Stage 4</name>
+    <Polygon>
+      <outerBoundaryIs>
+        <LinearRing>
+          <coordinates>
+            -65.45958534335614,48.5405534158737,0 -65.45958534335614,45.59058690647466,0 -60.80492954210462,45.59058690647466,0 -60.80492954210462,48.5405534158737,0 -65.45958534335614,48.5405534158737,0
+          </coordinates>
+        </LinearRing>
+      </outerBoundaryIs>
+    </Polygon>
+  </Placemark>
 </Document>
 </kml>`;
+
+function ensureExternalScript(id: string, src: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const existing = document.getElementById(id) as HTMLScriptElement | null;
+        if (existing) {
+            if (existing.dataset.loaded === 'true') {
+                resolve();
+                return;
+            }
+            existing.addEventListener('load', () => resolve(), { once: true });
+            existing.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), {
+                once: true,
+            });
+            return;
+        }
+
+        const script = document.createElement('script');
+        script.id = id;
+        script.src = src;
+        script.async = true;
+        script.onload = () => {
+            script.dataset.loaded = 'true';
+            resolve();
+        };
+        script.onerror = () => reject(new Error(`Failed to load ${src}`));
+        document.head.appendChild(script);
+    });
+}
+
+async function ensureTopojsonClient(): Promise<{
+    feature: (topology: TopoTopology, object: TopoGeometry) => TopoFeatureCollection;
+}> {
+    const win = window as unknown as {
+        topojson?: {
+            feature: (topology: TopoTopology, object: TopoGeometry) => TopoFeatureCollection;
+        };
+    };
+    if (win.topojson?.feature) return win.topojson;
+
+    await ensureExternalScript(
+        'topojson-client-cdn',
+        'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js'
+    );
+    if (!win.topojson?.feature) {
+        throw new Error('topojson-client unavailable');
+    }
+    return win.topojson;
+}
+
+async function ensureJsZip(): Promise<new () => JsZipInstance> {
+    const win = window as unknown as {
+        JSZip?: new () => JsZipInstance;
+    };
+    if (win.JSZip) return win.JSZip;
+
+    await ensureExternalScript(
+        'jszip-cdn',
+        'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'
+    );
+    if (!win.JSZip) {
+        throw new Error('JSZip unavailable');
+    }
+    return win.JSZip;
+}
+
+function sanitizeKmlString(raw: string): string {
+    let cleaned = raw.replace(/<\?earth[\s\S]*?\?>/gi, '').trim();
+    const kmlClose = cleaned.lastIndexOf('</kml>');
+    if (kmlClose !== -1) {
+        cleaned = cleaned.slice(0, kmlClose + 6);
+    }
+    if (!cleaned.includes('<kml')) {
+        cleaned = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>${cleaned}</Document></kml>`;
+    }
+    return cleaned;
+}
 
 function parseCoords(coordStr: string | null | undefined): Coord[] {
     if (!coordStr) return [];
@@ -80,46 +231,68 @@ function parseCoords(coordStr: string | null | undefined): Coord[] {
         .trim()
         .split(/\s+/)
         .map((token) => {
-            const parts = token.split(',');
-            return [parseFloat(parts[0]), parseFloat(parts[1])] as Coord;
+            const parts = token.split(',').map(Number);
+            return parts.length >= 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])
+                ? ([parts[0], parts[1]] as Coord)
+                : null;
         })
-        .filter((pt) => !Number.isNaN(pt[0]) && !Number.isNaN(pt[1]));
+        .filter((pt): pt is Coord => pt !== null);
+}
+
+function computeCoordsBounds(coords: Coord[]): GeoBounds {
+    let minLon = Infinity;
+    let maxLon = -Infinity;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+
+    coords.forEach(([lon, lat]) => {
+        if (lon < minLon) minLon = lon;
+        if (lon > maxLon) maxLon = lon;
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+    });
+
+    return { minLon, maxLon, minLat, maxLat };
 }
 
 function parseKmlString(rawText: string): ParsedZone[] {
-    let text = rawText.trim();
-    if (!text) return [];
-    if (!text.includes('<kml')) {
-        text = `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>${text}</Document></kml>`;
-    }
+    const cleaned = sanitizeKmlString(rawText);
+    if (!cleaned) return [];
     const parser = new DOMParser();
-    const xml = parser.parseFromString(text, 'text/xml');
+    const xml = parser.parseFromString(cleaned, 'text/xml');
+    if (xml.querySelector('parsererror')) return [];
+
     const placemarks = Array.from(xml.getElementsByTagName('Placemark'));
     const parsed: ParsedZone[] = [];
 
     placemarks.forEach((pm, i) => {
         const nameEl = pm.getElementsByTagName('name')[0];
-        const name = nameEl?.textContent?.trim() || `Zone ${i + 1}`;
+        const baseName = nameEl?.textContent?.trim() || `Zone ${i + 1}`;
         const polys = Array.from(pm.getElementsByTagName('Polygon'));
-        if (polys.length === 0) return;
 
-        const polyGeoms: PolygonGeom[] = polys
-            .map((poly) => {
-                const outerEl = poly.getElementsByTagName('outerBoundaryIs')[0];
-                const outerCoords = outerEl
-                    ? parseCoords(outerEl.getElementsByTagName('coordinates')[0]?.textContent)
-                    : [];
-                const innerEls = Array.from(poly.getElementsByTagName('innerBoundaryIs'));
-                const inners = innerEls.map((el) =>
-                    parseCoords(el.getElementsByTagName('coordinates')[0]?.textContent)
-                );
-                return { outer: outerCoords, inners };
-            })
-            .filter((g) => g.outer.length >= 3);
+        polys.forEach((poly, pIdx) => {
+            const outerEl = poly.getElementsByTagName('outerBoundaryIs')[0];
+            const outerCoords = outerEl
+                ? parseCoords(outerEl.getElementsByTagName('coordinates')[0]?.textContent)
+                : [];
+            if (outerCoords.length < 3) return;
 
-        if (polyGeoms.length > 0) {
-            parsed.push({ name, polygons: polyGeoms });
-        }
+            const innerEls = Array.from(poly.getElementsByTagName('innerBoundaryIs'));
+            const inners = innerEls.map((el) =>
+                parseCoords(el.getElementsByTagName('coordinates')[0]?.textContent)
+            );
+
+            const bbox = computeCoordsBounds(outerCoords);
+            const spanDeg = Math.max(bbox.maxLon - bbox.minLon, bbox.maxLat - bbox.minLat);
+
+            parsed.push({
+                name: polys.length > 1 ? `${baseName} (${pIdx + 1})` : baseName,
+                polygons: [{ outer: outerCoords, inners }],
+                coords: outerCoords,
+                bbox,
+                spanDeg,
+            });
+        });
     });
 
     return parsed;
@@ -130,35 +303,72 @@ function lonToX(lon: number): number {
 }
 
 function latToY(lat: number): number {
-    const rad = (lat * Math.PI) / 180;
+    const rad = (Math.max(-85, Math.min(85, lat)) * Math.PI) / 180;
     return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2;
 }
 
-function getZoneBounds(zone: ParsedZone, padPct: number): GeoBounds {
-    let minLon = Infinity;
-    let maxLon = -Infinity;
-    let minLat = Infinity;
-    let maxLat = -Infinity;
+function xToLon(x: number): number {
+    return x * 360 - 180;
+}
 
-    zone.polygons.forEach((p) => {
-        p.outer.forEach(([lon, lat]) => {
-            if (lon < minLon) minLon = lon;
-            if (lon > maxLon) maxLon = lon;
-            if (lat < minLat) minLat = lat;
-            if (lat > maxLat) maxLat = lat;
-        });
-    });
+function yToLat(y: number): number {
+    const n = Math.PI - 2 * Math.PI * y;
+    return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+}
 
-    const dLon = maxLon - minLon || 0.01;
-    const dLat = maxLat - minLat || 0.01;
-    const pad = padPct / 100;
+function computeViewport(zone: ParsedZone, padPct: number, outWidth: number): ViewportProjection {
+    const { minLon, maxLon, minLat, maxLat } = zone.bbox;
+    const x0 = lonToX(minLon);
+    const x1 = lonToX(maxLon);
+    const y0 = latToY(maxLat);
+    const y1 = latToY(minLat);
+
+    const dx = Math.max(x1 - x0, 1e-6);
+    const dy = Math.max(y1 - y0, 1e-6);
+    const padX = dx * (padPct / 100);
+    const padY = dy * (padPct / 100);
+
+    const vx0 = x0 - padX;
+    const vx1 = x1 + padX;
+    const vy0 = y0 - padY;
+    const vy1 = y1 + padY;
+
+    const aspect = (vy1 - vy0) / (vx1 - vx0);
+    const width = outWidth;
+    const height = Math.max(200, Math.round(outWidth * aspect));
 
     return {
-        minLon: minLon - dLon * pad,
-        maxLon: maxLon + dLon * pad,
-        minLat: minLat - dLat * pad,
-        maxLat: maxLat + dLat * pad,
+        vx0,
+        vx1,
+        vy0,
+        vy1,
+        width,
+        height,
+        bbox: {
+            minLon: xToLon(vx0),
+            maxLon: xToLon(vx1),
+            minLat: yToLat(vy1),
+            maxLat: yToLat(vy0),
+        },
+        toPx: (lon: number, lat: number) => [
+            ((lonToX(lon) - vx0) / (vx1 - vx0)) * width,
+            ((latToY(lat) - vy0) / (vy1 - vy0)) * height,
+        ],
     };
+}
+
+function drawPolygonRing(
+    ctx: CanvasRenderingContext2D,
+    ring: Coord[],
+    toPx: (lon: number, lat: number) => [number, number]
+) {
+    if (!ring || ring.length < 3) return;
+    ring.forEach((pt, idx) => {
+        const [x, y] = toPx(pt[0], pt[1]);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
 }
 
 function stitchWays(wayGeoms: Array<Array<{ lon: number; lat: number }>>): Coord[][] {
@@ -278,9 +488,11 @@ export const TrueVectorKmlExporter: React.FC = () => {
     const [fillOpacity, setFillOpacity] = useState<number>(0);
     const [outWidth, setOutWidth] = useState<number>(1200);
     const [showLabel, setShowLabel] = useState<boolean>(false);
+    const [labelMode, setLabelMode] = useState<LabelMode>('yes');
 
     const [statusText, setStatusText] = useState<string>('Initializing...');
     const [statusVariant, setStatusVariant] = useState<'default' | 'ok' | 'warn'>('default');
+    const [engineLabel, setEngineLabel] = useState<string>('Auto');
     const [exportStatus, setExportStatus] = useState<string>('Ready.');
     const [progressPct, setProgressPct] = useState<number>(0);
     const [isBatchExporting, setIsBatchExporting] = useState<boolean>(false);
@@ -292,6 +504,8 @@ export const TrueVectorKmlExporter: React.FC = () => {
 
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const vectorCacheRef = useRef(new Map<string, VectorGeography>());
+    const rawOverpassCacheRef = useRef(new Map<string, OverpassElement[] | null>());
+    const naturalEarthCacheRef = useRef<TopoFeatureCollection | null>(null);
     const tileCacheRef = useRef(new Map<string, Promise<HTMLImageElement | null>>());
     const shotImgRef = useRef<HTMLImageElement | null>(null);
     const shotPointsRef = useRef<ShotPoint[]>([]);
@@ -318,106 +532,172 @@ export const TrueVectorKmlExporter: React.FC = () => {
     );
 
     const drawEsriSatellite = useCallback(
-        async (
-            ctx: CanvasRenderingContext2D,
-            bounds: GeoBounds,
-            width: number,
-            height: number
-        ) => {
-            const xMin = lonToX(bounds.minLon);
-            const xMax = lonToX(bounds.maxLon);
-            const yMin = latToY(bounds.maxLat);
-            const yMax = latToY(bounds.minLat);
+        async (ctx: CanvasRenderingContext2D, vp: ViewportProjection) => {
+            const mercSpanX = vp.vx1 - vp.vx0;
+            const targetTiles = vp.width / 256;
+            const zoom = Math.max(2, Math.min(17, Math.round(Math.log2(targetTiles / mercSpanX))));
+            const numTiles = Math.pow(2, zoom);
 
-            const spanX = xMax - xMin;
-            let z = Math.floor(Math.log2(width / (256 * spanX)));
-            z = Math.max(2, Math.min(17, z));
+            const minTx = Math.floor(vp.vx0 * numTiles);
+            const maxTx = Math.floor(vp.vx1 * numTiles);
+            const minTy = Math.max(0, Math.floor(vp.vy0 * numTiles));
+            const maxTy = Math.min(numTiles - 1, Math.floor(vp.vy1 * numTiles));
 
-            const n = Math.pow(2, z);
-            const txMin = Math.floor(xMin * n);
-            const txMax = Math.floor(xMax * n);
-            const tyMin = Math.floor(yMin * n);
-            const tyMax = Math.floor(yMax * n);
-
-            const promises: Array<
-                Promise<{ img: HTMLImageElement | null; tx: number; ty: number }>
-            > = [];
-            for (let tx = txMin; tx <= txMax; tx++) {
-                for (let ty = tyMin; ty <= tyMax; ty++) {
-                    const wrappedX = ((tx % n) + n) % n;
-                    if (ty < 0 || ty >= n) continue;
+            const promises: Array<Promise<void>> = [];
+            for (let tx = minTx; tx <= maxTx; tx++) {
+                for (let ty = minTy; ty <= maxTy; ty++) {
+                    const wrappedTx = ((tx % numTiles) + numTiles) % numTiles;
+                    const url = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${ty}/${wrappedTx}`;
                     promises.push(
-                        loadTile(z, wrappedX, ty).then((img) => ({ img, tx, ty }))
+                        new Promise<void>((resolve) => {
+                            const img = new Image();
+                            img.crossOrigin = 'anonymous';
+                            img.onload = () => {
+                                const tileX0 = tx / numTiles;
+                                const tileY0 = ty / numTiles;
+                                const tileSizeMerc = 1 / numTiles;
+
+                                const dx = ((tileX0 - vp.vx0) / (vp.vx1 - vp.vx0)) * vp.width;
+                                const dy = ((tileY0 - vp.vy0) / (vp.vy1 - vp.vy0)) * vp.height;
+                                const dw = (tileSizeMerc / (vp.vx1 - vp.vx0)) * vp.width;
+                                const dh = (tileSizeMerc / (vp.vy1 - vp.vy0)) * vp.height;
+
+                                ctx.drawImage(img, dx, dy, dw + 0.6, dh + 0.6);
+                                resolve();
+                            };
+                            img.onerror = () => resolve();
+                            img.src = url;
+                        })
                     );
                 }
             }
-
-            const tiles = await Promise.all(promises);
-            tiles.forEach(({ img, tx, ty }) => {
-                if (!img) return;
-                const tileX0 = tx / n;
-                const tileX1 = (tx + 1) / n;
-                const tileY0 = ty / n;
-                const tileY1 = (ty + 1) / n;
-
-                const px = ((tileX0 - xMin) / (xMax - xMin)) * width;
-                const py = ((tileY0 - yMin) / (yMax - yMin)) * height;
-                const pw = ((tileX1 - tileX0) / (xMax - xMin)) * width;
-                const ph = ((tileY1 - tileY0) / (yMax - yMin)) * height;
-
-                ctx.drawImage(img, px, py, pw + 0.6, ph + 0.6);
-            });
+            await Promise.all(promises);
         },
-        [loadTile]
+        []
     );
 
-    const fetchVectorGeography = useCallback(
-        async (bounds: GeoBounds): Promise<VectorGeography> => {
-            const latSpan = bounds.maxLat - bounds.minLat;
-            const lonSpan = bounds.maxLon - bounds.minLon;
-            const s = (bounds.minLat - latSpan * 0.25).toFixed(4);
-            const n = (bounds.maxLat + latSpan * 0.25).toFixed(4);
-            const w = (bounds.minLon - lonSpan * 0.25).toFixed(4);
-            const e = (bounds.maxLon + lonSpan * 0.25).toFixed(4);
-            const cacheKey = `${s},${w},${n},${e}`;
+    const getNaturalEarthLand = useCallback(async (): Promise<TopoFeatureCollection> => {
+        if (naturalEarthCacheRef.current) return naturalEarthCacheRef.current;
 
-            const cached = vectorCacheRef.current.get(cacheKey);
-            if (cached) return cached;
+        setStatusVariant('warn');
+        setStatusText('Loading Natural Earth regional vector land/coastline data...');
+
+        const topojsonLib = await ensureTopojsonClient();
+        const urls = [
+            'https://cdn.jsdelivr.net/npm/world-atlas@2/land-10m.json',
+            'https://cdn.jsdelivr.net/npm/world-atlas@2/land-50m.json',
+        ];
+
+        for (const url of urls) {
+            try {
+                const resp = await fetch(url);
+                if (!resp.ok) continue;
+                const topo = (await resp.json()) as TopoTopology;
+                const landObj = topo.objects.land;
+                if (!landObj) continue;
+                const geo = topojsonLib.feature(topo, landObj);
+                naturalEarthCacheRef.current = geo;
+                return geo;
+            } catch (err) {
+                console.warn('Failed fetching Natural Earth data:', url, err);
+            }
+        }
+
+        throw new Error('Could not load Natural Earth vector data.');
+    }, []);
+
+    const drawNaturalEarthLandmass = useCallback(
+        (
+            ctx: CanvasRenderingContext2D,
+            landGeo: TopoFeatureCollection,
+            vp: ViewportProjection
+        ) => {
+            ctx.beginPath();
+            landGeo.features.forEach((feat) => {
+                const geom = feat.geometry;
+                if (!geom) return;
+                const polys: Coord[][][] =
+                    geom.type === 'Polygon'
+                        ? [geom.coordinates as Coord[][]]
+                        : (geom.coordinates as Coord[][][]);
+
+                polys.forEach((polyRings) => {
+                    const outer = polyRings[0];
+                    if (!outer) return;
+                    let fMinLon = 180;
+                    let fMaxLon = -180;
+                    let fMinLat = 90;
+                    let fMaxLat = -90;
+                    for (let i = 0; i < outer.length; i++) {
+                        const [ln, lt] = outer[i];
+                        if (ln < fMinLon) fMinLon = ln;
+                        if (ln > fMaxLon) fMaxLon = ln;
+                        if (lt < fMinLat) fMinLat = lt;
+                        if (lt > fMaxLat) fMaxLat = lt;
+                    }
+                    if (
+                        fMaxLon < vp.bbox.minLon ||
+                        fMinLon > vp.bbox.maxLon ||
+                        fMaxLat < vp.bbox.minLat ||
+                        fMinLat > vp.bbox.maxLat
+                    ) {
+                        return;
+                    }
+
+                    polyRings.forEach((ring) => drawPolygonRing(ctx, ring, vp.toPx));
+                });
+            });
+            ctx.fill('evenodd');
+        },
+        []
+    );
+
+    const getOverpassLocalElements = useCallback(
+        async (bbox: GeoBounds): Promise<OverpassElement[] | null> => {
+            const key = `${bbox.minLat.toFixed(2)},${bbox.minLon.toFixed(2)},${bbox.maxLat.toFixed(2)},${bbox.maxLon.toFixed(2)}`;
+            if (rawOverpassCacheRef.current.has(key)) {
+                return rawOverpassCacheRef.current.get(key) ?? null;
+            }
 
             setStatusVariant('warn');
-            setStatusText('Fetching vector water & shoreline geometry...');
+            setStatusText('Fetching high-detail road-free water & island geometry...');
 
-            const query = `
-                [out:json][timeout:25];
-                (
-                  way["natural"="water"](${s},${w},${n},${e});
-                  relation["natural"="water"](${s},${w},${n},${e});
-                  way["waterway"="riverbank"](${s},${w},${n},${e});
-                  relation["waterway"="riverbank"](${s},${w},${n},${e});
-                  way["natural"="coastline"](${s},${w},${n},${e});
-                  way["place"="island"](${s},${w},${n},${e});
-                  relation["place"="island"](${s},${w},${n},${e});
-                  way["landuse"="reservoir"](${s},${w},${n},${e});
-                );
-                out geom;
-            `;
+            const b = `${bbox.minLat},${bbox.minLon},${bbox.maxLat},${bbox.maxLon}`;
+            const query = `[out:json][timeout:25];(
+                way["natural"="water"](${b});
+                relation["natural"="water"](${b});
+                way["waterway"="riverbank"](${b});
+                relation["waterway"="riverbank"](${b});
+                way["natural"="coastline"](${b});
+                way["place"="island"](${b});
+                relation["place"="island"](${b});
+                way["landuse"="reservoir"](${b});
+            );out geom;`;
 
-            try {
-                const resp = await fetch('https://overpass-api.de/api/interpreter', {
-                    method: 'POST',
-                    body: 'data=' + encodeURIComponent(query),
-                });
-                if (!resp.ok) throw new Error('Overpass HTTP ' + resp.status);
-                const data = await resp.json();
-                const processed = processOverpassElements(data.elements || []);
-                vectorCacheRef.current.set(cacheKey, processed);
-                return processed;
-            } catch (err) {
-                console.warn('Overpass fetch failed, falling back to clean landmass:', err);
-                setStatusVariant('warn');
-                setStatusText('Vector server busy — showing clean landmass');
-                return { waterPolys: [], islandPolys: [], coastlines: [] };
+            const endpoints = [
+                'https://overpass-api.de/api/interpreter',
+                'https://overpass.kumi.systems/api/interpreter',
+            ];
+
+            for (const ep of endpoints) {
+                try {
+                    const resp = await fetch(ep, {
+                        method: 'POST',
+                        body: 'data=' + encodeURIComponent(query),
+                    });
+                    if (!resp.ok) continue;
+                    const data = (await resp.json()) as { elements?: OverpassElement[] };
+                    const elements = data.elements || [];
+                    rawOverpassCacheRef.current.set(key, elements);
+                    vectorCacheRef.current.set(key, processOverpassElements(elements));
+                    return elements;
+                } catch (err) {
+                    console.warn('Overpass endpoint failed:', ep, err);
+                }
             }
+
+            rawOverpassCacheRef.current.set(key, null);
+            return null;
         },
         []
     );
@@ -430,143 +710,225 @@ export const TrueVectorKmlExporter: React.FC = () => {
             if (!ctx) return;
 
             const zone = zones[idx];
-            const bounds = getZoneBounds(zone, paddingInput);
-            const xMin = lonToX(bounds.minLon);
-            const xMax = lonToX(bounds.maxLon);
-            const yMin = latToY(bounds.maxLat);
-            const yMax = latToY(bounds.minLat);
+            const vp = computeViewport(zone, paddingInput, outWidth || 1200);
 
-            const aspect = (yMax - yMin) / (xMax - xMin);
-            const targetWidth = outWidth || 1200;
-            const targetHeight = Math.max(200, Math.round(targetWidth * aspect));
+            canvas.width = vp.width;
+            canvas.height = vp.height;
 
-            canvas.width = targetWidth;
-            canvas.height = targetHeight;
-
-            const project = ([lon, lat]: Coord): [number, number] => [
-                ((lonToX(lon) - xMin) / (xMax - xMin)) * targetWidth,
-                ((latToY(lat) - yMin) / (yMax - yMin)) * targetHeight,
-            ];
-
-            ctx.clearRect(0, 0, targetWidth, targetHeight);
+            ctx.clearRect(0, 0, vp.width, vp.height);
             ctx.save();
 
             if (cropMode === 'polygon') {
                 ctx.beginPath();
                 zone.polygons.forEach((poly) => {
-                    poly.outer.forEach((pt, i) => {
-                        const [px, py] = project(pt);
-                        if (i === 0) ctx.moveTo(px, py);
-                        else ctx.lineTo(px, py);
-                    });
-                    ctx.closePath();
-                    poly.inners.forEach((ring) => {
-                        ring.forEach((pt, i) => {
-                            const [px, py] = project(pt);
-                            if (i === 0) ctx.moveTo(px, py);
-                            else ctx.lineTo(px, py);
-                        });
-                        ctx.closePath();
-                    });
+                    drawPolygonRing(ctx, poly.outer, vp.toPx);
+                    poly.inners.forEach((ring) => drawPolygonRing(ctx, ring, vp.toPx));
                 });
                 ctx.clip('evenodd');
             }
 
+            const isRegional = zone.spanDeg >= REGIONAL_SCALE_THRESHOLD_DEG;
+            const showVectorLabels = labelMode === 'yes';
+
             if (styleMode === 'transparent') {
+                setEngineLabel('Transparent Vector');
                 setStatusVariant('ok');
-                setStatusText('Transparent Vector Ready');
+                setStatusText(`Rendered ${zone.name} (${vp.width} × ${vp.height} px)`);
             } else if (styleMode === 'esri_aerial') {
+                setEngineLabel('Esri World Imagery (CORS-Safe Tiles)');
                 setStatusVariant('warn');
                 setStatusText('Loading Esri aerial tiles...');
-                await drawEsriSatellite(ctx, bounds, targetWidth, targetHeight);
+                await drawEsriSatellite(ctx, vp);
                 setStatusVariant('ok');
-                setStatusText('Satellite Aerial Ready');
+                setStatusText(`Rendered ${zone.name} (${vp.width} × ${vp.height} px)`);
             } else {
                 const isDark = styleMode === 'dark_vector';
                 const landColor = isDark ? '#1e262c' : '#e6f7e8';
                 const waterColor = isDark ? '#0f1d2e' : '#9ed7f5';
                 const shoreColor = isDark ? '#2c3d4f' : '#7ec4ea';
 
-                ctx.fillStyle = landColor;
-                ctx.fillRect(0, 0, targetWidth, targetHeight);
+                if (isRegional) {
+                    setEngineLabel('Natural Earth 10m Vector (Regional)');
+                    ctx.fillStyle = waterColor;
+                    ctx.fillRect(0, 0, vp.width, vp.height);
 
-                const geo = await fetchVectorGeography(bounds);
+                    try {
+                        const landGeo = await getNaturalEarthLand();
+                        ctx.fillStyle = landColor;
+                        drawNaturalEarthLandmass(ctx, landGeo, vp);
+                        setStatusVariant('ok');
+                        setStatusText(`Rendered ${zone.name} (${vp.width} × ${vp.height} px)`);
+                    } catch (err) {
+                        console.warn('Regional fallback to base fill:', err);
+                        setStatusVariant('warn');
+                        setStatusText('Regional vector unavailable — showing base water fill');
+                    }
+                } else {
+                    setEngineLabel('Overpass Road-Free Vector (Local)');
+                    ctx.fillStyle = landColor;
+                    ctx.fillRect(0, 0, vp.width, vp.height);
 
-                ctx.fillStyle = waterColor;
-                ctx.strokeStyle = shoreColor;
-                ctx.lineWidth = 1;
+                    const elements = await getOverpassLocalElements(vp.bbox);
+                    if (elements) {
+                        const geo = processOverpassElements(elements);
 
-                geo.waterPolys.forEach((wp) => {
-                    ctx.beginPath();
-                    wp.outers.forEach((ring) => {
-                        ring.forEach((pt, i) => {
-                            const [px, py] = project(pt);
-                            if (i === 0) ctx.moveTo(px, py);
-                            else ctx.lineTo(px, py);
+                        ctx.fillStyle = waterColor;
+                        ctx.strokeStyle = shoreColor;
+                        ctx.lineWidth = 1;
+
+                        geo.waterPolys.forEach((wp) => {
+                            ctx.beginPath();
+                            wp.outers.forEach((ring) => drawPolygonRing(ctx, ring, vp.toPx));
+                            wp.inners.forEach((ring) => drawPolygonRing(ctx, ring, vp.toPx));
+                            ctx.fill('evenodd');
+                            ctx.stroke();
                         });
-                        ctx.closePath();
-                    });
-                    wp.inners.forEach((ring) => {
-                        ring.forEach((pt, i) => {
-                            const [px, py] = project(pt);
-                            if (i === 0) ctx.moveTo(px, py);
-                            else ctx.lineTo(px, py);
-                        });
-                        ctx.closePath();
-                    });
-                    ctx.fill('evenodd');
-                    ctx.stroke();
-                });
 
-                ctx.fillStyle = landColor;
-                geo.islandPolys.forEach((ip) => {
-                    ctx.beginPath();
-                    ip.outers.forEach((ring) => {
-                        ring.forEach((pt, i) => {
-                            const [px, py] = project(pt);
-                            if (i === 0) ctx.moveTo(px, py);
-                            else ctx.lineTo(px, py);
+                        ctx.fillStyle = landColor;
+                        geo.islandPolys.forEach((ip) => {
+                            ctx.beginPath();
+                            ip.outers.forEach((ring) => drawPolygonRing(ctx, ring, vp.toPx));
+                            ip.inners.forEach((ring) => drawPolygonRing(ctx, ring, vp.toPx));
+                            ctx.fill('evenodd');
+                            ctx.stroke();
                         });
-                        ctx.closePath();
-                    });
-                    ctx.fill('evenodd');
-                    ctx.stroke();
-                });
 
-                if (geo.coastlines.length > 0) {
-                    ctx.strokeStyle = shoreColor;
-                    ctx.lineWidth = 1.5;
-                    geo.coastlines.forEach((line) => {
-                        ctx.beginPath();
-                        line.forEach((pt, i) => {
-                            const [px, py] = project(pt);
-                            if (i === 0) ctx.moveTo(px, py);
-                            else ctx.lineTo(px, py);
-                        });
-                        ctx.stroke();
+                        if (geo.coastlines.length > 0) {
+                            ctx.strokeStyle = shoreColor;
+                            ctx.lineWidth = 1.5;
+                            geo.coastlines.forEach((line) => {
+                                if (line.length < 2) return;
+                                ctx.beginPath();
+                                line.forEach((pt, i) => {
+                                    const [px, py] = vp.toPx(pt[0], pt[1]);
+                                    if (i === 0) ctx.moveTo(px, py);
+                                    else ctx.lineTo(px, py);
+                                });
+                                ctx.stroke();
+                            });
+                        }
+
+                        if (showVectorLabels) {
+                            const drawnNames = new Set<string>();
+                            ctx.font =
+                                "italic 600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                            ctx.textAlign = 'center';
+
+                            elements.forEach((el) => {
+                                const name = el.tags?.name;
+                                if (!name || drawnNames.has(name)) return;
+                                const isWater =
+                                    el.tags?.natural === 'water' ||
+                                    el.tags?.waterway === 'riverbank';
+                                const isIsland = el.tags?.place === 'island';
+                                if (!isWater && !isIsland) return;
+
+                                let pts: Array<{ lon: number; lat: number }> = [];
+                                if (el.geometry) pts = el.geometry;
+                                else if (el.members?.[0]?.geometry) {
+                                    pts = el.members[0].geometry;
+                                }
+                                if (pts.length < 3) return;
+
+                                let sumLon = 0;
+                                let sumLat = 0;
+                                pts.forEach((p) => {
+                                    sumLon += p.lon;
+                                    sumLat += p.lat;
+                                });
+                                const cLon = sumLon / pts.length;
+                                const cLat = sumLat / pts.length;
+                                if (
+                                    cLon < vp.bbox.minLon ||
+                                    cLon > vp.bbox.maxLon ||
+                                    cLat < vp.bbox.minLat ||
+                                    cLat > vp.bbox.maxLat
+                                ) {
+                                    return;
+                                }
+
+                                const [px, py] = vp.toPx(cLon, cLat);
+                                drawnNames.add(name);
+                                ctx.fillStyle = isWater
+                                    ? isDark
+                                        ? '#7dd3fc'
+                                        : '#0369a1'
+                                    : isDark
+                                    ? '#cbd5e1'
+                                    : '#374151';
+                                ctx.fillText(name, px, py);
+                            });
+                            ctx.textAlign = 'left';
+                        }
+
+                        setStatusVariant('ok');
+                        setStatusText(
+                            `Road-Free Vector Ready (${geo.waterPolys.length} waterbodies)`
+                        );
+                    } else {
+                        try {
+                            const landGeo = await getNaturalEarthLand();
+                            ctx.fillStyle = waterColor;
+                            ctx.fillRect(0, 0, vp.width, vp.height);
+                            ctx.fillStyle = landColor;
+                            drawNaturalEarthLandmass(ctx, landGeo, vp);
+                            setStatusVariant('warn');
+                            setStatusText('Overpass busy — fell back to Natural Earth vector');
+                        } catch {
+                            setStatusVariant('warn');
+                            setStatusText('Vector server busy — showing clean landmass');
+                        }
+                    }
+                }
+
+                if (showVectorLabels) {
+                    ctx.font =
+                        "italic 600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                    ctx.textAlign = 'center';
+                    REGIONAL_LABELS.forEach((lbl) => {
+                        if (
+                            lbl.lon < vp.bbox.minLon ||
+                            lbl.lon > vp.bbox.maxLon ||
+                            lbl.lat < vp.bbox.minLat ||
+                            lbl.lat > vp.bbox.maxLat
+                        ) {
+                            return;
+                        }
+                        const [px, py] = vp.toPx(lbl.lon, lbl.lat);
+                        ctx.save();
+                        ctx.translate(px, py);
+                        ctx.rotate((lbl.angle * Math.PI) / 180);
+                        ctx.fillStyle =
+                            lbl.type === 'water'
+                                ? isDark
+                                    ? '#7dd3fc'
+                                    : '#0369a1'
+                                : isDark
+                                ? '#cbd5e1'
+                                : '#374151';
+                        ctx.fillText(lbl.name, 0, 0);
+                        ctx.restore();
                     });
+                    ctx.textAlign = 'left';
                 }
 
                 if (styleMode === 'clean_vector_grid') {
                     ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
                     ctx.lineWidth = 1;
-                    const step = targetWidth / 8;
-                    for (let gx = step; gx < targetWidth; gx += step) {
+                    const step = vp.width / 8;
+                    for (let gx = step; gx < vp.width; gx += step) {
                         ctx.beginPath();
                         ctx.moveTo(gx, 0);
-                        ctx.lineTo(gx, targetHeight);
+                        ctx.lineTo(gx, vp.height);
                         ctx.stroke();
                     }
-                    for (let gy = step; gy < targetHeight; gy += step) {
+                    for (let gy = step; gy < vp.height; gy += step) {
                         ctx.beginPath();
                         ctx.moveTo(0, gy);
-                        ctx.lineTo(targetWidth, gy);
+                        ctx.lineTo(vp.width, gy);
                         ctx.stroke();
                     }
                 }
-
-                setStatusVariant('ok');
-                setStatusText(`Road-Free Vector Ready (${geo.waterPolys.length} waterbodies)`);
             }
 
             ctx.restore();
@@ -574,21 +936,8 @@ export const TrueVectorKmlExporter: React.FC = () => {
             const normalizedFillOpacity = (fillOpacity || 0) / 100;
             zone.polygons.forEach((poly) => {
                 ctx.beginPath();
-                poly.outer.forEach((pt, i) => {
-                    const [px, py] = project(pt);
-                    if (i === 0) ctx.moveTo(px, py);
-                    else ctx.lineTo(px, py);
-                });
-                ctx.closePath();
-
-                poly.inners.forEach((ring) => {
-                    ring.forEach((pt, i) => {
-                        const [px, py] = project(pt);
-                        if (i === 0) ctx.moveTo(px, py);
-                        else ctx.lineTo(px, py);
-                    });
-                    ctx.closePath();
-                });
+                drawPolygonRing(ctx, poly.outer, vp.toPx);
+                poly.inners.forEach((ring) => drawPolygonRing(ctx, ring, vp.toPx));
 
                 if (normalizedFillOpacity > 0) {
                     ctx.fillStyle = hexToRgba(strokeColor, normalizedFillOpacity);
@@ -621,8 +970,11 @@ export const TrueVectorKmlExporter: React.FC = () => {
             strokeColor,
             strokeWidth,
             showLabel,
+            labelMode,
             drawEsriSatellite,
-            fetchVectorGeography,
+            getNaturalEarthLand,
+            drawNaturalEarthLandmass,
+            getOverpassLocalElements,
         ]
     );
 
@@ -689,7 +1041,7 @@ export const TrueVectorKmlExporter: React.FC = () => {
                 ? ring.slice(0, -1)
                 : ring;
 
-        const bounds = getZoneBounds(zone, 0);
+        const bounds = computeCoordsBounds(ring);
         const xMin = lonToX(bounds.minLon);
         const xMax = lonToX(bounds.maxLon);
         const yMin = latToY(bounds.maxLat);
@@ -805,19 +1157,43 @@ export const TrueVectorKmlExporter: React.FC = () => {
         setIsBatchExporting(true);
         setProgressPct(0);
 
-        for (let i = 0; i < zones.length; i++) {
-            setCurrentIdx(i);
-            setExportStatus(
-                `Rendering & exporting ${i + 1} of ${zones.length}: ${zones[i].name}...`
-            );
-            setProgressPct(Math.round(((i + 1) / zones.length) * 100));
-            await renderZoneForIndex(i);
-            downloadCanvas(`${sanitizeFilename(zones[i].name)}.png`);
-            await new Promise((r) => setTimeout(r, 850));
-        }
+        const offCanvas = document.createElement('canvas');
 
-        setExportStatus(`Done! Exported ${zones.length} PNG files.`);
-        setIsBatchExporting(false);
+        try {
+            const JSZipCtor = await ensureJsZip();
+            const zip = new JSZipCtor();
+
+            for (let i = 0; i < zones.length; i++) {
+                const z = zones[i];
+                setCurrentIdx(i);
+                setExportStatus(`Rendering & exporting ${i + 1} of ${zones.length}: ${z.name}...`);
+                setProgressPct(Math.round(((i + 1) / zones.length) * 100));
+
+                await renderZoneForIndex(i);
+                const sourceCanvas = canvasRef.current ?? offCanvas;
+                const blob = await new Promise<Blob | null>((res) =>
+                    sourceCanvas.toBlob((b) => res(b), 'image/png')
+                );
+                if (blob) {
+                    zip.file(`${sanitizeFilename(z.name)}.png`, blob);
+                }
+                await new Promise((r) => setTimeout(r, 250));
+            }
+
+            setExportStatus('Compressing ZIP archive...');
+            const zipBlob = await zip.generateAsync({ type: 'blob' });
+            const link = document.createElement('a');
+            link.download = 'kml_polygon_zones.zip';
+            link.href = URL.createObjectURL(zipBlob);
+            link.click();
+            setExportStatus(`Done! Exported all ${zones.length} zones to kml_polygon_zones.zip.`);
+        } catch (err) {
+            setExportStatus(
+                `Batch error: ${err instanceof Error ? err.message : 'Failed to export ZIP'}`
+            );
+        } finally {
+            setIsBatchExporting(false);
+        }
     };
 
     const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -902,6 +1278,8 @@ export const TrueVectorKmlExporter: React.FC = () => {
         if (zones.length === 0) return;
         setCurrentIdx((prev) => (prev + 1) % zones.length);
     };
+
+    const activeZone = zones[currentIdx] ?? null;
 
     const badgeStyle: React.CSSProperties = {
         fontSize: '11px',
@@ -1050,8 +1428,8 @@ export const TrueVectorKmlExporter: React.FC = () => {
                             lineHeight: 1.4,
                         }}
                     >
-                        100% vector coastline, waterbody &amp; landmass renderer. Zero roads, zero
-                        API keys, zero blocked tile servers.
+                        Hybrid scale-aware vector renderer: Natural Earth for regional spans (≥ 1.1°),
+                        Overpass road-free water/island vectors for local spans.
                     </div>
                 </div>
 
@@ -1217,7 +1595,7 @@ export const TrueVectorKmlExporter: React.FC = () => {
                                         type="number"
                                         value={strokeWidth}
                                         min={0}
-                                        max={20}
+                                        max={30}
                                         onChange={(e) =>
                                             setStrokeWidth(parseFloat(e.target.value) || 0)
                                         }
@@ -1254,37 +1632,41 @@ export const TrueVectorKmlExporter: React.FC = () => {
                                         style={inputStyle}
                                     />
                                 </label>
-                                <label
-                                    style={{
-                                        ...labelStyle,
-                                        flex: 1,
-                                        justifyContent: 'center',
-                                        paddingTop: '16px',
-                                    }}
-                                >
-                                    <span
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '6px',
-                                            cursor: 'pointer',
-                                        }}
+                                <label style={{ ...labelStyle, flex: 1 }}>
+                                    Water/Island Labels
+                                    <select
+                                        value={labelMode}
+                                        onChange={(e) => setLabelMode(e.target.value as LabelMode)}
+                                        style={inputStyle}
                                     >
-                                        <input
-                                            type="checkbox"
-                                            checked={showLabel}
-                                            onChange={(e) => setShowLabel(e.target.checked)}
-                                            style={{ width: 'auto' }}
-                                        />
-                                        Draw Zone Title
-                                    </span>
+                                        <option value="yes">Show Labels</option>
+                                        <option value="no">Hide Labels</option>
+                                    </select>
                                 </label>
                             </div>
 
+                            <label style={{ ...labelStyle, flexDirection: 'row', alignItems: 'center' }}>
+                                <span
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={showLabel}
+                                        onChange={(e) => setShowLabel(e.target.checked)}
+                                        style={{ width: 'auto' }}
+                                    />
+                                    Draw Zone Title
+                                </span>
+                            </label>
+
                             <div style={{ fontSize: '11px', color: '#8b949e', lineHeight: 1.4 }}>
-                                Fetches real shoreline, river, lake &amp; island vector polygons from
-                                OpenStreetMap Overpass API and renders them natively in pastel green
-                                (#e6f7e8) &amp; light blue (#9ed7f5) with zero roads.
+                                Uses Natural Earth vector landmasses for regional zones (≥ 1.1°) and
+                                Overpass road-free water/island vectors for local zones.
                             </div>
                         </div>
 
@@ -1308,7 +1690,7 @@ export const TrueVectorKmlExporter: React.FC = () => {
                                         opacity: isBatchExporting ? 0.65 : 1,
                                     }}
                                 >
-                                    Batch Export All
+                                    Batch Export All (.ZIP)
                                 </button>
                             </div>
 
@@ -1441,13 +1823,22 @@ export const TrueVectorKmlExporter: React.FC = () => {
                         >
                             {zones.map((z, idx) => (
                                 <option key={`${z.name}-${idx}`} value={idx}>
-                                    {idx + 1}. {z.name}
+                                    {idx + 1}. {z.name} (
+                                    {z.spanDeg >= REGIONAL_SCALE_THRESHOLD_DEG
+                                        ? 'Regional'
+                                        : 'Local'}
+                                    )
                                 </option>
                             ))}
                         </select>
                         <button type="button" onClick={handleNextZone} style={buttonBaseStyle}>
                             Next &rarr;
                         </button>
+                        {activeZone && (
+                            <span style={{ fontSize: '11px', color: '#8b949e' }}>
+                                Engine: <strong style={{ color: '#e6edf3' }}>{engineLabel}</strong>
+                            </span>
+                        )}
                     </div>
                     <div style={badgeStyle}>{statusText}</div>
                 </div>
