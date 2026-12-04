@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDevMetadata } from "../../../hooks/useDevMetadata";
 import { WORLD_NODE_TYPES, WORLD_STAGE_TYPES, type SchemaConfig, type WorldNodeType, type MapNode, type MapBridge, type WorldStageData, type WorldTemplateData, type WorldStageType, STAT_MATRIX_TABS } from "@deephorizon/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -285,6 +285,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                     setStatusMsg('');
                 }}
                 handleCreateNewWorld={handleCreateNewWorld}
+                handleVectorExporterOpen={setIsVectorExporterOpen}
             />
 
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '1.5rem', paddingBottom: '2rem' }}>
@@ -293,22 +294,7 @@ export default function WorldCreatorPanel({ apiUrl }: WorldCreatorPanelProps) {
                         <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--dev-text, #f3f4f6)' }}>
                             World #{currentWorldIndex} Configuration
                         </h3>
-                        <button
-                            type="button"
-                            onClick={() => setIsVectorExporterOpen(true)}
-                            style={{
-                                background: 'var(--btn-secondary-bg, #374151)',
-                                color: '#ffffff',
-                                border: '1px solid var(--dev-border, #4b5563)',
-                                padding: '6px 12px',
-                                borderRadius: '4px',
-                                fontSize: '12px',
-                                fontWeight: 'bold',
-                                cursor: 'pointer',
-                            }}
-                        >
-                            Vector KML Exporter
-                        </button>
+                        
                         <button
                             type="button"
                             onClick={handleSaveWorld}
@@ -663,6 +649,7 @@ interface WorldSidebarNavigatorProps {
     currentWorldIndex: number;
     handleSelectWorld: (id: number) => void;
     handleCreateNewWorld: () => void;
+    handleVectorExporterOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 export function WorldSidebarNavigator({
@@ -671,6 +658,7 @@ export function WorldSidebarNavigator({
     currentWorldIndex,
     handleSelectWorld,
     handleCreateNewWorld,
+    handleVectorExporterOpen
 }: WorldSidebarNavigatorProps) {
     const [searchTerm, setSearchTerm] = useState('');
 
@@ -814,6 +802,22 @@ export function WorldSidebarNavigator({
                         );
                     })
                 )}
+                <button
+                            type="button"
+                            onClick={() => handleVectorExporterOpen(true)}
+                            style={{
+                                background: 'var(--btn-secondary-bg, #374151)',
+                                color: '#ffffff',
+                                border: '1px solid var(--dev-border, #4b5563)',
+                                padding: '6px 12px',
+                                borderRadius: '4px',
+                                fontSize: '12px',
+                                fontWeight: 'bold',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            Vector KML Exporter
+                        </button>
             </div>
         </div>
     );
@@ -842,12 +846,37 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
     const [connectingFromId, setConnectingFromId] = useState<string | null>(null);
     const [draggingId, setDraggingId] = useState<string | null>(null);
     const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+    const [isMinimized, setIsMinimized] = useState<boolean>(false);
 
     const canvasRef = useRef<HTMLDivElement>(null);
 
-    //Image handling
+    // Image handling
     const [bgImageUrl, setBgImageUrl] = useState<string | null>(null);
+    const [bgImageSize, setBgImageSize] = useState<{ width: number; height: number } | null>(null);
+    const [viewScale, setViewScale] = useState<number>(0.5);
     const [isDragOverBg, setIsDragOverBg] = useState<boolean>(false);
+
+    useEffect(() => {
+        if (!bgImageUrl) {
+            setBgImageSize(null);
+            setViewScale(1);
+            return;
+        }
+
+        const img = new Image();
+        img.onload = () => {
+            const naturalW = img.naturalWidth || 800;
+            const naturalH = img.naturalHeight || 600;
+            setBgImageSize({ width: naturalW, height: naturalH });
+
+            const containerW = canvasRef.current?.clientWidth || naturalW;
+            const initialScale = containerW > 0 && naturalW > containerW
+                ? Math.max(0.25, Math.min(1, containerW / naturalW))
+                : 1;
+            setViewScale(initialScale);
+        };
+        img.src = bgImageUrl;
+    }, [bgImageUrl]);
 
     const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
         const items = Array.from(e.dataTransfer.items || []);
@@ -901,8 +930,8 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
             ...(isFirstNode ? {} : { encounterPool: '' }),
             nodeIndex: nextIndex,
             isStart: isFirstNode,
-            x: 60 + (safeNodes.length * 40) % 300,
-            y: 60 + (safeNodes.length * 30) % 180
+            x: Math.round(60 + (safeNodes.length * 40) % 300),
+            y: Math.round(60 + (safeNodes.length * 30) % 180),
         };
         onChange([...safeNodes, newNode], bridges || []);
         setSelectedNodeId(idStr);
@@ -980,6 +1009,11 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
         onChange(nodes || [], updatedBridges);
     };
 
+    const baseWidth = bgImageSize ? bgImageSize.width : 1000;
+    const baseHeight = bgImageSize ? bgImageSize.height : 400;
+    const scaledWidth = Math.max(120, Math.round(baseWidth * viewScale));
+    const scaledHeight = Math.max(120, Math.round(baseHeight * viewScale));
+
     const handleNodeInteract = (node: MapNode, e: React.PointerEvent) => {
         e.stopPropagation();
         const safeNodes = Array.isArray(nodes) ? nodes : [];
@@ -1008,11 +1042,13 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
 
         if (!canvasRef.current) return;
         const rect = canvasRef.current.getBoundingClientRect();
+        const pointerX = (e.clientX - rect.left) / viewScale;
+        const pointerY = (e.clientY - rect.top) / viewScale;
         setDraggingId(node.id);
         setSelectedNodeId(node.id);
         setDragOffset({
-            x: (e.clientX - rect.left) - node.x,
-            y: (e.clientY - rect.top) - node.y
+            x: pointerX - node.x,
+            y: pointerY - node.y
         });
     };
 
@@ -1022,8 +1058,10 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
         const safeBridges = Array.isArray(bridges) ? bridges : [];
 
         const rect = canvasRef.current.getBoundingClientRect();
-        const newX = Math.max(30, Math.min(rect.width - 30, (e.clientX - rect.left) - dragOffset.x));
-        const newY = Math.max(30, Math.min(rect.height - 30, (e.clientY - rect.top) - dragOffset.y));
+        const pointerX = (e.clientX - rect.left) / viewScale;
+        const pointerY = (e.clientY - rect.top) / viewScale;
+        const newX = Math.round(Math.max(24, Math.min(baseWidth - 24, pointerX - dragOffset.x)));
+        const newY = Math.round(Math.max(24, Math.min(baseHeight - 24, pointerY - dragOffset.y)));
 
         const updatedNodes = safeNodes.map(n => n.id === draggingId ? { ...n, x: newX, y: newY } : n);
         onChange(updatedNodes, safeBridges);
@@ -1064,332 +1102,408 @@ export function StageMapEditor({ nodes = [], bridges = [], onChange }: StageMapE
     const hasMultipleOutgoing = selectedOutgoingBridges.length > 1;
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--dev-panel-bg, #1f2937)', border: '1px solid var(--dev-border, #374151)', borderRadius: '6px', padding: '1rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h5 style={{ margin: 0, fontSize: '0.875rem', color: 'var(--dev-text, #f3f4f6)' }}>Stage Map Graph Editor</h5>
-                {bgImageUrl && (
-                    <button
-                        type="button"
-                        onClick={() => setBgImageUrl(null)}
-                        style={{
-                            background: 'var(--btn-secondary-bg, #374151)',
-                            color: '#f3f4f6',
-                            border: '1px solid var(--dev-border, #4b5563)',
-                            padding: '4px 8px',
-                            borderRadius: '4px',
-                            fontSize: '11px',
-                            fontWeight: 'bold',
-                            cursor: 'pointer',
-                        }}
-                    >
-                        Clear BG
-                    </button>
-                )}
-                <button
-                    type="button"
-                    onClick={handleAddNode}
-                    style={{ background: 'var(--btn-primary-bg, #2563eb)', color: '#ffffff', border: 'none', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-                >
-                    + Add Node
-                </button>
-            </div>
-
-            {/* Interactive Graph Canvas */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: isMinimized ? 0 : '1rem', background: 'var(--dev-panel-bg, #1f2937)', border: '1px solid var(--dev-border, #374151)', borderRadius: '6px', padding: '1rem' }}>
             <div
-                ref={canvasRef}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
+                onClick={() => setIsMinimized(prev => !prev)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setIsMinimized(prev => !prev);
+                    }
+                }}
                 style={{
-                    position: 'relative',
-                    width: '100%',
-                    height: '400px',
-                    minHeight: '300px',
-                    maxHeight: '1200px',
-                    resize: 'vertical',
-                    backgroundColor: 'var(--input-bg, #111827)',
-                    border: '1px solid var(--input-border, #4b5563)',
-                    borderRadius: '4px',
-                    overflow: 'auto',
-                    cursor: draggingId ? 'grabbing' : 'default'
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    cursor: 'pointer',
+                    userSelect: 'none'
                 }}
             >
-                {bgImageUrl && (
-                    <img
-                        src={bgImageUrl}
-                        alt="Stage map background"
-                        draggable={false}
-                        style={{
-                            position: 'absolute',
-                            top: 0,
-                            left: 0,
-                            maxWidth: 'none',
-                            pointerEvents: 'none',
-                            userSelect: 'none',
-                            zIndex: 0,
-                        }}
-                    />
+                <h5 style={{ margin: 0, fontSize: '0.875rem', color: 'var(--dev-text, #f3f4f6)' }}>
+                    {isMinimized ? '▸ ' : '▾ '}Stage Map Graph Editor
+                </h5>
+                {!isMinimized && (
+                    <div style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>
+                        {bgImageUrl && (
+                            <button
+                                type="button"
+                                onClick={() => setBgImageUrl(null)}
+                                style={{
+                                    background: 'var(--btn-secondary-bg, #374151)',
+                                    color: '#f3f4f6',
+                                    border: '1px solid var(--dev-border, #4b5563)',
+                                    padding: '4px 8px',
+                                    borderRadius: '4px',
+                                    fontSize: '11px',
+                                    fontWeight: 'bold',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Clear BG
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={handleAddNode}
+                            style={{ background: 'var(--btn-primary-bg, #2563eb)', color: '#ffffff', border: 'none', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                        >
+                            + Add Node
+                        </button>
+                    </div>
                 )}
-                <svg style={{ position: 'absolute', top: 0, left: 0, width: '1000px', height: '1000px', pointerEvents: 'auto' }}>
-                    <defs>
-                        <marker
-                            id="arrow"
-                            viewBox="0 0 10 10"
-                            refX="20"
-                            refY="5"
-                            markerWidth="6"
-                            markerHeight="6"
-                            orient="auto-start-reverse"
-                        >
-                            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--dev-border, #4b5563)" />
-                        </marker>
-                    </defs>
-                    {safeBridges.map((bridge, idx) => {
-                        const fromNode = safeNodes.find(n => n.id === bridge.from);
-                        const toNode = safeNodes.find(n => n.id === bridge.to);
-                        if (!fromNode || !toNode) return null;
-
-                        return (
-                            <g key={idx}>
-                                {/* Invisible wider hit-box line for easy clicking */}
-                                <line
-                                    x1={fromNode.x}
-                                    y1={fromNode.y}
-                                    x2={toNode.x}
-                                    y2={toNode.y}
-                                    stroke="transparent"
-                                    strokeWidth="16"
-                                    style={{ cursor: 'pointer' }}
-                                    onClick={() => handleRemoveBridge(bridge.from, bridge.to)}
-                                >
-                                    {/* Visible bridge line with larger arrowhead marker */}
-                                    <title>{`Remove bridge ${fromNode.nodeCode} -> ${toNode.nodeCode}`}</title>
-                                </line>
-                                <line
-                                    x1={fromNode.x}
-                                    y1={fromNode.y}
-                                    x2={toNode.x}
-                                    y2={toNode.y}
-                                    stroke="var(--dev-border, #9ca3af)"
-                                    strokeWidth="3"
-                                    markerEnd="url(#arrow)"
-                                    style={{ pointerEvents: 'none' }}
-                                />
-                            </g>
-                        );
-                    })}
-                </svg>
-
-                {safeNodes.map(node => {
-                    const isSelected = selectedNodeId === node.id;
-                    const isConnecting = connectingFromId === node.id;
-
-                    return (
-                        <div
-                            key={node.id}
-                            onPointerDown={(e) => handleNodeInteract(node, e)}
-                            onContextMenu={(e) => {
-                                e.preventDefault();
-                                handleDeleteNode(node.id);
-                            }}
-                            style={{
-                                position: 'absolute',
-                                left: `${node.x - 24}px`,
-                                top: `${node.y - 24}px`,
-                                width: '48px',
-                                height: '48px',
-                                borderRadius: '50%',
-                                background: node.isStart ? 'var(--dev-accent-bg, #2563eb)' : 'var(--dev-card-bg, #374151)',
-                                border: `2px solid ${isConnecting ? '#f59e0b' : isSelected ? '#3b82f6' : 'var(--dev-border, #4b5563)'}`,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: '#ffffff',
-                                fontSize: '12px',
-                                fontWeight: 'bold',
-                                cursor: connectingFromId ? 'crosshair' : 'grab',
-                                userSelect: 'none',
-                                zIndex: 10,
-                                boxShadow: isSelected ? '0 0 0 2px rgba(59, 130, 246, 0.4)' : 'none'
-                            }}
-                            title={`Node ${node.nodeCode} (Index #${node.nodeIndex}) - Type: ${node.nodeType}`}
-                        >
-                            {node.nodeCode || '?'}
-                        </div>
-                    );
-                })}
             </div>
 
-            {/* Selected Node Properties Inspector */}
-            {selectedNode ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--dev-card-bg, #111827)', padding: '0.75rem', borderRadius: '4px', border: '1px solid var(--dev-border, #374151)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)' }}>
-                            Editing Node {selectedNode.nodeCode} {connectingFromId === selectedNode.id ? '(Click target node for bridge)' : ''}
-                        </span>
-                        <div style={{ display: 'flex', gap: '6px' }}>
-                            <button
-                                type="button"
-                                onClick={() => setConnectingFromId(connectingFromId === selectedNode.id ? null : selectedNode.id)}
-                                style={{ background: connectingFromId === selectedNode.id ? '#f59e0b' : 'var(--btn-secondary-bg, #374151)', color: '#ffffff', border: 'none', padding: '2px 6px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
-                            >
-                                {connectingFromId === selectedNode.id ? 'Cancel Bridge' : 'Connect Bridge'}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => handleDeleteNode(selectedNode.id)}
-                                style={{ background: 'var(--stat-down-bg, #dc2626)', color: '#ffffff', border: 'none', padding: '2px 6px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
-                            >
-                                Delete Node
-                            </button>
-                        </div>
+            {!isMinimized && (
+                <>
+                    {/* Scale Controls */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', color: 'var(--dev-text-muted, #9ca3af)' }}>
+                        <span>Scale:</span>
+                        <button
+                            type="button"
+                            onClick={() => setViewScale(s => Math.max(0.2, Number((s - 0.1).toFixed(2))))}
+                            style={{ background: 'var(--btn-secondary-bg, #374151)', color: '#f3f4f6', border: '1px solid var(--dev-border, #4b5563)', padding: '2px 7px', borderRadius: '4px', fontSize: '11px', cursor: 'pointer' }}
+                        >
+                            -
+                        </button>
+                        <input
+                            type="range"
+                            min={0.2}
+                            max={3}
+                            step={0.05}
+                            value={viewScale}
+                            onChange={(e) => setViewScale(parseFloat(e.target.value) || 1)}
+                            style={{ width: '120px', cursor: 'pointer' }}
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setViewScale(s => Math.min(3, Number((s + 0.1).toFixed(2))))}
+                            style={{ background: 'var(--btn-secondary-bg, #374151)', color: '#f3f4f6', border: '1px solid var(--dev-border, #4b5563)', padding: '2px 7px', borderRadius: '4px', fontSize: '11px', cursor: 'pointer' }}
+                        >
+                            +
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setViewScale(1)}
+                            style={{ background: 'var(--btn-secondary-bg, #374151)', color: '#f3f4f6', border: '1px solid var(--dev-border, #4b5563)', padding: '2px 7px', borderRadius: '4px', fontSize: '11px', cursor: 'pointer' }}
+                        >
+                            100%
+                        </button>
+                        <span>{Math.round(viewScale * 100)}% ({scaledWidth} × {scaledHeight}px)</span>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
-                        <div>
-                            <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Node Code</label>
-                            <input
-                                type="text"
-                                value={selectedNode.nodeCode}
-                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'nodeCode', e.target.value)}
-                                style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
-                            />
-                        </div>
-                        <div>
-                            <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Node Type</label>
-                            <select
-                                value={selectedNode.nodeType}
-                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'nodeType', e.target.value as WorldNodeType)}
-                                style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
+                    {/* Interactive Graph Canvas Wrapper */}
+                    <div
+                        onDragOver={handleDragOver}
+                        onDragLeave={handleDragLeave}
+                        onDrop={handleDrop}
+                        style={{
+                            position: 'relative',
+                            width: '100%',
+                            maxHeight: '1200px',
+                            backgroundColor: 'var(--input-bg, #111827)',
+                            border: `1px solid ${isDragOverBg ? '#3b82f6' : 'var(--input-border, #4b5563)'}`,
+                            borderRadius: '4px',
+                            overflow: 'auto',
+                        }}
+                    >
+                        <div
+                            ref={canvasRef}
+                            onPointerMove={handlePointerMove}
+                            onPointerUp={handlePointerUp}
+                            style={{
+                                position: 'relative',
+                                width: `${scaledWidth}px`,
+                                height: `${scaledHeight}px`,
+                                cursor: draggingId ? 'grabbing' : 'default'
+                            }}
+                        >
+                            <div
+                                style={{
+                                    position: 'relative',
+                                    width: `${baseWidth}px`,
+                                    height: `${baseHeight}px`,
+                                    transform: `scale(${viewScale})`,
+                                    transformOrigin: 'top left',
+                                }}
                             >
-                                {WORLD_NODE_TYPES.map((type) => (
-                                    <option key={type} value={type}>
-                                        {type}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Index (Unique)</label>
-                            <input
-                                type="number"
-                                min={1}
-                                value={selectedNode.nodeIndex}
-                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'nodeIndex', parseInt(e.target.value) || 1)}
-                                style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
-                            />
-                        </div>
-                    </div>
-
-                    {selectedNode.nodeType === 'routing' && (
-                        <div>
-                            <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '4px' }}>Route Mode</label>
-                            <select
-                                value={selectedNode.routeMode || 'auto'}
-                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'routeMode', e.target.value as 'auto' | 'manual')}
-                                style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
-                            >
-                                <option value="auto">Auto (Default)</option>
-                                <option value="manual">Manual</option>
-                            </select>
-                        </div>
-                    )}
-
-                    {/* Encounter Pool Field (Only shown for 'normal' and 'boss' node types) */}
-                    {(selectedNode.nodeType === 'normal' || selectedNode.nodeType === 'boss') && (
-                        <div>
-                            <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Encounter Pool</label>
-                            <input
-                                type="text"
-                                value={selectedNode.encounterPool || ''}
-                                placeholder="Stage_1_1_Normal_Node_A"
-                                onChange={(e) => handleUpdateNodeField(selectedNode.id, 'encounterPool', e.target.value)}
-                                style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
-                            />
-                        </div>
-                    )}
-
-                    {/* Bridges Direction & Routing Conditions */}
-                    <div style={{ borderTop: '1px solid var(--dev-border, #374151)', paddingTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <span style={{ fontSize: '0.7rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)' }}>Bridges (To/From Direction)</span>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '150px', overflowY: 'auto' }}>
-                            {safeBridges.filter(b => b.from === selectedNode.id || b.to === selectedNode.id).length === 0 ? (
-                                <span style={{ fontSize: '0.65rem', color: '#6b7280', fontStyle: 'italic' }}>No bridges connected to this node.</span>
-                            ) : (
-                                safeBridges
-                                    .filter(b => b.from === selectedNode.id || b.to === selectedNode.id)
-                                    .map((b, bIdx) => {
-                                        const isOutgoing = b.from === selectedNode.id;
-                                        const targetId = isOutgoing ? b.to : b.from;
-                                        const targetNode = safeNodes.find(n => n.id === targetId);
-
-                                        // Check if this outgoing bridge is part of a node with >1 outgoing bridges
-                                        const isMultiOutgoing = isOutgoing && hasMultipleOutgoing;
+                                {bgImageUrl && (
+                                    <img
+                                        src={bgImageUrl}
+                                        alt="Stage map background"
+                                        draggable={false}
+                                        style={{
+                                            position: 'absolute',
+                                            top: 0,
+                                            left: 0,
+                                            width: `${baseWidth}px`,
+                                            height: `${baseHeight}px`,
+                                            maxWidth: 'none',
+                                            pointerEvents: 'none',
+                                            userSelect: 'none',
+                                            zIndex: 0,
+                                        }}
+                                    />
+                                )}
+                                <svg style={{ position: 'absolute', top: 0, left: 0, width: `${baseWidth}px`, height: `${baseHeight}px`, pointerEvents: 'auto' }}>
+                                    <defs>
+                                        <marker
+                                            id="arrow"
+                                            viewBox="0 0 10 10"
+                                            refX="20"
+                                            refY="5"
+                                            markerWidth="6"
+                                            markerHeight="6"
+                                            orient="auto-start-reverse"
+                                        >
+                                            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--dev-border, #4b5563)" />
+                                        </marker>
+                                    </defs>
+                                    {safeBridges.map((bridge, idx) => {
+                                        const fromNode = safeNodes.find(n => n.id === bridge.from);
+                                        const toNode = safeNodes.find(n => n.id === bridge.to);
+                                        if (!fromNode || !toNode) return null;
 
                                         return (
-                                            <div key={bIdx} style={{ display: 'flex', flexDirection: 'column', gap: '4px', background: 'var(--input-bg, #111827)', padding: '6px', borderRadius: '4px', fontSize: '10px' }}>
-                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                    <span style={{ color: '#f3f4f6', fontWeight: 'bold' }}>
-                                                        {isOutgoing ? `-> Out to Node ${targetNode?.nodeCode || targetId}` : `<- In from Node ${targetNode?.nodeCode || targetId}`}
-                                                    </span>
-                                                    {/* Routing Condition input shown ONLY for outgoing bridges when node has >1 outgoing */}
-                                                    {isMultiOutgoing && (
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-                                                            <span style={{ fontSize: '0.65rem', color: '#9ca3af', minWidth: '55px' }}>Condition:</span>
-                                                            <input
-                                                                type="text"
-                                                                value={b.condition ?? (selectedOutgoingBridges.indexOf(b) === 0 ? 'default' : 'condition')}
-                                                                onChange={(e) => handleUpdateBridgeCondition(b.from, b.to, e.target.value)}
-                                                                placeholder="e.g. flagship_cv or default"
-                                                                style={{ flex: 1, background: '#1f2937', color: '#f3f4f6', border: '1px solid #4b5563', padding: '2px 4px', fontSize: '10px', borderRadius: '3px' }}
-                                                            />
-                                                        </div>
-                                                    )}
-                                                    <div style={{ display: 'flex', gap: '4px' }}>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleReverseBridge(b.from, b.to)}
-                                                            style={{ background: '#2563eb', color: '#ffffff', border: 'none', padding: '1px 4px', fontSize: '9px', borderRadius: '2px', cursor: 'pointer' }}
-                                                            title="Reverse bridge direction"
-                                                        >
-                                                            Reverse
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleRemoveBridge(b.from, b.to)}
-                                                            style={{ background: '#dc2626', color: '#ffffff', border: 'none', padding: '1px 4px', fontSize: '9px', borderRadius: '2px', cursor: 'pointer' }}
-                                                        >
-                                                            Remove
-                                                        </button>
-                                                    </div>
-                                                </div>
-
-
-                                            </div>
+                                            <g key={idx}>
+                                                <line
+                                                    x1={fromNode.x}
+                                                    y1={fromNode.y}
+                                                    x2={toNode.x}
+                                                    y2={toNode.y}
+                                                    stroke="transparent"
+                                                    strokeWidth="16"
+                                                    style={{ cursor: 'pointer' }}
+                                                    onClick={() => handleRemoveBridge(bridge.from, bridge.to)}
+                                                >
+                                                    <title>{`Remove bridge ${fromNode.nodeCode} -> ${toNode.nodeCode}`}</title>
+                                                </line>
+                                                <line
+                                                    x1={fromNode.x}
+                                                    y1={fromNode.y}
+                                                    x2={toNode.x}
+                                                    y2={toNode.y}
+                                                    stroke="var(--dev-border, #9ca3af)"
+                                                    strokeWidth="3"
+                                                    markerEnd="url(#arrow)"
+                                                    style={{ pointerEvents: 'none' }}
+                                                />
+                                            </g>
                                         );
-                                    })
-                            )}
+                                    })}
+                                </svg>
+
+                                {safeNodes.map(node => {
+                                    const isSelected = selectedNodeId === node.id;
+                                    const isConnecting = connectingFromId === node.id;
+
+                                    return (
+                                        <div
+                                            key={node.id}
+                                            onPointerDown={(e) => handleNodeInteract(node, e)}
+                                            onContextMenu={(e) => {
+                                                e.preventDefault();
+                                                handleDeleteNode(node.id);
+                                            }}
+                                            style={{
+                                                position: 'absolute',
+                                                left: `${node.x - 24}px`,
+                                                top: `${node.y - 24}px`,
+                                                width: '48px',
+                                                height: '48px',
+                                                borderRadius: '50%',
+                                                background: node.isStart ? 'var(--dev-accent-bg, #2563eb)' : 'var(--dev-card-bg, #374151)',
+                                                border: `2px solid ${isConnecting ? '#f59e0b' : isSelected ? '#3b82f6' : 'var(--dev-border, #4b5563)'}`,
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                color: '#ffffff',
+                                                fontSize: '12px',
+                                                fontWeight: 'bold',
+                                                cursor: connectingFromId ? 'crosshair' : 'grab',
+                                                userSelect: 'none',
+                                                zIndex: 10,
+                                                boxShadow: isSelected ? '0 0 0 2px rgba(59, 130, 246, 0.4)' : 'none'
+                                            }}
+                                            title={`Node ${node.nodeCode} (Index #${node.nodeIndex}) - Type: ${node.nodeType}`}
+                                        >
+                                            {node.nodeCode || '?'}
+                                        </div>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <input
-                            type="checkbox"
-                            id={`is-start-${selectedNode.id}`}
-                            checked={!!selectedNode.isStart}
-                            onChange={(e) => handleUpdateNodeField(selectedNode.id, 'isStart', e.target.checked)}
-                        />
-                        <label htmlFor={`is-start-${selectedNode.id}`} style={{ fontSize: '0.75rem', color: 'var(--dev-text, #f3f4f6)', cursor: 'pointer' }}>
-                            Set as Start Node
-                        </label>
-                    </div>
-                </div>
-            ) : (
-                <div style={{ fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', textAlign: 'center', padding: '0.5rem' }}>
-                    Click a node to configure codes, types, encounter pools, and directed bridges, or right-click to delete.
-                </div>
+                    {/* Selected Node Properties Inspector */}
+                    {selectedNode ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--dev-card-bg, #111827)', padding: '0.75rem', borderRadius: '4px', border: '1px solid var(--dev-border, #374151)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)' }}>
+                                    Editing Node {selectedNode.nodeCode} {connectingFromId === selectedNode.id ? '(Click target node for bridge)' : ''}
+                                </span>
+                                <div style={{ display: 'flex', gap: '6px' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setConnectingFromId(connectingFromId === selectedNode.id ? null : selectedNode.id)}
+                                        style={{ background: connectingFromId === selectedNode.id ? '#f59e0b' : 'var(--btn-secondary-bg, #374151)', color: '#ffffff', border: 'none', padding: '2px 6px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
+                                    >
+                                        {connectingFromId === selectedNode.id ? 'Cancel Bridge' : 'Connect Bridge'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDeleteNode(selectedNode.id)}
+                                        style={{ background: 'var(--stat-down-bg, #dc2626)', color: '#ffffff', border: 'none', padding: '2px 6px', fontSize: '10px', borderRadius: '3px', cursor: 'pointer' }}
+                                    >
+                                        Delete Node
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Node Code</label>
+                                    <input
+                                        type="text"
+                                        value={selectedNode.nodeCode}
+                                        onChange={(e) => handleUpdateNodeField(selectedNode.id, 'nodeCode', e.target.value)}
+                                        style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
+                                    />
+                                </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Node Type</label>
+                                    <select
+                                        value={selectedNode.nodeType}
+                                        onChange={(e) => handleUpdateNodeField(selectedNode.id, 'nodeType', e.target.value as WorldNodeType)}
+                                        style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
+                                    >
+                                        {WORLD_NODE_TYPES.map((type) => (
+                                            <option key={type} value={type}>
+                                                {type}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Index (Unique)</label>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        value={selectedNode.nodeIndex}
+                                        onChange={(e) => handleUpdateNodeField(selectedNode.id, 'nodeIndex', parseInt(e.target.value) || 1)}
+                                        style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
+                                    />
+                                </div>
+                            </div>
+
+                            {selectedNode.nodeType === 'routing' && (
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)', marginBottom: '4px' }}>Route Mode</label>
+                                    <select
+                                        value={selectedNode.routeMode || 'auto'}
+                                        onChange={(e) => handleUpdateNodeField(selectedNode.id, 'routeMode', e.target.value as 'auto' | 'manual')}
+                                        style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
+                                    >
+                                        <option value="auto">Auto (Default)</option>
+                                        <option value="manual">Manual</option>
+                                    </select>
+                                </div>
+                            )}
+
+                            {/* Encounter Pool Field (Only shown for 'normal' and 'boss' node types) */}
+                            {(selectedNode.nodeType === 'normal' || selectedNode.nodeType === 'boss') && (
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--dev-text-muted, #9ca3af)' }}>Encounter Pool</label>
+                                    <input
+                                        type="text"
+                                        value={selectedNode.encounterPool || ''}
+                                        placeholder="Stage_1_1_Normal_Node_A"
+                                        onChange={(e) => handleUpdateNodeField(selectedNode.id, 'encounterPool', e.target.value)}
+                                        style={{ width: '100%', background: 'var(--input-bg, #1f2937)', color: '#f3f4f6', border: '1px solid var(--input-border, #4b5563)', padding: '4px', fontSize: '11px', borderRadius: '3px', boxSizing: 'border-box' }}
+                                    />
+                                </div>
+                            )}
+
+                            {/* Bridges Direction & Routing Conditions */}
+                            <div style={{ borderTop: '1px solid var(--dev-border, #374151)', paddingTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <span style={{ fontSize: '0.7rem', fontWeight: 'bold', color: 'var(--dev-text-muted, #9ca3af)' }}>Bridges (To/From Direction)</span>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '150px', overflowY: 'auto' }}>
+                                    {safeBridges.filter(b => b.from === selectedNode.id || b.to === selectedNode.id).length === 0 ? (
+                                        <span style={{ fontSize: '0.65rem', color: '#6b7280', fontStyle: 'italic' }}>No bridges connected to this node.</span>
+                                    ) : (
+                                        safeBridges
+                                            .filter(b => b.from === selectedNode.id || b.to === selectedNode.id)
+                                            .map((b, bIdx) => {
+                                                const isOutgoing = b.from === selectedNode.id;
+                                                const targetId = isOutgoing ? b.to : b.from;
+                                                const targetNode = safeNodes.find(n => n.id === targetId);
+
+                                                // Check if this outgoing bridge is part of a node with >1 outgoing bridges
+                                                const isMultiOutgoing = isOutgoing && hasMultipleOutgoing;
+
+                                                return (
+                                                    <div key={bIdx} style={{ display: 'flex', flexDirection: 'column', gap: '4px', background: 'var(--input-bg, #111827)', padding: '6px', borderRadius: '4px', fontSize: '10px' }}>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                            <span style={{ color: '#f3f4f6', fontWeight: 'bold' }}>
+                                                                {isOutgoing ? `-> Out to Node ${targetNode?.nodeCode || targetId}` : `<- In from Node ${targetNode?.nodeCode || targetId}`}
+                                                            </span>
+                                                            {/* Routing Condition input shown ONLY for outgoing bridges when node has >1 outgoing */}
+                                                            {isMultiOutgoing && (
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
+                                                                    <span style={{ fontSize: '0.65rem', color: '#9ca3af', minWidth: '55px' }}>Condition:</span>
+                                                                    <input
+                                                                        type="text"
+                                                                        value={b.condition ?? (selectedOutgoingBridges.indexOf(b) === 0 ? 'default' : 'condition')}
+                                                                        onChange={(e) => handleUpdateBridgeCondition(b.from, b.to, e.target.value)}
+                                                                        placeholder="e.g. flagship_cv or default"
+                                                                        style={{ flex: 1, background: '#1f2937', color: '#f3f4f6', border: '1px solid #4b5563', padding: '2px 4px', fontSize: '10px', borderRadius: '3px' }}
+                                                                    />
+                                                                </div>
+                                                            )}
+                                                            <div style={{ display: 'flex', gap: '4px' }}>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleReverseBridge(b.from, b.to)}
+                                                                    style={{ background: '#2563eb', color: '#ffffff', border: 'none', padding: '1px 4px', fontSize: '9px', borderRadius: '2px', cursor: 'pointer' }}
+                                                                    title="Reverse bridge direction"
+                                                                >
+                                                                    Reverse
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleRemoveBridge(b.from, b.to)}
+                                                                    style={{ background: '#dc2626', color: '#ffffff', border: 'none', padding: '1px 4px', fontSize: '9px', borderRadius: '2px', cursor: 'pointer' }}
+                                                                >
+                                                                    Remove
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })
+                                    )}
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <input
+                                    type="checkbox"
+                                    id={`is-start-${selectedNode.id}`}
+                                    checked={!!selectedNode.isStart}
+                                    onChange={(e) => handleUpdateNodeField(selectedNode.id, 'isStart', e.target.checked)}
+                                />
+                                <label htmlFor={`is-start-${selectedNode.id}`} style={{ fontSize: '0.75rem', color: 'var(--dev-text, #f3f4f6)', cursor: 'pointer' }}>
+                                    Set as Start Node
+                                </label>
+                            </div>
+                        </div>
+                    ) : (
+                        <div style={{ fontSize: '0.75rem', color: 'var(--dev-text-muted, #9ca3af)', textAlign: 'center', padding: '0.5rem' }}>
+                            Click a node to configure codes, types, encounter pools, and directed bridges, or right-click to delete.
+                        </div>
+                    )}
+                </>
             )}
         </div>
     );
@@ -1454,7 +1568,6 @@ interface RecommendedStatsMatrixProps {
     title?: string;
     baselineStats?: StatsMap;
 }
-
 export function RecommendedStatsMatrix({
     stats,
     onChange,
@@ -1462,6 +1575,7 @@ export function RecommendedStatsMatrix({
     title = 'Recommended Fleet Stats',
     baselineStats,
 }: RecommendedStatsMatrixProps) {
+    const [isMinimized, setIsMinimized] = React.useState(false);
     const [showCustomTray, setShowCustomTray] = React.useState(false);
     const [customDelta, setCustomDelta] = React.useState(0);
 
@@ -1602,137 +1716,150 @@ export function RecommendedStatsMatrix({
     return (
         <div style={{ width: '100%', minWidth: '700px' }}>
             <h4
+                onClick={() => {
+                    setIsMinimized((prev) => {
+                        if (!prev) setShowCustomTray(false);
+                        return !prev;
+                    });
+                }}
                 style={{
-                    margin: '25px 0 10px 0',
+                    margin: isMinimized ? '25px 0 0 0' : '25px 0 10px 0',
                     color: '#63b3ed',
-                    borderBottom: '1px solid #2d3748',
-                    paddingBottom: '5px',
+                    borderBottom: isMinimized ? 'none' : '1px solid #2d3748',
+                    paddingBottom: isMinimized ? 0 : '5px',
+                    cursor: 'pointer',
+                    userSelect: 'none',
                 }}
             >
+                {isMinimized ? '▸ ' : '▾ '}
                 {title}
             </h4>
 
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'flex-end',
-                    padding: '0 10px 10px 10px',
-                    gap: '15px',
-                }}
-            >
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        position: 'relative' as const,
-                    }}
-                >
-                    <span style={{ fontSize: '11px', color: '#718096', whiteSpace: 'nowrap' }}>
-                        Batch Adjust:
-                    </span>
-                    <button
-                        type="button"
-                        style={MATRIX_STYLES.btn}
-                        onClick={() => adjustAllStats(5)}
-                    >
-                        +5
-                    </button>
-                    <button
-                        type="button"
-                        style={MATRIX_STYLES.btn}
-                        onClick={() => adjustAllStats(10)}
-                    >
-                        +10
-                    </button>
-                    <button
-                        type="button"
+            {!isMinimized && (
+                <>
+                    <div
                         style={{
-                            ...MATRIX_STYLES.btn,
-                            background: showCustomTray ? '#4a5568' : '#1a202c',
-                            color: '#cbd5e0',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'flex-end',
+                            padding: '0 10px 10px 10px',
+                            gap: '15px',
                         }}
-                        onClick={() => setShowCustomTray(!showCustomTray)}
                     >
-                        {showCustomTray ? '✕ Close Custom' : '+X Custom'}
-                    </button>
-                    <button
-                        type="button"
-                        style={{
-                            ...MATRIX_STYLES.btn,
-                            background: '#742a2a',
-                            borderColor: '#9b2c2c',
-                            color: '#fff',
-                        }}
-                        onClick={resetToBaseline}
-                        title="Reset all recommended stats to baseline"
-                    >
-                        ↺ Reset to Base
-                    </button>
-
-                    {showCustomTray && (
                         <div
                             style={{
-                                position: 'absolute',
-                                top: '110%',
-                                right: 0,
-                                background: '#1a1a24',
-                                border: '1px solid #4a5568',
-                                padding: '8px',
-                                borderRadius: '4px',
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: '8px',
-                                zIndex: 10,
-                                boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+                                gap: '6px',
+                                position: 'relative' as const,
                             }}
                         >
-                            <span style={{ fontSize: '11px', color: '#cbd5e0' }}>Delta:</span>
-                            <input
-                                type="number"
-                                value={customDelta}
-                                onChange={(e) => setCustomDelta(Number(e.target.value))}
-                                style={MATRIX_STYLES.inlineInput}
-                            />
+                            <span style={{ fontSize: '11px', color: '#718096', whiteSpace: 'nowrap' }}>
+                                Batch Adjust:
+                            </span>
+                            <button
+                                type="button"
+                                style={MATRIX_STYLES.btn}
+                                onClick={() => adjustAllStats(5)}
+                            >
+                                +5
+                            </button>
+                            <button
+                                type="button"
+                                style={MATRIX_STYLES.btn}
+                                onClick={() => adjustAllStats(10)}
+                            >
+                                +10
+                            </button>
                             <button
                                 type="button"
                                 style={{
                                     ...MATRIX_STYLES.btn,
-                                    background: '#2c7a7b',
-                                    padding: '2px 6px',
+                                    background: showCustomTray ? '#4a5568' : '#1a202c',
+                                    color: '#cbd5e0',
                                 }}
-                                onClick={() => {
-                                    adjustAllStats(customDelta);
-                                    setShowCustomTray(false);
-                                }}
+                                onClick={() => setShowCustomTray(!showCustomTray)}
                             >
-                                Apply
+                                {showCustomTray ? '✕ Close Custom' : '+X Custom'}
                             </button>
-                        </div>
-                    )}
-                </div>
-            </div>
+                            <button
+                                type="button"
+                                style={{
+                                    ...MATRIX_STYLES.btn,
+                                    background: '#742a2a',
+                                    borderColor: '#9b2c2c',
+                                    color: '#fff',
+                                }}
+                                onClick={resetToBaseline}
+                                title="Reset all recommended stats to baseline"
+                            >
+                                ↺ Reset to Base
+                            </button>
 
-            <div>
-                {STAT_MATRIX_TABS.map((tab) => (
-                    <div key={tab.id} style={MATRIX_STYLES.groupSection}>
-                        <div style={MATRIX_STYLES.groupHeading}>{tab.label}</div>
-                        <div style={MATRIX_STYLES.grid}>
-                            {tab.keys.map((statKey) => renderStatCard(statKey))}
+                            {showCustomTray && (
+                                <div
+                                    style={{
+                                        position: 'absolute',
+                                        top: '110%',
+                                        right: 0,
+                                        background: '#1a1a24',
+                                        border: '1px solid #4a5568',
+                                        padding: '8px',
+                                        borderRadius: '4px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        zIndex: 10,
+                                        boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+                                    }}
+                                >
+                                    <span style={{ fontSize: '11px', color: '#cbd5e0' }}>Delta:</span>
+                                    <input
+                                        type="number"
+                                        value={customDelta}
+                                        onChange={(e) => setCustomDelta(Number(e.target.value))}
+                                        style={MATRIX_STYLES.inlineInput}
+                                    />
+                                    <button
+                                        type="button"
+                                        style={{
+                                            ...MATRIX_STYLES.btn,
+                                            background: '#2c7a7b',
+                                            padding: '2px 6px',
+                                        }}
+                                        onClick={() => {
+                                            adjustAllStats(customDelta);
+                                            setShowCustomTray(false);
+                                        }}
+                                    >
+                                        Apply
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     </div>
-                ))}
 
-                {EXTRA_DISPLAY_STAT_KEYS.length > 0 && (
-                    <div style={MATRIX_STYLES.groupSection}>
-                        <div style={MATRIX_STYLES.groupHeading}>Other Stats</div>
-                        <div style={MATRIX_STYLES.grid}>
-                            {EXTRA_DISPLAY_STAT_KEYS.map((statKey) => renderStatCard(statKey))}
-                        </div>
+                    <div>
+                        {STAT_MATRIX_TABS.map((tab) => (
+                            <div key={tab.id} style={MATRIX_STYLES.groupSection}>
+                                <div style={MATRIX_STYLES.groupHeading}>{tab.label}</div>
+                                <div style={MATRIX_STYLES.grid}>
+                                    {tab.keys.map((statKey) => renderStatCard(statKey))}
+                                </div>
+                            </div>
+                        ))}
+
+                        {EXTRA_DISPLAY_STAT_KEYS.length > 0 && (
+                            <div style={MATRIX_STYLES.groupSection}>
+                                <div style={MATRIX_STYLES.groupHeading}>Other Stats</div>
+                                <div style={MATRIX_STYLES.grid}>
+                                    {EXTRA_DISPLAY_STAT_KEYS.map((statKey) => renderStatCard(statKey))}
+                                </div>
+                            </div>
+                        )}
                     </div>
-                )}
-            </div>
+                </>
+            )}
         </div>
     );
 }

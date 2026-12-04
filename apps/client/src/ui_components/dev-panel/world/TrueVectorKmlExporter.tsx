@@ -102,7 +102,7 @@ type RenderStyle =
     | 'esri_aerial'
     | 'transparent';
 
-type CropMode = 'rect' | 'polygon';
+type CropMode = 'rect' | 'polygon' | 'bounds';
 type ActiveTab = 'vector' | 'cutter';
 type LabelMode = 'yes' | 'no';
 type AspectRatioPreset = 'auto' | '16:9-1080' | '16:9-1440' | '4:3' | '1:1';
@@ -579,15 +579,15 @@ export const TrueVectorKmlExporter: React.FC = () => {
     const [kmlInput, setKmlInput] = useState<string>(DEFAULT_KML);
     const [styleMode, setStyleMode] = useState<RenderStyle>('clean_vector');
     const [cropMode, setCropMode] = useState<CropMode>('rect');
-    const [aspectPreset, setAspectPreset] = useState<AspectRatioPreset>('auto');
-    const [polyRatioMode, setPolyRatioMode] = useState<PolyRatioMode>('center');
+    const [aspectPreset, setAspectPreset] = useState<AspectRatioPreset>('16:9-1080');
+    const [polyRatioMode, setPolyRatioMode] = useState<PolyRatioMode>('expand_poly');
     const [paddingInput, setPaddingInput] = useState<number>(12);
     const [strokeColor, setStrokeColor] = useState<string>('#facc15');
     const [strokeWidth, setStrokeWidth] = useState<number>(6);
     const [fillOpacity, setFillOpacity] = useState<number>(0);
     const [outWidth, setOutWidth] = useState<number>(1200);
     const [showLabel, setShowLabel] = useState<boolean>(false);
-    const [labelMode, setLabelMode] = useState<LabelMode>('yes');
+    const [labelMode, setLabelMode] = useState<LabelMode>('no');
 
     const [statusText, setStatusText] = useState<string>('Initializing...');
     const [statusVariant, setStatusVariant] = useState<'default' | 'ok' | 'warn'>('default');
@@ -991,8 +991,16 @@ export const TrueVectorKmlExporter: React.FC = () => {
             // its viewport, but must not silently switch a local Overpass zone to
             // the lower-detail regional Natural Earth renderer.
             const sourceZone = zones[idx];
+            const isBoundsCrop = cropMode === 'bounds';
             const zone = getEffectiveZone(sourceZone, aspectPreset, polyRatioMode);
-            const vp = computeViewport(zone, paddingInput, outWidth || 1200, aspectPreset);
+            // Bounds mode exports the tight rectangular extent of the polygon
+            // without clipping to its outline or adding margin padding.
+            const vp = computeViewport(
+                zone,
+                isBoundsCrop ? 0 : paddingInput,
+                outWidth || 1200,
+                isBoundsCrop ? 'auto' : aspectPreset
+            );
 
             canvas.width = vp.width;
             canvas.height = vp.height;
@@ -1983,6 +1991,7 @@ export const TrueVectorKmlExporter: React.FC = () => {
                                     >
                                         <option value="rect">Rectangle View</option>
                                         <option value="polygon">Polygon Cutout (Masked)</option>
+                                        <option value="bounds">Polygon Bounds (Unmasked)</option>
                                     </select>
                                 </label>
                                 <label style={{ ...labelStyle, flex: 1 }}>
@@ -1999,6 +2008,14 @@ export const TrueVectorKmlExporter: React.FC = () => {
                                     />
                                 </label>
                             </div>
+                            {cropMode === 'bounds' && (
+                                <div style={{ fontSize: '11px', color: '#8b949e', lineHeight: 1.4 }}>
+                                    Exports the tight rectangular bounds of the polygon. The area
+                                    inside those bounds remains visible; pixels are not masked to
+                                    the polygon outline. Padding and fixed aspect-ratio expansion
+                                    are disabled in this mode.
+                                </div>
+                            )}
 
                             <div style={rowStyle}>
                                 <label style={{ ...labelStyle, flex: 1 }}>
