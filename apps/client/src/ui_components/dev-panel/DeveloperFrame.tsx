@@ -5,6 +5,7 @@ import { EquipmentCreatorPanel } from './equipment/EquipmentCreatorPanel'
 import styles from './DeveloperFrame.module.css';
 import EnemyCreatorPanel from './enemy-creator/EnemyCreatorPanel';
 import WorldCreatorPanel from './world/WorldCreatorPanel'
+import ExpeditionCreatorPanel from './ExpeditionCreatorPanel';
 
 // 1. Explicitly list our supported workspaces
 export type WorkspaceTab = 'ship-class' | 'expedition' | 'equipment' | 'enemies' | 'world'| 'idle';
@@ -154,11 +155,7 @@ export function DeveloperFrame({ apiUrl, onClose }: DeveloperFrameProps) {
 
           case 'expedition':
             return (
-              <div className={styles.developerFrameWorkspace}>
-                <h3>🗺️ Expedition Pipeline Workspace</h3>
-                {/* <ExpeditionManagementPanel apiUrl={apiUrl} /> */}
-                <p>Ready for Expedition mapping modules insertion.</p>
-              </div>
+              <ExpeditionCreatorPanel apiUrl={apiUrl} />
             );
 
           case 'equipment':
