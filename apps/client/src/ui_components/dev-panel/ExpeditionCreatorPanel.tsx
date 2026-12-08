@@ -7,11 +7,14 @@ import {
     OTHER_RESOURCES,
     allResourceTypes,
     STAT_MATRIX_TABS,
+    SHIP_TYPE,
     type AllResourceTypes,
     type StatsMap,
     type DisplayStatKey,
+    type SchemaConfig,
     STAT_LABELS,
 } from "@deephorizon/shared";
+import { EquipmentTemplateBrowser } from "../shared_components/EquipmentTemplateBrowser";
 
 interface ExpeditionCreatorPanelProps {
     apiUrl: string;
@@ -19,6 +22,22 @@ interface ExpeditionCreatorPanelProps {
 
 type CoreResourceKey = (typeof CORE_RESOURCES)[number];
 type ExtraResourceKey = Exclude<AllResourceTypes, CoreResourceKey>;
+
+interface ExpeditionPrerequisiteInput {
+    requiredExpeditionTemplateId: number | null;
+    requiredWorldTemplateId: number | null;
+    requiredClears: number;
+}
+
+interface ExpeditionShipTypeRequirementInput {
+    shipType: string;
+    minimumCount: number;
+}
+
+interface ExpeditionEquipmentRequirementInput {
+    equipmentTag: string;
+    minimumCount: number;
+}
 
 interface ExpeditionData {
     id: string;
@@ -35,11 +54,20 @@ interface ExpeditionData {
     baseShipExp: number;
     rewards: Partial<Record<AllResourceTypes, number>>;
     requiredStats: StatsMap;
+    prerequisites: ExpeditionPrerequisiteInput[];
+    shipTypeRequirements: ExpeditionShipTypeRequirementInput[];
+    equipmentRequirements: ExpeditionEquipmentRequirementInput[];
 }
 
 interface GetExpeditionsResponse {
     success?: boolean;
     expeditions?: ExpeditionData[];
+}
+
+interface EquipmentTemplateItem {
+    code: string;
+    type?: string;
+    tags?: string[];
 }
 
 const EXTRA_RESOURCE_KEYS: ExtraResourceKey[] = [
@@ -68,6 +96,9 @@ function createEmptyExpedition(id: string, worldId = 1): ExpeditionData {
         baseShipExp: 0,
         rewards: initialRewards,
         requiredStats: {},
+        prerequisites: [],
+        shipTypeRequirements: [],
+        equipmentRequirements: [],
     };
 }
 
@@ -104,12 +135,28 @@ export default function ExpeditionCreatorPanel({ apiUrl }: ExpeditionCreatorPane
         return Array.isArray(fromSchema) ? fromSchema : [];
     }, [expeditionSeedData, schema]);
 
+    const equipmentTemplates: EquipmentTemplateItem[] = useMemo(() => {
+        const raw = (schema as unknown as { equipmentTemplates?: EquipmentTemplateItem[] } | undefined)
+            ?.equipmentTemplates;
+        return Array.isArray(raw) ? raw : [];
+    }, [schema]);
+
+    const shipTypeOptions: string[] = useMemo(() => {
+        if (Array.isArray(SHIP_TYPE) && SHIP_TYPE.length > 0) {
+            return [...SHIP_TYPE];
+        }
+        const fromSchema = (schema as unknown as { shipTypes?: string[] } | undefined)?.shipTypes;
+        return Array.isArray(fromSchema) ? fromSchema : [];
+    }, [schema]);
+
     const [selectedId, setSelectedId] = useState<string>("exp-1");
     const [expeditionDrafts, setExpeditionDrafts] = useState<Record<string, ExpeditionData>>({});
     const [statusMsg, setStatusMsg] = useState<string>("");
     const [selectedExtraResource, setSelectedExtraResource] = useState<ExtraResourceKey>(
         EXTRA_RESOURCE_KEYS[0] ?? (allResourceTypes[CORE_RESOURCES.length] as ExtraResourceKey)
     );
+    const [activeEquipmentReqIndex, setActiveEquipmentReqIndex] = useState<number | null>(null);
+    const [equipmentBrowserOpen, setEquipmentBrowserOpen] = useState<boolean>(false);
 
     useEffect(() => {
         if (loadedExpeditions.length > 0 && !expeditionDrafts[selectedId]) {
@@ -146,6 +193,9 @@ export default function ExpeditionCreatorPanel({ apiUrl }: ExpeditionCreatorPane
             ...base,
             rewards: normalizedRewards,
             requiredStats: base.requiredStats || {},
+            prerequisites: Array.isArray(base.prerequisites) ? base.prerequisites : [],
+            shipTypeRequirements: Array.isArray(base.shipTypeRequirements) ? base.shipTypeRequirements : [],
+            equipmentRequirements: Array.isArray(base.equipmentRequirements) ? base.equipmentRequirements : [],
         };
     }, [expeditionDrafts, loadedExpeditions, selectedId]);
 
@@ -242,6 +292,86 @@ export default function ExpeditionCreatorPanel({ apiUrl }: ExpeditionCreatorPane
         handleUpdateField("requiredStats", newStats);
     };
 
+    const handleAddPrerequisite = () => {
+        handleUpdateField("prerequisites", [
+            ...currentExpedition.prerequisites,
+            {
+                requiredExpeditionTemplateId: null,
+                requiredWorldTemplateId: null,
+                requiredClears: 1,
+            },
+        ]);
+    };
+
+    const handleUpdatePrerequisite = <K extends keyof ExpeditionPrerequisiteInput>(
+        index: number,
+        field: K,
+        value: ExpeditionPrerequisiteInput[K]
+    ) => {
+        const next = [...currentExpedition.prerequisites];
+        next[index] = { ...next[index], [field]: value };
+        handleUpdateField("prerequisites", next);
+    };
+
+    const handleRemovePrerequisite = (index: number) => {
+        handleUpdateField(
+            "prerequisites",
+            currentExpedition.prerequisites.filter((_, i) => i !== index)
+        );
+    };
+
+    const handleAddShipTypeRequirement = () => {
+        handleUpdateField("shipTypeRequirements", [
+            ...currentExpedition.shipTypeRequirements,
+            { shipType: shipTypeOptions[0] ?? "", minimumCount: 1 },
+        ]);
+    };
+
+    const handleUpdateShipTypeRequirement = <K extends keyof ExpeditionShipTypeRequirementInput>(
+        index: number,
+        field: K,
+        value: ExpeditionShipTypeRequirementInput[K]
+    ) => {
+        const next = [...currentExpedition.shipTypeRequirements];
+        next[index] = { ...next[index], [field]: value };
+        handleUpdateField("shipTypeRequirements", next);
+    };
+
+    const handleRemoveShipTypeRequirement = (index: number) => {
+        handleUpdateField(
+            "shipTypeRequirements",
+            currentExpedition.shipTypeRequirements.filter((_, i) => i !== index)
+        );
+    };
+
+    const handleAddEquipmentRequirement = () => {
+        handleUpdateField("equipmentRequirements", [
+            ...currentExpedition.equipmentRequirements,
+            { equipmentTag: "", minimumCount: 1 },
+        ]);
+    };
+
+    const handleUpdateEquipmentRequirement = <K extends keyof ExpeditionEquipmentRequirementInput>(
+        index: number,
+        field: K,
+        value: ExpeditionEquipmentRequirementInput[K]
+    ) => {
+        const next = [...currentExpedition.equipmentRequirements];
+        next[index] = { ...next[index], [field]: value };
+        handleUpdateField("equipmentRequirements", next);
+    };
+
+    const handleRemoveEquipmentRequirement = (index: number) => {
+        if (activeEquipmentReqIndex === index) {
+            setActiveEquipmentReqIndex(null);
+            setEquipmentBrowserOpen(false);
+        }
+        handleUpdateField(
+            "equipmentRequirements",
+            currentExpedition.equipmentRequirements.filter((_, i) => i !== index)
+        );
+    };
+
     // TODO: Replace stub endpoint with real expedition persistence route.
     const saveExpeditionMutation = useMutation<unknown, Error, ExpeditionData>({
         mutationFn: async (payload: ExpeditionData) => {
@@ -303,7 +433,7 @@ export default function ExpeditionCreatorPanel({ apiUrl }: ExpeditionCreatorPane
     };
 
     return (
-        <div style={{ display: "flex", gap: "2rem", width: "100%", boxSizing: "border-box", color: "#f3f4f6" }}>
+        <div style={{ display: "flex", gap: "2rem", width: "100%", boxSizing: "border-box", color: "#f3f4f6", padding: "1rem" }}>
             {/* Expedition Navigator */}
             <div
                 style={{
@@ -584,6 +714,121 @@ export default function ExpeditionCreatorPanel({ apiUrl }: ExpeditionCreatorPane
                     </div>
                 </div>
 
+                {/* Prerequisites Section */}
+                <div style={panelStyle}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <h4 style={{ margin: 0, fontSize: "0.95rem" }}>Prerequisites</h4>
+                        <button
+                            type="button"
+                            onClick={handleAddPrerequisite}
+                            style={{
+                                backgroundColor: "#2563eb",
+                                color: "#ffffff",
+                                border: "none",
+                                padding: "4px 10px",
+                                borderRadius: "4px",
+                                fontSize: "11px",
+                                fontWeight: "bold",
+                                cursor: "pointer",
+                            }}
+                        >
+                            + Add Prerequisite
+                        </button>
+                    </div>
+
+                    {currentExpedition.prerequisites.length === 0 ? (
+                        <div style={{ fontSize: "0.75rem", color: "#9ca3af" }}>
+                            No prerequisites configured.
+                        </div>
+                    ) : (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                            {currentExpedition.prerequisites.map((prereq, idx) => (
+                                <div
+                                    key={idx}
+                                    style={{
+                                        display: "grid",
+                                        gridTemplateColumns: "1fr 1fr 1fr auto",
+                                        gap: "0.65rem",
+                                        alignItems: "end",
+                                        backgroundColor: "#111827",
+                                        border: "1px solid #374151",
+                                        borderRadius: "4px",
+                                        padding: "0.65rem",
+                                    }}
+                                >
+                                    <div>
+                                        <label style={labelStyle}>Required Expedition ID</label>
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            value={prereq.requiredExpeditionTemplateId ?? ""}
+                                            placeholder="Optional ID"
+                                            onChange={(e) => {
+                                                const val = e.target.value.trim();
+                                                handleUpdatePrerequisite(
+                                                    idx,
+                                                    "requiredExpeditionTemplateId",
+                                                    val ? Math.max(1, parseInt(val, 10) || 1) : null
+                                                );
+                                            }}
+                                            style={inputStyle}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label style={labelStyle}>Required World ID</label>
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            value={prereq.requiredWorldTemplateId ?? ""}
+                                            placeholder="Optional ID"
+                                            onChange={(e) => {
+                                                const val = e.target.value.trim();
+                                                handleUpdatePrerequisite(
+                                                    idx,
+                                                    "requiredWorldTemplateId",
+                                                    val ? Math.max(1, parseInt(val, 10) || 1) : null
+                                                );
+                                            }}
+                                            style={inputStyle}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label style={labelStyle}>Required Clears</label>
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            value={prereq.requiredClears}
+                                            onChange={(e) =>
+                                                handleUpdatePrerequisite(
+                                                    idx,
+                                                    "requiredClears",
+                                                    Math.max(1, parseInt(e.target.value, 10) || 1)
+                                                )
+                                            }
+                                            style={inputStyle}
+                                        />
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemovePrerequisite(idx)}
+                                        style={{
+                                            backgroundColor: "#7f1d1d",
+                                            color: "#fecaca",
+                                            border: "none",
+                                            borderRadius: "4px",
+                                            padding: "7px 10px",
+                                            fontSize: "11px",
+                                            cursor: "pointer",
+                                        }}
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
                 {/* Rewards Section */}
                 <div style={panelStyle}>
                     <h4 style={{ margin: 0, fontSize: "0.95rem" }}>Rewards</h4>
@@ -707,6 +952,218 @@ export default function ExpeditionCreatorPanel({ apiUrl }: ExpeditionCreatorPane
                     )}
                 </div>
 
+                {/* Ship Type & Equipment Requirements Section */}
+                <div style={panelStyle}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <h4 style={{ margin: 0, fontSize: "0.95rem" }}>Ship Type Requirements</h4>
+                        <button
+                            type="button"
+                            onClick={handleAddShipTypeRequirement}
+                            style={{
+                                backgroundColor: "#2563eb",
+                                color: "#ffffff",
+                                border: "none",
+                                padding: "4px 10px",
+                                borderRadius: "4px",
+                                fontSize: "11px",
+                                fontWeight: "bold",
+                                cursor: "pointer",
+                            }}
+                        >
+                            + Add Ship Type
+                        </button>
+                    </div>
+
+                    {currentExpedition.shipTypeRequirements.length === 0 ? (
+                        <div style={{ fontSize: "0.75rem", color: "#9ca3af" }}>
+                            No ship type requirements configured.
+                        </div>
+                    ) : (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                            {currentExpedition.shipTypeRequirements.map((req, idx) => (
+                                <div
+                                    key={idx}
+                                    style={{
+                                        display: "grid",
+                                        gridTemplateColumns: "2fr 1fr auto",
+                                        gap: "0.65rem",
+                                        alignItems: "end",
+                                        backgroundColor: "#111827",
+                                        border: "1px solid #374151",
+                                        borderRadius: "4px",
+                                        padding: "0.65rem",
+                                    }}
+                                >
+                                    <div>
+                                        <label style={labelStyle}>Ship Type</label>
+                                        <select
+                                            value={req.shipType || ""}
+                                            onChange={(e) =>
+                                                handleUpdateShipTypeRequirement(idx, "shipType", e.target.value)
+                                            }
+                                            style={inputStyle}
+                                        >
+                                            <option value="">-- Select Ship Type --</option>
+                                            {shipTypeOptions.map((st) => (
+                                                <option key={st} value={st}>
+                                                    {st}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label style={labelStyle}>Minimum Count</label>
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            value={req.minimumCount}
+                                            onChange={(e) =>
+                                                handleUpdateShipTypeRequirement(
+                                                    idx,
+                                                    "minimumCount",
+                                                    Math.max(1, parseInt(e.target.value, 10) || 1)
+                                                )
+                                            }
+                                            style={inputStyle}
+                                        />
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemoveShipTypeRequirement(idx)}
+                                        style={{
+                                            backgroundColor: "#7f1d1d",
+                                            color: "#fecaca",
+                                            border: "none",
+                                            borderRadius: "4px",
+                                            padding: "7px 10px",
+                                            fontSize: "11px",
+                                            cursor: "pointer",
+                                        }}
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    <div
+                        style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            borderTop: "1px solid #374151",
+                            paddingTop: "0.85rem",
+                        }}
+                    >
+                        <h4 style={{ margin: 0, fontSize: "0.95rem" }}>Equipment Requirements</h4>
+                        <button
+                            type="button"
+                            onClick={handleAddEquipmentRequirement}
+                            style={{
+                                backgroundColor: "#2563eb",
+                                color: "#ffffff",
+                                border: "none",
+                                padding: "4px 10px",
+                                borderRadius: "4px",
+                                fontSize: "11px",
+                                fontWeight: "bold",
+                                cursor: "pointer",
+                            }}
+                        >
+                            + Add Equipment Requirement
+                        </button>
+                    </div>
+
+                    {currentExpedition.equipmentRequirements.length === 0 ? (
+                        <div style={{ fontSize: "0.75rem", color: "#9ca3af" }}>
+                            No equipment requirements configured.
+                        </div>
+                    ) : (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                            {currentExpedition.equipmentRequirements.map((req, idx) => (
+                                <div
+                                    key={idx}
+                                    style={{
+                                        display: "grid",
+                                        gridTemplateColumns: "2fr 1fr auto",
+                                        gap: "0.65rem",
+                                        alignItems: "end",
+                                        backgroundColor: "#111827",
+                                        border: "1px solid #374151",
+                                        borderRadius: "4px",
+                                        padding: "0.65rem",
+                                    }}
+                                >
+                                    <div>
+                                        <label style={labelStyle}>Equipment Template</label>
+                                        <select
+                                            value={req.equipmentTag || ""}
+                                            onChange={(e) => {
+                                                if (e.target.value === "__SEARCH__") {
+                                                    setActiveEquipmentReqIndex(idx);
+                                                    setEquipmentBrowserOpen(true);
+                                                } else {
+                                                    handleUpdateEquipmentRequirement(
+                                                        idx,
+                                                        "equipmentTag",
+                                                        e.target.value
+                                                    );
+                                                }
+                                            }}
+                                            style={inputStyle}
+                                        >
+                                            <option value="">-- Unassigned --</option>
+                                            <option value="__SEARCH__">🔍 Open Template Browser...</option>
+                                            {/* Shows auxiliary and 'resource' in code equipment only */}
+                                            {[...equipmentTemplates]
+                                                .filter((template) => /aux|res/i.test(template.code))
+                                                .sort((a, b) => a.code.localeCompare(b.code))
+                                                .map((template) => (
+                                                    <option key={template.code} value={template.code}>
+                                                        {template.code}
+                                                        {template.type ? ` (${template.type})` : ""}
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label style={labelStyle}>Minimum Count</label>
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            value={req.minimumCount}
+                                            onChange={(e) =>
+                                                handleUpdateEquipmentRequirement(
+                                                    idx,
+                                                    "minimumCount",
+                                                    Math.max(1, parseInt(e.target.value, 10) || 1)
+                                                )
+                                            }
+                                            style={inputStyle}
+                                        />
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemoveEquipmentRequirement(idx)}
+                                        style={{
+                                            backgroundColor: "#7f1d1d",
+                                            color: "#fecaca",
+                                            border: "none",
+                                            borderRadius: "4px",
+                                            padding: "7px 10px",
+                                            fontSize: "11px",
+                                            cursor: "pointer",
+                                        }}
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
                 {/* Required Stats Section */}
                 <div style={panelStyle}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -777,6 +1234,29 @@ export default function ExpeditionCreatorPanel({ apiUrl }: ExpeditionCreatorPane
                     ))}
                 </div>
             </div>
+
+            {schema && (
+                <EquipmentTemplateBrowser
+                    isOpen={equipmentBrowserOpen}
+                    onClose={() => {
+                        setEquipmentBrowserOpen(false);
+                        setActiveEquipmentReqIndex(null);
+                    }}
+                    onSelect={(code: string) => {
+                        if (activeEquipmentReqIndex !== null) {
+                            handleUpdateEquipmentRequirement(
+                                activeEquipmentReqIndex,
+                                "equipmentTag",
+                                code
+                            );
+                        }
+                        setEquipmentBrowserOpen(false);
+                        setActiveEquipmentReqIndex(null);
+                    }}
+                    schema={schema}
+                    prioritizeKeywords={"res,aux"}
+                />
+            )}
         </div>
     );
 }

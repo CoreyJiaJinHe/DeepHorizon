@@ -260,4 +260,5 @@ export interface SchemaConfig {
     equipmentTemplates: { code: string; type: string; name?: string }[];
     resourceTypes: string[];
     worldTemplates: any;
+    expeditionTemplates: any;
 }

@@ -166,7 +166,8 @@ export async function getMetaData(): Promise<SchemaConfig> {
         equipBehaviorKeyTypes,
         equipmentTemplates: availableTemplates,
         resourceTypes: resourceValues,
-        worldTemplates: worldTemplates
+        worldTemplates: worldTemplates,
+        expeditionTemplates: []
     };
 }
 

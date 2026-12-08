@@ -1,6 +1,5 @@
+import type { SchemaConfig } from "@deephorizon/shared";
 import { useState, type CSSProperties } from "react";
-import type { SchemaConfig } from "../dev-panel/types";
-
 
 const styles: Record<string, CSSProperties> = {
     EquipmentTemplateBrowserRoot: {
@@ -79,14 +78,27 @@ interface EquipmentTemplateBrowserProps {
     onSelect: (code: string) => void;
     schema: SchemaConfig | { code: string; type: string }[];
     forAbyssal?: boolean | null;
+    prioritizeKeywords?: string | null; //Keyword tokens are accepted as a single string separated by spaces, commas and pipes (aka the OR operator)
 }
 
-export function EquipmentTemplateBrowser({ isOpen, onClose, onSelect, schema, forAbyssal = false }: EquipmentTemplateBrowserProps) {
+export function EquipmentTemplateBrowser({
+    isOpen,
+    onClose,
+    onSelect,
+    schema,
+    forAbyssal = false,
+    prioritizeKeywords = null,
+}: EquipmentTemplateBrowserProps) {
     const [searchQuery, setSearchQuery] = useState('');
 
     const templateList = Array.isArray(schema) ? schema : (schema?.equipmentTemplates || []);
 
     if (!isOpen) return null;
+
+    const priorityTokens = (prioritizeKeywords || '')
+        .split(/[,\s|]+/)
+        .map((t) => t.trim().toLowerCase())
+        .filter(Boolean);
 
     return (
         <div style={styles.EquipmentTemplateBrowserRoot} onClick={onClose}>
@@ -119,6 +131,17 @@ export function EquipmentTemplateBrowser({ isOpen, onClose, onSelect, schema, fo
                             return matchString.includes(searchQuery.toLowerCase());
                         })
                         .sort((a: any, b: any) => {
+                            if (priorityTokens.length > 0) {
+                                const aHaystack = `${a?.code || ''} ${a?.name || ''} ${a?.type || ''}`.toLowerCase();
+                                const bHaystack = `${b?.code || ''} ${b?.name || ''} ${b?.type || ''}`.toLowerCase();
+                                const aMatches = priorityTokens.some((tok) => aHaystack.includes(tok));
+                                const bMatches = priorityTokens.some((tok) => bHaystack.includes(tok));
+
+                                if (aMatches !== bMatches) {
+                                    return aMatches ? -1 : 1;
+                                }
+                            }
+
                             const aHasAby = a?.code?.includes('_aby_');
                             const bHasAby = b?.code?.includes('_aby_');
 

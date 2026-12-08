@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import '@fastify/sensible';
-import { getMetaData, appendShipJsonSeed, grabShipJsonSeed, appendEquipmentJsonSeed, grabEquipmentJsonSeed, grabEnemyJsonSeed, appendEnemyJsonSeed, appendWorldJsonSeed, grabWorldJsonSeed } from '../services/developer.service'
+import { getMetaData, appendShipJsonSeed, grabShipJsonSeed, appendEquipmentJsonSeed, grabEquipmentJsonSeed, grabEnemyJsonSeed, appendEnemyJsonSeed, appendWorldJsonSeed, grabWorldJsonSeed, grabExpeditionsJsonSeed } from '../services/developer.service'
 
 interface DevSeedQuery {
   type?: string;
@@ -403,4 +403,85 @@ export async function devRoutes(fastify: FastifyInstance) {
         });
       }
     });
+
+
+    fastify.get(
+    '/dev/api/get-expeditions',
+    {
+      schema: {
+        tags: ['dev'],
+        summary: 'Get expeditions',
+        description: 'Retrieves expedition records.',
+        response: {
+          200: {
+            description: 'Data successfully retrieved',
+            type: 'object',
+            additionalProperties: true
+          },
+          ...standardErrorResponses
+        }
+      }
+    },
+    async (_request, reply) => {
+      try {
+        // TODO: Load expeditions from your store/service
+        const expeditions = await grabExpeditionsJsonSeed();
+        if (!expeditions.success) {
+          const statusCode = expeditions.error?.includes('[File System Error]')
+            ? 404
+            : expeditions.error?.includes('[Malformed JSON Error]')
+              ? 400
+              : 500;
+          return reply.status(statusCode).send(expeditions);
+        }
+
+        return reply.status(200).send({
+          success: true,
+          expeditions
+        });
+      } catch (error: any) {
+        return reply.status(500).send({
+          success: false,
+          error: 'Failed to retrieve expeditions.',
+          details: error.message
+        });
+      }
+    }
+  );
+  
+  fastify.post(
+    '/dev/api/write-expeditions',
+    {
+      schema: {
+        tags: ['dev'],
+        summary: 'Write expedition data',
+        description: 'Creates or updates expedition records.',
+        response: {
+          201: {
+            description: 'Expedition data created/updated successfully',
+            type: 'object',
+            additionalProperties: true
+          },
+          ...standardErrorResponses
+        }
+      }
+    },
+    async (request, reply) => {
+      try {
+        // TODO: Persist request.body to your expedition store/service
+        const result = {
+          success: true,
+          expedition: request.body
+        };
+
+        return reply.status(201).send(result);
+      } catch (error: any) {
+        fastify.log.error(error);
+        return reply.status(500).send({
+          error: 'Failed to write expedition record.',
+          details: error.message
+        });
+      }
+    }
+  );
 }
